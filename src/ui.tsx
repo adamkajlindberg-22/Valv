@@ -72,7 +72,7 @@ export function Logo() {
 /* ---------- Knappar: helt rundade, minst 48 px, högst en primär per skärm ---------- */
 type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean }
 export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled }: KnappProps) {
-  const bas = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-body font-bold transition-colors duration-[120ms] disabled:opacity-50'
+  const bas = 'utskrift-dold inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-body font-bold transition-colors duration-[120ms] disabled:opacity-50'
   const stil = {
     primar: 'px-6 bg-primary text-on-primary hover:opacity-90',
     sekundar: 'px-6 border border-kontroll bg-card text-ink hover:border-ink',
@@ -103,6 +103,20 @@ export function Markning({ children, ton = 'neutral' }: { children: ReactNode; t
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-help font-bold ${stil}`}>{children}</span>
 }
 
+// Ett helt kort som leder vidare till en annan sida.
+export function Lankkort({ ikon, titel, text, onClick, className = '' }: { ikon: string; titel: string; text: ReactNode; onClick: () => void; className?: string }) {
+  return (
+    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40 ${className}`}>
+      <Ikon namn={ikon} className="size-8 shrink-0 text-brass" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-serif text-h4 font-semibold">{titel}</span>
+        <span className="block text-muted">{text}</span>
+      </span>
+      <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+    </button>
+  )
+}
+
 export function Etikett({ children }: { children: ReactNode }) {
   return <p className="text-help text-muted">{children}</p>
 }
@@ -111,7 +125,7 @@ export function Sidhuvud({ titel, ingress, tillbaka }: { titel: string; ingress?
   return (
     <header className="mb-8">
       {tillbaka && (
-        <button onClick={tillbaka} className="-ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-full px-2 text-body font-bold">
+        <button onClick={tillbaka} className="utskrift-dold -ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-full px-2 text-body font-bold">
           <Ikon namn="tillbaka" className="size-5" />
           Tillbaka
         </button>
@@ -257,7 +271,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande
@@ -329,7 +343,7 @@ function AngraRuta({ angra, stang, angrat }: { angra: Angra | null; stang: () =>
     return () => cancelAnimationFrame(id)
   }, [angra])
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-8">
+    <div aria-live="polite" className="utskrift-dold pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-8">
       <AnimatePresence>
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}

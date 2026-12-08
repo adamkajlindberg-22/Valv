@@ -59,11 +59,12 @@ export function Profil() {
         </ul>
       </motion.div>
 
-      <section aria-labelledby="dela" className="mt-8 rounded-[12px] border border-line bg-card p-6">
+      <section aria-labelledby="dela" data-utskrift="dold" className="mt-8 rounded-[12px] border border-line bg-card p-6">
         <h2 id="dela" className="text-h3">Dela med en mäklare eller bank</h2>
         <p className="mt-2">Mottagaren får en egen länk och ser bara den här sidan. Aldrig protokoll, medlemsregister eller ekonomi utöver nyckeltalen. Varje gång länken öppnas syns det i loggen.</p>
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap gap-3">
           <Knapp variant="primar" ikon="koppling" onClick={() => meddela('En länk som gäller i 30 dagar är kopierad. Klistra in den i mejlet till mäklaren. I prototypen kopieras ingen riktig länk.')}>Kopiera en länk</Knapp>
+          <Knapp ikon="dokument" onClick={() => print()}>Skriv ut</Knapp>
         </div>
         <div className="mt-4"><Etikett>Mäklare som frågar styrelsen direkt får automatiskt den här länken som svar.</Etikett></div>
       </section>

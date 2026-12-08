@@ -129,3 +129,14 @@ input, textarea, select { font: inherit; color: inherit; }
 .markor { display: inline-block; width: 2px; height: 1.1em; vertical-align: -0.15em; margin-left: 2px; background: var(--c-brass); }
 
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Utskrift: bara innehållet, svart på vitt. Protokoll, profilen och årsredovisningen ska gå att sätta upp på anslagstavlan. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  :root { --c-bg: #fff; --c-card: #fff; --c-ink: #000; --c-muted: #333; --c-line: #bbb; }
+  nav, .utskrift-dold, [data-utskrift="dold"] { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  body { font-size: 12pt; }
+  section, li, tr, .rounded-\[12px\] { break-inside: avoid; }
+  a { text-decoration: none; }
+}

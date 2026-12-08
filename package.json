@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:db": "scripts/testa-databas.sh"
+    "test:db": "scripts/testa-databas.sh",
+    "test:text": "node scripts/sprakvakt.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",

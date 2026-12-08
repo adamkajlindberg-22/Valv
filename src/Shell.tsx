@@ -13,7 +13,7 @@ export const HUVUDVAL = [
   { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest, räntor och larm' },
   { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
 ]
-const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar' }
+const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi' }
 
 export function Installningar({ stor = false }: { stor?: boolean }) {
   const { storlek, setStorlek, kvall, setKvall } = useApp()
@@ -149,7 +149,7 @@ export function Skal({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh">
       <Sidomeny hopfalld={hopfalld} vaxla={() => setHopfalld(!hopfalld)} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3 md:hidden">
+        <div className="utskrift-dold flex items-center justify-between border-b border-line px-5 py-3 md:hidden">
           <Logo />
           <span className="text-help text-muted">{forening.namn}</span>
         </div>

@@ -172,6 +172,7 @@ export const arshjul: Handelse[] = [
   { datum: new Date(2026, 11, 15), namn: 'Styrelsemöte: budget och avgift', typ: 'mote' },
   { datum: new Date(2026, 11, 31), namn: 'Sista dag att säga upp städavtalet', typ: 'avtal' },
   { datum: new Date(2027, 0, 20), namn: 'Genomgång av behörigheter i banken', typ: 'lag' },
+  { datum: new Date(2027, 0, 31), namn: 'Sista dag för motioner till stämman', typ: 'lag' },
   { datum: new Date(2027, 1, 1), namn: 'Begär ränteofferter inför lån 2', typ: 'avtal' },
   { datum: new Date(2027, 1, 12), namn: 'Hissbesiktning', typ: 'hus' },
   { datum: new Date(2027, 2, 15), namn: 'Bokslut klart till revisorn, första året med K3', typ: 'lag' },
@@ -245,6 +246,7 @@ export const mallar = [
 export const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
 export const datumText = (d: Date) => d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 export const veckodag = (d: Date) => d.toLocaleDateString('sv-SE', { weekday: 'long' })
+export const dagarTill = (d: Date) => Math.ceil((+d - +IDAG) / (24 * 60 * 60 * 1000))
 export const tid = (d: Date) => d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
 
 /* ---------- Lån och nyckeltal ---------- */
@@ -371,3 +373,77 @@ export const kopplingar: Koppling[] = [
   { id: 'lantmateriet', namn: 'Lantmäteriets bostadsrättsregister', ger: 'Valv lämnar föreningens uppgifter åt er, som ombud.', status: 'snart', detalj: 'Öppnar under 2027. Ni kan förbereda redan nu.' },
   { id: 'bokforing', namn: 'Fortnox eller Spiris', ger: 'För föreningar som bokför själva: fakturor och utfall direkt från bokföringen.', status: 'kan', detalj: 'Inte aktuellt för er, förvaltaren bokför.' },
 ]
+
+// ---------------------------------------------------------------- stämman 2027
+
+export type Steg = { datum: Date; namn: string; text: string; klart?: boolean }
+
+export const stamma = {
+  datum: new Date(2027, 4, 20, 18, 30),
+  plats: 'Föreningslokalen, Lindvägen 6, och digitalt med BankID',
+  form: 'Hybrid',
+  formText: 'Medlemmarna väljer själva om de kommer till lokalen eller är med hemifrån. Hybridstämma kräver ingen ändring av stadgarna. En helt digital stämma gör det.',
+  steg: [
+    { datum: new Date(2026, 11, 8), namn: 'Tidsplanen för stämman', text: 'Valv har räknat fram datumen ur stadgarna. Styrelsen godkänner dem en gång.' },
+    { datum: new Date(2027, 0, 10), namn: 'Påminnelse om motioner', text: 'Alla hushåll får veta hur de lämnar en motion och att sista dagen är 31 januari.' },
+    { datum: new Date(2027, 0, 31), namn: 'Sista dag för motioner', text: 'Enligt stadgarna § 15.' },
+    { datum: new Date(2027, 2, 15), namn: 'Styrelsens svar på motionerna', text: 'Valv skriver förslag till svar. Styrelsen bestämmer på mötet i mars.' },
+    { datum: new Date(2027, 3, 29), namn: 'Kallelse till alla medlemmar', text: 'Tidigast sex och senast två veckor före stämman, enligt stadgarna § 17. Valv skickar med e-post, sms eller brev, som var och en vill.' },
+    { datum: new Date(2027, 4, 6), namn: 'Årsredovisningen finns för medlemmarna', text: 'Minst två veckor före stämman, tillsammans med revisionsberättelsen.' },
+    { datum: new Date(2027, 4, 20), namn: 'Stämman', text: 'Röstlängd, fullmakter och omröstningar sköts i Valv. Protokollet skrivs från inspelningen.' },
+    { datum: new Date(2027, 5, 10), namn: 'Protokollet finns för medlemmarna', text: 'Senast tre veckor efter stämman.' },
+  ] as Steg[],
+  motioner: [
+    {
+      id: 'mo1',
+      rubrik: 'Laddplatser för elbil på gården',
+      fran: 'Lars Berg, lägenhet 1101',
+      inkom: '2 december',
+      text: 'Jag föreslår att föreningen sätter upp fyra laddplatser för elbil på parkeringen mot gården.',
+      forslag: 'Styrelsen föreslår att stämman bifaller motionen i den delen att styrelsen utreder kostnad och bidrag under 2027, och avslår den i övrigt. Laddplatser kräver ny elcentral, och den ingår i stambytet 2029.',
+      kallor: [
+        { namn: 'Underhållsplanen 2024–2073, avsnitt El', utdrag: 'Elcentralen byts i samband med stambytet. Kapaciteten räcker inte för ny last före bytet.' },
+        { namn: 'Stadgarna § 15', utdrag: 'Medlem som önskar visst ärende behandlat på ordinarie föreningsstämma ska skriftligen anmäla detta till styrelsen senast den 31 januari.' },
+      ],
+    },
+    {
+      id: 'mo2',
+      rubrik: 'Cykelrum i källaren',
+      fran: 'Margareta Dahl, lägenhet 1402',
+      inkom: '5 december',
+      text: 'Förrådet bredvid tvättstugan står tomt. Kan det bli ett låst cykelrum?',
+      forslag: 'Styrelsen föreslår att stämman bifaller motionen. Förrådet används inte och kostnaden för lås och ställ är cirka 18 000 kronor, inom budgeten för gemensamma utrymmen.',
+      kallor: [
+        { namn: 'Protokoll 13 oktober 2026, § 9', utdrag: 'Förrådet bredvid tvättstugan är tömt efter utrensningen och står tillgängligt.' },
+        { namn: 'Budget 2027, gemensamma utrymmen', utdrag: 'Mindre förbättringar i gemensamma utrymmen: 40 000 kronor.' },
+      ],
+    },
+  ],
+  rostlangd: { medlemmar: 42, anmalda: 0, fullmakter: 0 },
+}
+
+// ---------------------------------------------------------------- årsredovisningen 2026
+
+export const arsredovisning = {
+  sistaDag: new Date(2027, 6, 31),
+  steg: [
+    { datum: new Date(2026, 11, 8), namn: 'Huset uppdelat i komponenter för K3', text: 'Valv har delat upp byggnaden ur underhållsplanen. Förvaltaren och revisorn bekräftar.', klart: true },
+    { datum: new Date(2026, 11, 8), namn: 'Nyckeltalen räknas löpande', text: 'De fem nyckeltal som lagen kräver hämtas ur bokföringen.', klart: true },
+    { datum: new Date(2027, 1, 15), namn: 'Bokslut per 31 december', text: 'Förvaltaren gör bokslutet.' },
+    { datum: new Date(2027, 2, 1), namn: 'Förvaltningsberättelsen', text: 'Valv skriver ett utkast ur årets protokoll och beslut. Styrelsen granskar.' },
+    { datum: new Date(2027, 2, 15), namn: 'Till revisorn', text: 'Bokslut och förvaltningsberättelse skickas till revisorn.' },
+    { datum: new Date(2027, 3, 15), namn: 'Styrelsen skriver under', text: 'Med BankID, var och en hemifrån.' },
+    { datum: new Date(2027, 4, 6), namn: 'Till medlemmarna', text: 'Två veckor före stämman.' },
+    { datum: new Date(2027, 4, 20), namn: 'Stämman fastställer', text: 'Resultat- och balansräkningen.' },
+    { datum: new Date(2027, 4, 21), namn: 'Till Bolagsverket', text: 'Med fastställelseintyget. Valv förbereder och påminner tills det är gjort.' },
+  ] as Steg[],
+  komponenter: [
+    { namn: 'Stomme och grund', ar: 1962, varde: 14200000, period: 100 },
+    { namn: 'Stammar och avlopp', ar: 1962, varde: 3100000, period: 50 },
+    { namn: 'Tak', ar: 1994, varde: 1600000, period: 40 },
+    { namn: 'Fönster', ar: 1988, varde: 1400000, period: 40 },
+    { namn: 'Fasad', ar: 1998, varde: 1900000, period: 40 },
+    { namn: 'Hiss', ar: 2019, varde: 1100000, period: 25 },
+    { namn: 'Balkonger', ar: 2021, varde: 2600000, period: 40 },
+  ],
+}

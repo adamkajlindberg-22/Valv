@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { datumText, nastaMote, protokollUtkast, styrelse, tid, veckodag } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, rulla, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Sidhuvud, rulla, useApp } from '../ui'
 import { t } from '../motion'
 
 // Protokollet skrivs fram stycke för stycke med en tunn mässingsmarkör.
@@ -139,6 +139,8 @@ export function Moten() {
           </motion.div>
         )}
       </section>
+
+      <Lankkort className="mt-8" ikon="medlemmar" titel="Stämman 2027" text="Hybridstämma 20 maj. Två motioner har kommit in. Tidsplanen väntar på styrelsen." onClick={() => ga('stamman')} />
 
       <section className="mt-12" aria-labelledby="tidigare">
         <h2 id="tidigare" className="text-h3">Tidigare möten</h2>

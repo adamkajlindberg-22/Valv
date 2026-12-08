@@ -459,5 +459,138 @@ begin
   raise notice 'ok 19: en förening eller en person kan raderas helt, loggen behåller bara att något hände';
 end $$;
 
+-- ---------------------------------------------------------------- 20. Medlemmarnas formulär
+reset role;
+create temp table formular (nyckel text, ref text);
+insert into formular select formular_nyckel, null from public.foreningar where id = '20000000-0000-0000-0000-00000000000a';
+grant select, update on formular to anon, authenticated;
+set local role anon;
+do $$
+declare n int; k text := (select nyckel from formular);
+begin
+  update formular set ref = public.lamna_arende(k, '1101', 'Lars Berg', 'felanmalan', 'Kranen i tvättstugan droppar', '070-000 00 00');
+  if (select length(ref) from formular) <> 6 then raise exception 'FEL: formuläret gav inget referensnummer'; end if;
+  begin
+    perform public.lamna_arende(repeat('0', 32), '1101', 'Lars', 'fraga', 'Hej');
+    raise exception 'FEL: formuläret tog emot ett meddelande med fel nyckel';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lamna_arende(k, '1101', 'Lars', 'fraga', '   ');
+    raise exception 'FEL: formuläret tog emot ett tomt meddelande';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    select count(*) into n from public.arenden;
+    raise exception 'FEL: någon utan inloggning kunde läsa ärenden';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 20: medlemmar kan lämna ärenden utan att logga in, men inte läsa något';
+end $$;
+
+-- Ärendet hamnar hos styrelsen, kopplat till rätt medlem.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  if not exists (select 1 from public.arenden where kanal = 'formular' and medlem_id is not null and rubrik = 'Felanmälan från lägenhet 1101') then
+    raise exception 'FEL: ärendet från formuläret syns inte för styrelsen eller saknar medlem';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------- 21. Formuläret tål inte att fyllas automatiskt
+reset role;
+set local role anon;
+do $$
+declare k text := (select nyckel from formular);
+begin
+  for i in 1..29 loop
+    perform public.lamna_arende(k, '1101', 'Robot', 'ovrigt', 'Meddelande ' || i);
+  end loop;
+  begin
+    perform public.lamna_arende(k, '1101', 'Robot', 'ovrigt', 'Ett för mycket');
+    raise exception 'FEL: formuläret tog emot fler än 30 meddelanden i timmen';
+  exception when program_limit_exceeded then null;
+  end;
+  raise notice 'ok 21: formuläret tar emot högst 30 meddelanden i timmen per förening';
+end $$;
+
+-- ---------------------------------------------------------------- 22. Stämman: fullmakter och digital stämma
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare s uuid; m uuid := (select id from public.medlemmar where forening_id = '20000000-0000-0000-0000-00000000000a' limit 1);
+begin
+  begin
+    insert into public.stammor (forening_id, form) values ('20000000-0000-0000-0000-00000000000a', 'digital');
+    raise exception 'FEL: en helt digital stämma skapades utan stöd i stadgarna';
+  exception when check_violation then null;
+  end;
+  insert into public.stammor (forening_id, form) values ('20000000-0000-0000-0000-00000000000a', 'hybrid') returning id into s;
+  begin
+    insert into public.fullmakter (forening_id, stamma_id, medlem_id, ombud_namn, utfardad, giltig_till)
+      values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', current_date, current_date + 400);
+    raise exception 'FEL: en fullmakt fick gälla längre än ett år';
+  exception when check_violation then null;
+  end;
+  insert into public.fullmakter (forening_id, stamma_id, medlem_id, ombud_namn, giltig_till)
+    values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', current_date + 60);
+  begin
+    update public.fullmakter set bankid_signerad = now() where stamma_id = s;
+    raise exception 'FEL: en styrelseledamot kunde markera en fullmakt som signerad med BankID';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.motioner (forening_id, stamma_id, medlem_id, rubrik, text)
+    values ('20000000-0000-0000-0000-00000000000a', s, m, 'Laddplatser', 'Jag föreslår laddplatser på gården.');
+  insert into public.omrostningar (forening_id, stamma_id, fraga, oppen) values ('20000000-0000-0000-0000-00000000000a', s, 'Laddplatser?', true);
+  raise notice 'ok 22: digital stämma kräver stadgestöd, fullmakter gäller högst ett år och BankID sätts av servern';
+end $$;
+
+-- ---------------------------------------------------------------- 23. Omröstning: en röst per medlem, och valet är hemligt
+do $$
+declare o uuid := (select id from public.omrostningar limit 1); m uuid := (select id from public.medlemmar where forening_id = '20000000-0000-0000-0000-00000000000a' limit 1); n int;
+begin
+  begin
+    perform public.registrera_rost(o, m, 'ja');
+    raise exception 'FEL: en inloggad kunde registrera en röst utan BankID-kontroll på servern';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    select count(*) into n from public.roster;
+    raise exception 'FEL: en inloggad kunde läsa enskilda röster';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$
+declare o uuid := (select id from public.omrostningar limit 1); m uuid := (select id from public.medlemmar where forening_id = '20000000-0000-0000-0000-00000000000a' limit 1);
+begin
+  perform public.registrera_rost(o, m, 'ja');
+  begin
+    perform public.registrera_rost(o, m, 'nej');
+    raise exception 'FEL: samma medlem kunde rösta två gånger';
+  exception when unique_violation then null;
+  end;
+  update public.omrostningar set oppen = false where id = o;
+  insert into public.medlemmar (forening_id, lagenhet, namn) values ('20000000-0000-0000-0000-00000000000a', '1102', 'Sen medlem') returning id into m;
+  begin
+    perform public.registrera_rost(o, m, 'ja');
+    raise exception 'FEL: en röst registrerades i en stängd omröstning';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare n bigint;
+begin
+  select antal into n from public.rostresultat((select id from public.omrostningar limit 1)) where val = 'ja';
+  if n is distinct from 1 then raise exception 'FEL: resultatet visar % ja-röster, väntat 1', n; end if;
+  raise notice 'ok 23: en röst per medlem, bara när omröstningen är öppen, och styrelsen ser bara resultatet';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

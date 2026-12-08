@@ -17,6 +17,9 @@ const Designsystem = lazy(() => import('./screens/Designsystem').then((m) => ({ 
 const Arenden = lazy(() => import('./screens/Arenden').then((m) => ({ default: m.Arenden })))
 const Registret = lazy(() => import('./screens/Registret').then((m) => ({ default: m.Registret })))
 const Kopplingar = lazy(() => import('./screens/Kopplingar').then((m) => ({ default: m.Kopplingar })))
+const Stamman = lazy(() => import('./screens/Stamman').then((m) => ({ default: m.Stamman })))
+const Arsredovisning = lazy(() => import('./screens/Arsredovisning').then((m) => ({ default: m.Arsredovisning })))
+const Lamna = lazy(() => import('./screens/Lamna').then((m) => ({ default: m.Lamna })))
 const Profil = lazy(() => import('./screens/Profil').then((m) => ({ default: m.Profil })))
 
 function Sida({ id }: { id: string }) {
@@ -36,6 +39,8 @@ function Sida({ id }: { id: string }) {
     case 'profil': return <Profil />
     case 'registret': return <Registret />
     case 'kopplingar': return <Kopplingar />
+    case 'stamman': return <Stamman />
+    case 'arsredovisning': return <Arsredovisning />
     default: return <Idag />
   }
 }
@@ -59,6 +64,8 @@ function FokusVidSidbyte({ sida }: { sida: string }) {
 function Innehall() {
   const { sida } = useApp()
   if (sida === 'logga-in') return <LoggaIn />
+  // Medlemmarnas formulär står för sig, utan styrelsens meny.
+  if (sida === 'lamna') return <Suspense fallback={null}><Lamna /></Suspense>
   return (
     <Skal>
       <AnimatePresence mode="wait">

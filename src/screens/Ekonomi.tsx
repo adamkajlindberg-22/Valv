@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { andelAvAret, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
+import { andelAvAret, arsredovisning, dagarTill, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr } from '../data'
+import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
 import { Nyckeltal, Rantekollen } from './Rantekollen'
 import { t } from '../motion'
 
@@ -127,14 +127,10 @@ export function Ekonomi() {
       <div className="mt-12"><Rantekollen /></div>
       <div className="mt-12"><Nyckeltal /></div>
 
-      <button onClick={() => ga('profil')} className="mt-6 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
-        <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-serif text-h4 font-semibold">Föreningsprofilen</span>
-          <span className="block text-muted">Svaret till mäklare, banker och köpare. Godkänd av styrelsen 1 december.</span>
-        </span>
-        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
-      </button>
+      <div className="mt-6 space-y-3">
+        <Lankkort ikon="dokument" titel="Årsredovisningen 2026" text={`Första året med K3. ${dagarTill(arsredovisning.sistaDag)} dagar kvar till sista dagen hos Bolagsverket.`} onClick={() => ga('arsredovisning')} />
+        <Lankkort ikon="profil" titel="Föreningsprofilen" text="Svaret till mäklare, banker och köpare. Godkänd av styrelsen 1 december." onClick={() => ga('profil')} />
+      </div>
     </div>
   )
 }

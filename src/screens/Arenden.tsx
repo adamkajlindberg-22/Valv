@@ -107,6 +107,7 @@ export function Arenden() {
       <div className="mt-8 rounded-[12px] border border-dashed border-line p-6">
         <p className="font-bold">Så kommer ärendena in</p>
         <p className="mt-1 text-muted">Medlemmarna mejlar eller sms:ar till föreningens Valv-nummer, fyller i formuläret på föreningens sida eller lägger ett brev i styrelsens brevlåda. Brev skannas av den som tömmer lådan, med telefonen.</p>
+        <div className="mt-4"><Knapp ikon="pil" onClick={() => ga('lamna')}>Se formuläret som medlemmarna ser</Knapp></div>
       </div>
     </div>
   )
