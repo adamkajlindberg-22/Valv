@@ -24,6 +24,7 @@ const AvtalSida = lazy(() => import('./screens/Avtal').then((m) => ({ default: m
 const KomIgang = lazy(() => import('./screens/KomIgang').then((m) => ({ default: m.KomIgang })))
 const Brevet = lazy(() => import('./screens/Brevet').then((m) => ({ default: m.Brevet })))
 const Forsaljning = lazy(() => import('./screens/Forsaljning').then((m) => ({ default: m.Forsaljning })))
+const Offerter = lazy(() => import('./screens/Offerter').then((m) => ({ default: m.Offerter })))
 const Profil = lazy(() => import('./screens/Profil').then((m) => ({ default: m.Profil })))
 
 function Sida({ id }: { id: string }) {
@@ -49,6 +50,7 @@ function Sida({ id }: { id: string }) {
     case 'kom-igang': return <KomIgang />
     case 'brevet': return <Brevet />
     case 'forsaljning': return <Forsaljning />
+    case 'offerter': return <Offerter />
     default: return <Idag />
   }
 }

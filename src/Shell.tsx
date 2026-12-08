@@ -13,7 +13,7 @@ export const HUVUDVAL = [
   { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest, räntor och larm' },
   { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
 ]
-const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi', avtal: 'huset', 'kom-igang': 'meny', brevet: 'idag', forsaljning: 'medlemmar' }
+const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi', avtal: 'huset', 'kom-igang': 'meny', brevet: 'idag', forsaljning: 'medlemmar', offerter: 'huset' }
 
 export function Installningar({ stor = false }: { stor?: boolean }) {
   const { storlek, setStorlek, kvall, setKvall } = useApp()

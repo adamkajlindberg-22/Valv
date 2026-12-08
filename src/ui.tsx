@@ -273,7 +273,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

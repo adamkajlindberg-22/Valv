@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { andelAvAret, arsredovisning, dagarTill, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr } from '../data'
+import { andelAvAret, arsredovisning, attestgrans, dagarTill, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr, type Faktura } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
 import { Nyckeltal, Rantekollen } from './Rantekollen'
 import { t } from '../motion'
@@ -14,9 +14,16 @@ export function Ekonomi() {
   const totU = budget.reduce((s, p) => s + p.utfall, 0)
   const max = Math.max(...budget.map((p) => Math.max(p.budget, p.utfall)))
 
-  const attestera = (id: string, namn: string) => {
-    setAttesterade((a) => [...a, id])
-    meddela(`Fakturan från ${namn} är markerad som attesterad. Förvaltaren betalar den på förfallodagen.`, () => setAttesterade((a) => a.filter((x) => x !== id)))
+  // Över gränsen, eller första betalningen till ett nyss kontrollerat bankgiro, krävs två attester.
+  const tvaKravs = (f: Faktura) => f.belopp > attestgrans || (f.larm && larm === 'kontrollerat')
+  const attestera = (f: Faktura) => {
+    setAttesterade((a) => [...a, f.id])
+    const text = f.attesterat
+      ? `Fakturan från ${f.leverantor} är attesterad av ${f.attesterat} och dig. Förvaltaren betalar den ${f.forfaller}.`
+      : tvaKravs(f)
+        ? `Din attest är sparad. Fakturan från ${f.leverantor} går till en ledamot till, eftersom bankgirot är nytt.`
+        : `Fakturan från ${f.leverantor} är attesterad. Förvaltaren betalar den ${f.forfaller}.`
+    meddela(text, () => setAttesterade((a) => a.filter((x) => x !== f.id)))
   }
 
   return (
@@ -58,7 +65,7 @@ export function Ekonomi() {
                 <Ikon namn={larm === 'kontrollerat' ? 'klar' : 'varning'} className="size-5" />
                 {larm === 'kontrollerat' ? 'Bankgirot är kontrollerat' : 'Fakturan från Lyftkraft Hiss AB är stoppad'}
               </p>
-              <p className="mt-1 text-muted">{larm === 'kontrollerat' ? 'Fakturan kan nu attesteras.' : 'Nästa steg: ordföranden granskar utkastet till polisanmälan.'}</p>
+              <p className="mt-1 text-muted">{larm === 'kontrollerat' ? 'Fakturan kan nu attesteras. Första betalningen till det nya bankgirot kräver två attester.' : 'Nästa steg: ordföranden granskar utkastet till polisanmälan.'}</p>
             </Kort>
           </motion.div>
         )}
@@ -66,21 +73,30 @@ export function Ekonomi() {
 
       <section aria-labelledby="attest">
         <h2 id="attest" className="text-h3">Att attestera</h2>
-        <p className="mt-1 text-muted">Attestordning: upp till 25 000 kr attesterar kassören. Över det krävs två.</p>
+        <p className="mt-1 text-muted">Upp till {kr(attestgrans)} räcker en attest. Över det, och första gången till ett nytt bankgiro, krävs två olika ledamöter.</p>
         <ul className="mt-4 border-t border-line">
           {fakturor.map((f) => {
             const klar = attesterade.includes(f.id)
             const last = f.larm && larm !== 'kontrollerat'
+            const vantar = klar && tvaKravs(f) && !f.attesterat
             return (
-              <li key={f.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
-                <span className="min-w-40 flex-1">
-                  <span className="block font-bold">{f.leverantor}</span>
-                  <span className="text-help text-muted">Förfaller {f.forfaller}</span>
-                </span>
-                <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
-                {klar ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad</Markning>
-                  : last ? <Markning ton="varning">Kontrollera bankgirot först</Markning>
-                  : <Knapp onClick={() => attestera(f.id, f.leverantor)}>Attestera</Knapp>}
+              <li key={f.id} className="border-b border-line py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="min-w-40 flex-1">
+                    <span className="block font-bold">{f.leverantor}</span>
+                    <span className="text-help text-muted">Förfaller {f.forfaller}</span>
+                  </span>
+                  <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
+                  {vantar ? <Markning ton="mässing">Väntar på en attest till</Markning>
+                    : klar ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad</Markning>
+                    : last ? <Markning ton="varning">Kontrollera bankgirot först</Markning>
+                    : <Knapp onClick={() => attestera(f)}>Attestera</Knapp>}
+                </div>
+                <p className="mt-2 flex items-start gap-2 text-help">
+                  <Ikon namn={last ? 'varning' : 'klar'} className={`mt-0.5 size-4 shrink-0 ${last ? 'text-err' : 'text-ok'}`} />
+                  <span className="min-w-0 flex-1">{f.kontroll}</span>
+                </p>
+                {f.attesterat && !klar && <p className="mt-1 pl-6 text-help text-muted">Över {kr(attestgrans)}. {f.attesterat} har attesterat, din attest är den andra.</p>}
               </li>
             )
           })}

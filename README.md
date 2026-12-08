@@ -9,11 +9,11 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (sex migreringar) | Klart och testat |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (sju migreringar) | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 27 kontroller, alla gröna |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 
-Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Avtalen med uppsägning och anonym jämförelse, Köp och försäljning med medlemsprövning, pantsättningar och bevakning av avgifter, Kom igång på en kväll, Måndagsbrevet, Årshjulet med överlämning och Meny med instruktion för hemskärmen. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
+Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten och attest mot avtalen, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Avtalen med uppsägning och anonym jämförelse, Offerter som jämförs på vad en vanlig vinter kostar, Köp och försäljning med medlemsprövning, pantsättningar och bevakning av avgifter, Kom igång på en kväll, Måndagsbrevet, Årshjulet med överlämning och Meny med instruktion för hemskärmen. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
 
 ## Migreringar
 
@@ -23,6 +23,7 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 4. `20261208030000_valv_stamma_formular.sql`: stämman med motioner, fullmakter (högst ett år) och hemlig röstning, där rösterna bara registreras av servern efter BankID och styrelsen bara ser resultatet. Komponenter för K3. Medlemmarnas formulär, som kan anropas utan inloggning med föreningens nyckel och tar emot högst 30 meddelanden i timmen.
 5. `20261208040000_valv_avtal_jamforelse.sql`: avtalens kategori, pris per år och uppsägning. Föreningen väljer själv att dela sina priser (avstängt från början). `jamfor_avtal` visar bara kvartiler per kvadratmeter, bara för den som själv delar, och bara när minst fem andra verifierade föreningar finns med.
 6. `20261208050000_valv_overlatelser_pant.sql`: köp och försäljning med medlemsprövning. Beslutet registreras bara av servern efter BankID från två ordinarie ledamöter med pågående mandat, och är sedan låst. Pantsättningar och avgifter, och `pant_att_varna` som visar när banken ska underrättas om obetalda avgifter (bostadsrättslagen 7 kap. 31 §).
+7. `20261208060000_valv_attest_offerter.sql`: fakturor och attester. Bara ordinarie ledamöter attesterar, över attestgränsen krävs två olika personer, och en attesterad faktura kan inte ändras. En faktura till ett nytt bankgiro spärras tills någon har ringt leverantören på avtalets nummer, och första betalningen dit kräver alltid två attester. Leverantörens bankgiro kan bara ändras på det sättet. Offertförfrågningar där offerterna syns först efter sista svarsdagen, för alla samtidigt, och där sista svarsdagen inte kan flyttas.
 
 ## Kom igång
 

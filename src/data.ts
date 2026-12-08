@@ -215,11 +215,22 @@ export const budget: Post[] = [
 ]
 export const andelAvAret = 11 / 12
 
-export type Faktura = { id: string; leverantor: string; belopp: number; forfaller: string; larm?: boolean }
+export type Faktura = {
+  id: string; leverantor: string; belopp: number; forfaller: string; larm?: boolean
+  kontroll: string            // vad Valv har jämfört fakturan med
+  attesterat?: string         // den som redan har attesterat, när två krävs
+}
+// Upp till gränsen räcker en attest. Över den, och första gången till ett nytt bankgiro, krävs två.
+export const attestgrans = 25000
 export const fakturor: Faktura[] = [
-  { id: 'f1', leverantor: 'Lindgrens Fastighetsservice', belopp: 18750, forfaller: '12 december' },
-  { id: 'f2', leverantor: 'Norrström Energi', belopp: 16220, forfaller: '18 december' },
-  { id: 'f3', leverantor: 'Lyftkraft Hiss AB', belopp: 9400, forfaller: '20 december', larm: true },
+  { id: 'f1', leverantor: 'Lindgrens Fastighetsservice', belopp: 18750, forfaller: '12 december',
+    kontroll: 'Städning i december enligt avtalet, 9 835 kr, och fastighetsskötsel enligt timlistan, 8 915 kr.' },
+  { id: 'f2', leverantor: 'Norrström Energi', belopp: 16220, forfaller: '18 december',
+    kontroll: 'Fjärrvärme för november. Förbrukningen är 4 procent lägre än november förra året.' },
+  { id: 'f3', leverantor: 'Lyftkraft Hiss AB', belopp: 9400, forfaller: '20 december', larm: true,
+    kontroll: 'Service för fjärde kvartalet enligt avtalet. Beloppet stämmer, bankgirot gör det inte.' },
+  { id: 'f4', leverantor: 'Lumen Elinstallation AB', belopp: 46250, forfaller: '22 december', attesterat: 'Anna',
+    kontroll: 'LED i trapphusen enligt beslut § 6 den 17 november. Samma belopp som offerten styrelsen godkände.' },
 ]
 export const bankgiroLarm = {
   leverantor: 'Lyftkraft Hiss AB',
@@ -472,7 +483,7 @@ export const avtalLista: Avtal[] = [
     jamforelse: { foreningar: 27, kvartil1: 25, median: 29, kvartil3: 34 } },
   { id: 'av4', namn: 'Bredband och tv', motpart: 'Stadsnätet', kostnad: 151200, villkor: 'Gruppavtal till 30 juni 2029.' },
   { id: 'av5', namn: 'Sophämtning', motpart: 'Kommunen', kostnad: 64000, villkor: 'Kommunal taxa. Kan inte sägas upp.' },
-  { id: 'av6', namn: 'Snöröjning', motpart: 'Ingen ännu', kostnad: null, villkor: 'Kassören tar in två offerter, enligt beslut 17 november.' },
+  { id: 'av6', namn: 'Snöröjning', motpart: 'Ingen ännu', kostnad: null, villkor: 'Tre offerter kom in. Förslag till beslut på mötet 15 december.' },
 ]
 
 export const uppsagningsbrev = {
@@ -525,3 +536,52 @@ export const pantsattningar: Pant[] = [
   { lgh: '1305', panthavare: 'Mälarbanken', underrattad: new Date(2026, 10, 14), antecknad: new Date(2026, 10, 14) },
 ]
 export const pantsattaLagenheter = 31
+
+// ---------------------------------------------------------------- offerter
+
+// Valv skickar samma underlag till flera leverantörer. Offerterna öppnas samtidigt efter sista svarsdagen,
+// så att ingen i styrelsen kan se eller berätta om priserna i förtid.
+export const offertforfragan = {
+  rubrik: 'Snöröjning och halkbekämpning',
+  period: 'vintern 2026–2027',
+  beslut: 'beslut 17 november',
+  skickad: new Date(2026, 10, 20),
+  sistaSvarsdag: new Date(2026, 11, 4),
+  oppnad: new Date(2026, 11, 5),
+  tillfragade: 4,
+  underlag: [
+    'Snöröjning av gångvägar, entréer och 14 parkeringsplatser',
+    'Sandning vid halka',
+    'Takskottning vid behov, med avspärrning av trottoaren',
+    'Jour alla dagar från 15 november till 15 april',
+  ],
+  normalVinter: 12, // timmar takskottning en normal vinter, enligt de tre senaste vintrarna
+}
+
+export type Offert = {
+  id: string
+  firma: string
+  pris: number                 // fast pris för säsongen, kronor
+  takskottning: number | 'ingår' | 'ingen'
+  jour: string
+  forsakring: string
+  forsakringRacker: boolean
+  fskatt: boolean
+  anmarkning?: string
+}
+export const offerter: Offert[] = [
+  { id: 'o1', firma: 'Vinterservice Mälardalen AB', pris: 38500, takskottning: 850, jour: 'Alla dagar', forsakring: '10 miljoner kronor', forsakringRacker: true, fskatt: true },
+  { id: 'o2', firma: 'Snöab i Västerås', pris: 41000, takskottning: 'ingår', jour: 'Alla dagar', forsakring: '10 miljoner kronor', forsakringRacker: true, fskatt: true },
+  { id: 'o3', firma: 'Grönt & Vitt Trädgård', pris: 29900, takskottning: 'ingen', jour: 'Vardagar', forsakring: '2 miljoner kronor', forsakringRacker: false, fskatt: true,
+    anmarkning: 'Skottar inte tak och har ingen jour på helger.' },
+]
+export const offertKostnad = (o: Offert) =>
+  o.pris + (typeof o.takskottning === 'number' ? o.takskottning * offertforfragan.normalVinter : 0)
+
+export const offertBedomning = 'Snöab blir billigast en normal vinter, eftersom takskottningen ingår. Vinterservice är billigare på pappret men kostar mer när taket behöver skottas. Grönt & Vitt är billigast men skottar inte tak och har ingen jour på helger, och deras försäkring räcker inte för arbete på tak.'
+export const offertKallor = [
+  { namn: 'Offert från Snöab i Västerås, 2 december', utdrag: 'Fast pris för säsongen 41 000 kr. I priset ingår snöröjning, sandning och takskottning vid behov, med avspärrning. Jour dygnet runt alla dagar.' },
+  { namn: 'Offert från Vinterservice Mälardalen AB, 3 december', utdrag: 'Säsongspris 38 500 kr. Takskottning debiteras per timme, 850 kr, inklusive avspärrning.' },
+  { namn: 'Offert från Grönt & Vitt Trädgård, 4 december', utdrag: 'Säsongspris 29 900 kr. Utryckning vardagar 06–18. Takskottning utförs ej. Ansvarsförsäkring 2 000 000 kr.' },
+  { namn: 'Fastighetsskötarens timlistor, vintrarna 2023–2026', utdrag: 'Takskottning: 10 timmar 2023–2024, 15 timmar 2024–2025, 11 timmar 2025–2026.' },
+]

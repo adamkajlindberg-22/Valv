@@ -120,6 +120,7 @@ export function AvtalSida() {
                   {l === 'over' && <Markning ton="varning">Dyrare än tre av fyra, {k} kr per kvm</Markning>}
                   {l === 'niva' && <Markning ton="klar">I nivå med andra, {k} kr per kvm</Markning>}
                 </div>
+                {a.id === 'av6' && <div className="mt-2"><Knapp variant="lank" onClick={() => ga('offerter')}>Jämför de tre offerterna</Knapp></div>}
               </motion.li>
             )
           })}

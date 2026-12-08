@@ -823,5 +823,245 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 28. Fakturaattest: ledamöter attesterar, över gränsen krävs två
+-- Fakturorna läggs in av servern. Per är suppleant och attesterar inte.
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a7');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-0000000000a7', '00000000-0000-0000-0000-0000000000a7', 'Per Suppleant', 'hmac-g1');
+insert into public.roller (forening_id, person_id, roll, mandat_fran) values
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a7', 'suppleant', current_date - 100);
+insert into public.attestordning (forening_id, grans, beslutad) values ('20000000-0000-0000-0000-00000000000a', 25000, current_date - 30);
+create temp table attest (namn text, id uuid);
+grant select on attest to authenticated;
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a';
+        l uuid := (select id from public.leverantorer where forening_id = '20000000-0000-0000-0000-00000000000a' and namn = 'Hissbolaget');
+        x uuid;
+begin
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+    values (f, l, '1001', 9400, '274-8810', current_date + 12) returning id into x;
+  insert into attest values ('liten', x);
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+    values (f, l, '1002', 42000, '274-8810', current_date + 12) returning id into x;
+  insert into attest values ('stor', x);
+  -- Ett nytt bankgiro på en känd leverantörs faktura. Statusen som skickas med räknas inte.
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status)
+    values (f, l, '1003', 9400, '5512-0937', current_date + 12, 'attesterad') returning id into x;
+  insert into attest values ('nytt bankgiro', x);
+  if (select status from public.fakturor where id = x) <> 'sparrad' then
+    raise exception 'FEL: en faktura till ett nytt bankgiro spärrades inte';
+  end if;
+  begin
+    insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+      values (f, l, '1001', 9400, '274-8810', current_date + 12);
+    raise exception 'FEL: samma faktura kunde läggas in två gånger';
+  exception when unique_violation then null;
+  end;
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a';
+begin
+  begin
+    insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+      select f, leverantor_id, '9999', 100, '111-2222', current_date from public.fakturor limit 1;
+    raise exception 'FEL: en ledamot kunde lägga in en egen faktura';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.fakturor set status = 'attesterad' where id = (select id from attest where namn = 'nytt bankgiro');
+    raise exception 'FEL: en ledamot kunde ändra status på en faktura';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.leverantorer set bankgiro = '5512-0937' where forening_id = f;
+    raise exception 'FEL: en ledamot kunde byta en leverantörs bankgiro';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.leverantorer (forening_id, namn, bankgiro) values (f, 'Nytt bolag', '5512-0937');
+    raise exception 'FEL: en ledamot kunde lägga in en leverantör med eget bankgiro';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.attester (forening_id, faktura_id) select f, id from attest where namn = 'liten';
+  insert into public.attester (forening_id, faktura_id) select f, id from attest where namn = 'stor';
+  if (select status from public.fakturor where id = (select id from attest where namn = 'liten')) <> 'attesterad' then
+    raise exception 'FEL: en faktura under gränsen blev inte attesterad av en ledamot';
+  end if;
+  if (select status from public.fakturor where id = (select id from attest where namn = 'stor')) <> 'att_attestera' then
+    raise exception 'FEL: en faktura över gränsen blev attesterad av en enda person';
+  end if;
+  begin
+    insert into public.attester (forening_id, faktura_id) select f, id from attest where namn = 'stor';
+    raise exception 'FEL: samma person kunde attestera två gånger';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.attester (forening_id, faktura_id, person_id)
+      select f, id, '10000000-0000-0000-0000-0000000000e1' from attest where namn = 'stor';
+    raise exception 'FEL: Birgitta kunde attestera i Eriks namn';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.attester (forening_id, faktura_id) select f, id from attest where namn = 'nytt bankgiro';
+    raise exception 'FEL: en spärrad faktura gick att attestera';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.attester;
+    raise exception 'FEL: en attest gick att ta bort';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Revisorn, en avgången ledamot och en suppleant attesterar inte.
+do $$
+declare p text; f uuid := '20000000-0000-0000-0000-00000000000a';
+begin
+  foreach p in array array['00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000a7'] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', p)::text, true);
+    begin
+      insert into public.attester (forening_id, faktura_id) select f, id from attest where namn = 'stor';
+      raise exception 'FEL: % kunde attestera en faktura', p;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-00000000000a', id from attest where namn = 'stor';
+  if (select status from public.fakturor where id = (select id from attest where namn = 'stor')) <> 'attesterad' then
+    raise exception 'FEL: två attester räckte inte för fakturan över gränsen';
+  end if;
+end $$;
+reset role;
+do $$
+begin
+  begin
+    update public.fakturor set bankgiro = '5512-0937' where id = (select id from attest where namn = 'stor');
+    raise exception 'FEL: bankgirot på en attesterad faktura gick att ändra';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 28: ordinarie ledamöter attesterar, över gränsen krävs två olika, och en attesterad faktura är låst';
+end $$;
+
+-- ---------------------------------------------------------------- 29. Nytt bankgiro: spärrat tills någon ringt, sedan två attester
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare x uuid := (select id from attest where namn = 'nytt bankgiro'); f uuid := '20000000-0000-0000-0000-00000000000a';
+        l uuid := (select leverantor_id from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro'));
+begin
+  begin
+    perform public.bekrafta_bankgiro(x);
+    raise exception 'FEL: bankgirot bekräftades utan att någon ringt leverantören';
+  exception when insufficient_privilege then null;
+  end;
+  -- Ett samtal daterat i framtiden räknas inte.
+  insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, kalla, kontrollerad)
+    values (f, l, 'ringd_pa_avtalets_nummer', 'stammer', 'ledamot', now() + interval '30 days');
+  begin
+    perform public.bekrafta_bankgiro(x);
+    raise exception 'FEL: ett framtida samtal räknades som kontroll';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, detalj, kalla)
+    values (f, l, 'ringd_pa_avtalets_nummer', 'stammer', 'Bytt bank i november', 'ledamot');
+  perform public.bekrafta_bankgiro(x);
+  if (select bankgiro from public.leverantorer where id = l) <> '5512-0937'
+     or jsonb_array_length((select bankgiro_historik from public.leverantorer where id = l)) <> 1 then
+    raise exception 'FEL: leverantörens nya bankgiro sparades inte med historik';
+  end if;
+  insert into public.attester (forening_id, faktura_id) values (f, x);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then
+    raise exception 'FEL: första betalningen till ett nytt bankgiro attesterades av en person';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.fakturor) or exists (select 1 from public.attester) then
+    raise exception 'FEL: Bengt i Brf Aspen ser fakturor eller attester i Brf Linden';
+  end if;
+  begin
+    perform public.bekrafta_bankgiro((select id from attest where namn = 'nytt bankgiro'));
+    raise exception 'FEL: Bengt kunde bekräfta ett bankgiro i en annan förening';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-00000000000a', id from attest where namn = 'nytt bankgiro';
+  if (select status from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')) <> 'attesterad' then
+    raise exception 'FEL: fakturan blev inte attesterad efter två attester';
+  end if;
+end $$;
+reset role;
+do $$
+declare x uuid;
+begin
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+    select forening_id, leverantor_id, '1004', 9400, '5512-0937', current_date + 40 from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')
+    returning id into x;
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then
+    raise exception 'FEL: nästa faktura till det bekräftade bankgirot spärrades';
+  end if;
+  raise notice 'ok 29: en faktura till ett nytt bankgiro spärras tills någon ringt leverantören, och första betalningen kräver två attester';
+end $$;
+
+-- ---------------------------------------------------------------- 30. Offerter öppnas samtidigt efter sista svarsdagen
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; oppen uuid; stangd uuid;
+begin
+  insert into public.offertforfragningar (forening_id, rubrik, skickad, sista_svarsdag)
+    values (f, 'Snöröjning', current_date - 20, current_date + 1) returning id into oppen;
+  insert into public.offertforfragningar (forening_id, rubrik, skickad, sista_svarsdag)
+    values (f, 'Fönsterrenovering', current_date - 5, current_date + 10) returning id into stangd;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values
+    (f, oppen, 'Snöab', 41000), (f, oppen, 'Vinterservice', 38500), (f, stangd, 'Fönsterfirman', 1800000);
+  update public.offertforfragningar set sista_svarsdag = current_date - 1 where id = oppen;
+  begin
+    insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, oppen, 'Sent ute', 1000);
+    raise exception 'FEL: en offert togs emot efter sista svarsdagen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; n int;
+begin
+  select count(*) into n from public.offerter;
+  if n <> 2 or exists (select 1 from public.offerter where anbudsgivare = 'Fönsterfirman') then
+    raise exception 'FEL: styrelsen såg % offerter, eller en offert före sista svarsdagen', n;
+  end if;
+  begin
+    update public.offertforfragningar set sista_svarsdag = current_date - 1 where rubrik = 'Fönsterrenovering';
+    raise exception 'FEL: sista svarsdagen gick att flytta så att offerterna öppnades i förtid';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris)
+      select f, id, 'Kompisen', 1 from public.offertforfragningar where rubrik = 'Fönsterrenovering';
+    raise exception 'FEL: en ledamot kunde lägga in en offert';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.offertforfragningar (forening_id, rubrik, sista_svarsdag) values (f, 'Trapphusmålning', current_date + 14);
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.offerter) or exists (select 1 from public.offertforfragningar) then
+    raise exception 'FEL: Bengt i Brf Aspen ser offerter i Brf Linden';
+  end if;
+  raise notice 'ok 30: offerterna syns först efter sista svarsdagen, för alla samtidigt, och sena offerter tas inte emot';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'
