@@ -1,11 +1,12 @@
 -- Testförening för att prova Valv på riktigt, med påhittade leverantörer och fakturor.
--- 1. Logga in i Valv en gång med din e-post (eller skapa användaren under Authentication i Supabase).
--- 2. Byt adressen nedan mot din och kör filen i SQL-redigeraren i Supabase.
+-- 1. Skapa din användare i Supabase: Authentication, Users, Add user.
+-- 2. Kör filen i SQL-redigeraren i Supabase. Finns bara en användare väljs den. Finns flera,
+--    kör först: set valv.epost = 'din@adress.se';
 -- Du blir kassör i "Brf Testlinden". Anna Testsson är en påhittad ledamot som redan har attesterat en faktura.
 -- Kör aldrig den här filen i en databas med riktiga föreningar.
 do $$
 declare
-  epost text := coalesce(nullif(current_setting('valv.epost', true), ''), 'ERSÄTT@exempel.se');
+  epost text := nullif(current_setting('valv.epost', true), '');
   uid uuid;
   jag uuid;
   anna uuid;
@@ -15,16 +16,24 @@ declare
   hiss uuid;
   el uuid;
 begin
-  select id into uid from auth.users where lower(email) = lower(epost);
+  if epost is null then
+    -- Ingen adress angiven: ta den enda användaren, om det bara finns en.
+    if (select count(*) from auth.users) <> 1 then
+      raise exception 'Det finns % användare. Skriv först: set valv.epost = ''din@adress.se'';', (select count(*) from auth.users);
+    end if;
+    select id, email into uid, epost from auth.users;
+  else
+    select id into uid from auth.users where lower(email) = lower(epost);
+  end if;
   if uid is null then
-    raise exception 'Hittar ingen användare med adressen %. Logga in i Valv en gång först, eller skapa användaren i Supabase.', epost;
+    raise exception 'Hittar ingen användare med adressen %. Skapa användaren under Authentication i Supabase först.', epost;
   end if;
   if exists (select 1 from public.foreningar where orgnr = '769699-0001') then
     raise exception 'Testföreningen finns redan. Ta bort Brf Testlinden först om du vill börja om.';
   end if;
 
   insert into public.personer (auth_user_id, namn, epost, inloggningssatt)
-    values (uid, split_part(epost, '@', 1), epost, 'epostkod')
+    values (uid, initcap(split_part(split_part(epost, '@', 1), '.', 1)), epost, 'epostkod')
     on conflict (auth_user_id) do update set epost = excluded.epost
     returning id into jag;
   insert into public.personer (namn, inloggningssatt) values ('Anna Testsson', 'epostkod') returning id into anna;
@@ -50,5 +59,5 @@ begin
   insert into public.attester (forening_id, faktura_id, person_id)
     select f, id, anna from public.fakturor where forening_id = f and fakturanummer = 'T-1004';
 
-  raise notice 'Klart. Logga in i Valv med % och öppna Attest.', epost;
+  raise notice 'Klart. Logga in i Valv med din e-post och öppna Attest.';
 end $$;

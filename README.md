@@ -9,7 +9,7 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (sju migreringar) | Klart och testat |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (åtta migreringar) | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 27 kontroller, alla gröna |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 
@@ -24,16 +24,25 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 5. `20261208040000_valv_avtal_jamforelse.sql`: avtalens kategori, pris per år och uppsägning. Föreningen väljer själv att dela sina priser (avstängt från början). `jamfor_avtal` visar bara kvartiler per kvadratmeter, bara för den som själv delar, och bara när minst fem andra verifierade föreningar finns med.
 6. `20261208050000_valv_overlatelser_pant.sql`: köp och försäljning med medlemsprövning. Beslutet registreras bara av servern efter BankID från två ordinarie ledamöter med pågående mandat, och är sedan låst. Pantsättningar och avgifter, och `pant_att_varna` som visar när banken ska underrättas om obetalda avgifter (bostadsrättslagen 7 kap. 31 §).
 7. `20261208060000_valv_attest_offerter.sql`: fakturor och attester. Bara ordinarie ledamöter attesterar, över attestgränsen krävs två olika personer, och en attesterad faktura kan inte ändras. En faktura till ett nytt bankgiro spärras tills någon har ringt leverantören på avtalets nummer, och första betalningen dit kräver alltid två attester. Leverantörens bankgiro kan bara ändras på det sättet. Offertförfrågningar där offerterna syns först efter sista svarsdagen, för alla samtidigt, och där sista svarsdagen inte kan flyttas.
+8. `20261208070000_valv_harda_rattigheter.sql`: det Supabases egen granskning hittade när databasen lades upp. Ingen inloggad kan tömma en tabell (det skulle gå förbi radnivåskyddet), skriva i vyerna eller anropa triggerfunktionerna. Index på alla främmande nycklar, så att radering av en förening eller en person går snabbt.
 
 ## Riktigt läge
 
-Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag och attest mot föreningens egen databas. Koden ligger i `src/live/`. Utan de två variablerna nedan byggs prototypen med påhittad data, precis som förut.
+Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag och attest mot föreningens egen databas. Koden ligger i `src/live/`.
 
-1. Skapa ett Supabase-projekt i region `eu-north-1` (Stockholm).
-2. Kör migreringarna: `supabase link` och `supabase db push`.
-3. Kopiera `.env.example` till `.env.local` och fyll i projektets adress och publika nyckel.
-4. Logga in en gång med din e-post. Kör sedan `supabase/seed/testforening.sql` i SQL-redigeraren, med din adress inskriven. Du blir kassör i Brf Testlinden med fyra påhittade fakturor.
-5. Driftsätt `supabase/functions/ta-emot-faktura` med `verify_jwt = false` och sätt hemligheten `VALV_FAKTURA_NYCKEL`. Förvaltarens system skickar fakturor dit.
+Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla åtta migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionen `ta-emot-faktura` är driftsatt. Adressen och den publika nyckeln står i `.env.live`.
+
+- `npm run dev` och `npm run build` ger prototypen med påhittad data, precis som förut.
+- `npm run dev:live` och `npm run build:live` ger den riktiga appen mot Valvs projekt. Bygget hamnar i `dist-live`.
+
+Det som återstår görs i Supabases kontrollpanel:
+
+1. **E-postmallen.** Authentication, Emails, mallen Magic Link. Klistra in `supabase/templates/inloggningskod.html` och sätt ämnesraden till "Din kod till Valv". Utan det får man en länk i stället för en kod.
+2. **Din användare.** Authentication, Users, Add user, med din e-post. Appen skapar aldrig användare själv.
+3. **Testföreningen.** Kör `supabase/seed/testforening.sql` i SQL-redigeraren. Finns bara en användare väljs den. Du blir kassör i Brf Testlinden med fyra påhittade fakturor.
+4. **Förvaltarens nyckel.** Edge Functions, Secrets: lägg till `VALV_FAKTURA_NYCKEL` med en lång slumpad nyckel. Tills den finns tar `ta-emot-faktura` inte emot något.
+
+Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` med `verify_jwt = false`, och gör sedan stegen ovan.
 
 Flödet testas på två sätt. `supabase/tests/live_flode_test.sql` kör samma frågor som appen mot databasen (ingår i `npm run test:db`). I webbläsaren testas inloggning, attest, ångra och nytt bankgiro mot ett simulerat Supabase.
 
@@ -49,7 +58,7 @@ DATABASE_URL=postgres://localhost/valvtest npm run test:db
 npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 ```
 
-`test:db` kör migreringen och testet mot en tom Postgres. Skriptet lägger först in `supabase/tests/lokal_supabase_shim.sql`, som efterliknar Supabase. Mot ett riktigt Supabase-projekt körs bara migreringen, med `supabase db push`.
+`test:db` kör migreringarna och testerna mot en tom Postgres. Skriptet lägger först in `supabase/tests/lokal_supabase_shim.sql`, som efterliknar Supabase. Mot ett riktigt Supabase-projekt körs bara migreringen, med `supabase db push`.
 
 ## Val som gjorts
 
@@ -71,8 +80,8 @@ npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 
 ## Nästa steg
 
-1. Supabase-projekt i EU-region, kör migreringarna och koppla appen till riktig data.
-2. Inloggning med e-postkod i testläge, sedan BankID via Idura (tidigare Criipto).
+1. Lägg upp den riktiga appen på en adress, till exempel GitHub Pages eller Vercel, så att styrelsen kan prova den i telefonen.
+2. BankID via Idura (tidigare Criipto) i stället för koden till e-posten.
 3. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
 4. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
 5. Mötesrummet med riktig ljudinspelning och tal till text.

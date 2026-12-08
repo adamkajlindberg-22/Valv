@@ -1063,5 +1063,26 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 31. Ingen kan tömma en tabell eller anropa en trigger
+do $$
+declare t text; f text;
+begin
+  for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'p') loop
+    if has_table_privilege('authenticated', 'public.' || t, 'truncate') or has_table_privilege('anon', 'public.' || t, 'truncate') then
+      raise exception 'FEL: en inloggad kan tömma %', t;
+    end if;
+  end loop;
+  foreach f in array array['logga()', 'skydda_sista_ordforande()', 'las_justerat()', 'las_medlemsbeslut()',
+                           'las_attesterad_faktura()', 'ta_emot_offert()', 'granska_ny_faktura()', 'prova_attest()', 'rakna_attester()'] loop
+    if has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('anon', 'public.' || f, 'execute') then
+      raise exception 'FEL: triggerfunktionen % kan anropas utifrån', f;
+    end if;
+  end loop;
+  if has_table_privilege('authenticated', 'public.nyckeltal', 'update') then
+    raise exception 'FEL: nyckeltalen går att skriva i';
+  end if;
+  raise notice 'ok 31: ingen inloggad kan tömma en tabell, skriva i en vy eller anropa en triggerfunktion';
+end $$;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

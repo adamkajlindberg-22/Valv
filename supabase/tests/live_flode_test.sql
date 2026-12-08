@@ -6,7 +6,7 @@ begin;
 -- Supabase har e-post på användarna. Den lokala ersättningen har det inte.
 alter table auth.users add column if not exists email text;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000aa01', 'kassor@exempel.se');
-set local valv.epost = 'kassor@exempel.se';
+-- Ingen adress anges: skriptet väljer den enda användaren, så som det körs i Supabase.
 \ir ../seed/testforening.sql
 
 set local role authenticated;
@@ -19,6 +19,7 @@ begin
   select r.forening_id into f from public.roller r join public.foreningar fo on fo.id = r.forening_id
    where r.person_id = jag and r.roll = 'kassor' and fo.namn = 'Brf Testlinden';
   if jag is null or f is null then raise exception 'FEL: kassören hittar inte sig själv eller föreningen'; end if;
+  if (select namn from public.personer where id = jag) <> 'Kassor' then raise exception 'FEL: förnamnet togs inte från e-postadressen'; end if;
   if (select grans from public.attestordning where forening_id = f) <> 25000 then raise exception 'FEL: attestgränsen syns inte'; end if;
 
   -- hamtaFakturor: fyra fakturor, en spärrad, en med Annas attest
