@@ -7,6 +7,8 @@ import { Skelett } from './ui'
 import { LoggaIn } from './screens/LoggaIn'
 import { Idag } from './screens/Idag'
 import { Arshjulet } from './screens/Arshjulet' // hjulet visas redan på Idag
+import { arLive } from './live/lage'
+const LiveApp = lazy(() => import('./live/LiveApp').then((m) => ({ default: m.LiveApp })))
 const Moten = lazy(() => import('./screens/Moten').then((m) => ({ default: m.Moten })))
 const Justering = lazy(() => import('./screens/Justering').then((m) => ({ default: m.Justering })))
 const Minne = lazy(() => import('./screens/Minne').then((m) => ({ default: m.Minne })))
@@ -73,6 +75,8 @@ function FokusVidSidbyte({ sida }: { sida: string }) {
 
 function Innehall() {
   const { sida } = useApp()
+  // Med ett Supabase-projekt kopplat visas den riktiga appen i stället för prototypen.
+  if (arLive) return <Suspense fallback={null}><LiveApp /></Suspense>
   if (sida === 'logga-in') return <LoggaIn />
   // Medlemmarnas formulär står för sig, utan styrelsens meny.
   if (sida === 'lamna') return <Suspense fallback={null}><Lamna /></Suspense>

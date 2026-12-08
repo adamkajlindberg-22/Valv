@@ -8,3 +8,4 @@ cd "$(dirname "$0")/.."
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/lokal_supabase_shim.sql
 for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"; done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/rls_test.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/live_flode_test.sql

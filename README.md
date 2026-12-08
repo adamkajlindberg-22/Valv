@@ -25,6 +25,20 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 6. `20261208050000_valv_overlatelser_pant.sql`: köp och försäljning med medlemsprövning. Beslutet registreras bara av servern efter BankID från två ordinarie ledamöter med pågående mandat, och är sedan låst. Pantsättningar och avgifter, och `pant_att_varna` som visar när banken ska underrättas om obetalda avgifter (bostadsrättslagen 7 kap. 31 §).
 7. `20261208060000_valv_attest_offerter.sql`: fakturor och attester. Bara ordinarie ledamöter attesterar, över attestgränsen krävs två olika personer, och en attesterad faktura kan inte ändras. En faktura till ett nytt bankgiro spärras tills någon har ringt leverantören på avtalets nummer, och första betalningen dit kräver alltid två attester. Leverantörens bankgiro kan bara ändras på det sättet. Offertförfrågningar där offerterna syns först efter sista svarsdagen, för alla samtidigt, och där sista svarsdagen inte kan flyttas.
 
+## Riktigt läge
+
+Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag och attest mot föreningens egen databas. Koden ligger i `src/live/`. Utan de två variablerna nedan byggs prototypen med påhittad data, precis som förut.
+
+1. Skapa ett Supabase-projekt i region `eu-north-1` (Stockholm).
+2. Kör migreringarna: `supabase link` och `supabase db push`.
+3. Kopiera `.env.example` till `.env.local` och fyll i projektets adress och publika nyckel.
+4. Logga in en gång med din e-post. Kör sedan `supabase/seed/testforening.sql` i SQL-redigeraren, med din adress inskriven. Du blir kassör i Brf Testlinden med fyra påhittade fakturor.
+5. Driftsätt `supabase/functions/ta-emot-faktura` med `verify_jwt = false` och sätt hemligheten `VALV_FAKTURA_NYCKEL`. Förvaltarens system skickar fakturor dit.
+
+Flödet testas på två sätt. `supabase/tests/live_flode_test.sql` kör samma frågor som appen mot databasen (ingår i `npm run test:db`). I webbläsaren testas inloggning, attest, ångra och nytt bankgiro mot ett simulerat Supabase.
+
+BankID kopplas in när avtalet med en BankID-leverantör är klart. Till dess loggar man in med en kod till e-posten, och bara den som redan har en roll i en förening ser något.
+
 ## Kom igång
 
 ```bash
