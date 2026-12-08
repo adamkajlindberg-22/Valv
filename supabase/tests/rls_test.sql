@@ -1436,5 +1436,186 @@ begin
 end $$;
 reset role;
 
+
+-- 42. Styrelsen lägger in en faktura själv. Ett okänt bankgiro spärras, samma faktura går inte att lägga in två gånger,
+-- och bilden måste ligga i föreningens egen mapp. Revisorn och andra föreningar kan inte.
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a9');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-0000000000a9', '00000000-0000-0000-0000-0000000000a9', 'Karin Kassör', 'hmac-a9');
+insert into public.roller (forening_id, person_id, roll, mandat_fran) values
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a9', 'kassor', current_date - 10);
+create temp table hand (namn text, id uuid);
+grant select, insert on hand to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; x uuid;
+begin
+  x := public.lagg_in_faktura(f, 'Takfirman Nord AB', '556677-1234', 'T-55', 18400, '5050-1234', current_date + 20, f || '/fakturor/t55.jpg');
+  insert into hand values ('ny leverantör', x);
+  if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: en faktura från en ny leverantör spärrades inte'; end if;
+  if (select inlagd_av from public.fakturor where id = x) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Valv sparade inte vem som lade in fakturan'; end if;
+  x := public.lagg_in_faktura(f, 'hissbolaget', null, '2001', 3200, '5512-0937', current_date + 20, null);
+  insert into hand values ('känd leverantör', x);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: en faktura till ett känt bankgiro gick inte till attest'; end if;
+  if (select count(*) from public.leverantorer where forening_id = f and lower(namn) = 'hissbolaget') <> 1 then raise exception 'FEL: leverantören kändes inte igen på namnet'; end if;
+  begin
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2001', 3200, '5512-0937', current_date + 20, null);
+    raise exception 'FEL: samma faktura kunde läggas in två gånger';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2002', 3200, '5512-0937', current_date + 20, '20000000-0000-0000-0000-00000000000c/x.pdf');
+    raise exception 'FEL: bilden kunde ligga i en annan förenings mapp';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2003', 3200, '2748810', current_date + 20, null);
+    raise exception 'FEL: ett felskrivet bankgiro gick igenom';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Revisorns firma', null, 'R-1', 100, '111-2222', current_date + 5, null);
+  raise exception 'FEL: revisorn kunde lägga in en faktura';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Fel förening', null, 'B-1', 100, '111-2222', current_date + 5, null);
+  raise exception 'FEL: en annan förenings ordförande kunde lägga in en faktura';
+exception when insufficient_privilege then null;
+end $$;
+do $$
+begin
+  raise notice 'ok 42: styrelsen lägger in fakturor, nya bankgiron spärras, dubbletter och fel mapp stoppas, och bara den egna styrelsen kan';
+end $$;
+reset role;
+
+-- 43. Den som lade in fakturan kan inte attestera den. En annan ledamot kan.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-00000000000a', id from hand where namn = 'känd leverantör';
+  raise exception 'FEL: den som lade in fakturan kunde attestera den';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a9"}', true) \g /dev/null
+do $$
+begin
+  insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-00000000000a', id from hand where namn = 'känd leverantör';
+  if (select status from public.fakturor where id = (select id from hand where namn = 'känd leverantör')) <> 'attesterad' then
+    raise exception 'FEL: kassörens attest räckte inte under gränsen';
+  end if;
+  raise notice 'ok 43: den som lade in fakturan attesterar den inte, en annan ledamot gör det';
+end $$;
+reset role;
+
+-- 44. Svar till medlemmen sparas med vem, hur och när. Det går inte att skriva i svaret direkt.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a9"}', true) \g /dev/null
+do $$
+declare a uuid;
+begin
+  insert into public.arenden (forening_id, rubrik, kanal, meddelande) values ('20000000-0000-0000-0000-00000000000a', 'Droppande kran', 'formular', 'Kranen droppar') returning id into a;
+  insert into hand values ('ärende', a);
+  perform public.svara_arende(a, 'Hej. Fastighetsskötaren kommer på torsdag förmiddag.', 'epost');
+  if (select besvarad_av || ' ' || svar_via || ' ' || status from public.arenden where id = a) <> '10000000-0000-0000-0000-0000000000a9 epost pagar' then
+    raise exception 'FEL: svaret sparades inte med vem och hur';
+  end if;
+  begin
+    update public.arenden set svar = 'Ändrat i efterhand' where id = a;
+    raise exception 'FEL: svaret kunde skrivas om direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.svara_arende(a, 'x', 'epost');
+    raise exception 'FEL: ett tomt svar gick igenom';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  perform public.svara_arende((select id from hand where namn = 'ärende'), 'Revisorn svarar', 'brev');
+  raise exception 'FEL: revisorn kunde svara på ett ärende';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  perform public.svara_arende((select id from hand where namn = 'ärende'), 'Fel förening svarar', 'brev');
+  raise exception 'FEL: en annan förening kunde svara på ärendet';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin raise notice 'ok 44: svaret till medlemmen sparas med vem, hur och när, och bara den egna styrelsen kan svara'; end $$;
+reset role;
+
+-- 45. Dokumentarkivet: en rad pekar bara på den egna mappen. Revisorn läser. I läsläge kan inget läggas till.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a9"}', true) \g /dev/null
+do $$
+declare d uuid;
+begin
+  insert into public.dokument (forening_id, filvag, typ, titel, datum)
+    values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a/forsakring-2027.pdf', 'forsakring', 'Försäkringsbrev 2027', current_date) returning id into d;
+  insert into hand values ('dokument', d);
+  if (select uppladdad_av from public.dokument where id = d) <> '10000000-0000-0000-0000-0000000000a9' then raise exception 'FEL: Valv sparade inte vem som laddade upp'; end if;
+  begin
+    insert into public.dokument (forening_id, filvag, typ, titel) values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000c/stadgar.pdf', 'stadgar', 'Andras stadgar');
+    raise exception 'FEL: ett dokument kunde peka på en annan förenings fil';
+  exception when check_violation then null;
+  end;
+  insert into public.beslut (forening_id, beslutstext, ansvarig_person_id, uppfoljning)
+    values ('20000000-0000-0000-0000-00000000000a', 'Byta lås till cykelrummet', '10000000-0000-0000-0000-0000000000a9', current_date + 30);
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  if not exists (select 1 from public.dokument where id = (select id from hand where namn = 'dokument')) then raise exception 'FEL: revisorn ser inte dokumentet'; end if;
+  begin
+    insert into public.dokument (forening_id, filvag, typ, titel) values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a/r.pdf', 'ovrigt', 'Revisorns fil');
+    raise exception 'FEL: revisorn kunde lägga till ett dokument';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 1)
+  on conflict (forening_id) do update set prov_till = current_date - 1, bestalld = null, betald_till = null;
+insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000c', 'Ärende i Aspen');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare c uuid := '20000000-0000-0000-0000-00000000000c';
+begin
+  if public.abonnemang_lage(c) <> 'slut' then raise exception 'FEL: Aspen är inte i läsläge'; end if;
+  begin
+    perform public.lagg_in_faktura(c, 'Städbolaget', null, 'S-1', 500, '111-2222', current_date + 5, null);
+    raise exception 'FEL: en faktura kunde läggas in i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.svara_arende((select id from public.arenden where forening_id = c limit 1), 'Svar i läsläge', 'brev');
+    raise exception 'FEL: ett svar kunde sparas i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.dokument (forening_id, filvag, typ, titel) values (c, c || '/s.pdf', 'stadgar', 'Stadgar');
+    raise exception 'FEL: ett dokument kunde läggas till i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.beslut (forening_id, beslutstext) values (c, 'Beslut i läsläge');
+    raise exception 'FEL: ett beslut kunde läggas till i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 45: dokument pekar bara på den egna mappen, revisorn läser men lägger inte till, och i läsläge stängs allt nytt';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

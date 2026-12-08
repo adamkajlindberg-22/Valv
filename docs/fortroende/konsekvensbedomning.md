@@ -6,7 +6,7 @@ En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Valv kom
 
 ## Behandlingen
 
-Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
+Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende och svar till dem, föreningens dokument och avtal, uppföljning av beslut, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
 
 ## Nödvändighet och proportionalitet
 
@@ -14,7 +14,9 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | --- | --- | --- |
 | Ledamöternas namn, e-post och roll | Inloggning och behörighet | Så länge uppdraget pågår. Därefter finns namnet kvar i protokoll och logg. |
 | Attester med tid och person | Räkenskapsinformation enligt bokföringslagen | Sju år efter räkenskapsårets slut |
-| Ärenden från boende | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
+| Ärenden från boende, med styrelsens svar | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
+| Fakturabilder och vem som lade in fakturan | Räkenskapsinformation och skydd mot att samma person lägger in och attesterar | Sju år efter räkenskapsårets slut |
+| Dokument som styrelsen laddar upp (protokoll, avtal, stadgar) | Föreningens arkiv | Så länge föreningen vill. Styrelsen tar bort dem själv. När avtalet med Valv upphört raderas de efter tolv månader |
 | Inbjudningar | Att lägga till nya ledamöter | Gäller i 14 dagar |
 | Loggen | Spårbarhet och revision | Lika länge som det loggade |
 | Besöksdagar (vilken dag en ledamot använt Valv) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
@@ -27,6 +29,7 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | En förening ser en annan förenings uppgifter | Låg | Hög | Radnivåskydd i databasen på varje tabell, med automatiska tester vid varje ändring |
 | Någon som har lämnat styrelsen kommer åt uppgifter | Låg | Medel | Behörigheten upphör när uppdraget slutar, kontrolleras av databasen |
 | Känsliga uppgifter i ärenden från boende | Medel | Hög | Formuläret ber om så lite som möjligt, bara styrelsen läser, radering efter två år |
+| Känsliga uppgifter i uppladdade dokument | Medel | Medel | Filerna ligger i ett privat lagringsutrymme per förening, öppnas bara genom länkar som gäller i fem minuter, bara styrelse och revisor kan läsa dem |
 | Nätfiske i Valvs namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
 | AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |

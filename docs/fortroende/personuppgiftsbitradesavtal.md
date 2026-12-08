@@ -15,7 +15,9 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Kategori av registrerade | Uppgifter | Ändamål |
 | --- | --- | --- |
 | Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
-| Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll | Handlägga felanmälningar och frågor |
+| Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll, styrelsens svar och vem som svarade | Handlägga felanmälningar och frågor |
+| Styrelseledamöter | Vem som lade in en faktura för hand, vem som laddade upp ett dokument | Att den som lade in en faktura inte själv kan attestera den |
+| Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Valv läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
 | Styrelseledamöter | Vilka dagar de använt Valv (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
 | Den som beställer Valv | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |

@@ -13,7 +13,12 @@ export type LiveFaktura = {
   sparrSkal: string | null
   bankgiroBekraftat: boolean
   attesterare: string[]
+  underlag: string | null
+  inlagdAv: string | null
 }
+
+// Roller som sitter i styrelsen. Revisorn och förvaltaren läser men skriver inte.
+export const STYRELSEROLLER = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
 
 // Fel från databasen visas som de är: skyddets egna meddelanden är skrivna för människor, på svenska.
 // Postgres egna meddelanden är på engelska och börjar med liten bokstav. De byts mot en svensk mening.
@@ -58,7 +63,7 @@ export async function hamtaAttestgrans(foreningId: string): Promise<number> {
 
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
   const { data, error } = await supabase.from('fakturor')
-    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, leverantorer(namn), attester(person_id)')
+    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, leverantorer(namn), attester(person_id)')
     .eq('forening_id', foreningId)
     .in('status', ['sparrad', 'att_attestera', 'attesterad'])
     .order('forfaller')
@@ -75,6 +80,8 @@ export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> 
     sparrSkal: f.sparr_skal,
     bankgiroBekraftat: f.bankgiro_bekraftat_av != null,
     attesterare: ((f.attester as unknown as { person_id: string | null }[]) ?? []).map((a) => a.person_id).filter((x): x is string => !!x),
+    underlag: f.underlag ?? null,
+    inlagdAv: f.inlagd_av ?? null,
   }))
 }
 
@@ -102,6 +109,125 @@ export async function bekraftaBankgiro(foreningId: string, f: LiveFaktura) {
   kasta(e2)
 }
 
+// Styrelsen lägger in en faktura själv. Databasen granskar bankgirot och sparar vem som lade in den.
+export async function laggInFaktura(foreningId: string, d: { leverantor: string; orgnr: string; fakturanummer: string; belopp: number; bankgiro: string; forfaller: string; underlag: string | null }): Promise<string> {
+  const { data, error } = await supabase.rpc('lagg_in_faktura', {
+    p_forening: foreningId, p_leverantor: d.leverantor.trim(), p_orgnr: d.orgnr.trim() || null, p_fakturanummer: d.fakturanummer.trim(),
+    p_belopp: d.belopp, p_bankgiro: d.bankgiro.trim(), p_forfaller: d.forfaller, p_underlag: d.underlag,
+  })
+  kasta(error)
+  return data as string
+}
+
+export async function fakturaStatus(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from('fakturor').select('status').eq('id', id).maybeSingle()
+  kasta(error)
+  return data?.status ?? null
+}
+
+/* ---------------------------------------------------------------- filer */
+
+export const FIL_MAX = 20 * 1024 * 1024
+const FILTYPER = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp']
+
+// Filen läggs under föreningens mapp med ett slumpat namn. Det ursprungliga namnet sparas aldrig i sökvägen.
+export async function laddaUpp(foreningId: string, mapp: string, fil: File): Promise<string> {
+  if (fil.size > FIL_MAX) throw new Fel('Filen är större än 20 MB. Ta ett nytt foto eller dela upp pdf:en.')
+  if (fil.type && !FILTYPER.includes(fil.type)) throw new Fel('Valv tar emot pdf och foton. Spara filen som pdf och försök igen.')
+  const slut = (fil.name.split('.').pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
+  const vag = `${foreningId}/${mapp}/${crypto.randomUUID()}.${slut}`
+  const { error } = await supabase.storage.from('dokument').upload(vag, fil, { contentType: fil.type || undefined, upsert: false })
+  if (error) {
+    const e = error as { message: string; status?: number; statusCode?: string }
+    if (e.status || e.statusCode) throw new Fel('Filen kunde inte sparas. Kontrollera att det är en pdf eller ett foto under 20 MB.')
+    throw new Error(e.message)
+  }
+  return vag
+}
+
+// En länk som gäller i fem minuter. Den skapas bara för den som har en roll i föreningen.
+export async function filLank(vag: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('dokument').createSignedUrl(vag, 300)
+  if (error || !data) throw new Fel('Filen kunde inte öppnas. Den kan vara borttagen.')
+  return data.signedUrl
+}
+
+// Ett fel här stoppar ingenting: en fil utan rad syns inte för någon och kan städas bort senare.
+export async function taBortFil(vag: string) {
+  try { await supabase.storage.from('dokument').remove([vag]) } catch { /* filen städas bort senare */ }
+}
+
+/* ---------------------------------------------------------------- dokument och avtal */
+
+export type Dok = { id: string; titel: string; typ: string; datum: string | null; filvag: string; uppladdad: string }
+export type LiveAvtal = { id: string; motpart: string; slut: string | null; sagUppSenast: string | null; uppsagningstid: number | null; dokumentId: string | null }
+
+export async function hamtaDokument(foreningId: string): Promise<Dok[]> {
+  const { data, error } = await supabase.from('dokument')
+    .select('id, titel, typ, datum, filvag, uppladdad').eq('forening_id', foreningId).order('uppladdad', { ascending: false })
+  kasta(error)
+  return (data ?? []).map((d) => ({ id: d.id, titel: d.titel, typ: d.typ, datum: d.datum, filvag: d.filvag, uppladdad: d.uppladdad }))
+}
+
+// Avtal som inte är uppsagda, det som ska sägas upp först överst.
+export async function hamtaAvtal(foreningId: string): Promise<LiveAvtal[]> {
+  const { data, error } = await supabase.from('avtal_uppsagning')
+    .select('id, motpart, slut, sag_upp_senast, uppsagningstid_manader, dokument_id')
+    .eq('forening_id', foreningId).is('uppsagd', null).order('sag_upp_senast', { ascending: true, nullsFirst: false })
+  kasta(error)
+  return (data ?? []).map((a) => ({
+    id: a.id, motpart: a.motpart, slut: a.slut, sagUppSenast: a.sag_upp_senast, uppsagningstid: a.uppsagningstid_manader, dokumentId: a.dokument_id,
+  }))
+}
+
+export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: { motpart: string; slut: string; uppsagningstid: number } }) {
+  const { data, error } = await supabase.from('dokument')
+    .insert({ forening_id: foreningId, filvag: d.filvag, typ: d.typ, titel: d.titel.trim(), datum: d.datum || null }).select('id').single()
+  kasta(error)
+  if (d.avtal && data) {
+    const { error: e2 } = await supabase.from('avtal').insert({
+      forening_id: foreningId, motpart: d.avtal.motpart.trim(), dokument_id: data.id, slut: d.avtal.slut, uppsagningstid_manader: d.avtal.uppsagningstid,
+    })
+    kasta(e2)
+  }
+}
+
+export async function taBortDokument(d: Dok) {
+  const { error } = await supabase.from('dokument').delete().eq('id', d.id)
+  kasta(error)
+  await taBortFil(d.filvag)
+}
+
+// Dagen uppsägningen skickades. Avtalet försvinner då ur listan över det som ska sägas upp.
+export async function avtalUppsagt(id: string) {
+  const { error } = await supabase.from('avtal').update({ uppsagd: new Date().toISOString().slice(0, 10) }).eq('id', id)
+  kasta(error)
+}
+
+/* ---------------------------------------------------------------- beslut att följa upp */
+
+export type LiveBeslut = { id: string; text: string; ansvarigId: string | null; uppfoljning: string | null; status: string }
+
+export async function hamtaBeslut(foreningId: string): Promise<LiveBeslut[]> {
+  const { data, error } = await supabase.from('beslut')
+    .select('id, beslutstext, ansvarig_person_id, uppfoljning, status')
+    .eq('forening_id', foreningId).in('status', ['beslutat', 'pagar']).order('uppfoljning', { ascending: true, nullsFirst: false })
+  kasta(error)
+  return (data ?? []).map((b) => ({ id: b.id, text: b.beslutstext, ansvarigId: b.ansvarig_person_id, uppfoljning: b.uppfoljning, status: b.status }))
+}
+
+export async function sparaBeslut(foreningId: string, d: { text: string; ansvarigId: string | null; uppfoljning: string | null }) {
+  const { error } = await supabase.from('beslut').insert({
+    forening_id: foreningId, beslutstext: d.text.trim(), ansvarig_person_id: d.ansvarigId, uppfoljning: d.uppfoljning || null,
+  })
+  kasta(error)
+}
+
+export async function beslutGenomfort(id: string) {
+  const { error } = await supabase.from('beslut').update({ status: 'genomfort' }).eq('id', id)
+  kasta(error)
+}
+
 /* ---------------------------------------------------------------- ärenden */
 
 export type LiveArende = {
@@ -112,12 +238,16 @@ export type LiveArende = {
   avsandare: string | null
   kontakt: string | null
   skapad: string
+  svar: string | null
+  svarVia: 'epost' | 'brev' | 'telefon' | null
+  besvarad: string | null
+  besvaradAv: string | null
 }
 
 // Öppna ärenden, det äldsta först: det har väntat längst.
 export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
   const { data, error } = await supabase.from('arenden')
-    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad')
+    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av')
     .eq('forening_id', foreningId)
     .neq('status', 'klart')
     .order('skapad')
@@ -125,7 +255,14 @@ export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
   return (data ?? []).map((a) => ({
     id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
     avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
+    svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
   }))
+}
+
+// Valv skickar inte svaret. Det sparas här, med hur det når medlemmen, så att resten av styrelsen ser det.
+export async function svaraArende(id: string, svar: string, via: 'epost' | 'brev' | 'telefon') {
+  const { error } = await supabase.rpc('svara_arende', { p_arende: id, p_svar: svar.trim(), p_via: via })
+  kasta(error)
 }
 
 // Bara status skickas. Databasen sätter själv dagen och vem som avslutade.
@@ -255,27 +392,34 @@ export type Uttag = {
   fakturor: Rad[]
   attester: Rad[]
   arenden: Rad[]
+  dokument: Rad[]
+  avtal: Rad[]
+  beslut: Rad[]
   logg: Rad[]
   personer: Record<string, string>
 }
 
 // Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
 export async function hamtaAllt(foreningId: string): Promise<Uttag> {
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, logg] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, logg] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, beslutad', foreningId, 'grans'),
     allaRader('leverantorer', 'id, namn, orgnr, bankgiro, bankgiro_historik', foreningId, 'namn'),
-    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av', foreningId, 'inkom'),
+    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av', foreningId, 'inkom'),
     allaRader('attester', 'faktura_id, person_id, attesterad', foreningId, 'attesterad'),
     allaRader('arenden', '*', foreningId, 'skapad'),
+    allaRader('dokument', 'id, typ, titel, datum, filvag, uppladdad, uppladdad_av', foreningId, 'uppladdad'),
+    allaRader('avtal', 'id, motpart, dokument_id, start, slut, uppsagningstid_manader, forlangs_automatiskt, kategori, kostnad_per_ar, uppsagd', foreningId, 'motpart'),
+    allaRader('beslut', 'id, mote_id, paragraf, beslutstext, ansvarig_person_id, uppfoljning, status', foreningId, 'id'),
     allaRader('logg', 'tid, tabell, rad_id, handling, andrade_falt, person_id', foreningId, 'tid'),
   ])
   kasta(f.error)
-  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.map((x) => ({ person_id: x.bankgiro_bekraftat_av }))]
+  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }]),
+    ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.map((x) => ({ person_id: x.uppladdad_av })), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
   const personer = await hamtaNamn([...new Set(ids)])
-  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad, nytt bankgiro', attesterad: 'Attesterad' }

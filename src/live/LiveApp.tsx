@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { angraMs, angraTid, Etikett, Ikon, Installningar, Knapp, Kort, Lankkort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { motion } from 'motion/react'
+import { angraMs, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { t } from '../motion'
 import { supabase } from './klient'
 import { Lamna } from '../screens/Lamna'
 import {
-  arLasLage, attestera, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
-  attestlista, hamtaAllt, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
+  arLasLage, attestera, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
+  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
   inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
 } from './data'
 
-import { dag, felText, kr } from './text'
+import { dag, dagarTill, felText, kr } from './text'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort } from './Abonnemang'
+import { BeslutSida, DokumentSida, FelRad, Foreningen, Meny } from './Sidor'
+import { oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
@@ -30,8 +34,15 @@ const ROLL: Record<string, string> = {
 }
 const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'styrelsen', 'abonnemang', 'overlamning']
-const UNDER_STYRELSEN = ['abonnemang', 'overlamning']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning']
+// Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
+const HUVUDVAL = [
+  { id: 'idag', namn: 'Idag', ikon: 'idag' },
+  { id: 'ekonomi', namn: 'Attest', ikon: 'ekonomi' },
+  { id: 'arenden', namn: 'Ärenden', ikon: 'inkorg' },
+  { id: 'meny', namn: 'Meny', ikon: 'meny' },
+]
+const huvudval = (sida: string) => (HUVUDVAL.some((v) => v.id === sida) ? sida : SIDOR.includes(sida) ? 'meny' : 'idag')
 const NAMN_NYCKEL = 'valv-inbjudan-namn'
 
 // Supabases vanliga mejl har en länk i stället för en kod. Länken leder tillbaka hit med inloggningen
@@ -81,15 +92,48 @@ function Styrelsen() {
   return <Inloggad userId={session.user.id} />
 }
 
-function Ram({ children, hoger }: { children: ReactNode; hoger?: ReactNode }) {
+function Ram({ children, hoger, meny }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <div className="flex items-center justify-between border-b border-line px-5 py-3 md:px-10">
+      <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line px-5 py-3 md:px-10">
         <Logo />
+        {meny}
         {hoger}
       </div>
-      <main id="innehall" tabIndex={-1} className="mx-auto w-full max-w-3xl px-5 pb-24 pt-8 focus:outline-none md:px-10 md:pt-14">{children}</main>
+      <main id="innehall" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-5 pt-8 focus:outline-none md:px-10 md:pb-24 md:pt-14 ${meny ? 'pb-64' : 'pb-24'}`}>{children}</main>
     </div>
+  )
+}
+
+// Samma fyra val på alla skärmar: uppe i listen på en dator, längst ner på telefonen.
+function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
+  const { sida, ga } = useApp()
+  const aktiv = huvudval(sida)
+  if (plats === 'uppe') {
+    return (
+      <nav aria-label="Huvudmeny" className="hidden flex-1 justify-center gap-1 md:flex">
+        {HUVUDVAL.map((v) => (
+          <button key={v.id} onClick={() => ga(v.id)} aria-current={aktiv === v.id ? 'page' : undefined}
+            className="min-h-12 rounded-full px-5 font-bold text-muted aria-[current=page]:bg-ink aria-[current=page]:text-card">{v.namn}</button>
+        ))}
+      </nav>
+    )
+  }
+  return (
+    <nav aria-label="Huvudmeny" className="utskrift-dold safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg md:hidden">
+      <ul className="grid grid-cols-4">
+        {HUVUDVAL.map((v) => (
+          <li key={v.id}>
+            <button onClick={() => ga(v.id)} aria-current={aktiv === v.id ? 'page' : undefined}
+              className={`relative flex min-h-20 w-full flex-col items-center justify-center gap-1 ${aktiv === v.id ? 'font-bold' : 'text-muted'}`}>
+              {aktiv === v.id && <motion.span layoutId="bottenlinje" className="absolute top-0 h-0.5 w-12 rounded-full bg-brass" transition={t('normal')} />}
+              <Ikon namn={v.ikon} className="size-7" />
+              <span className="text-help">{v.namn}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 
@@ -180,7 +224,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
 /* ---------------------------------------------------------------- inloggad */
 
 function Inloggad({ userId }: { userId: string }) {
-  const { sida, ga } = useApp()
+  const { sida } = useApp()
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
   const [fel, setFel] = useState('')
   const [ab, setAb] = useState<Abonnemang | null>(null)
@@ -216,76 +260,107 @@ function Inloggad({ userId }: { userId: string }) {
   }
   const forening = mig.forening
   const las = ab ? arLasLage(ab.lage) : false
+  const farSkriva = !las && !!mig.roll && STYRELSEROLLER.includes(mig.roll)
   return (
-    <Ram hoger={<span className="flex items-center gap-2"><span className="hidden text-help text-muted sm:inline">{forening.namn}</span>{loggaUt}</span>}>
-      <nav aria-label="Sidor" className="mb-8 flex flex-wrap gap-2">
-        {[['idag', 'Idag'], ['ekonomi', 'Attest'], ['arenden', 'Ärenden'], ['styrelsen', 'Styrelsen']].map(([id, namn]) => (
-          <button key={id} onClick={() => ga(id)} aria-current={sida === id || (id === 'styrelsen' && UNDER_STYRELSEN.includes(sida)) || (id === 'idag' && !SIDOR.includes(sida)) ? 'page' : undefined}
-            className="min-h-12 rounded-full border-2 border-line px-5 font-bold aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-card">{namn}</button>
-        ))}
-      </nav>
+    <Ram meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex items-center gap-2"><span className="hidden text-help text-muted lg:inline">{forening.namn}</span>{loggaUt}</span>}>
       {ab && <LasRuta ab={ab} farBestalla={farBestalla} />}
-      {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} las={las} />
-        : sida === 'arenden' ? <Arenden foreningId={forening.id} las={las} />
+      {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} las={las} farSkriva={farSkriva} />
+        : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las} farSkriva={farSkriva} />
+        : sida === 'meny' ? <Meny />
+        : sida === 'dokument' ? <DokumentSida foreningId={forening.id} farSkriva={farSkriva} />
+        : sida === 'beslut' ? <BeslutSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'styrelsen' ? <StyrelseSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'foreningen' ? <Foreningen foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'abonnemang' ? <AbonnemangSida ab={ab} farBestalla={farBestalla} foreningNamn={forening.namn} uppdatera={() => setAbVersion((v) => v + 1)} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
-        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />}
+        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} />}
+      <Huvudmeny plats="nere" />
     </Ram>
   )
 }
 
-function Idag({ mig, foreningId, foreningNamn, ab }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null }) {
+// Det som behöver någon i styrelsen, i den ordning det brådskar. Bara en knapp är primär.
+function Idag({ mig, foreningId, foreningNamn, ab, las }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null; las: boolean }) {
   const { ga } = useApp()
-  const [fakturor, setFakturor] = useState<LiveFaktura[] | null>(null)
-  const [arenden, setArenden] = useState<LiveArende[] | null>(null)
+  const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
-    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId)])
-      .then(([f, a]) => { setFakturor(f); setArenden(a) }, (e) => setFel(felText(e)))
+    let borta = false
+    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => [])])
+      .then(([f, a, b, av]) => { if (!borta) setData({ f, a, b, av }) }, (e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
   }, [foreningId])
-  const attVanta = fakturor?.filter((f) => f.status === 'att_attestera' && !f.attesterare.includes(mig.personId)) ?? []
-  const sparrade = fakturor?.filter((f) => f.status === 'sparrad') ?? []
+
+  const uppgifter: Uppgift[] = []
+  if (data) {
+    const sparrade = data.f.filter((f) => f.status === 'sparrad')
+    const attVanta = data.f.filter((f) => f.status === 'att_attestera' && !f.attesterare.includes(mig.personId) && f.inlagdAv !== mig.personId)
+    const obesvarade = data.a.filter((a) => !a.besvarad)
+    const besvarade = data.a.filter((a) => a.besvarad)
+    const beslut = data.b.filter((b) => (b.ansvarigId === mig.personId || !b.ansvarigId) && b.uppfoljning && dagarTill(b.uppfoljning) <= 14)
+    const avtal = data.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= 90 && dagarTill(a.sagUppSenast) >= -30)
+    if (sparrade.length > 0) uppgifter.push({
+      id: 'sparrad', varning: true, sida: 'ekonomi', knapp: 'Gå till attest',
+      titel: sparrade.length === 1 ? `Fakturan från ${sparrade[0].leverantor} är spärrad` : `${sparrade.length} fakturor är spärrade`,
+      text: 'Bankgirot är nytt för Valv. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.',
+    })
+    if (attVanta.length > 0) uppgifter.push({
+      id: 'attest', sida: 'ekonomi', knapp: 'Gå till attest',
+      titel: las ? (attVanta.length === 1 ? 'En faktura väntar på attest' : `${attVanta.length} fakturor väntar på attest`)
+        : attVanta.length === 1 ? 'En faktura väntar på din attest' : `${attVanta.length} fakturor väntar på din attest`,
+      text: `Den första förfaller ${dag(attVanta[0].forfaller)}. Förvaltaren betalar en faktura först när den är attesterad. Valv flyttar aldrig pengar.`,
+    })
+    if (obesvarade.length > 0) uppgifter.push({
+      id: 'arenden', sida: 'arenden', knapp: 'Gå till ärenden',
+      titel: obesvarade.length === 1 ? 'En medlem väntar på svar' : `${obesvarade.length} medlemmar väntar på svar`,
+      text: `${vantat(obesvarade[0].skapad)}: ${obesvarade[0].rubrik.toLowerCase()}.`,
+    })
+    else if (besvarade.length > 0) uppgifter.push({
+      id: 'arenden', sida: 'arenden', knapp: 'Gå till ärenden',
+      titel: besvarade.length === 1 ? 'Ett besvarat ärende är inte avslutat' : `${besvarade.length} besvarade ärenden är inte avslutade`,
+      text: 'Markera ärendet som klart när det är löst.',
+    })
+    for (const b of beslut.slice(0, 2)) uppgifter.push({
+      id: 'beslut-' + b.id, sida: 'beslut', knapp: 'Gå till besluten', varning: dagarTill(b.uppfoljning!) < 0,
+      titel: `Följ upp: ${b.text}`, text: uppfoljText(b),
+    })
+    for (const a of avtal.slice(0, 2)) uppgifter.push({
+      id: 'avtal-' + a.id, sida: 'dokument', knapp: 'Gå till avtalen', varning: dagarTill(a.sagUppSenast!) <= 30,
+      titel: `Avtalet med ${a.motpart}`, text: `${uppsagningText(a)} Bestäm om ni vill säga upp det eller låta det löpa vidare.`,
+    })
+  }
 
   return (
     <div>
-      <Sidhuvud titel={`Hej ${mig.namn.split(' ')[0]}`} ingress={`Det här behöver dig i ${foreningNamn} i dag.`} />
+      <Sidhuvud titel={`Hej ${mig.namn.split(' ')[0]}`}
+        ingress={las ? `Det här väntar i ${foreningNamn}. Valv är i läsläge, så du kan läsa men inte attestera eller svara.` : `Det här behöver dig i ${foreningNamn} i dag.`} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
-      {!fakturor && !fel && <Skelett rader={2} />}
-      {fakturor && (
-        <div className="space-y-4">
-          {sparrade.length > 0 && (
-            <Kort ton="varning">
-              <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />{sparrade.length === 1 ? 'En faktura är spärrad' : `${sparrade.length} fakturor är spärrade`}</p>
-              <p className="mt-1">Bankgirot på fakturan är nytt för Valv. Ring leverantören på numret i avtalet innan den kan attesteras.</p>
-            </Kort>
-          )}
-          <Kort ton={attVanta.length === 0 && sparrade.length === 0 ? 'klar' : undefined}>
-            {attVanta.length === 0 && sparrade.length === 0
-              ? <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inga fakturor väntar på dig</p>
-              : <p className="font-bold">{attVanta.length === 1 ? 'En faktura väntar på din attest' : `${attVanta.length} fakturor väntar på din attest`}</p>}
-            <p className="mt-1 text-muted">Förvaltaren betalar en faktura först när den är attesterad. Valv flyttar aldrig pengar.</p>
-            <div className="mt-4"><Knapp variant={attVanta.length > 0 || sparrade.length > 0 ? 'primar' : undefined} onClick={() => ga('ekonomi')}>Gå till attest</Knapp></div>
-          </Kort>
-          {arenden && (
-            <Kort ton={arenden.length === 0 ? 'klar' : undefined}>
-              {arenden.length === 0
-                ? <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inga ärenden från medlemmarna väntar</p>
-                : <p className="font-bold">{arenden.length === 1 ? 'Ett ärende från en medlem väntar' : `${arenden.length} ärenden från medlemmarna väntar`}</p>}
-              {arenden.length > 0 && <p className="mt-1 text-muted">{vantat(arenden[0].skapad)}: {arenden[0].rubrik.toLowerCase()}.</p>}
-              {arenden.length > 0 && (
-                <div className="mt-4"><Knapp variant={attVanta.length === 0 && sparrade.length === 0 ? 'primar' : undefined} onClick={() => ga('arenden')}>Gå till ärenden</Knapp></div>
-              )}
-            </Kort>
-          )}
-          {ab && <ProvKort ab={ab} />}
-        </div>
+      {!data && !fel && <Skelett rader={2} />}
+      {data && uppgifter.length === 0 && (
+        <Kort ton="klar">
+          <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inget väntar på dig i dag</p>
+          <p className="mt-1 text-muted">Inga fakturor att attestera, inga medlemmar som väntar på svar och inga avtal eller beslut som brådskar.</p>
+        </Kort>
       )}
-      <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
-        <h2 id="visning" className="text-h3">Så visas Valv för dig</h2>
-        <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
-        <Installningar />
-      </section>
+      {uppgifter.length > 0 && (
+        <ol className="space-y-4">
+          {uppgifter.map((u, i) => (
+            <li key={u.id}>
+              <Kort ton={u.varning ? 'varning' : undefined}>
+                <div className="flex gap-4">
+                  <span aria-hidden="true" className="font-serif text-h3 font-semibold text-muted tabular-nums">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className={`font-bold ${u.varning ? 'text-err' : ''}`}>{u.titel}</p>
+                    <p className="mt-1 text-muted">{u.text}</p>
+                    <div className="mt-4"><Knapp variant={i === 0 && !las ? 'primar' : undefined} onClick={() => ga(u.sida)}>{u.knapp}</Knapp></div>
+                  </div>
+                </div>
+              </Kort>
+            </li>
+          ))}
+        </ol>
+      )}
+      {ab && <div className="mt-4"><ProvKort ab={ab} /></div>}
     </div>
   )
 }
@@ -294,8 +369,9 @@ function Idag({ mig, foreningId, foreningNamn, ab }: { mig: Mig; foreningId: str
 
 type Vantande = { typ: 'attest' | 'bankgiro'; timer: number }
 
-function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: boolean }) {
-  const { ga, meddela } = useApp()
+function Attest({ mig, foreningId, las, farSkriva }: { mig: Mig; foreningId: string; las: boolean; farSkriva: boolean }) {
+  const { meddela } = useApp()
+  const [ny, setNy] = useState(false)
   const [fakturor, setFakturor] = useState<LiveFaktura[] | null>(null)
   const [grans, setGrans] = useState(25000)
   const [namn, setNamn] = useState<Record<string, string>>({})
@@ -349,8 +425,11 @@ function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: b
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('idag')} titel="Att attestera"
+      <Sidhuvud titel="Att attestera"
         ingress={`Upp till ${kr(grans)} räcker en attest. Över det, och första gången till ett nytt bankgiro, krävs två olika ledamöter.`} />
+      {farSkriva && fakturor && (ny
+        ? <NyFaktura foreningId={foreningId} klar={(text) => { setNy(false); if (text) { meddela(text); ladda() } }} />
+        : <div className="mb-8"><Knapp ikon="dokument" onClick={() => setNy(true)}>Lägg in en faktura</Knapp></div>)}
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!fakturor && !fel && <Skelett rader={3} />}
       {fakturor && synas.length === 0 && (
@@ -360,6 +439,7 @@ function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: b
         <ul className="border-t border-line">
           {synas.map((f) => {
             const jag = f.attesterare.includes(mig.personId)
+            const inlagdAvMig = f.inlagdAv === mig.personId
             const andra = f.attesterare.filter((p) => p !== mig.personId).map((p) => namn[p]?.split(' ')[0] ?? 'en ledamot')
             const pagar = vantar[f.id]
             return (
@@ -374,12 +454,17 @@ function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: b
                     : f.status === 'sparrad' ? <Markning ton="varning">Spärrad</Markning>
                     : jag ? <Markning ton="mässing">Väntar på en attest till</Markning>
                     : las ? <Markning>Väntar på attest</Markning>
+                    : inlagdAvMig ? <Markning>Du lade in den</Markning>
                     : <Knapp onClick={() => borja(f, 'attest', andra.length > 0
                         ? `Fakturan från ${f.leverantor} är attesterad av ${andra.join(' och ')} och dig. Förvaltaren betalar den ${dag(f.forfaller)}.`
                         : tvaKravs(f)
                           ? `Din attest på fakturan från ${f.leverantor} sparas om ${angraTid()}. Sedan behövs en ledamot till.`
                           : `Fakturan från ${f.leverantor} är attesterad och sparas om ${angraTid()}. Förvaltaren betalar den ${dag(f.forfaller)}.`)}>Attestera</Knapp>}
                 </div>
+                {f.underlag && <div className="mt-2"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></div>}
+                {inlagdAvMig && f.status === 'att_attestera' && !jag && (
+                  <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
+                )}
                 {andra.length > 0 && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. Din attest är den andra.</p>
                 )}
@@ -405,10 +490,78 @@ function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: b
   )
 }
 
+// Bankgirot skrivs med bindestreck. Bara siffror går också bra, Valv sätter in strecket.
+const bankgiroForm = (v: string) => {
+  const d = v.replace(/\D/g, '')
+  if (d.length === 7) return `${d.slice(0, 3)}-${d.slice(3)}`
+  if (d.length === 8) return `${d.slice(0, 4)}-${d.slice(4)}`
+  return v.trim()
+}
+const beloppTal = (v: string) => Number(v.replace(/kr/gi, '').replace(/[\s ]/g, '').replace(',', '.'))
+
+// För föreningar där fakturorna inte kommer från förvaltaren. Bilden sparas så att den som attesterar ser fakturan.
+function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: string) => void }) {
+  const [fil, setFil] = useState<File | null>(null)
+  const [f, setF] = useState({ leverantor: '', orgnr: '', fakturanummer: '', belopp: '', bankgiro: '', forfaller: '' })
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const satt = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const belopp = beloppTal(f.belopp)
+    if (!fil) { setFel('Ta ett foto av fakturan eller välj pdf:en, så att den som attesterar ser den.'); return }
+    if (!f.leverantor.trim() || !f.fakturanummer.trim() || !f.forfaller) { setFel('Skriv leverantören, fakturanumret och förfallodagen.'); return }
+    if (!(belopp > 0)) { setFel('Skriv beloppet att betala, till exempel 12 450,00.'); return }
+    setFel(''); setSparar(true)
+    let vag = ''
+    try {
+      vag = await laddaUpp(foreningId, 'fakturor', fil)
+      const id = await laggInFaktura(foreningId, { ...f, belopp, bankgiro: bankgiroForm(f.bankgiro), underlag: vag })
+      vag = ''
+      const status = await fakturaStatus(id).catch(() => null)
+      klar(status === 'sparrad'
+        ? `Fakturan från ${f.leverantor.trim()} är sparad men spärrad, eftersom bankgirot är nytt för Valv. Ring leverantören på numret i avtalet. Sedan behövs två attester.`
+        : `Fakturan från ${f.leverantor.trim()} är sparad. En annan ledamot än du attesterar den.`)
+    } catch (err) {
+      if (vag) await taBortFil(vag)
+      setFel(`Fakturan sparades inte. ${felText(err)}`)
+      setSparar(false)
+    }
+  }
+  return (
+    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
+      <h2 className="text-h3">Lägg in en faktura</h2>
+      <p className="text-muted">Skriv av det som står på fakturan. Valv jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
+      <Falt etikett="Foto eller pdf av fakturan" hjalp="På telefonen kan du ta ett foto direkt. Högst 20 MB.">
+        <input type="file" accept="application/pdf,image/*" onChange={(e) => setFil(e.target.files?.[0] ?? null)} className="block w-full text-body file:mr-4 file:min-h-12 file:rounded-full file:border file:border-kontroll file:bg-card file:px-5 file:font-bold" />
+      </Falt>
+      <Falt etikett="Leverantör"><input value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Leverantörens organisationsnummer" hjalp="Frivilligt. Står ofta längst ner på fakturan.">
+        <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />
+      </Falt>
+      <Falt etikett="Fakturanummer"><input value={f.fakturanummer} onChange={satt('fakturanummer')} maxLength={60} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Belopp att betala, i kronor"><input value={f.belopp} onChange={satt('belopp')} inputMode="decimal" autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Bankgiro" hjalp="Skriv av det från fakturan. Stämmer det inte med det leverantören hade förut spärras fakturan.">
+        <input value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} />
+      </Falt>
+      <Falt etikett="Förfallodag"><input type="date" value={f.forfaller} onChange={satt('forfaller')} className={inmatning} /></Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar fakturan' : 'Spara fakturan'}</Knapp>
+        <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+}
+
 /* ---------------------------------------------------------------- ärenden */
 
-function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
-  const { ga, meddela } = useApp()
+const VIA: Record<string, string> = { epost: 'med e-post', telefon: 'i telefon', brev: 'med brev i brevlådan' }
+
+function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean; farSkriva: boolean }) {
+  const { meddela } = useApp()
+  const [svarar, setSvarar] = useState<string | null>(null)
+  const [namn, setNamn] = useState<Record<string, string>>({})
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
   const [nyckel, setNyckel] = useState<string | null>(null)
   const [fel, setFel] = useState('')
@@ -419,7 +572,10 @@ function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
   useEffect(() => {
     let borta = false
     Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId)])
-      .then(([a, k]) => { if (!borta) { setArenden(a); setNyckel(k); setFel('') } })
+      .then(async ([a, k]) => {
+        const n = await hamtaNamn([...new Set(a.map((x) => x.besvaradAv).filter((x): x is string => !!x))]).catch(() => ({}))
+        if (!borta) { setArenden(a); setNyckel(k); setNamn(n); setFel('') }
+      })
       .catch((e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
@@ -449,8 +605,8 @@ function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('idag')} titel="Ärenden från medlemmarna"
-        ingress="Det som kommit in via formuläret. Det äldsta står först. Svara medlemmen och markera sedan ärendet som klart." />
+      <Sidhuvud titel="Ärenden från medlemmarna"
+        ingress="Det som kommit in via formuläret. Det äldsta står först. Svara medlemmen och markera ärendet som klart när det är löst." />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!arenden && !fel && <Skelett rader={3} />}
       {arenden && arenden.length === 0 && (
@@ -470,12 +626,25 @@ function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
                     : '. Svara med brev i brevlådan.'}
                 </p>
               )}
-              <div className="mt-4">
-                {klara.has(a.id)
-                  ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
-                  : las ? null
-                  : <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>}
-              </div>
+              {a.svar && (
+                <div className="mt-4 max-w-prose rounded-[12px] border border-line bg-bg p-4">
+                  <p className="text-help font-bold">Besvarat {VIA[a.svarVia ?? 'brev']}{a.besvarad ? ` ${dag(a.besvarad)}` : ''}{a.besvaradAv ? ` av ${a.besvaradAv === mig.personId ? 'dig' : namn[a.besvaradAv] ?? 'en ledamot'}` : ''}</p>
+                  <p className="mt-2 whitespace-pre-line">{a.svar}</p>
+                </div>
+              )}
+              {svarar === a.id && farSkriva
+                ? <SvarMedlem a={a} mig={mig} foreningNamn={foreningNamn} klar={(text) => { setSvarar(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+                : (
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    {klara.has(a.id)
+                      ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
+                      : las || !farSkriva ? null
+                      : <>
+                          {!a.svar && <Knapp onClick={() => setSvarar(a.id)}>Svara medlemmen</Knapp>}
+                          <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>
+                        </>}
+                  </div>
+                )}
             </li>
           ))}
         </ul>
@@ -492,13 +661,89 @@ function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
   )
 }
 
+// Svaret går med ledamotens egen e-post, i telefon eller som ett utskrivet brev. Valv sparar vad som svarades.
+function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; foreningNamn: string; klar: (text: string) => void }) {
+  const epost = a.kontakt?.includes('@') ? a.kontakt.trim() : null
+  const telefon = a.kontakt && !epost ? a.kontakt.trim() : null
+  const satt: ('epost' | 'telefon' | 'brev')[] = [...(epost ? ['epost' as const] : []), ...(telefon ? ['telefon' as const] : []), 'brev']
+  const [via, setVia] = useState(satt[0])
+  const fornamn = a.avsandare?.trim().split(' ')[0]
+  const [text, setText] = useState(via === 'telefon' ? '' : `Hej${fornamn ? ' ' + fornamn : ''}\n\n\n\nHälsningar\n${mig.namn}\nStyrelsen i ${foreningNamn}`)
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const VAL = { epost: `E-post till ${epost}`, telefon: `Telefon, ring ${telefon}`, brev: 'Brev i brevlådan' }
+
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (text.trim().length < 2) { setFel(via === 'telefon' ? 'Skriv kort vad ni kom överens om.' : 'Skriv svaret till medlemmen.'); return }
+    setFel(''); setSparar(true)
+    const flik = via === 'brev' ? window.open('', '_blank') : null
+    try {
+      await svaraArende(a.id, text, via)
+    } catch (err) {
+      flik?.close()
+      setFel(`Svaret sparades inte. ${felText(err)}`)
+      setSparar(false)
+      return
+    }
+    if (via === 'epost' && epost) {
+      location.href = `mailto:${epost}?subject=${encodeURIComponent(`Svar från styrelsen: ${a.rubrik}`)}&body=${encodeURIComponent(text.trim())}`
+      klar('Svaret är sparat, och e-posten öppnas med svaret ifyllt. Skicka det därifrån.')
+    } else if (via === 'brev') {
+      skrivUtBrev(flik, foreningNamn, a, text)
+      klar('Svaret är sparat. Skriv ut brevet och lägg det i medlemmens brevlåda.')
+    } else {
+      klar('Samtalet är sparat, så att resten av styrelsen ser vad ni kom överens om.')
+    }
+  }
+
+  return (
+    <form onSubmit={spara} className="mt-4 max-w-prose space-y-5 rounded-[12px] border border-ink bg-card p-5">
+      <fieldset>
+        <legend className="mb-3 font-bold">Hur svaret når medlemmen</legend>
+        <div className="space-y-2">
+          {satt.map((v) => (
+            <label key={v} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border bg-card px-4 py-2 ${via === v ? 'border-ink' : 'border-kontroll'}`}>
+              <input type="radio" name={`via-${a.id}`} checked={via === v} onChange={() => setVia(v)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
+              <span className="break-all">{VAL[v]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Falt etikett={via === 'telefon' ? 'Vad ni kom överens om' : 'Svaret'} hjalp={via === 'telefon' ? 'Ring först, skriv sedan några ord. Det syns för resten av styrelsen.' : 'Valv skickar inte svaret själv. Det sparas här så att resten av styrelsen ser det.'}>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} rows={via === 'telefon' ? 3 : 8} className={inmatning} />
+      </Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Knapp variant="primar" type="submit" disabled={sparar}>
+          {sparar ? 'Sparar' : via === 'epost' ? 'Spara och öppna e-posten' : via === 'brev' ? 'Spara och skriv ut brevet' : 'Spara samtalet'}
+        </Knapp>
+        <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+}
+
+const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+// Ett enkelt brev i en egen flik, som skrivs ut direkt.
+function skrivUtBrev(flik: Window | null, foreningNamn: string, a: LiveArende, text: string) {
+  if (!flik) return
+  const idag = new Date().toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
+  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Brev till ${skydda(a.avsandare ?? 'medlem')}</title>
+<style>body{font:14pt/1.5 Georgia,serif;max-width:40em;margin:3em auto;padding:0 1em;color:#111}p{white-space:pre-line}.liten{font-size:11pt;color:#444}</style></head>
+<body><p class="liten">${skydda(foreningNamn)}<br>${idag}</p><p><strong>Till ${skydda(a.avsandare ?? 'medlemmen')}</strong><br>Angående: ${skydda(a.rubrik)}</p><p>${skydda(text.trim())}</p></body></html>`)
+  flik.document.close()
+  flik.focus()
+  flik.print()
+}
+
 /* ---------------------------------------------------------------- styrelsen */
 
 const NYA_ROLLER = [
-  { id: 'ledamot', hjalp: 'Attesterar fakturor och ser föreningens ärenden.' },
-  { id: 'suppleant', hjalp: 'Ser samma sak som en ledamot och kan hoppa in.' },
-  { id: 'kassor', hjalp: 'Ledamot som har hand om ekonomin.' },
-  { id: 'sekreterare', hjalp: 'Ledamot som skriver protokollen.' },
+  { id: 'ledamot', hjalp: 'Attesterar fakturor, svarar medlemmarna och ser allt i föreningen.' },
+  { id: 'kassor', hjalp: 'En ledamot som har hand om ekonomin.' },
+  { id: 'suppleant', hjalp: 'Ser samma sak som en ledamot och kan hoppa in, men attesterar inte.' },
 ]
 
 function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
@@ -512,6 +757,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
   const [ny, setNy] = useState<{ nyckel: string; roll: string } | null>(null)
   const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
   const [avslutas, setAvslutas] = useState<Set<string>>(new Set())
+  const [andra, setAndra] = useState(false)
   const timers = useRef(new Map<string, number>())
 
   const [version, setVersion] = useState(0)
@@ -591,7 +837,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('idag')} titel="Styrelsen"
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Styrelsen"
         ingress={farBjuda ? 'Alla med ett pågående uppdrag i föreningen. Här bjuder du in nya ledamöter.' : 'Alla med ett pågående uppdrag i föreningen.'} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!ledamoter && !fel && <Skelett rader={3} />}
@@ -601,7 +847,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
             <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-4">
               <span className="min-w-40 flex-1 font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
               <span className="text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
-              {farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
+              {andra && farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
                 ? <Markning>Avslutas</Markning>
                 : <Knapp onClick={() => avsluta(l)}>Avsluta uppdraget</Knapp>)}
               {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {dag(l.mandatTill)}</span>}
@@ -641,7 +887,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
                 </div>
               </fieldset>
               <Knapp variant="primar" type="submit" disabled={skapar}>{skapar ? 'Skapar inbjudan' : 'Skapa inbjudan'}</Knapp>
-              <Etikett>Du får en länk att skicka. Den som öppnar den skriver sitt namn och sin e-post och loggar in med en kod. Firmatecknare hämtas från Bolagsverket och sätts inte här.</Etikett>
+              <Etikett>Du får en länk att skicka. Den som öppnar den skriver sitt namn och sin e-post och loggar in med en kod. Vilka som är firmatecknare ändras inte här. När Bolagsverket har registrerat den nya styrelsen hör ni av er till Valv, så ändrar vi det.</Etikett>
             </form>
           )}
 
@@ -667,56 +913,14 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
         <div className="mt-8"><Etikett>Ordföranden och firmatecknarna bjuder in nya ledamöter.</Etikett></div>
       )}
       {ledamoter && farBjuda && (
-        <div className="mt-6"><Etikett>Avsluta uppdraget för den som lämnar styrelsen. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</Etikett></div>
+        <section aria-labelledby="andra-rubrik" className="mt-12 border-t border-line pt-8">
+          <h2 id="andra-rubrik" className="text-h3">När någon lämnar styrelsen</h2>
+          <p className="mt-2 max-w-prose">Avsluta uppdraget för den som lämnar. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</p>
+          <div className="mt-4"><Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Avsluta ett uppdrag'}</Knapp></div>
+          {andra && <p className="mt-3 text-help text-muted">Knappen Avsluta uppdraget visas nu vid varje person i listan ovan.</p>}
+        </section>
       )}
-      <div className="mt-12 space-y-4">
-        <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
-        <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Valv." onClick={() => ga('abonnemang')} />
-      </div>
-      <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
-  )
-}
-
-// Föreningens uppgifter tillhör föreningen. Allt kan tas ut, gratis och när som helst.
-function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
-  const { meddela } = useApp()
-  const [hamtar, setHamtar] = useState<'' | 'lista' | 'allt'>('')
-  const [fel, setFel] = useState('')
-  const filnamn = (slut: string) => `${foreningNamn.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-')}-${new Date().toISOString().slice(0, 10)}${slut}`
-  const laddaNer = (namn: string, innehall: string, typ: string) => {
-    const url = URL.createObjectURL(new Blob([innehall], { type: typ }))
-    const a = document.createElement('a')
-    a.href = url; a.download = namn; document.body.append(a); a.click(); a.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  const ta = async (vad: 'lista' | 'allt') => {
-    setHamtar(vad); setFel('')
-    try {
-      const u = await hamtaAllt(foreningId)
-      if (vad === 'lista') {
-        laddaNer(filnamn('-attestlista.csv'), attestlista(u), 'text/csv;charset=utf-8')
-        meddela(`Attestlistan med ${u.fakturor.length} fakturor är nedladdad. Den öppnas i ett kalkylprogram och kan skickas till revisorn.`)
-      } else {
-        laddaNer(filnamn('-allt.json'), JSON.stringify(u, null, 2), 'application/json')
-        meddela('Allt om föreningen är nedladdat i en fil. Spara den på ett säkert ställe, eftersom den innehåller personuppgifter.')
-      }
-    } catch (e) {
-      setFel(`Det gick inte att hämta uppgifterna. ${felText(e)}`)
-    }
-    setHamtar('')
-  }
-  return (
-    <section aria-labelledby="ta-ut" className="mt-12 border-t border-line pt-8">
-      <h2 id="ta-ut" className="text-h3">Ta ut föreningens uppgifter</h2>
-      <p className="mt-2 max-w-prose">Uppgifterna tillhör föreningen. Ni kan ta ut dem när som helst, utan kostnad, till exempel för revisorn eller om ni byter system.</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <Knapp disabled={hamtar !== ''} onClick={() => ta('lista')}>{hamtar === 'lista' ? 'Hämtar attestlistan' : 'Ladda ner attestlistan'}</Knapp>
-        <Knapp disabled={hamtar !== ''} onClick={() => ta('allt')}>{hamtar === 'allt' ? 'Hämtar allt' : 'Ladda ner allt om föreningen'}</Knapp>
-      </div>
-      <p className="mt-3 text-help text-muted">Attestlistan visar varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram. Filen med allt innehåller också styrelsen, leverantörerna, ärendena och loggen, så att ett annat system kan läsa in den.</p>
-      {fel && <p role="alert" className="mt-4 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
-    </section>
   )
 }
 

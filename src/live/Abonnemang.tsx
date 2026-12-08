@@ -131,7 +131,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
   const falt = 'mt-2 min-h-12 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 text-body'
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('styrelsen')} titel="Abonnemang" ingress={lageText(ab)} />
+      <Sidhuvud tillbaka={() => ga('foreningen')} titel="Abonnemang" ingress={lageText(ab)} />
 
       {harBestallt && (
         <dl className="mb-10 grid gap-x-6 gap-y-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr]">
@@ -249,7 +249,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('styrelsen')} titel={`Överlämning i ${foreningNamn}`}
+      <Sidhuvud tillbaka={() => ga('foreningen')} titel={`Överlämning i ${foreningNamn}`}
         ingress={`Till den nya styrelsen. Utskriven ${datumMedAr(idag)}. Allt här finns också i Valv, och det som ändras efter i dag syns bara där.`} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!d && !fel && <Skelett rader={4} />}

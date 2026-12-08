@@ -73,11 +73,6 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
             Kopplingar
           </button>
         )}
-        {!hopfalld && (
-          <button onClick={() => ga('designsystem')} className="block min-h-12 w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
-            Designsystemet
-          </button>
-        )}
       </div>
     </nav>
   )
@@ -194,9 +189,6 @@ export function Meny() {
         <RingOssKnapp />
         <button onClick={() => ga('kopplingar')} className="block w-full min-h-12 text-center text-help text-muted underline decoration-brass underline-offset-4">
           Kopplingar till andra system
-        </button>
-        <button onClick={() => ga('designsystem')} className="block w-full min-h-12 text-center text-help text-muted underline decoration-brass underline-offset-4">
-          Designsystemet
         </button>
       </div>
     </div>

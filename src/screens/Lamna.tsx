@@ -75,7 +75,7 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
           {ref ? (
             <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')} className="mt-10">
               <h1 ref={(el) => el?.focus()} tabIndex={-1} className="text-h2 focus:outline-none md:text-h1">Tack, {namn.trim().split(' ')[0]}</h1>
-              <p className="mt-4">Styrelsen har fått ditt meddelande. Du får svar inom en vecka, oftast snabbare{kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.</p>
+              <p className="mt-4">Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det{kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.</p>
               <div className="mt-6 rounded-[12px] border border-line bg-card p-6">
                 <p className="text-help text-muted">Ditt ärendenummer</p>
                 <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
@@ -92,7 +92,7 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
           ) : (
             <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')} className="mt-10">
               <h1 className="text-h2 md:text-h1">Skriv till styrelsen</h1>
-              <p className="mt-3 text-muted">Styrelsen läser allt som kommer in. Du får svar inom en vecka, oftast snabbare.</p>
+              <p className="mt-3 text-muted">Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.</p>
 
               <div className="mt-6 flex items-start gap-3 rounded-[12px] border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
