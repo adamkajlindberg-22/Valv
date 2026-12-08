@@ -20,6 +20,9 @@ const Kopplingar = lazy(() => import('./screens/Kopplingar').then((m) => ({ defa
 const Stamman = lazy(() => import('./screens/Stamman').then((m) => ({ default: m.Stamman })))
 const Arsredovisning = lazy(() => import('./screens/Arsredovisning').then((m) => ({ default: m.Arsredovisning })))
 const Lamna = lazy(() => import('./screens/Lamna').then((m) => ({ default: m.Lamna })))
+const AvtalSida = lazy(() => import('./screens/Avtal').then((m) => ({ default: m.AvtalSida })))
+const KomIgang = lazy(() => import('./screens/KomIgang').then((m) => ({ default: m.KomIgang })))
+const Brevet = lazy(() => import('./screens/Brevet').then((m) => ({ default: m.Brevet })))
 const Profil = lazy(() => import('./screens/Profil').then((m) => ({ default: m.Profil })))
 
 function Sida({ id }: { id: string }) {
@@ -41,6 +44,9 @@ function Sida({ id }: { id: string }) {
     case 'kopplingar': return <Kopplingar />
     case 'stamman': return <Stamman />
     case 'arsredovisning': return <Arsredovisning />
+    case 'avtal': return <AvtalSida />
+    case 'kom-igang': return <KomIgang />
+    case 'brevet': return <Brevet />
     default: return <Idag />
   }
 }

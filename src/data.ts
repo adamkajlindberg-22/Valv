@@ -54,8 +54,8 @@ export const attGora: Att[] = [
     rubrik: 'Ta ställning till städavtalet',
     text: 'Avtalet med Lindgrens Fastighetsservice förlängs med ett år om det inte sägs upp senast 31 december.',
     fran: 'Avtalskollen',
-    knapp: 'Läs avtalet',
-    mal: 'minne',
+    knapp: 'Se avtalet och jämförelsen',
+    mal: 'avtal',
   },
 ]
 
@@ -446,4 +446,41 @@ export const arsredovisning = {
     { namn: 'Hiss', ar: 2019, varde: 1100000, period: 25 },
     { namn: 'Balkonger', ar: 2021, varde: 2600000, period: 40 },
   ],
+}
+
+// ---------------------------------------------------------------- avtalskollen
+
+// Jämförelsen kommer från föreningar som delar sina priser anonymt. Kronor per kvadratmeter boarea och år.
+export type Jamforelse = { foreningar: number; kvartil1: number; median: number; kvartil3: number }
+export type Avtal = {
+  id: string
+  namn: string
+  motpart: string
+  kostnad: number | null
+  villkor: string
+  sagUppSenast?: Date
+  jamforelse?: Jamforelse
+}
+
+export const avtalLista: Avtal[] = [
+  { id: 'av1', namn: 'Städning', motpart: 'Lindgrens Fastighetsservice', kostnad: 118000, villkor: 'Förlängs ett år i taget. Tre månaders uppsägning.', sagUppSenast: new Date(2026, 11, 31),
+    jamforelse: { foreningar: 23, kvartil1: 26, median: 31, kvartil3: 36 } },
+  { id: 'av2', namn: 'Hisservice', motpart: 'Lyftkraft Hiss AB', kostnad: 46000, villkor: 'Löpande. Tre månaders uppsägning.',
+    jamforelse: { foreningar: 19, kvartil1: 12, median: 15, kvartil3: 19 } },
+  { id: 'av3', namn: 'Fastighetsförsäkring', motpart: 'Mälardalens Försäkring', kostnad: 92000, villkor: 'Förnyas 1 oktober varje år.', sagUppSenast: new Date(2027, 8, 1),
+    jamforelse: { foreningar: 27, kvartil1: 25, median: 29, kvartil3: 34 } },
+  { id: 'av4', namn: 'Bredband och tv', motpart: 'Stadsnätet', kostnad: 151200, villkor: 'Gruppavtal till 30 juni 2029.' },
+  { id: 'av5', namn: 'Sophämtning', motpart: 'Kommunen', kostnad: 64000, villkor: 'Kommunal taxa. Kan inte sägas upp.' },
+  { id: 'av6', namn: 'Snöröjning', motpart: 'Ingen ännu', kostnad: null, villkor: 'Kassören tar in två offerter, enligt beslut 17 november.' },
+]
+
+export const uppsagningsbrev = {
+  till: 'Lindgrens Fastighetsservice AB',
+  rubrik: 'Uppsägning av avtal om städning',
+  text: [
+    'Brf Linden, org.nr 769600-1962, säger härmed upp avtalet om trappstädning och städning av gemensamma utrymmen på Lindvägen 4–8, Västerås.',
+    'Avtalet upphör att gälla 31 mars 2027, i enlighet med avtalets tre månaders uppsägningstid.',
+    'Vi ber er bekräfta att ni har tagit emot uppsägningen.',
+  ],
+  undertecknas: 'Birgitta Holm och Anna Ek, firmatecknare',
 }

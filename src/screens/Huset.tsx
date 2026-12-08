@@ -1,12 +1,14 @@
 import { motion } from 'motion/react'
-import { forening, IDAG, underhall } from '../data'
-import { Etikett, Ikon, Markning, Raknare, Sidhuvud } from '../ui'
+import { avtalLista, dagarTill, forening, IDAG, underhall } from '../data'
+import { Etikett, Ikon, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
 import { kort, lista } from '../motion'
 
 const mkr = (n: number) => n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mkr'
 
 // Underhållsplanen år för år som en lugn tidslinje.
 export function Huset() {
+  const { ga } = useApp()
+  const forst = avtalLista.filter((a) => a.sagUppSenast).sort((a, b) => +a.sagUppSenast! - +b.sagUppSenast!)[0]
   const ar = IDAG.getFullYear()
   const kommande = underhall.filter((u) => !u.klart)
   const tioAr = kommande.filter((u) => u.ar <= ar + 10).reduce((s, u) => s + u.kostnad, 0)
@@ -51,7 +53,12 @@ export function Huset() {
           )
         })}
       </motion.ol>
-      <Etikett>Belopp i miljoner kronor enligt underhållsplanen 2024–2073. I version 2 blir planen levande med komponentlista för K3.</Etikett>
+      <Etikett>Belopp i miljoner kronor enligt underhållsplanen 2024–2073. Husets delar och deras avskrivning finns under Årsredovisningen.</Etikett>
+
+      <div className="mt-10 grid gap-3 sm:grid-cols-2">
+        <Lankkort ikon="dokument" titel="Avtalen" text={`${avtalLista.length} avtal. Nästa sista dag att säga upp ett avtal är om ${dagarTill(forst.sagUppSenast!)} dagar.`} onClick={() => ga('avtal')} />
+        <Lankkort ikon="procent" titel="Husets delar" text="Komponenterna för K3 och vad de skrivs av med varje år." onClick={() => ga('arsredovisning')} />
+      </div>
     </div>
   )
 }

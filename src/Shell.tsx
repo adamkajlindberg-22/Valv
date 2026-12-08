@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { Ikon, Logo, useApp } from './ui'
+import { Ikon, Lankkort, Logo, useApp } from './ui'
 import { forening } from './data'
 import { t } from './motion'
 
@@ -13,7 +13,7 @@ export const HUVUDVAL = [
   { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest, räntor och larm' },
   { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
 ]
-const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi' }
+const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi', avtal: 'huset', 'kom-igang': 'meny', brevet: 'idag' }
 
 export function Installningar({ stor = false }: { stor?: boolean }) {
   const { storlek, setStorlek, kvall, setKvall } = useApp()
@@ -102,6 +102,11 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
           {hopfalld ? 'Visa menyn' : 'Fäll ihop menyn'}
         </button>
         {!hopfalld && (
+          <button onClick={() => ga('kom-igang')} className="block min-h-12 w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
+            Kom igång på en kväll
+          </button>
+        )}
+        {!hopfalld && (
           <button onClick={() => ga('kopplingar')} className="block min-h-12 w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
             Kopplingar
           </button>
@@ -160,6 +165,43 @@ export function Skal({ children }: { children: ReactNode }) {
   )
 }
 
+// Valv som en ikon bland de andra på telefonen, utan någon appbutik.
+function Hemskarm() {
+  const [oppen, setOppen] = useState(false)
+  return (
+    <div className="mt-3 rounded-[12px] border border-line bg-card">
+      <button onClick={() => setOppen(!oppen)} aria-expanded={oppen} className="flex min-h-16 w-full items-center gap-4 p-5 text-left">
+        <Ikon namn="idag" className="size-8 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">Lägg Valv på hemskärmen</span>
+          <span className="block text-help text-muted">Då öppnar du Valv som vilken app som helst.</span>
+        </span>
+        <Ikon namn="pil" className={`size-5 shrink-0 text-muted transition-transform duration-[220ms] ${oppen ? 'rotate-90' : ''}`} />
+      </button>
+      {oppen && (
+        <div className="grid gap-6 border-t border-line p-5 sm:grid-cols-2">
+          <div>
+            <p className="font-bold">På iPhone</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-6">
+              <li>Öppna Valv i Safari.</li>
+              <li>Tryck på dela-knappen, rutan med en pil uppåt.</li>
+              <li>Välj Lägg till på hemskärmen.</li>
+            </ol>
+          </div>
+          <div>
+            <p className="font-bold">På Android</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-6">
+              <li>Öppna Valv i Chrome.</li>
+              <li>Tryck på de tre prickarna uppe till höger.</li>
+              <li>Välj Lägg till på startskärmen.</li>
+            </ol>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Mobilens Meny: de sex huvudvalen som stora kort i samma ordning.
 export function Meny() {
   const { ga } = useApp()
@@ -180,6 +222,11 @@ export function Meny() {
           </li>
         ))}
       </ul>
+      <div className="mt-8 space-y-3">
+        <Lankkort ikon="brev" titel="Måndagsbrevet" text="Veckan på en sida, med e-post eller på papper." onClick={() => ga('brevet')} />
+        <Lankkort ikon="dokument" titel="Kom igång på en kväll" text="Så flyttar en ny förening in i Valv." onClick={() => ga('kom-igang')} />
+      </div>
+      <Hemskarm />
       <div className="mt-10 space-y-4 border-t border-line pt-8">
         <Installningar stor />
         <RingOssKnapp />

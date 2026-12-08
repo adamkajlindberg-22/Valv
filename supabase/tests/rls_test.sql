@@ -592,5 +592,77 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 24. Avtalskollen: styrelsen sätter pris och väljer att dela
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  update public.avtal set kategori = 'stadning', kostnad_per_ar = 120000 where forening_id = '20000000-0000-0000-0000-00000000000a';
+  insert into public.arsbokslut (forening_id, ar, boarea_bostadsratt, arsavgifter, totala_intakter, skuld, sparande, energikostnad)
+    values ('20000000-0000-0000-0000-00000000000a', 2026, 3000, 2400000, 2600000, 18000000, 600000, 980000)
+    on conflict (forening_id, ar) do update set boarea_bostadsratt = excluded.boarea_bostadsratt;
+  begin
+    perform * from public.jamfor_avtal('20000000-0000-0000-0000-00000000000a', 'stadning');
+    raise exception 'FEL: en förening som inte delar sina priser fick se andras';
+  exception when sqlstate 'VA001' then null;
+  end;
+  update public.foreningar set delar_jamforelser = true where id = '20000000-0000-0000-0000-00000000000a';
+  if not (select delar_jamforelser from public.foreningar where id = '20000000-0000-0000-0000-00000000000a') then
+    raise exception 'FEL: styrelsen kunde inte slå på jämförelser';
+  end if;
+  raise notice 'ok 24: styrelsen sätter avtalets pris och väljer själv att dela det';
+end $$;
+
+-- ---------------------------------------------------------------- 25. Jämförelsen visar aldrig en enskild förening
+reset role;
+do $$
+declare i int; f uuid;
+begin
+  for i in 1..6 loop
+    insert into public.foreningar (namn, orgnr, typ, verifierad, delar_jamforelser)
+      values ('Brf Jämförelse ' || i, '769700-00' || lpad(i::text, 2, '0'), 'brf', case when i = 6 then null else now() end, true)
+      returning id into f;
+    insert into public.avtal (forening_id, motpart, kategori, kostnad_per_ar) values (f, 'Städ ' || i, 'stadning', 30000 * i);
+    insert into public.arsbokslut (forening_id, ar, boarea_bostadsratt, arsavgifter, totala_intakter, skuld, sparande, energikostnad)
+      values (f, 2025, 1000, 1, 1, 1, 1, 1);
+  end loop;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare r record;
+begin
+  -- Fem verifierade föreningar delar (den sjätte är inte verifierad och räknas inte).
+  select * into r from public.jamfor_avtal('20000000-0000-0000-0000-00000000000a', 'stadning');
+  if r.andra_foreningar <> 5 then raise exception 'FEL: jämförelsen räknade % föreningar, väntat 5', r.andra_foreningar; end if;
+  if r.median <> 90 or r.kvartil_1 <> 60 or r.kvartil_3 <> 120 then
+    raise exception 'FEL: fel spridning: % / % / %', r.kvartil_1, r.median, r.kvartil_3;
+  end if;
+  if r.egen <> 40 then raise exception 'FEL: egen kostnad per kvadratmeter blev %, väntat 40', r.egen; end if;
+  begin
+    perform * from public.jamfor_avtal((select id from public.foreningar where namn = 'Brf Jämförelse 1' limit 1), 'stadning');
+    raise exception 'FEL: Birgitta kunde jämföra för en förening hon inte har någon roll i';
+  exception when insufficient_privilege then null;
+  end;
+  -- Birgitta ser inte de andra föreningarnas avtal direkt.
+  if exists (select 1 from public.avtal where motpart like 'Städ %') then
+    raise exception 'FEL: andra föreningars avtal syns direkt';
+  end if;
+end $$;
+reset role;
+update public.foreningar set delar_jamforelser = false where namn = 'Brf Jämförelse 1';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare r record;
+begin
+  select * into r from public.jamfor_avtal('20000000-0000-0000-0000-00000000000a', 'stadning');
+  if r.andra_foreningar <> 4 or r.median is not null then
+    raise exception 'FEL: med färre än fem föreningar visades ändå en spridning (% föreningar, median %)', r.andra_foreningar, r.median;
+  end if;
+  raise notice 'ok 25: jämförelsen kräver fem andra föreningar som delar, visar bara kvartiler och aldrig enskilda avtal';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

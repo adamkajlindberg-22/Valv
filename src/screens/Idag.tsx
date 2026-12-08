@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { anvandare, arenden, arshjul, attGora, datumText, IDAG, nastaMote, senasteBeslut, tid, veckodag, type Att } from '../data'
-import { Etikett, Ikon, Knapp, Markning, useApp, useFokusfalla } from '../ui'
+import { Etikett, Ikon, Knapp, Lankkort, Markning, useApp, useFokusfalla } from '../ui'
 import { kort, lista, t } from '../motion'
 import { Hjul } from './Arshjulet'
 
@@ -108,6 +108,10 @@ export function Idag() {
               <span className="mt-3 inline-flex items-center gap-1 font-bold underline decoration-brass underline-offset-4">Hela året <Ikon namn="pil" className="size-4" /></span>
             </span>
           </button>
+        </motion.li>
+
+        <motion.li variants={kort}>
+          <Lankkort ikon="brev" titel="Måndagsbrevet" text="Samma sak varje måndag, med e-post eller på papper. Se hur det ser ut." onClick={() => ga('brevet')} />
         </motion.li>
       </motion.ul>
 
