@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { registerkontroller } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Sidhuvud, useApp, angraTid } from '../ui'
 import { kort, lista, t } from '../motion'
 
 // Bostadsrättsregistret: från 2027 ska varje förening lämna sina uppgifter till Lantmäteriet.
@@ -51,15 +51,15 @@ export function Registret() {
         {skickat ? (
           <Kort ton="klar">
             <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Frågorna är skickade</p>
-            <p className="mt-1">Valv samlar svaren och säger till när allt stämmer. När registret öppnar lämnar Valv uppgifterna åt er.</p>
+            <p className="mt-1">Valv samlar svaren och säger till när allt stämmer. När insamlingen öppnar har ni allt klart att lämna i Lantmäteriets e-tjänst, eller via förvaltaren.</p>
           </Kort>
         ) : (
-          <Knapp variant="primar" onClick={() => { setSkickat(true); meddela('Mejlet till kommunen och breven till ägarna går iväg om tio sekunder. Till dess kan du ångra.', () => setSkickat(false)) }}>
+          <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Mejlet till kommunen och breven till ägarna går iväg om ${angraTid()}. Till dess kan du ångra.`, () => setSkickat(false)) }}>
             Skicka frågorna till de berörda
           </Knapp>
         )}
       </div>
-      <div className="mt-6"><Etikett>Lantmäteriet öppnar registret under 2027. Stora föreningar och förvaltare lämnar uppgifterna digitalt. Valv gör det åt er som ombud.</Etikett></div>
+      <div className="mt-6"><Etikett>Lantmäteriet tar emot uppgifterna från våren 2027, och sista dag är 31 december 2027. Valv kontrollerar och förbereder. Själva inlämningen görs i Lantmäteriets e-tjänst eller av förvaltaren.</Etikett></div>
     </div>
   )
 }

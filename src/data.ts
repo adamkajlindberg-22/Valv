@@ -184,7 +184,7 @@ export const arshjul: Handelse[] = [
   { datum: new Date(2027, 5, 10), namn: 'OVK, ventilationskontroll', typ: 'hus' },
   { datum: new Date(2027, 5, 3), namn: 'Överlämningen till nya styrelsen klar', typ: 'lag' },
   { datum: new Date(2027, 6, 1), namn: 'Påminnelse: försäkringen förnyas 1 oktober', typ: 'avtal' },
-  { datum: new Date(2027, 6, 31), namn: 'Sista dag för årsredovisningen hos Bolagsverket. Sen inlämning kostar 7 500 kr', typ: 'lag' },
+  { datum: new Date(2027, 7, 2), namn: 'Sista dag för årsredovisningen hos Bolagsverket, på papper. Sen inlämning ger en förseningsavgift', typ: 'lag' },
   { datum: new Date(2027, 9, 12), namn: 'Budgetarbete börjar', typ: 'mote' },
 ]
 
@@ -437,17 +437,17 @@ export const stamma = {
 // ---------------------------------------------------------------- årsredovisningen 2026
 
 export const arsredovisning = {
-  sistaDag: new Date(2027, 6, 31),
+  sistaDag: new Date(2027, 7, 2),   // sju månader efter räkenskapsårets slut, 31 juli är en lördag
   steg: [
     { datum: new Date(2026, 11, 8), namn: 'Huset uppdelat i komponenter för K3', text: 'Valv har delat upp byggnaden ur underhållsplanen. Förvaltaren och revisorn bekräftar.', klart: true },
     { datum: new Date(2026, 11, 8), namn: 'Nyckeltalen räknas löpande', text: 'De fem nyckeltal som lagen kräver hämtas ur bokföringen.', klart: true },
     { datum: new Date(2027, 1, 15), namn: 'Bokslut per 31 december', text: 'Förvaltaren gör bokslutet.' },
     { datum: new Date(2027, 2, 1), namn: 'Förvaltningsberättelsen', text: 'Valv skriver ett utkast ur årets protokoll och beslut. Styrelsen granskar.' },
     { datum: new Date(2027, 2, 15), namn: 'Till revisorn', text: 'Bokslut och förvaltningsberättelse skickas till revisorn.' },
-    { datum: new Date(2027, 3, 15), namn: 'Styrelsen skriver under', text: 'Med BankID, var och en hemifrån.' },
+    { datum: new Date(2027, 3, 15), namn: 'Styrelsen skriver under', text: 'Valv skriver ut årsredovisningen med en rad för varje underskrift, så att den kan skickas runt.' },
     { datum: new Date(2027, 4, 6), namn: 'Till medlemmarna', text: 'Två veckor före stämman.' },
     { datum: new Date(2027, 4, 20), namn: 'Stämman fastställer', text: 'Resultat- och balansräkningen.' },
-    { datum: new Date(2027, 4, 21), namn: 'Till Bolagsverket', text: 'Med fastställelseintyget. Valv förbereder och påminner tills det är gjort.' },
+    { datum: new Date(2027, 4, 21), namn: 'Till Bolagsverket', text: 'På papper till Bolagsverket i Sundsvall, med revisionsberättelsen och fastställelseintyget. Ekonomiska föreningar kan ännu inte lämna in digitalt. Valv skriver ut och påminner tills det är gjort.' },
   ] as Steg[],
   komponenter: [
     { namn: 'Stomme och grund', ar: 1962, varde: 14200000, period: 100 },

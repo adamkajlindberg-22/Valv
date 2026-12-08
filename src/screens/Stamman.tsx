@@ -1,24 +1,25 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { datumText, IDAG, stamma, tid, veckodag } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { angraTid, Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { kort, lista, t } from '../motion'
 
 const stor = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 type Val = 'Ja' | 'Nej' | 'Avstår'
 
-// Så ser det ut för en medlem som är med hemifrån. Tre val, stora knappar, inget mer.
+// Så ser det ut för en medlem som är med hemifrån, när ordföranden har öppnat en omröstning under stämman.
+// Tre val, stora knappar, inget mer. Röster före stämman tas aldrig emot: poströstning är inte tillåten i en bostadsrättsförening.
 function Rostkort() {
   const { meddela } = useApp()
   const [val, setVal] = useState<Val | null>(null)
   const rosta = (v: Val) => {
     setVal(v)
-    meddela(`Rösten ${v.toLowerCase()} räknas om tio sekunder. Till dess kan du ångra.`, () => setVal(null))
+    meddela(`Rösten ${v.toLowerCase()} räknas om ${angraTid()}. Till dess kan du ångra.`, () => setVal(null))
   }
   return (
     <div className="mx-auto max-w-sm rounded-[24px] border-2 border-line bg-bg p-5 shadow-sm">
-      <p className="text-help text-muted">Omröstning, punkt 14</p>
+      <p className="text-help text-muted">Omröstning under stämman, punkt 14</p>
       <p className="mt-1 font-serif text-h4 font-semibold">Ska stämman bifalla motionen om ett cykelrum i källaren?</p>
       <AnimatePresence mode="wait" initial={false}>
         {val ? (
@@ -125,15 +126,15 @@ export function Stamman() {
       </section>
 
       <section aria-labelledby="rosta" className="mt-12">
-        <h2 id="rosta" className="text-h3">Så röstar en medlem hemifrån</h2>
-        <p className="mt-1 text-muted">Medlemmen loggar in med BankID på telefonen eller datorn och ser en fråga i taget. Den som hellre kommer till lokalen röstar som vanligt, och rösterna räknas ihop.</p>
+        <h2 id="rosta" className="text-h3">Så är en medlem med hemifrån</h2>
+        <p className="mt-1 text-muted">Medlemmen följer stämman på telefonen eller datorn. När ordföranden öppnar en omröstning visas frågan, och rösterna från lokalen och hemifrån räknas ihop. Ingen kan rösta före stämman. Att rösta i förväg, poströstning, är inte tillåtet i en bostadsrättsförening.</p>
         <div className="mt-5"><Rostkort /></div>
         <ul className="mt-6 space-y-2">
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Röstlängden görs ur medlemsregistret dagen före stämman. I dag är det {stamma.rostlangd.medlemmar} medlemmar.</li>
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Fullmakter lämnas med BankID och gäller högst ett år. Ett ombud kan företräda en medlem.</li>
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Ingen i styrelsen kan se hur någon har röstat, bara resultatet.</li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Röstlängden görs ur medlemsregistret dagen före stämman, med en röst per medlem oavsett hur många lägenheter medlemmen har. I dag är det {stamma.rostlangd.medlemmar} medlemmar.</li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Fullmakter lämnas skriftligt och gäller högst ett år. Ett ombud kan företräda en medlem, om inte stadgarna säger annat.</li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />En helt digital stämma erbjuds bara om stadgarna tillåter det. Valv läser stadgarna och säger till.</li>
         </ul>
-        <div className="mt-4"><Etikett>I prototypen räknas inga röster på riktigt.</Etikett></div>
+        <div className="mt-4"><Etikett>Röstning med BankID och hemlig omröstning kommer i en senare version. I prototypen räknas inga röster.</Etikett></div>
       </section>
     </div>
   )

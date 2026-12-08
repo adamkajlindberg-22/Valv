@@ -1,0 +1,35 @@
+# Konsekvensbedömning (DPIA)
+
+**Utkast. Ska granskas av jurist och uppdateras när protokoll från inspelning och Fråga Valv byggs.**
+
+En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Valv kombinerar uppgifter om boende, ekonomiska kontroller och, längre fram, AI och ljudinspelning. Föreningen är personuppgiftsansvarig, och Valv tar fram bedömningen som stöd.
+
+## Behandlingen
+
+Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
+
+## Nödvändighet och proportionalitet
+
+| Uppgift | Varför den behövs | Hur länge den sparas |
+| --- | --- | --- |
+| Ledamöternas namn, e-post och roll | Inloggning och behörighet | Så länge uppdraget pågår. Därefter finns namnet kvar i protokoll och logg. |
+| Attester med tid och person | Räkenskapsinformation enligt bokföringslagen | Sju år efter räkenskapsårets slut |
+| Ärenden från boende | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
+| Inbjudningar | Att lägga till nya ledamöter | Gäller i 14 dagar |
+| Loggen | Spårbarhet och revision | Lika länge som det loggade |
+
+## Risker och åtgärder
+
+| Risk för de registrerade | Sannolikhet | Allvar | Åtgärd |
+| --- | --- | --- | --- |
+| En förening ser en annan förenings uppgifter | Låg | Hög | Radnivåskydd i databasen på varje tabell, med automatiska tester vid varje ändring |
+| Någon som har lämnat styrelsen kommer åt uppgifter | Låg | Medel | Behörigheten upphör när uppdraget slutar, kontrolleras av databasen |
+| Känsliga uppgifter i ärenden från boende | Medel | Hög | Formuläret ber om så lite som möjligt, bara styrelsen läser, radering efter två år |
+| Nätfiske i Valvs namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
+| Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
+| AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
+| Ljudinspelning av styrelsemöten (senare) | Medel | Medel | Information i förväg, möjlighet att säga nej, ljudet raderas när protokollet är justerat |
+
+## Slutsats
+
+Med åtgärderna ovan bedöms de kvarvarande riskerna som acceptabla. Bedömningen görs om innan AI, ljudinspelning eller boendesidan tas i bruk.

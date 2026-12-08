@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { arsavgifter, boarea, datumText, kr, lan, nyckeltal, skuld, snittranta, typLagenhet } from '../data'
-import { Etikett, Ikon, Knapp } from '../ui'
+import { Etikett, Ikon, Knapp, Senare } from '../ui'
 import { kort, lista, t } from '../motion'
 
 const procent = (n: number, d = 2) => n.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' %'
@@ -41,6 +41,7 @@ export function Rantekollen() {
     <section aria-labelledby="rantekollen">
       <h2 id="rantekollen" className="text-h3">Räntekollen</h2>
       <p className="mt-1 text-muted">Föreningen lånar {kr(skuld)} till en snittränta på cirka {procent(idag)}. Pröva vad en annan ränta skulle betyda för avgiften.</p>
+      <Senare>Räntekollen är ett räkneexempel, aldrig ett råd om lån. Den byggs när det finns säkra uppgifter om lånen från bankerna.</Senare>
 
       <div className="mt-4 rounded-[12px] border border-line bg-card p-6">
         <label htmlFor="ranta" className="font-bold">Om snitträntan blir</label>

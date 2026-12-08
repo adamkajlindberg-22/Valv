@@ -30,7 +30,7 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 
 ## Riktigt läge
 
-Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest, ärenden från medlemmarna och styrelsen med inbjudningar mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Ordföranden och firmatecknarna bjuder in nya ledamöter på sidan Styrelsen. Den inbjudna får en länk med `?inbjudan=`, skriver namn och e-post, får en kod och tackar ja. Kontot skapas av funktionen `ta-emot-inbjudan`, bara för en giltig inbjudan. Koden ligger i `src/live/`.
+Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest, ärenden från medlemmarna och styrelsen med inbjudningar mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Ordföranden och firmatecknarna bjuder in nya ledamöter på sidan Styrelsen. På samma sida tar styrelsen ut föreningens uppgifter: attestlistan till revisorn, som öppnas i ett kalkylprogram, och en fil med allt för att byta system. Under Idag finns textstorlek, kvällsläge och mer tid att ångra (trettio sekunder i stället för tio). Den inbjudna får en länk med `?inbjudan=`, skriver namn och e-post, får en kod och tackar ja. Kontot skapas av funktionen `ta-emot-inbjudan`, bara för en giltig inbjudan. Koden ligger i `src/live/`.
 
 Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla tio migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionerna `ta-emot-faktura` och `ta-emot-inbjudan` är driftsatta. Adressen och den publika nyckeln står i `.env.live`.
 
@@ -45,7 +45,7 @@ Det som återstår görs i Supabases kontrollpanel:
 4. **Förvaltarens nyckel.** Edge Functions, Secrets: lägg till `VALV_FAKTURA_NYCKEL` med en lång slumpad nyckel. Tills den finns tar `ta-emot-faktura` inte emot något.
 5. **Stäng för nya konton.** Authentication, Sign In / Providers: slå av "Allow new users to sign up". Appen ber aldrig om nya konton, men sidan är öppen för alla, och utan det kan vem som helst skapa ett tomt konto direkt mot Supabase. Ett sådant konto ser ingenting, men det ska inte finnas. Add user och inbjudningarna fungerar ändå.
 6. **E-post till de andra i styrelsen.** Authentication, Emails, SMTP Settings: koppla en egen e-posttjänst, till exempel Resend. Supabases inbyggda e-post skickar bara till adresser i projektets team och tål få utskick i timmen. Utan egen e-post får du själv koden, men de du bjuder in får den inte.
-7. **E-postmallen, när egen e-post finns.** Authentication, Emails, mallen Magic Link. Klistra in `supabase/templates/inloggningskod.html` och sätt ämnesraden till "Din kod till Valv". Då står det en kod i mejlet. Tills dess fungerar länken i Supabases vanliga mejl lika bra: appen tar emot både kod och länk.
+7. **E-postmallarna, när egen e-post finns.** Authentication, Emails. Klistra in `supabase/templates/inloggningskod.html` i mallen Magic Link och `supabase/templates/forsta-inloggningen.html` i mallen Confirm signup, och sätt ämnesraden till "Din kod till Valv" i båda. Då står det bara en kod i mejlen och ingen länk att klicka på, och varje mejl säger att Valv aldrig ber någon klicka för att logga in. En tjänst som skyddar mot bedrägerier ska inte vänja sina användare vid att klicka på länkar i mejl. Tills dess fungerar länken i Supabases vanliga mejl: appen tar emot både kod och länk.
 
 Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` och `supabase/functions/ta-emot-inbjudan` med `verify_jwt = false`, och gör sedan stegen ovan.
 
@@ -99,3 +99,7 @@ Går ett test sönder läggs inget upp. Första gången måste Pages slås på i
 2. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
 3. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
 4. Mötesrummet med riktig ljudinspelning och tal till text.
+
+## Förtroendepaketet
+
+I `docs/fortroende/` finns utkast till de handlingar en styrelse ska kunna läsa innan föreningen börjar: personuppgiftsbiträdesavtal, underbiträden, konsekvensbedömning, säkerhet på en sida, incidentrutin, export och kontinuitet, och tillgänglighetsredogörelse. Alla är utkast och ska granskas av en jurist före första betalande kund.

@@ -138,8 +138,9 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
 
                 <div>
                   <label htmlFor="text" className="mb-2 block font-bold">Meddelande</label>
+                  <p id="text-hjalp" className="mb-2 text-help text-muted">Skriv det styrelsen behöver veta för att hjälpa till. Uppgifter om hälsa eller andra personliga förhållanden behövs oftast inte.</p>
                   <textarea id="text" rows={6} value={text} onChange={(e) => setText(e.target.value)}
-                    aria-invalid={!!fel.text || undefined} aria-describedby={felId('text')} className={inmatning} />
+                    aria-invalid={!!fel.text || undefined} aria-describedby={['text-hjalp', felId('text')].filter(Boolean).join(' ')} className={inmatning} />
                   {felrad('text')}
                 </div>
 

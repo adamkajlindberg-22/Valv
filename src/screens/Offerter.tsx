@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { datumText, kr, nastaMote, offertBedomning, offertforfragan, offertKallor, offertKostnad, offerter, type Offert } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp, Senare } from '../ui'
 import { kort, lista, t } from '../motion'
 
 const q = offertforfragan
@@ -29,6 +29,7 @@ export function Offerter() {
     <div>
       <Sidhuvud tillbaka={() => ga('avtal')} titel={`Offerter på ${q.rubrik.toLowerCase()}`}
         ingress={`Valv skickade samma underlag till ${q.tillfragade} firmor ${datumText(q.skickad)}, enligt ${q.beslut}. ${offerter.length} svarade. Offerterna öppnades samtidigt ${datumText(q.oppnad)}, dagen efter sista svarsdagen.`} />
+      <div className="-mt-4 mb-8"><Senare>I första versionen skickar Valv förfrågan med en sista svarsdag. Att offerterna hålls förseglade till sista dagen kommer senare.</Senare></div>
 
       <section aria-labelledby="underlag">
         <h2 id="underlag" className="text-h3">Det här bad ni om</h2>

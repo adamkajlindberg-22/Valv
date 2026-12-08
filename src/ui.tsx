@@ -21,6 +21,7 @@ const ikonVagar: Record<string, ReactNode> = {
   dokument: <><path d="M6 3h8l4 4v14H6Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,
   hjul: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2" /><path d="M12 3.5v6.5" /></>,
   brev: <><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
+  klocka: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   mane: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />,
   sol: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2" /></>,
   stang: <path d="M6 6l12 12M18 6 6 18" />,
@@ -114,6 +115,16 @@ export function Lankkort({ ikon, titel, text, onClick, className = '' }: { ikon:
       </span>
       <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
     </button>
+  )
+}
+
+// Delar som visas i prototypen men byggs först i en senare version.
+export function Senare({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <Markning>Kommer i en senare version</Markning>
+      <span className="text-help text-muted">{children}</span>
+    </div>
   )
 }
 
@@ -258,6 +269,55 @@ export function Kallor({ kallor, rubrik = 'Källor' }: { kallor: { namn: string;
   )
 }
 
+/* ---------- Inställningar: textstorlek, kvällsläge och tid att ångra ---------- */
+export function Installningar({ stor = false }: { stor?: boolean }) {
+  const { storlek, setStorlek, kvall, setKvall, merTid, setMerTid } = useApp()
+  const steg = [
+    { n: 1, namn: 'Normal', klass: 'text-[16px]' },
+    { n: 2, namn: 'Större', klass: 'text-[20px]' },
+    { n: 3, namn: 'Störst', klass: 'text-[24px]' },
+  ]
+  return (
+    <div className={stor ? 'space-y-6' : 'space-y-4'}>
+      <div>
+        <p className="mb-2 text-help text-muted" id="textstorlek">Textstorlek</p>
+        <div className="flex gap-2" role="radiogroup" aria-labelledby="textstorlek"
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+            if (!d) return
+            e.preventDefault()
+            const n = ((storlek - 1 + d + 3) % 3) + 1
+            setStorlek(n)
+            ;(e.currentTarget.querySelectorAll('button')[n - 1] as HTMLButtonElement)?.focus()
+          }}>
+          {steg.map((s) => (
+            <button key={s.n} role="radio" aria-checked={storlek === s.n} aria-label={s.namn} tabIndex={storlek === s.n ? 0 : -1} onClick={() => setStorlek(s.n)}
+              className={`flex min-h-12 flex-1 items-center justify-center rounded-full border font-serif font-semibold transition-colors duration-[120ms] ${s.klass} ${storlek === s.n ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>
+              A
+            </button>
+          ))}
+        </div>
+      </div>
+      <Vaxel pa={kvall} vaxla={() => setKvall(!kvall)} ikon="mane" namn="Kvällsläge" />
+      <Vaxel pa={merTid} vaxla={() => setMerTid(!merTid)} ikon="klocka" namn="Mer tid att ångra" hjalp="30 sekunder i stället för 10" />
+    </div>
+  )
+}
+
+
+function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => void; ikon: string; namn: string; hjalp?: string }) {
+  return (
+    <button role="switch" aria-checked={pa} onClick={vaxla}
+      className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 py-2 text-left">
+      <Ikon namn={ikon} className="size-5 shrink-0" />
+      <span className="flex-1">{namn}{hjalp && <span className="block text-help text-muted">{hjalp}</span>}</span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-[120ms] ${pa ? 'border-ok bg-ok' : 'border-kontroll bg-line'}`}>
+        <motion.span className="absolute top-[3px] size-5 rounded-full bg-card shadow-[0_0_0_1px_var(--c-kontroll)]" animate={{ left: pa ? 23 : 3 }} transition={t('snabb')} />
+      </span>
+    </button>
+  )
+}
+
 /* ---------- Appens tillstånd: sida, textstorlek, kvällsläge, ångra, Ring oss ---------- */
 type Angra = { id: number; text: string; angra?: () => void }
 type App = {
@@ -267,6 +327,8 @@ type App = {
   setStorlek: (n: number) => void
   kvall: boolean
   setKvall: (b: boolean) => void
+  merTid: boolean
+  setMerTid: (b: boolean) => void
   meddela: (text: string, angra?: () => void) => void
   ringOss: () => void
 }
@@ -287,10 +349,15 @@ export const rulla = (el: Element | null | undefined, block: ScrollLogicalPositi
 const spara = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* utan lagring fungerar appen ändå */ } }
 const hamta = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 
+// Tiden att ångra går att förlänga i inställningarna, för den som behöver mer tid (WCAG 2.2.1).
+export const angraMs = () => (hamta('valv-angra') === '30' ? 30000 : 10000)
+export const angraTid = () => (angraMs() === 30000 ? 'trettio sekunder' : 'tio sekunder')
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [sida, setSida] = useState(lasHash)
   const [storlek, setStorlekState] = useState(() => Number(hamta('valv-storlek')) || 1)
   const [kvall, setKvallState] = useState(() => hamta('valv-kvall') === '1')
+  const [merTid, setMerTidState] = useState(() => hamta('valv-angra') === '30')
   const [angra, setAngra] = useState<Angra | null>(null)
   const [ring, setRing] = useState(false)
 
@@ -310,7 +377,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 })
   }
   const app: App = {
-    sida, ga, storlek, kvall,
+    sida, ga, storlek, kvall, merTid,
+    setMerTid: (b) => { setMerTidState(b); spara('valv-angra', b ? '30' : '10') },
     setStorlek: (n) => { setStorlekState(n); spara('valv-storlek', String(n)) },
     setKvall: (b) => { setKvallState(b); spara('valv-kvall', b ? '1' : '0') },
     meddela: (text, fn) => setAngra({ id: Date.now(), text, angra: fn }),
@@ -319,22 +387,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={app}>
       {children}
-      <AngraRuta angra={angra} stang={stangAngra} angrat={angrat} />
+      <AngraRuta angra={angra} stang={stangAngra} angrat={angrat} ms={merTid ? 30000 : 10000} />
       <RingOss oppen={ring} stang={() => setRing(false)} />
     </AppCtx.Provider>
   )
 }
 
-/* Ångra i tio sekunder i stället för "är du säker?". Säger vad som hände.
+/* Ångra i tio sekunder, eller trettio för den som valt mer tid, i stället för "är du säker?". Säger vad som hände.
    Tiden står still medan pekaren eller fokus är i rutan. Försvann knappen man tryckte på flyttas fokus till Ångra. */
-function AngraRuta({ angra, stang, angrat }: { angra: Angra | null; stang: () => void; angrat: () => void }) {
+function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: () => void; angrat: () => void; ms: number }) {
   const [pausad, setPausad] = useState(false)
   const knapp = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!angra || pausad) return
-    const id = setTimeout(stang, angra.angra ? 10000 : 6000)
+    const id = setTimeout(stang, angra.angra ? ms : 6000)
     return () => clearTimeout(id)
-  }, [angra, pausad, stang])
+  }, [angra, pausad, stang, ms])
   useEffect(() => {
     setPausad(false)
     if (!angra?.angra) return
@@ -361,7 +429,7 @@ function AngraRuta({ angra, stang, angrat }: { angra: Angra | null; stang: () =>
             </div>
             {angra.angra && (
               <motion.div key={pausad ? 'paus' : 'gar'} className="absolute bottom-0 left-0 h-0.5 bg-brass" initial={{ width: '100%' }}
-                animate={{ width: pausad ? '100%' : 0 }} transition={pausad ? { duration: 0 } : { duration: 10, ease: 'linear' }} />
+                animate={{ width: pausad ? '100%' : 0 }} transition={pausad ? { duration: 0 } : { duration: ms / 1000, ease: 'linear' }} />
             )}
           </motion.div>
         )}

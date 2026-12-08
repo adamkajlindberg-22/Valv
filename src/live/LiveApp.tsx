@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Etikett, Ikon, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { angraMs, angraTid, Etikett, Ikon, Installningar, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { supabase } from './klient'
 import { Lamna } from '../screens/Lamna'
 import {
   attestera, avslutaArende, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
-  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
+  attestlista, hamtaAllt, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
   inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
 } from './data'
 
 const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
 const dag = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 const felText = (e: unknown) => e instanceof Fel ? e.message : 'Valv fick inget svar. Kontrollera att du är uppkopplad och försök igen.'
-const ANGRA_MS = 10000
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
@@ -263,6 +262,11 @@ function Idag({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string;
           )}
         </div>
       )}
+      <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
+        <h2 id="visning" className="text-h3">Så visas Valv för dig</h2>
+        <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
+        <Installningar />
+      </section>
     </div>
   )
 }
@@ -311,7 +315,7 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
 
   const borja = (f: LiveFaktura, typ: Vantande['typ'], text: string) => {
     setVantar((v) => ({ ...v, [f.id]: typ }))
-    const timer = window.setTimeout(() => spara(f.id, typ), ANGRA_MS)
+    const timer = window.setTimeout(() => spara(f.id, typ), angraMs())
     timers.current.set(f.id, { typ, timer })
     meddela(text, () => {
       const t = timers.current.get(f.id)
@@ -353,8 +357,8 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
                     : <Knapp onClick={() => borja(f, 'attest', andra.length > 0
                         ? `Fakturan från ${f.leverantor} är attesterad av ${andra.join(' och ')} och dig. Förvaltaren betalar den ${dag(f.forfaller)}.`
                         : tvaKravs(f)
-                          ? `Din attest på fakturan från ${f.leverantor} sparas om tio sekunder. Sedan behövs en ledamot till.`
-                          : `Fakturan från ${f.leverantor} är attesterad och sparas om tio sekunder. Förvaltaren betalar den ${dag(f.forfaller)}.`)}>Attestera</Knapp>}
+                          ? `Din attest på fakturan från ${f.leverantor} sparas om ${angraTid()}. Sedan behövs en ledamot till.`
+                          : `Fakturan från ${f.leverantor} är attesterad och sparas om ${angraTid()}. Förvaltaren betalar den ${dag(f.forfaller)}.`)}>Attestera</Knapp>}
                 </div>
                 {andra.length > 0 && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. Din attest är den andra.</p>
@@ -366,7 +370,7 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
                     <div className="mt-4">
                       {pagar === 'bankgiro'
                         ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Bankgirot bekräftas</Markning>
-                        : <Knapp onClick={() => borja(f, 'bankgiro', `Bankgirot ${f.bankgiro} bekräftas om tio sekunder. Samtalet sparas i loggen, och fakturan behöver sedan två attester.`)}>Jag har ringt och det stämmer</Knapp>}
+                        : <Knapp onClick={() => borja(f, 'bankgiro', `Bankgirot ${f.bankgiro} bekräftas om ${angraTid()}. Samtalet sparas i loggen, och fakturan behöver sedan två attester.`)}>Jag har ringt och det stämmer</Knapp>}
                     </div>
                   </div>
                 )}
@@ -406,9 +410,9 @@ function Arenden({ foreningId }: { foreningId: string }) {
       try { await avslutaArende(a.id) } catch (e) { meddela(`Det gick inte att spara. ${felText(e)}`) }
       setKlara((k) => { const n = new Set(k); n.delete(a.id); return n })
       setVersion((v) => v + 1)
-    }, ANGRA_MS)
+    }, angraMs())
     timers.current.set(a.id, timer)
-    meddela(`Ärendet ”${a.rubrik}” är klart och sparas om tio sekunder. Det försvinner ur listan och raderas två år efter avslut.`, () => {
+    meddela(`Ärendet ”${a.rubrik}” är klart och sparas om ${angraTid()}. Det försvinner ur listan och raderas två år efter avslut.`, () => {
       const t = timers.current.get(a.id)
       if (t === undefined) { meddela('Det var redan sparat och kan inte ångras här.'); return }
       clearTimeout(t); timers.current.delete(a.id)
@@ -524,9 +528,9 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
       try { await dragTillbaka(i.id) } catch (err) { meddela(`Det gick inte att spara. ${felText(err)}`) }
       setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
       setVersion((v) => v + 1)
-    }, ANGRA_MS)
+    }, angraMs())
     timers.current.set(i.id, timer)
-    meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om tio sekunder. Sedan fungerar länken inte längre.`, () => {
+    meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om ${angraTid()}. Sedan fungerar länken inte längre.`, () => {
       const t = timers.current.get(i.id)
       if (t === undefined) { meddela('Inbjudan är redan borttagen. Skapa en ny om det blev fel.'); return }
       clearTimeout(t); timers.current.delete(i.id)
@@ -613,7 +617,50 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
       {ledamoter && !farBjuda && (
         <div className="mt-8"><Etikett>Ordföranden och firmatecknarna bjuder in nya ledamöter.</Etikett></div>
       )}
+      <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
+  )
+}
+
+// Föreningens uppgifter tillhör föreningen. Allt kan tas ut, gratis och när som helst.
+function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
+  const { meddela } = useApp()
+  const [hamtar, setHamtar] = useState<'' | 'lista' | 'allt'>('')
+  const [fel, setFel] = useState('')
+  const filnamn = (slut: string) => `${foreningNamn.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-')}-${new Date().toISOString().slice(0, 10)}${slut}`
+  const laddaNer = (namn: string, innehall: string, typ: string) => {
+    const url = URL.createObjectURL(new Blob([innehall], { type: typ }))
+    const a = document.createElement('a')
+    a.href = url; a.download = namn; document.body.append(a); a.click(); a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const ta = async (vad: 'lista' | 'allt') => {
+    setHamtar(vad); setFel('')
+    try {
+      const u = await hamtaAllt(foreningId)
+      if (vad === 'lista') {
+        laddaNer(filnamn('-attestlista.csv'), attestlista(u), 'text/csv;charset=utf-8')
+        meddela(`Attestlistan med ${u.fakturor.length} fakturor är nedladdad. Den öppnas i ett kalkylprogram och kan skickas till revisorn.`)
+      } else {
+        laddaNer(filnamn('-allt.json'), JSON.stringify(u, null, 2), 'application/json')
+        meddela('Allt om föreningen är nedladdat i en fil. Spara den på ett säkert ställe, eftersom den innehåller personuppgifter.')
+      }
+    } catch (e) {
+      setFel(`Det gick inte att hämta uppgifterna. ${felText(e)}`)
+    }
+    setHamtar('')
+  }
+  return (
+    <section aria-labelledby="ta-ut" className="mt-12 border-t border-line pt-8">
+      <h2 id="ta-ut" className="text-h3">Ta ut föreningens uppgifter</h2>
+      <p className="mt-2 max-w-prose">Uppgifterna tillhör föreningen. Ni kan ta ut dem när som helst, utan kostnad, till exempel för revisorn eller om ni byter system.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Knapp disabled={hamtar !== ''} onClick={() => ta('lista')}>{hamtar === 'lista' ? 'Hämtar attestlistan' : 'Ladda ner attestlistan'}</Knapp>
+        <Knapp disabled={hamtar !== ''} onClick={() => ta('allt')}>{hamtar === 'allt' ? 'Hämtar allt' : 'Ladda ner allt om föreningen'}</Knapp>
+      </div>
+      <p className="mt-3 text-help text-muted">Attestlistan visar varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram. Filen med allt innehåller också styrelsen, leverantörerna, ärendena och loggen, så att ett annat system kan läsa in den.</p>
+      {fel && <p role="alert" className="mt-4 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
+    </section>
   )
 }
 

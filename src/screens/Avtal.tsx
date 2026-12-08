@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { avtalLista, boarea, dagarTill, datumText, kr, uppsagningsbrev, type Avtal, type Jamforelse } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid, Senare } from '../ui'
 import { kort, lista, t } from '../motion'
 
 const perKvm = (a: Avtal) => (a.kostnad == null ? null : Math.round(a.kostnad / boarea))
@@ -85,7 +85,7 @@ export function AvtalSida() {
                 </div>
                 <p className="mt-4">Brevet går till Anna och dig för underskrift med BankID. Sedan skickar Valv det med e-post och rekommenderat brev, och sparar kvittot.</p>
                 <div className="mt-4">
-                  <Knapp variant="primar" onClick={() => { setLageBrev('skickat'); meddela('Uppsägningen går till Anna och dig för underskrift om tio sekunder. Till dess kan du ångra.', () => setLageBrev('utkast')) }}>Skicka för underskrift</Knapp>
+                  <Knapp variant="primar" onClick={() => { setLageBrev('skickat'); meddela(`Uppsägningen går till Anna och dig för underskrift om ${angraTid()}. Till dess kan du ångra.`, () => setLageBrev('utkast')) }}>Skicka för underskrift</Knapp>
                 </div>
               </motion.div>
             )}
@@ -132,6 +132,7 @@ export function AvtalSida() {
           <div className="min-w-0">
             <h2 id="dela" className="text-h4">Jämför med andra föreningar</h2>
             <p className="mt-2">Föreningen delar sina priser anonymt med andra föreningar i Valv och får se deras i gengäld. Ni ser aldrig en enskild förening, bara spridningen, och bara när minst fem föreningar finns med.</p>
+            <Senare>Jämförelsen byggs när tillräckligt många föreningar är med för att den ska stämma.</Senare>
           </div>
           <button role="switch" aria-checked={delar} aria-labelledby="dela" onClick={vaxlaDelning}
             className={`relative mt-1 h-12 w-[4.5rem] shrink-0 rounded-full border-2 transition-colors duration-[220ms] ${delar ? 'border-ok bg-ok' : 'border-kontroll bg-card'}`}>

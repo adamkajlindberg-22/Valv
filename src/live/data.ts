@@ -229,3 +229,71 @@ export async function tackaJa(nyckel: string, namn: string | null) {
   const { error } = await supabase.rpc('tacka_ja', { p_nyckel: nyckel, p_namn: namn })
   kasta(error)
 }
+
+/* ---------------------------------------------------------------- att ta ut föreningens uppgifter */
+
+type Rad = Record<string, unknown>
+
+// Hämtar alla rader för föreningen, tusen åt gången.
+async function allaRader(tabell: string, kolumner: string, foreningId: string, ordning: string): Promise<Rad[]> {
+  const rader: Rad[] = []
+  for (let fran = 0; ; fran += 1000) {
+    const { data, error } = await supabase.from(tabell).select(kolumner).eq('forening_id', foreningId).order(ordning).range(fran, fran + 999)
+    kasta(error)
+    const sida = (data ?? []) as unknown as Rad[]
+    rader.push(...sida)
+    if (sida.length < 1000) return rader
+  }
+}
+
+export type Uttag = {
+  hamtad: string
+  forening: Rad | null
+  styrelsen: Rad[]
+  attestordning: Rad[]
+  leverantorer: Rad[]
+  fakturor: Rad[]
+  attester: Rad[]
+  arenden: Rad[]
+  logg: Rad[]
+  personer: Record<string, string>
+}
+
+// Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
+export async function hamtaAllt(foreningId: string): Promise<Uttag> {
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, logg] = await Promise.all([
+    supabase.from('foreningar').select('namn, orgnr, typ').eq('id', foreningId).maybeSingle(),
+    allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
+    allaRader('attestordning', 'grans, beslutad', foreningId, 'grans'),
+    allaRader('leverantorer', 'id, namn, orgnr, bankgiro, bankgiro_historik', foreningId, 'namn'),
+    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av', foreningId, 'inkom'),
+    allaRader('attester', 'faktura_id, person_id, attesterad', foreningId, 'attesterad'),
+    allaRader('arenden', '*', foreningId, 'skapad'),
+    allaRader('logg', 'tid, tabell, rad_id, handling, andrade_falt, person_id', foreningId, 'tid'),
+  ])
+  kasta(f.error)
+  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.map((x) => ({ person_id: x.bankgiro_bekraftat_av }))]
+    .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
+  const personer = await hamtaNamn([...new Set(ids)])
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, logg, personer }
+}
+
+const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad, nytt bankgiro', attesterad: 'Attesterad' }
+
+// Attestlistan som en fil med semikolon, som öppnas direkt i ett svenskt kalkylprogram.
+export function attestlista(u: Uttag): string {
+  const lev = Object.fromEntries(u.leverantorer.map((l) => [l.id, String(l.namn ?? '')]))
+  const namn = (id: unknown) => (typeof id === 'string' ? u.personer[id] ?? 'Borttagen person' : '')
+  const cell = (v: unknown) => `"${String(v ?? '').replaceAll('"', '""')}"`
+  const rader = [['Leverantör', 'Fakturanummer', 'Belopp', 'Bankgiro', 'Förfaller', 'Inkom', 'Status', 'Attesterad av', 'Attesterad', 'Bankgiro bekräftat av', 'Spärrad för']]
+  for (const f of u.fakturor) {
+    const att = u.attester.filter((a) => a.faktura_id === f.id)
+    rader.push([
+      lev[String(f.leverantor_id)] ?? '', String(f.fakturanummer), String(f.belopp).replace('.', ','), String(f.bankgiro), String(f.forfaller),
+      String(f.inkom).slice(0, 16).replace('T', ' '), STATUS[String(f.status)] ?? String(f.status),
+      att.map((a) => namn(a.person_id)).join(' och '), att.map((a) => String(a.attesterad).slice(0, 16).replace('T', ' ')).join(' och '),
+      namn(f.bankgiro_bekraftat_av), String(f.sparr_skal ?? ''),
+    ])
+  }
+  return '﻿' + rader.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
+}

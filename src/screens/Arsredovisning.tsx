@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { arsredovisning, dagarTill, datumText, kr } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid } from '../ui'
 import { kort, lista, t } from '../motion'
 
 // Första året med K3. Valv räknar baklänges från sista dagen hos Bolagsverket.
@@ -20,7 +20,7 @@ export function Arsredovisning() {
 
       <Kort>
         <p className="font-serif text-h2 font-semibold tabular-nums">{kvar} dagar kvar</p>
-        <p className="mt-1">Årsredovisningen ska vara hos Bolagsverket senast {datumText(arsredovisning.sistaDag)} 2027. Sen inlämning kostar 7 500 kronor, och mer om den dröjer.</p>
+        <p className="mt-1">Årsredovisningen ska vara hos Bolagsverket senast {datumText(arsredovisning.sistaDag)} 2027. Sen inlämning ger en förseningsavgift.</p>
         <p className="mt-3 text-muted">{klara} av {arsredovisning.steg.length} steg är klara.</p>
       </Kort>
 
@@ -46,8 +46,8 @@ export function Arsredovisning() {
 
       <section aria-labelledby="k3" className="mt-12" data-ai-genererat="true">
         <h2 id="k3" className="text-h3">Huset i komponenter</h2>
-        <p className="mt-1 text-muted">K3 kräver att varje del av huset skrivs av efter sin egen livslängd. Valv har tagit fram delarna ur underhållsplanen.</p>
-        <div className="mt-3"><Markning ton="mässing">Förslag skrivet av AI. Förvaltaren och revisorn bekräftar</Markning></div>
+        <p className="mt-1 text-muted">K3 kräver att varje del av huset skrivs av efter sin egen livslängd. Valv har tagit fram delarna ur underhållsplanen som underlag. Avskrivningarna bestäms av förvaltaren och revisorn, inte av Valv.</p>
+        <div className="mt-3"><Markning ton="mässing">Underlag skrivet av AI. Förvaltaren och revisorn bestämmer</Markning></div>
         <div className="mt-4 overflow-x-auto rounded-[12px] border border-line bg-card">
           <table className="w-full min-w-[34rem] text-left">
             <caption className="sr-only">Komponenter, värde och avskrivning per år</caption>
@@ -91,7 +91,7 @@ export function Arsredovisning() {
               </motion.div>
             ) : (
               <motion.div key="knapp" exit={{ opacity: 0 }} transition={t('snabb')}>
-                <Knapp variant="primar" onClick={() => { setSkickad(true); meddela('Komponentlistan går till förvaltaren om tio sekunder. Till dess kan du ångra.', () => setSkickad(false)) }}>Skicka listan till förvaltaren</Knapp>
+                <Knapp variant="primar" onClick={() => { setSkickad(true); meddela(`Komponentlistan går till förvaltaren om ${angraTid()}. Till dess kan du ångra.`, () => setSkickad(false)) }}>Skicka listan till förvaltaren</Knapp>
               </motion.div>
             )}
           </AnimatePresence>

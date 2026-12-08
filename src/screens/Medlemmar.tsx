@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { arenden, forsaljning, mallar, medlemmar } from '../data'
-import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp } from '../ui'
+import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp, angraTid } from '../ui'
 import { t } from '../motion'
 
 export function Medlemmar() {
@@ -98,7 +98,7 @@ export function Medlemmar() {
                   </ul>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Utskicket går iväg till ${medlemmar.length} hushåll om tio sekunder. Till dess kan du ångra.`, () => setSkickat(false)) }}>
+                  <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Utskicket går iväg till ${medlemmar.length} hushåll om ${angraTid()}. Till dess kan du ångra.`, () => setSkickat(false)) }}>
                     Skicka till {medlemmar.length} hushåll
                   </Knapp>
                   <Knapp variant="lank" onClick={() => { setUtskick(false); meddela('Utkastet är sparat. Du hittar det här nästa gång du skriver ett utskick.') }}>Spara som utkast</Knapp>

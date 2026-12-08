@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { Ikon, Lankkort, Logo, useApp } from './ui'
+import { Ikon, Installningar, Lankkort, Logo, useApp } from './ui'
 import { forening } from './data'
 import { t } from './motion'
 
 // De sex huvudvalen, alltid i samma ordning.
+export { Installningar }
+
 export const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag', text: 'Det viktigaste just nu' },
   { id: 'moten', namn: 'Möten', ikon: 'moten', text: 'Kallelser, protokoll och beslut' },
@@ -14,46 +16,6 @@ export const HUVUDVAL = [
   { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
 ]
 const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar', stamman: 'moten', arsredovisning: 'ekonomi', avtal: 'huset', 'kom-igang': 'meny', brevet: 'idag', forsaljning: 'medlemmar', offerter: 'huset' }
-
-export function Installningar({ stor = false }: { stor?: boolean }) {
-  const { storlek, setStorlek, kvall, setKvall } = useApp()
-  const steg = [
-    { n: 1, namn: 'Normal', klass: 'text-[16px]' },
-    { n: 2, namn: 'Större', klass: 'text-[20px]' },
-    { n: 3, namn: 'Störst', klass: 'text-[24px]' },
-  ]
-  return (
-    <div className={stor ? 'space-y-6' : 'space-y-4'}>
-      <div>
-        <p className="mb-2 text-help text-muted" id="textstorlek">Textstorlek</p>
-        <div className="flex gap-2" role="radiogroup" aria-labelledby="textstorlek"
-          onKeyDown={(e) => {
-            const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-            if (!d) return
-            e.preventDefault()
-            const n = ((storlek - 1 + d + 3) % 3) + 1
-            setStorlek(n)
-            ;(e.currentTarget.querySelectorAll('button')[n - 1] as HTMLButtonElement)?.focus()
-          }}>
-          {steg.map((s) => (
-            <button key={s.n} role="radio" aria-checked={storlek === s.n} aria-label={s.namn} tabIndex={storlek === s.n ? 0 : -1} onClick={() => setStorlek(s.n)}
-              className={`flex min-h-12 flex-1 items-center justify-center rounded-full border font-serif font-semibold transition-colors duration-[120ms] ${s.klass} ${storlek === s.n ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>
-              A
-            </button>
-          ))}
-        </div>
-      </div>
-      <button role="switch" aria-checked={kvall} onClick={() => setKvall(!kvall)}
-        className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 text-left">
-        <Ikon namn="mane" className="size-5" />
-        <span className="flex-1">Kvällsläge</span>
-        <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-[120ms] ${kvall ? 'border-ok bg-ok' : 'border-kontroll bg-line'}`}>
-          <motion.span className="absolute top-[3px] size-5 rounded-full bg-card shadow-[0_0_0_1px_var(--c-kontroll)]" animate={{ left: kvall ? 23 : 3 }} transition={t('snabb')} />
-        </span>
-      </button>
-    </div>
-  )
-}
 
 function RingOssKnapp() {
   const { ringOss } = useApp()

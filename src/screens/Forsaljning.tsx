@@ -4,7 +4,7 @@ import {
   dagarTill, datumText, forsaljning, kr, medlemmar, overlatelseavgift, pantsattaLagenheter, pantsattningar,
   pantsattningsavgift, prisbasbelopp,
 } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp, Senare } from '../ui'
 import { kort, lista, t } from '../motion'
 
 const f = forsaljning
@@ -24,7 +24,7 @@ export function Forsaljning() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Köp och försäljning"
-        ingress="När en lägenhet säljs prövar styrelsen köparna som medlemmar. Valv kontrollerar underlaget, skriver beskedet och sköter pant och avgifter." />
+        ingress="När en lägenhet säljs prövar styrelsen köparna som medlemmar. Valv kontrollerar underlaget, skriver beskedet och håller ordning på avgifterna." />
 
       <section aria-labelledby="salt" className="rounded-[12px] border border-brass/60 bg-card p-5 sm:p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Besked senast {datumText(f.beskedSenast)}, om {dagar} dagar</Markning>
@@ -71,7 +71,8 @@ export function Forsaljning() {
 
       <section aria-labelledby="pant" className="mt-12">
         <h2 id="pant" className="text-h3">Pantsättningar</h2>
-        <p className="mt-1 text-muted">{pantsattaLagenheter} av {medlemmar.length} lägenheter är pantsatta. När en bank skickar en underrättelse antecknar Valv den samma dag och skickar ett kvitto till banken.</p>
+        <p className="mt-1 text-muted">{pantsattaLagenheter} av {medlemmar.length} lägenheter är pantsatta. När en bank skickar en underrättelse antecknas den i lägenhetsförteckningen, som förvaltaren för.</p>
+        <Senare>Valv visar pantsättningarna men för inte lägenhetsförteckningen. Ett fel i den kan föreningen bli skadeståndsskyldig för, så den byggs först med full spårbarhet.</Senare>
         <motion.ul variants={lista} initial="dold" animate="synlig" className="mt-4 border-t border-line">
           {pantsattningar.map((p) => (
             <motion.li key={p.lgh + p.panthavare} variants={kort} className="flex flex-col gap-1 border-b border-line py-4 sm:flex-row sm:items-baseline sm:gap-4">
