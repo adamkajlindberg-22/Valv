@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { arenden, mallar, medlemmar } from '../data'
+import { arenden, forsaljning, mallar, medlemmar } from '../data'
 import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp } from '../ui'
 import { t } from '../motion'
 
@@ -29,6 +29,15 @@ export function Medlemmar() {
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">Ärenden från medlemmarna</span>
           <span className="block text-muted">{arenden.filter((a) => a.atgard).length} har förslag från Valv som väntar på styrelsen.</span>
+        </span>
+        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+      </button>
+
+      <button onClick={() => ga('forsaljning')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+        <Ikon namn="nyckel" className="size-8 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">Köp och försäljning</span>
+          <span className="block text-muted">Lägenhet {forsaljning.lgh} är såld. Valv har kontrollerat köparna och väntar på styrelsens beslut.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>

@@ -232,10 +232,12 @@ export function Kallor({ kallor, rubrik = 'Källor' }: { kallor: { namn: string;
             {k.utdrag ? (
               <>
                 <button onClick={() => setOppen(oppen === k.namn ? null : k.namn)} aria-expanded={oppen === k.namn}
-                  className="flex min-h-12 w-full items-start gap-2 py-2 text-left">
-                  <Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />
-                  <span className="flex-1 underline decoration-brass decoration-1 underline-offset-4">{k.namn}</span>
-                  <span className="shrink-0 text-help text-muted">{oppen === k.namn ? 'Dölj' : 'Visa stycket'}</span>
+                  className="flex min-h-12 w-full flex-wrap items-start gap-x-2 gap-y-1 py-2 text-left">
+                  <span className="flex min-w-0 flex-[1_1_10rem] items-start gap-2">
+                    <Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />
+                    <span className="min-w-0 underline decoration-brass decoration-1 underline-offset-4">{k.namn}</span>
+                  </span>
+                  <span className="ml-7 shrink-0 text-help text-muted">{oppen === k.namn ? 'Dölj' : 'Visa stycket'}</span>
                 </button>
                 <AnimatePresence initial={false}>
                   {oppen === k.namn && (
@@ -271,7 +273,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

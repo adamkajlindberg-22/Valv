@@ -171,6 +171,7 @@ export type Handelse = { datum: Date; namn: string; typ: 'lag' | 'mote' | 'avtal
 export const arshjul: Handelse[] = [
   { datum: new Date(2026, 11, 15), namn: 'Styrelsemöte: budget och avgift', typ: 'mote' },
   { datum: new Date(2026, 11, 31), namn: 'Sista dag att säga upp städavtalet', typ: 'avtal' },
+  { datum: new Date(2027, 0, 15), namn: 'Besked till mäklaren om köparna i lägenhet 1206', typ: 'lag' },
   { datum: new Date(2027, 0, 20), namn: 'Genomgång av behörigheter i banken', typ: 'lag' },
   { datum: new Date(2027, 0, 31), namn: 'Sista dag för motioner till stämman', typ: 'lag' },
   { datum: new Date(2027, 1, 1), namn: 'Begär ränteofferter inför lån 2', typ: 'avtal' },
@@ -484,3 +485,43 @@ export const uppsagningsbrev = {
   ],
   undertecknas: 'Birgitta Holm och Anna Ek, firmatecknare',
 }
+
+/* ---------- Köp och försäljning: medlemsprövning, pant och avgifter ---------- */
+export const prisbasbelopp = 59600 // 2027
+export const overlatelseavgift = Math.round(prisbasbelopp * 0.025) // högst 2,5 procent enligt stadgarna § 9
+export const pantsattningsavgift = Math.round(prisbasbelopp * 0.01) // högst 1 procent enligt stadgarna § 9
+
+export type Kontroll = { text: string; ok: boolean; kalla: string }
+export const forsaljning = {
+  lgh: '1206',
+  saljare: medlemmar.find((m) => m.lgh === '1206')!.namn,
+  kopare: ['Johanna Lund', 'Viktor Lund'],
+  maklare: 'Sofia Ek, Mäklarfirman Hörnet',
+  pris: 2450000,
+  kontrakt: new Date(2026, 11, 4),
+  ansokanInkom: new Date(2026, 11, 7),
+  tilltrade: new Date(2027, 1, 1),
+  beskedSenast: new Date(2027, 0, 15),
+  kontroller: [
+    { text: 'Köpekontraktet är skriftligt, undertecknat av säljare och köpare och anger lägenhet och pris.', ok: true, kalla: '6 kap. 4 §' },
+    { text: 'Båda köparna har sökt medlemskap och äger hälften var. Ingen köper bara en andel.', ok: true, kalla: '2 kap. 6 §' },
+    { text: 'Köparna är privatpersoner, inte ett bolag.', ok: true, kalla: '2 kap. 4 §' },
+    { text: 'Ansökan är skriftlig och underskriven, så som stadgarna kräver.', ok: true, kalla: 'Stadgar § 5' },
+    { text: 'Köparna har visat lånelöfte och inkomst som räcker till årsavgiften.', ok: true, kalla: '2 kap. 3 §' },
+    { text: 'Säljaren har inga obetalda avgifter och ingen pågående andrahandsuthyrning.', ok: true, kalla: 'Ekonomin' },
+  ] as Kontroll[],
+  bedomning: 'Allt som stadgarna och lagen kräver finns med, och inget i underlaget talar emot att föreningen godtar köparna. Förslaget är att bevilja medlemskap från tillträdesdagen.',
+  kallor: [
+    { namn: 'Bostadsrättslagen 2 kap. 3 §', utdrag: 'Den som en bostadsrätt har övergått till får inte vägras inträde i föreningen, om de villkor för medlemskap som föreskrivs i stadgarna är uppfyllda och föreningen skäligen bör godta honom eller henne som bostadsrättshavare.' },
+    { namn: 'Bostadsrättslagen 6 kap. 4 §', utdrag: 'Ett avtal om överlåtelse av en bostadsrätt genom köp ska upprättas skriftligen och skrivas under av säljaren och köparen. Köpehandlingen ska innehålla uppgifter om den lägenhet som överlåtelsen avser och om ett pris.' },
+    { namn: 'Stadgar, registrerade 2019, § 5', utdrag: 'Ansökan om medlemskap görs skriftligen till styrelsen. Styrelsen prövar ansökan utan dröjsmål.' },
+  ],
+}
+
+export type Pant = { lgh: string; panthavare: string; underrattad: Date; antecknad: Date; ny?: boolean }
+export const pantsattningar: Pant[] = [
+  { lgh: '1402', panthavare: 'Mälarbanken', underrattad: new Date(2026, 11, 8), antecknad: new Date(2026, 11, 8), ny: true },
+  { lgh: '1103', panthavare: 'Kustbanken', underrattad: new Date(2026, 11, 2), antecknad: new Date(2026, 11, 2) },
+  { lgh: '1305', panthavare: 'Mälarbanken', underrattad: new Date(2026, 10, 14), antecknad: new Date(2026, 10, 14) },
+]
+export const pantsattaLagenheter = 31

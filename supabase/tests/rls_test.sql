@@ -664,5 +664,164 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 26. Medlemsprövning vid köp: två ledamöter med BankID, sedan låst
+-- Test 19 raderade revisorn, den avgångna ledamoten och Brf Eken. Här kommer nya: en ledamot, en revisor,
+-- en ledamot vars mandat gick ut i går, och Bengt som ordförande i Brf Aspen.
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e1'), ('00000000-0000-0000-0000-0000000000f1'), ('00000000-0000-0000-0000-0000000000f2');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e1', 'Erik Sandberg', 'hmac-e'),
+  ('10000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f1', 'Rut Revisor', 'hmac-f1'),
+  ('10000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f2', 'Dag Avgått', 'hmac-f2');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
+  ('20000000-0000-0000-0000-00000000000c', 'Brf Aspen', '769600-2007', 'brf', now());
+insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000e1', 'ledamot', current_date - 100, null),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f1', 'revisor', current_date - 100, null),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f2', 'ledamot', current_date - 400, current_date - 1),
+  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b1', 'ordforande', current_date - 100, null);
+insert into public.medlemmar (forening_id, lagenhet, namn) values ('20000000-0000-0000-0000-00000000000a', '1206', 'Säljaren');
+create temp table forsaljning (id uuid);
+grant select, insert on forsaljning to authenticated;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare o uuid; s uuid := (select id from public.medlemmar where lagenhet = '1206' and forening_id = '20000000-0000-0000-0000-00000000000a');
+begin
+  insert into public.overlatelser (forening_id, lagenhet, saljare_medlem_id, kopare, pris, kontrakt_datum, tilltrade)
+    values ('20000000-0000-0000-0000-00000000000a', '1206', s, '[{"namn":"Johanna Lund","andel":50},{"namn":"Viktor Lund","andel":50}]',
+            2450000, current_date - 4, current_date + 55)
+    returning id into o;
+  insert into forsaljning values (o);
+  begin
+    update public.overlatelser set status = 'beviljad', beslut_datum = current_date,
+      beslut_signerare = array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[] where id = o;
+    raise exception 'FEL: en inloggad ledamot kunde bevilja medlemskap utan BankID';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[]);
+    raise exception 'FEL: en inloggad användare kunde anropa serverns beslutsfunktion';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.overlatelser (forening_id, lagenhet) values ('20000000-0000-0000-0000-00000000000c', '1101');
+    raise exception 'FEL: Birgitta kunde lägga in en försäljning i en annan förening';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- Servern registrerar beslutet efter BankID. Underskrifterna prövas mot styrelsen i just den föreningen.
+do $$
+declare o uuid := (select id from forsaljning);
+begin
+  begin
+    perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1']::uuid[]);
+    raise exception 'FEL: samma person räknades som två underskrifter';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000b1']::uuid[]);
+    raise exception 'FEL: en ledamot i en annan förening fick skriva under';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000f2']::uuid[]);
+    raise exception 'FEL: en ledamot som avgått fick skriva under';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000f1']::uuid[]);
+    raise exception 'FEL: revisorn fick skriva under ett styrelsebeslut';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'nekad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[]);
+    raise exception 'FEL: ett nej registrerades utan skäl';
+  exception when check_violation then null;
+  end;
+  perform public.registrera_medlemsbeslut(o, 'beviljad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[]);
+  begin
+    update public.overlatelser set pris = 1 where id = o;
+    raise exception 'FEL: ett fattat beslut om medlemskap gick att ändra';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.registrera_medlemsbeslut(o, 'nekad', array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[], 'Ändrat oss');
+    raise exception 'FEL: ett fattat beslut gick att fatta om';
+  exception when invalid_parameter_value then null;
+  end;
+  -- Säljaren kan raderas helt (GDPR). Beslutet står kvar.
+  delete from public.medlemmar where lagenhet = '1206' and forening_id = '20000000-0000-0000-0000-00000000000a';
+  if (select status from public.overlatelser where id = o) <> 'beviljad' or (select saljare_medlem_id from public.overlatelser where id = o) is not null then
+    raise exception 'FEL: beslutet ändrades eller säljaren låg kvar när säljaren raderades';
+  end if;
+  raise notice 'ok 26: medlemskap beviljas bara av servern med BankID från två ledamöter i föreningen, och beslutet är sedan låst';
+end $$;
+
+-- ---------------------------------------------------------------- 27. Banken varnas i tid om obetalda avgifter på pantsatt lägenhet
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; n integer; r record;
+begin
+  insert into public.pantsattningar (forening_id, lagenhet, panthavare, underrattad) values
+    (f, '1103', 'Mälarbanken', current_date - 60),
+    (f, '1104', 'Mälarbanken', current_date - 60),
+    (f, '1107', 'Mälarbanken', current_date - 60);
+  update public.pantsattningar set avregistrerad = current_date where lagenhet = '1107';
+  insert into public.avgifter (forening_id, lagenhet, typ, belopp, forfaller, betald) values
+    -- 1103: mer än en månad obetald, äldsta förföll för 20 dagar sedan: banken ska varnas
+    (f, '1103', 'arsavgift', 4800, current_date - 20, null),
+    (f, '1103', 'pantsattningsavgift', 596, current_date - 20, null),
+    (f, '1103', 'arsavgift', 4800, current_date + 10, null),
+    -- 1104: två månader obetalda men bara tio dagar sedan: inte än
+    (f, '1104', 'arsavgift', 4800, current_date - 10, null),
+    (f, '1104', 'arsavgift', 4800, current_date - 5, null),
+    -- 1105: skuld men ingen pant. 1107: pant som är avregistrerad
+    (f, '1105', 'arsavgift', 4800, current_date - 50, null),
+    (f, '1105', 'arsavgift', 4800, current_date - 20, null),
+    (f, '1107', 'arsavgift', 4800, current_date - 50, null),
+    (f, '1107', 'arsavgift', 4800, current_date - 20, null),
+    -- 1103 har också betalt en gammal avgift, som inte ska räknas
+    (f, '1103', 'arsavgift', 4800, current_date - 50, current_date - 45);
+  select count(*) into n from public.pant_att_varna(f);
+  select * into r from public.pant_att_varna(f);
+  if n <> 1 or r.lagenhet <> '1103' or r.obetalt <> 5396 then
+    raise exception 'FEL: fel lägenheter att varna banken om (% st, %, %)', n, r.lagenhet, r.obetalt;
+  end if;
+  update public.pantsattningar set senast_varnad = current_date where lagenhet = '1103';
+  if exists (select 1 from public.pant_att_varna(f)) then
+    raise exception 'FEL: banken skulle varnas igen fast den redan fått veta';
+  end if;
+end $$;
+
+-- En annan förening ser ingenting, och revisorn läser men lägger inte in.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  update public.pantsattningar set senast_varnad = null where lagenhet = '1103';
+  if exists (select 1 from public.pantsattningar) or exists (select 1 from public.avgifter)
+     or exists (select 1 from public.pant_att_varna('20000000-0000-0000-0000-00000000000a')) then
+    raise exception 'FEL: Bengt i Brf Aspen såg pantsättningar eller avgifter i Brf Linden';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  if (select count(*) from public.pantsattningar) <> 3 then
+    raise exception 'FEL: revisorn ser inte föreningens pantsättningar';
+  end if;
+  begin
+    insert into public.pantsattningar (forening_id, lagenhet, panthavare, underrattad)
+      values ('20000000-0000-0000-0000-00000000000a', '1101', 'Banken', current_date);
+    raise exception 'FEL: revisorn kunde anteckna en pantsättning';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 27: pantsatta lägenheter med mer än en månads obetald avgift i över två veckor flaggas, en gång, bara för den egna föreningen';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'
