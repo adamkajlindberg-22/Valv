@@ -66,7 +66,7 @@ function LiveFormular({ nyckel }: { nyckel: string }) {
   if (fel || namn === null) {
     return (
       <Ram>
-        <Sidhuvud titel="Formuläret hittades inte" ingress={fel || 'Länken kan vara felskriven eller gammal. Skanna QR-koden på anslagstavlan igen, eller lägg en lapp i styrelsens brevlåda.'} />
+        <Sidhuvud titel={fel ? 'Formuläret kunde inte öppnas' : 'Formuläret hittades inte'} ingress={fel || 'Länken kan vara felskriven eller gammal. Skanna QR-koden på anslagstavlan igen, eller lägg en lapp i styrelsens brevlåda.'} />
       </Ram>
     )
   }
@@ -131,6 +131,10 @@ function LoggaInMedKod() {
       )}
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
       <div className="mt-8"><Etikett>BankID kommer när avtalet med en BankID-leverantör är klart. Till dess loggar du in med en kod.</Etikett></div>
+      <p className="mt-8 border-t border-line pt-6">
+        <a href="./prototyp/" className="inline-flex min-h-12 items-center font-bold underline decoration-1 underline-offset-4">Se hela Valv med påhittad data</a>
+        <span className="block text-help text-muted">Prototypen visar allt som är planerat. Inget du gör där sparas.</span>
+      </p>
     </div>
   )
 }

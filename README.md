@@ -42,6 +42,7 @@ Det som återstår görs i Supabases kontrollpanel:
 2. **Din användare.** Authentication, Users, Add user, med din e-post. Appen skapar aldrig användare själv.
 3. **Testföreningen.** Kör `supabase/seed/testforening.sql` i SQL-redigeraren. Finns bara en användare väljs den. Du blir kassör i Brf Testlinden med fyra påhittade fakturor och fyra påhittade ärenden från medlemmarna.
 4. **Förvaltarens nyckel.** Edge Functions, Secrets: lägg till `VALV_FAKTURA_NYCKEL` med en lång slumpad nyckel. Tills den finns tar `ta-emot-faktura` inte emot något.
+5. **Stäng för nya konton.** Authentication, Sign In / Providers: slå av "Allow new users to sign up". Appen ber aldrig om nya konton, men sidan är öppen för alla, och utan det kan vem som helst skapa ett tomt konto direkt mot Supabase. Ett sådant konto ser ingenting, men det ska inte finnas. Add user fungerar ändå.
 
 Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` med `verify_jwt = false`, och gör sedan stegen ovan.
 
@@ -79,10 +80,19 @@ npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 - **Hemskärmen**: Valv har ett manifest och ikoner, så att det kan läggas på telefonens hemskärm utan appbutik.
 - **Tillgänglighet** kontrolleras automatiskt: fokus i dialoger, hopplänk, inget som blir bredare än skärmen vid största textstorlek på 390 px.
 
+## På webben
+
+Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det kör databasens tester mot Postgres 16, bygger prototypen och kör språkvakten, och lägger sedan upp allt på GitHub Pages:
+
+- `https://adamkajlindberg-22.github.io/Valv/` är den riktiga appen. Inloggningssidan har en länk till prototypen.
+- `https://adamkajlindberg-22.github.io/Valv/prototyp/` är prototypen med påhittad data.
+- Medlemmarnas formulär ligger på den riktiga adressen med `?formular=` och föreningens nyckel.
+
+Går ett test sönder läggs inget upp. Första gången måste Pages slås på i GitHub: Settings, Pages, Source: GitHub Actions. Kör sedan arbetsflödet igen under Actions.
+
 ## Nästa steg
 
-1. Lägg upp den riktiga appen på en adress, till exempel GitHub Pages eller Vercel, så att styrelsen kan prova den i telefonen.
-2. BankID via Idura (tidigare Criipto) i stället för koden till e-posten.
-3. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
-4. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
-5. Mötesrummet med riktig ljudinspelning och tal till text.
+1. BankID via Idura (tidigare Criipto) i stället för koden till e-posten.
+2. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
+3. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
+4. Mötesrummet med riktig ljudinspelning och tal till text.

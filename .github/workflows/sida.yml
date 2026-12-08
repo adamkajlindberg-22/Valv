@@ -1,0 +1,78 @@
+# Valv på GitHub Pages: testar databasen och texterna, bygger den riktiga appen och prototypen,
+# och lägger upp dem. Den riktiga appen hamnar överst, prototypen med påhittad data under /prototyp/.
+# Körs vid varje push till main och kan startas för hand under Actions.
+name: Testa och lägg upp Valv
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  databas:
+    name: Databasens tester
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: valvtest
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Migreringar, radnivåskydd och det riktiga flödet
+        run: scripts/testa-databas.sh
+        env:
+          DATABASE_URL: postgresql://postgres:test@localhost:5432/valvtest
+
+  bygg:
+    name: Bygg och språkvakt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prototypen
+        run: npm run build
+      - name: Språkvakten
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          npm run test:text
+      - name: Den riktiga appen, med prototypen under /prototyp/
+        run: |
+          npm run build:live
+          cp -r dist dist-live/prototyp
+      - name: Prototypen får inte innehålla projektets adress
+        run: |
+          if grep -rq "fjqwtrqaftunbqzinhss" dist-live/prototyp; then echo "Prototypen pekar på databasen"; exit 1; fi
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-live
+
+  publicera:
+    name: Lägg upp på GitHub Pages
+    needs: [databas, bygg]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.sida.outputs.page_url }}
+    steps:
+      - id: sida
+        uses: actions/deploy-pages@v4
