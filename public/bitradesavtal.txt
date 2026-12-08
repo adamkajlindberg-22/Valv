@@ -1,0 +1,52 @@
+# Personuppgiftsbiträdesavtal
+
+**Utkast. Ska granskas av jurist innan det används.**
+
+Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolagets namn] (”Valv”), som är personuppgiftsbiträde. Det följer artikel 28 i dataskyddsförordningen (GDPR) och accepteras av föreningen när avtalet om Valv börjar gälla.
+
+## 1. Vem gör vad
+
+- **Föreningen** bestämmer varför och hur personuppgifter behandlas. I praktiken gör styrelsen det för föreningens räkning.
+- **Valv** behandlar personuppgifter bara enligt föreningens dokumenterade instruktioner, som är det här avtalet och de val styrelsen gör i tjänsten.
+- Om Valv anser att en instruktion strider mot dataskyddsreglerna säger Valv till föreningen innan instruktionen följs.
+
+## 2. Vad som behandlas
+
+| Kategori av registrerade | Uppgifter | Ändamål |
+| --- | --- | --- |
+| Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
+| Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll | Handlägga felanmälningar och frågor |
+| Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
+| Styrelseledamöter | Vilka dagar de använt Valv (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
+| Den som beställer Valv | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
+
+Valv behandlar inga personnummer i klartext. När BankID kopplas in sparas bara en omvandlad kod (HMAC) som inte går att räkna tillbaka till personnumret.
+
+Ärenden från boende kan innehålla känsliga uppgifter, till exempel om hälsa eller störningar. Formuläret ber därför den som skriver att inte lämna fler uppgifter än som behövs.
+
+## 3. Valvs åtaganden
+
+1. Behandla uppgifterna bara för föreningens räkning och aldrig för egna ändamål. Valv använder inte föreningens uppgifter för att träna AI och säljer dem aldrig.
+2. Se till att de som arbetar för Valv har tystnadsplikt.
+3. Skydda uppgifterna med de åtgärder som beskrivs i Säkerhet.
+4. Anlita underbiträden bara enligt punkt 4.
+5. Hjälpa föreningen att svara när en registrerad vill ta del av, rätta eller radera sina uppgifter.
+6. Hjälpa föreningen med konsekvensbedömningar och kontakter med Integritetsskyddsmyndigheten (IMY).
+7. Meddela föreningen utan onödigt dröjsmål, och senast inom 24 timmar, när Valv upptäcker en personuppgiftsincident. Se Incidentrutin.
+8. Låta föreningen eller en revisor som föreningen utser granska att avtalet följs, med rimligt varsel.
+
+## 4. Underbiträden
+
+Föreningen godkänner de underbiträden som står i Underbiträden. Valv meddelar föreningen minst 30 dagar innan ett nytt underbiträde anlitas. Föreningen kan invända, och om invändningen inte kan lösas får föreningen säga upp avtalet utan kostnad. Valv ansvarar för att varje underbiträde har samma skyldigheter som Valv.
+
+## 5. Överföring utanför EU och EES
+
+Uppgifterna lagras i Stockholm. Vissa underbiträden är amerikanska bolag eller behandlar tekniska loggar utanför EU. Sådana överföringar sker bara med stöd av EU-kommissionens standardavtalsklausuler eller ett beslut om adekvat skyddsnivå, och redovisas i Underbiträden.
+
+## 6. När avtalet upphör
+
+Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se Export och kontinuitet. När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior skrivs över inom [35] dagar.
+
+## 7. Ansvar
+
+Var och en ansvarar för skada som den orsakar genom att bryta mot avtalet eller dataskyddsreglerna, enligt artikel 82 i GDPR. [Ansvarsbegränsning i huvudavtalet, att bestämmas med jurist.]

@@ -17,6 +17,8 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | Ärenden från boende | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
 | Inbjudningar | Att lägga till nya ledamöter | Gäller i 14 dagar |
 | Loggen | Spårbarhet och revision | Lika länge som det loggade |
+| Besöksdagar (vilken dag en ledamot använt Valv) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
+| Vem som beställde och vilken version av villkoren | Visa vem som ingick avtalet | Så länge avtalet gäller och sju år därefter, som räkenskapsinformation |
 
 ## Risker och åtgärder
 

@@ -17,6 +17,8 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
 | Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll | Handlägga felanmälningar och frågor |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
+| Styrelseledamöter | Vilka dagar de använt Valv (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
+| Den som beställer Valv | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
 
 Valv behandlar inga personnummer i klartext. När BankID kopplas in sparas bara en omvandlad kod (HMAC) som inte går att räkna tillbaka till personnumret.
 
@@ -43,7 +45,7 @@ Uppgifterna lagras i Stockholm. Vissa underbiträden är amerikanska bolag eller
 
 ## 6. När avtalet upphör
 
-Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör har föreningen 90 dagar på sig att ta ut uppgifterna. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior skrivs över inom [35] dagar.
+Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior skrivs över inom [35] dagar.
 
 ## 7. Ansvar
 

@@ -9,8 +9,8 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (tio migreringar) | Klart och testat |
-| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 27 kontroller, alla gröna |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (elva migreringar) | Klart och testat |
+| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 41 kontroller, alla gröna |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 
 Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten och attest mot avtalen, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Avtalen med uppsägning och anonym jämförelse, Offerter som jämförs på vad en vanlig vinter kostar, Köp och försäljning med medlemsprövning, pantsättningar och bevakning av avgifter, Kom igång på en kväll, Måndagsbrevet, Årshjulet med överlämning och Meny med instruktion för hemskärmen. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
@@ -27,12 +27,13 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 8. `20261208070000_valv_harda_rattigheter.sql`: det Supabases egen granskning hittade när databasen lades upp. Ingen inloggad kan tömma en tabell (det skulle gå förbi radnivåskyddet), skriva i vyerna eller anropa triggerfunktionerna. Index på alla främmande nycklar, så att radering av en förening eller en person går snabbt.
 9. `20261208080000_valv_arenden_avslut.sql`: styrelsen avslutar medlemmarnas ärenden. Databasen sätter själv dagen och vem som avslutade, så att rensningen efter två år räknas från rätt dag. Det medlemmen skrev, och vem som skrev det, går inte att ändra i efterhand. Formuläret får visa föreningens namn för rätt nyckel, och inget annat.
 10. `20261208090000_valv_inbjudan.sql`: styrelsen bjuder in sina ledamöter. Den som har länken ser bara föreningens namn, rollen och sista dagen. Servern låser inbjudan till den första e-postadressen som skrivs in, och bara den som är inloggad med just den adressen kan tacka ja. Den som är ny i Valv får sin profil i samma steg.
+11. `20261208100000_valv_abonnemang.sql`: abonnemang och provperiod. Varje ny förening får 60 dagars prov. Läget (prov, beställd, fakturerad, aktiv, obetald, läsläge) räknas ur datumen, och i läsläge stoppar databasen alla ändringar utom beställning, inbjudan, att avsluta uppdrag och medlemmarnas formulär. Allt kan alltid läsas och tas ut. Ordföranden eller en firmatecknare beställer, och databasen sparar vem, när och vilken version av villkoren. Vi markerar fakturor och betalningar med servernyckeln. `admin_ny_forening` lägger upp en förening med inbjudan till ordföranden, `pilot_lage` visar vilka piloter som använder Valv, och besöksdagar raderas efter 13 månader. Ordföranden kan avsluta en avgående ledamots uppdrag.
 
 ## Riktigt läge
 
-Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest, ärenden från medlemmarna och styrelsen med inbjudningar mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Ordföranden och firmatecknarna bjuder in nya ledamöter på sidan Styrelsen. På samma sida tar styrelsen ut föreningens uppgifter: attestlistan till revisorn, som öppnas i ett kalkylprogram, och en fil med allt för att byta system. Under Idag finns textstorlek, kvällsläge och mer tid att ångra (trettio sekunder i stället för tio). Den inbjudna får en länk med `?inbjudan=`, skriver namn och e-post, får en kod och tackar ja. Kontot skapas av funktionen `ta-emot-inbjudan`, bara för en giltig inbjudan. Koden ligger i `src/live/`.
+Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest, ärenden från medlemmarna och styrelsen med inbjudningar mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Ordföranden och firmatecknarna bjuder in nya ledamöter på sidan Styrelsen. På samma sida tar styrelsen ut föreningens uppgifter: attestlistan till revisorn, som öppnas i ett kalkylprogram, och en fil med allt för att byta system. Idag visar provperioden, och sidan Abonnemang har prislistan och beställningen, med villkoren i `public/villkor.txt` och `public/bitradesavtal.txt`. Under Styrelsen avslutar ordföranden avgående ledamöters uppdrag och skriver ut överlämningen till den nya styrelsen. I läsläge visar varje sida varför och hur föreningen kommer ur det. Under Idag finns textstorlek, kvällsläge och mer tid att ångra (trettio sekunder i stället för tio). Den inbjudna får en länk med `?inbjudan=`, skriver namn och e-post, får en kod och tackar ja. Kontot skapas av funktionen `ta-emot-inbjudan`, bara för en giltig inbjudan. Koden ligger i `src/live/`.
 
-Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla tio migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionerna `ta-emot-faktura` och `ta-emot-inbjudan` är driftsatta. Adressen och den publika nyckeln står i `.env.live`.
+Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla elva migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionerna `ta-emot-faktura` och `ta-emot-inbjudan` är driftsatta. Adressen och den publika nyckeln står i `.env.live`.
 
 - `npm run dev` och `npm run build` ger prototypen med påhittad data, precis som förut.
 - `npm run dev:live` och `npm run build:live` ger den riktiga appen mot Valvs projekt. Bygget hamnar i `dist-live`.
@@ -99,6 +100,10 @@ Går ett test sönder läggs inget upp. Första gången måste Pages slås på i
 2. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
 3. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
 4. Mötesrummet med riktig ljudinspelning och tal till text.
+
+## Lanseringen
+
+I `docs/lansering/` finns materialet för planen till lansering: samtalsguide med protokoll för grind G1, brev till föreningar, pilotavtal, förslag till styrelsebeslut, allmänna villkor och fakturarutinen med de SQL-anrop vi kör. Allt är utkast och ska granskas av en jurist. Ändras villkoren eller biträdesavtalet: kör `scripts/villkor-txt.sh` och byt `VILLKOR_VERSION` i `src/pris.ts`.
 
 ## Förtroendepaketet
 

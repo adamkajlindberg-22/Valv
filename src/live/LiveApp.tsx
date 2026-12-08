@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { angraMs, angraTid, Etikett, Ikon, Installningar, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { angraMs, angraTid, Etikett, Ikon, Installningar, Knapp, Kort, Lankkort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { supabase } from './klient'
 import { Lamna } from '../screens/Lamna'
 import {
-  attestera, avslutaArende, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
+  arLasLage, attestera, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
   attestlista, hamtaAllt, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
   inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
 } from './data'
 
-const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
-const dag = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const felText = (e: unknown) => e instanceof Fel ? e.message : 'Valv fick inget svar. Kontrollera att du är uppkopplad och försök igen.'
+import { dag, felText, kr } from './text'
+import { AbonnemangSida, LasRuta, Overlamning, ProvKort } from './Abonnemang'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
@@ -31,7 +30,8 @@ const ROLL: Record<string, string> = {
 }
 const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'styrelsen']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'styrelsen', 'abonnemang', 'overlamning']
+const UNDER_STYRELSEN = ['abonnemang', 'overlamning']
 const NAMN_NYCKEL = 'valv-inbjudan-namn'
 
 // Supabases vanliga mejl har en länk i stället för en kod. Länken leder tillbaka hit med inloggningen
@@ -183,9 +183,23 @@ function Inloggad({ userId }: { userId: string }) {
   const { sida, ga } = useApp()
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
   const [fel, setFel] = useState('')
+  const [ab, setAb] = useState<Abonnemang | null>(null)
+  const [farBestalla, setFarBestalla] = useState(false)
+  const [abVersion, setAbVersion] = useState(0)
   useEffect(() => {
     hamtaMig(userId).then(setMig, (e) => setFel(felText(e)))
   }, [userId])
+  const foreningId = mig?.forening?.id
+  // Abonnemanget avgör om Valv är i läsläge. Besöket räknas en gång per dag, bara för pilotens skull.
+  useEffect(() => {
+    if (!foreningId) return
+    let borta = false
+    Promise.all([hamtaAbonnemang(foreningId), farBjudaIn(foreningId)])
+      .then(([a, far]) => { if (!borta) { setAb(a); setFarBestalla(far) } })
+      .catch(() => { /* utan abonnemanget visas sidorna som vanligt, och databasen skyddar ändå */ })
+    return () => { borta = true }
+  }, [foreningId, abVersion])
+  useEffect(() => { if (foreningId) registreraBesok(foreningId) }, [foreningId])
   const loggaUt = (
     <button onClick={() => supabase.auth.signOut()} className="inline-flex min-h-12 items-center rounded-full px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
   )
@@ -201,23 +215,27 @@ function Inloggad({ userId }: { userId: string }) {
     )
   }
   const forening = mig.forening
+  const las = ab ? arLasLage(ab.lage) : false
   return (
     <Ram hoger={<span className="flex items-center gap-2"><span className="hidden text-help text-muted sm:inline">{forening.namn}</span>{loggaUt}</span>}>
       <nav aria-label="Sidor" className="mb-8 flex flex-wrap gap-2">
         {[['idag', 'Idag'], ['ekonomi', 'Attest'], ['arenden', 'Ärenden'], ['styrelsen', 'Styrelsen']].map(([id, namn]) => (
-          <button key={id} onClick={() => ga(id)} aria-current={sida === id || (id === 'idag' && !SIDOR.includes(sida)) ? 'page' : undefined}
+          <button key={id} onClick={() => ga(id)} aria-current={sida === id || (id === 'styrelsen' && UNDER_STYRELSEN.includes(sida)) || (id === 'idag' && !SIDOR.includes(sida)) ? 'page' : undefined}
             className="min-h-12 rounded-full border-2 border-line px-5 font-bold aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-card">{namn}</button>
         ))}
       </nav>
-      {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} />
-        : sida === 'arenden' ? <Arenden foreningId={forening.id} />
+      {ab && <LasRuta ab={ab} farBestalla={farBestalla} />}
+      {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} las={las} />
+        : sida === 'arenden' ? <Arenden foreningId={forening.id} las={las} />
         : sida === 'styrelsen' ? <StyrelseSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
-        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />}
+        : sida === 'abonnemang' ? <AbonnemangSida ab={ab} farBestalla={farBestalla} foreningNamn={forening.namn} uppdatera={() => setAbVersion((v) => v + 1)} />
+        : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
+        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />}
     </Ram>
   )
 }
 
-function Idag({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
+function Idag({ mig, foreningId, foreningNamn, ab }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null }) {
   const { ga } = useApp()
   const [fakturor, setFakturor] = useState<LiveFaktura[] | null>(null)
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
@@ -260,6 +278,7 @@ function Idag({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string;
               )}
             </Kort>
           )}
+          {ab && <ProvKort ab={ab} />}
         </div>
       )}
       <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
@@ -275,7 +294,7 @@ function Idag({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string;
 
 type Vantande = { typ: 'attest' | 'bankgiro'; timer: number }
 
-function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
+function Attest({ mig, foreningId, las }: { mig: Mig; foreningId: string; las: boolean }) {
   const { ga, meddela } = useApp()
   const [fakturor, setFakturor] = useState<LiveFaktura[] | null>(null)
   const [grans, setGrans] = useState(25000)
@@ -354,6 +373,7 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
                   {pagar === 'attest' ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad av dig</Markning>
                     : f.status === 'sparrad' ? <Markning ton="varning">Spärrad</Markning>
                     : jag ? <Markning ton="mässing">Väntar på en attest till</Markning>
+                    : las ? <Markning>Väntar på attest</Markning>
                     : <Knapp onClick={() => borja(f, 'attest', andra.length > 0
                         ? `Fakturan från ${f.leverantor} är attesterad av ${andra.join(' och ')} och dig. Förvaltaren betalar den ${dag(f.forfaller)}.`
                         : tvaKravs(f)
@@ -370,6 +390,7 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
                     <div className="mt-4">
                       {pagar === 'bankgiro'
                         ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Bankgirot bekräftas</Markning>
+                        : las ? null
                         : <Knapp onClick={() => borja(f, 'bankgiro', `Bankgirot ${f.bankgiro} bekräftas om ${angraTid()}. Samtalet sparas i loggen, och fakturan behöver sedan två attester.`)}>Jag har ringt och det stämmer</Knapp>}
                     </div>
                   </div>
@@ -386,7 +407,7 @@ function Attest({ mig, foreningId }: { mig: Mig; foreningId: string }) {
 
 /* ---------------------------------------------------------------- ärenden */
 
-function Arenden({ foreningId }: { foreningId: string }) {
+function Arenden({ foreningId, las }: { foreningId: string; las: boolean }) {
   const { ga, meddela } = useApp()
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
   const [nyckel, setNyckel] = useState<string | null>(null)
@@ -452,6 +473,7 @@ function Arenden({ foreningId }: { foreningId: string }) {
               <div className="mt-4">
                 {klara.has(a.id)
                   ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
+                  : las ? null
                   : <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>}
               </div>
             </li>
@@ -489,6 +511,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
   const [skapar, setSkapar] = useState(false)
   const [ny, setNy] = useState<{ nyckel: string; roll: string } | null>(null)
   const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
+  const [avslutas, setAvslutas] = useState<Set<string>>(new Set())
   const timers = useRef(new Map<string, number>())
 
   const [version, setVersion] = useState(0)
@@ -538,6 +561,29 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
     })
   }
 
+  // Vid styrelsebytet. Sparas när ångra-tiden har gått, och då upphör behörigheten direkt.
+  const avsluta = (l: Ledamot) => {
+    const nyckel = 'roll-' + l.rollId
+    setAvslutas((a) => new Set(a).add(l.rollId))
+    const sluta = () => setAvslutas((a) => { const n = new Set(a); n.delete(l.rollId); return n })
+    const timer = window.setTimeout(async () => {
+      timers.current.delete(nyckel)
+      try {
+        await avslutaUppdrag(l.rollId)
+        meddela(`${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte logga in till föreningen. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
+      } catch (err) { meddela(`Uppdraget kunde inte avslutas. ${felText(err)}`) }
+      sluta()
+      setVersion((v) => v + 1)
+    }, angraMs())
+    timers.current.set(nyckel, timer)
+    meddela(`Uppdraget för ${l.namn} som ${rollnamn(l.roll).toLowerCase()} avslutas om ${angraTid()}. Sedan kan ${l.namn.split(' ')[0]} inte längre se föreningen.`, () => {
+      const t = timers.current.get(nyckel)
+      if (t === undefined) { meddela('Uppdraget är redan avslutat. Bjud in personen igen om det blev fel.'); return }
+      clearTimeout(t); timers.current.delete(nyckel)
+      sluta()
+    })
+  }
+
   const lank = ny ? inbjudanLank(ny.nyckel) : ''
   const mejl = ny ? `mailto:?subject=${encodeURIComponent(`Inbjudan till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(
     `Hej\n\nDu är inbjuden som ${rollnamn(ny.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Valv. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar för en person.\n\n${lank}\n\nHälsningar\n${mig.namn}`)}` : ''
@@ -555,6 +601,9 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
             <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-4">
               <span className="min-w-40 flex-1 font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
               <span className="text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
+              {farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
+                ? <Markning>Avslutas</Markning>
+                : <Knapp onClick={() => avsluta(l)}>Avsluta uppdraget</Knapp>)}
               {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {dag(l.mandatTill)}</span>}
             </li>
           ))}
@@ -617,6 +666,13 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
       {ledamoter && !farBjuda && (
         <div className="mt-8"><Etikett>Ordföranden och firmatecknarna bjuder in nya ledamöter.</Etikett></div>
       )}
+      {ledamoter && farBjuda && (
+        <div className="mt-6"><Etikett>Avsluta uppdraget för den som lämnar styrelsen. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</Etikett></div>
+      )}
+      <div className="mt-12 space-y-4">
+        <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
+        <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Valv." onClick={() => ga('abonnemang')} />
+      </div>
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
   )

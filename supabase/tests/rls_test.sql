@@ -1206,5 +1206,235 @@ begin
 end $$;
 reset role;
 
+
+-- ---------------------------------------------------------------- 35–41. Abonnemang, läsläge, piloten och styrelsebytet
+-- 35. Priset i databasen är samma som i appen (src/pris.ts).
+do $$
+begin
+  if public.pris_per_ar('brf', 15) <> 1900 or public.pris_per_ar('brf', 16) <> 4400 or public.pris_per_ar('brf', 40) <> 4400
+     or public.pris_per_ar('brf', 41) <> 8800 or public.pris_per_ar('brf', 120) <> 8800 or public.pris_per_ar('brf', 121) <> 15000
+     or public.pris_per_ar('samfallighet', 300) <> 1900 then
+    raise exception 'FEL: priset i databasen stämmer inte med src/pris.ts';
+  end if;
+  if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 60 then
+    raise exception 'FEL: en förening fick inte 60 dagars provperiod';
+  end if;
+  raise notice 'ok 35: priset är samma i databasen och appen, och varje förening får 60 dagars prov';
+end $$;
+
+-- 36. Styrelsen läser abonnemanget men kan inte ändra det. Bara ordföranden eller en firmatecknare beställer.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; n int;
+begin
+  if public.abonnemang_lage(f) <> 'prov' then raise exception 'FEL: läget är inte prov'; end if;
+  if not exists (select 1 from public.abonnemang where forening_id = f) then raise exception 'FEL: ledamoten ser inte abonnemanget'; end if;
+  begin
+    update public.abonnemang set betald_till = current_date + 1000 where forening_id = f;
+    raise exception 'FEL: en ledamot kunde ändra abonnemanget';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.bestall(f, 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf', 'kassor@linden.se', null, '2027-01');
+    raise exception 'FEL: en vanlig ledamot kunde beställa';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.abonnemang;
+  if n <> 1 then raise exception 'FEL: ledamoten ser % abonnemang, väntat 1', n; end if;
+  raise notice 'ok 36: styrelsen ser sitt abonnemang, ingen kan ändra det, och en ledamot kan inte beställa';
+end $$;
+reset role;
+
+-- 37. Läsläge när provet är slut utan beställning. Beställningen tar föreningen ur läsläget.
+update public.abonnemang set prov_till = current_date - 1 where forening_id = '20000000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a';
+begin
+  if public.abonnemang_lage(f) <> 'slut' then raise exception 'FEL: läget är inte slut'; end if;
+  if not exists (select 1 from public.arenden where forening_id = f) then raise exception 'FEL: i läsläge gick det inte att läsa'; end if;
+  begin
+    insert into public.arenden (forening_id, rubrik) values (f, 'I läsläge');
+    raise exception 'FEL: i läsläge gick det att lägga till';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; pris numeric;
+begin
+  begin
+    perform public.bestall(f, 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf', 'inte en adress', null, '2027-01');
+    raise exception 'FEL: en felaktig e-postadress godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.bestall(f, 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf', 'kassor@linden.se', null, '');
+    raise exception 'FEL: beställningen gick utan godkända villkor';
+  exception when invalid_parameter_value then null;
+  end;
+  pris := public.bestall(f, 30, ' Brf Linden, Box 1, 123 45 Linköping ', 'pdf', ' Kassor@Linden.se ', 'Birgitta', '2027-01');
+  if pris <> 4400 then raise exception 'FEL: priset blev %, väntat 4400', pris; end if;
+  if (select bestalld_av_namn || ' ' || villkor_version || ' ' || mottagare from public.abonnemang where forening_id = f)
+     <> 'Birgitta Holm 2027-01 kassor@linden.se' then
+    raise exception 'FEL: beställningen sparade inte vem, vilken version eller adressen';
+  end if;
+  begin
+    perform public.bestall(f, 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf', 'kassor@linden.se', null, '2027-01');
+    raise exception 'FEL: föreningen kunde beställa två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+  if public.abonnemang_lage(f) <> 'bestalld' then raise exception 'FEL: läget är inte beställd'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000a', 'Efter beställningen');
+  raise notice 'ok 37: läsläge när provet är slut, allt går att läsa, och beställningen öppnar igen';
+end $$;
+reset role;
+
+-- 38. Läsläge 60 dagar efter förfallodagen. Betalningen öppnar igen, ett år i taget.
+set local role service_role;
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; till date;
+begin
+  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 61);
+  if public.abonnemang_lage(f) <> 'last' then raise exception 'FEL: läget är inte läsläge efter 60 dagar'; end if;
+  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 60);
+  if public.abonnemang_lage(f) <> 'obetald' then raise exception 'FEL: läget är inte obetald inom 60 dagar'; end if;
+  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 61);
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000a', 'Obetalt');
+  raise exception 'FEL: med en obetald faktura i 61 dagar gick det att lägga till';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare till date := public.markera_betald('20000000-0000-0000-0000-00000000000a');
+begin
+  if till <> current_date + interval '1 year' then raise exception 'FEL: betalt till %, väntat ett år från i dag', till; end if;
+  if public.abonnemang_lage('20000000-0000-0000-0000-00000000000a') <> 'aktiv' then raise exception 'FEL: läget är inte aktiv'; end if;
+  begin
+    perform public.markera_betald('20000000-0000-0000-0000-00000000000a');
+    raise exception 'FEL: samma faktura kunde betalas två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.forlang_prov('20000000-0000-0000-0000-00000000000a', current_date + 91);
+    raise exception 'FEL: provperioden kunde bli längre än 90 dagar';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000a', 'Betalt');
+  raise notice 'ok 38: läsläge först 60 dagar efter förfallodagen, och betalningen öppnar för ett år';
+end $$;
+
+-- 39. Appen kan aldrig fakturera, lägga upp föreningar eller läsa besöksdagarna. Besök räknas bara i egen förening.
+do $$
+begin
+  if has_function_privilege('authenticated', 'public.markera_fakturerad(uuid, text, numeric, date, date)', 'execute')
+     or has_function_privilege('authenticated', 'public.markera_betald(uuid, date)', 'execute')
+     or has_function_privilege('authenticated', 'public.forlang_prov(uuid, date)', 'execute')
+     or has_function_privilege('authenticated', 'public.admin_ny_forening(text, text, text, int)', 'execute')
+     or has_function_privilege('authenticated', 'public.pilot_lage()', 'execute')
+     or has_function_privilege('anon', 'public.registrera_besok(uuid)', 'execute')
+     or has_table_privilege('authenticated', 'public.besok', 'select') then
+    raise exception 'FEL: appen kommer åt något som bara är för servern';
+  end if;
+  perform public.registrera_besok('20000000-0000-0000-0000-00000000000a');
+  perform public.registrera_besok('20000000-0000-0000-0000-00000000000a');
+  perform public.registrera_besok('20000000-0000-0000-0000-00000000000c');
+end $$;
+reset role;
+do $$
+begin
+  if (select count(*) from public.besok) <> 1 then raise exception 'FEL: besöken räknades fel, eller i en annan förening'; end if;
+  raise notice 'ok 39: appen kan inte fakturera eller läsa besöken, och ett besök räknas en gång per dag i egen förening';
+end $$;
+
+-- 40. Vi lägger upp en förening åt den. Ordföranden tackar ja med länken och kan sedan beställa.
+create temp table upplagd (forening uuid, nyckel text);
+grant select, insert on upplagd to authenticated, service_role;
+set local role service_role;
+do $$
+begin
+  insert into upplagd select * from public.admin_ny_forening('Samfälligheten Björken', '717900-1234', 'samfallighet', 75);
+  begin
+    perform public.admin_ny_forening('För lång', '717900-9999', 'brf', 91);
+    raise exception 'FEL: en provperiod på 91 dagar godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+do $$
+declare f uuid := (select forening from upplagd);
+begin
+  if (select verifierad from public.foreningar where id = f) is null then raise exception 'FEL: föreningen blev inte kontrollerad'; end if;
+  if (select prov_till from public.abonnemang where forening_id = f) <> current_date + 75 then raise exception 'FEL: provperioden blev fel'; end if;
+  if (select pilot.lage from public.pilot_lage() pilot where pilot.forening_id = f) <> 'prov' then raise exception 'FEL: piloten syns inte i pilot_lage'; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+declare f uuid := (select forening from upplagd);
+begin
+  if exists (select 1 from public.abonnemang where forening_id = f) then raise exception 'FEL: en utomstående ser den nya föreningens abonnemang'; end if;
+  if public.tacka_ja((select nyckel from upplagd)) <> f then raise exception 'FEL: tacka ja gav fel förening'; end if;
+  if (select roll from public.roller where forening_id = f and person_id = public.min_person_id()) <> 'ordforande' then
+    raise exception 'FEL: den som tackade ja blev inte ordförande';
+  end if;
+  if public.bestall(f, 300, 'Björkvägen 1, 123 45 Ort', 'peppol', '0007:7179001234', null, '2027-01') <> 1900 then
+    raise exception 'FEL: en samfällighet fick fel pris';
+  end if;
+  raise notice 'ok 40: vi lägger upp föreningen med provperiod, ordföranden tackar ja och beställer';
+end $$;
+reset role;
+
+-- 41. Vid styrelsebytet avslutar ordföranden en avgående ledamots uppdrag. Behörigheten upphör direkt.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a7"}', true) \g /dev/null
+do $$
+begin
+  perform public.avsluta_uppdrag((select id from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a'));
+  raise exception 'FEL: en suppleant kunde avsluta ett uppdrag';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  begin
+    perform public.avsluta_uppdrag((select id from public.roller where person_id = '10000000-0000-0000-0000-0000000000a1' and forening_id = '20000000-0000-0000-0000-00000000000a' and roll = 'ordforande'));
+    raise exception 'FEL: ordföranden kunde avsluta sitt eget uppdrag';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.avsluta_uppdrag((select id from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a'));
+  if (select mandat_till from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date - 1 then
+    raise exception 'FEL: uppdraget slutade inte i går';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.arenden where forening_id = '20000000-0000-0000-0000-00000000000a') then
+    raise exception 'FEL: den avgångna ledamoten ser fortfarande föreningen';
+  end if;
+  raise notice 'ok 41: ordföranden avslutar en avgående ledamots uppdrag, behörigheten upphör direkt, och ingen avslutar sitt eget';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

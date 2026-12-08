@@ -297,3 +297,74 @@ export function attestlista(u: Uttag): string {
   }
   return '﻿' + rader.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
 }
+
+/* ---------------------------------------------------------------- abonnemang och beställning */
+
+export type Lage = 'prov' | 'slut' | 'bestalld' | 'aktiv' | 'fakturerad' | 'obetald' | 'last'
+export type Abonnemang = {
+  foreningId: string
+  lage: Lage
+  provTill: string
+  hushall: number | null
+  fakturaadress: string | null
+  leverans: 'peppol' | 'pdf' | null
+  mottagare: string | null
+  prisPerAr: number | null
+  bestalld: string | null
+  bestalldAv: string | null
+  fakturaBelopp: number | null
+  fakturaForfaller: string | null
+  betaldTill: string | null
+  typ: string
+}
+
+// Läget räknas av databasen ur datumen. Läsläge är 'slut' och 'last'.
+export const arLasLage = (l: Lage) => l === 'slut' || l === 'last'
+
+export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
+  const [a, l, f] = await Promise.all([
+    supabase.from('abonnemang')
+      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, faktura_belopp, faktura_forfaller, betald_till')
+      .eq('forening_id', foreningId).maybeSingle(),
+    supabase.rpc('abonnemang_lage', { f: foreningId }),
+    supabase.from('foreningar').select('typ').eq('id', foreningId).maybeSingle(),
+  ])
+  kasta(a.error); kasta(l.error); kasta(f.error)
+  const r = a.data
+  return {
+    foreningId,
+    lage: (l.data as Lage | null) ?? 'prov',
+    provTill: r?.prov_till ?? new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10),
+    hushall: r?.hushall ?? null,
+    fakturaadress: r?.fakturaadress ?? null,
+    leverans: (r?.leverans as 'peppol' | 'pdf' | null) ?? null,
+    mottagare: r?.mottagare ?? null,
+    prisPerAr: r?.pris_per_ar != null ? Number(r.pris_per_ar) : null,
+    bestalld: r?.bestalld ?? null,
+    bestalldAv: r?.bestalld_av_namn ?? null,
+    fakturaBelopp: r?.faktura_belopp != null ? Number(r.faktura_belopp) : null,
+    fakturaForfaller: r?.faktura_forfaller ?? null,
+    betaldTill: r?.betald_till ?? null,
+    typ: f.data?.typ ?? 'brf',
+  }
+}
+
+export async function bestall(foreningId: string, d: { hushall: number; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; villkorVersion: string }): Promise<number> {
+  const { data, error } = await supabase.rpc('bestall', {
+    p_forening: foreningId, p_hushall: d.hushall, p_fakturaadress: d.fakturaadress.trim(), p_leverans: d.leverans,
+    p_mottagare: d.mottagare.trim(), p_referens: d.referens.trim() || null, p_villkor_version: d.villkorVersion,
+  })
+  kasta(error)
+  return Number(data)
+}
+
+// Bara vilken dag någon i styrelsen använde Valv, för att se om piloten fungerar. Ett fel här stoppar ingenting.
+export async function registreraBesok(foreningId: string) {
+  try { await supabase.rpc('registrera_besok', { p_forening: foreningId }) } catch { /* besöket räknas nästa gång */ }
+}
+
+// Vid styrelsebytet. Uppdraget slutar i går, så att behörigheten upphör direkt.
+export async function avslutaUppdrag(rollId: string) {
+  const { error } = await supabase.rpc('avsluta_uppdrag', { p_roll: rollId })
+  kasta(error)
+}
