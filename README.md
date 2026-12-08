@@ -9,16 +9,18 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (tre migreringar) | Klart och testat |
-| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 19 kontroller, alla gröna |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (fyra migreringar) | Klart och testat |
+| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 23 kontroller, alla gröna |
+| Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 
-Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Årshjulet med överlämning och Meny. Sidan väljs med adressens `#`, till exempel `#moten`.
+Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Årshjulet med överlämning och Meny. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
 
 ## Migreringar
 
 1. `20261208000000_valv_grund.sql`: föreningar, personer, roller, möten, protokoll, dokument, ekonomi, loggen.
 2. `20261208010000_valv_arenden_lan_profil.sql`: ärenden med AI-förslag och källor, lån och nyckeltal, föreningsprofilen med tidsbegränsade länkar (bara hashvärdet sparas), leverantörskontroller och kopplingar.
 3. `20261208020000_valv_sakerhet.sql`: rättelser från säkerhetsgranskningen. Ett organisationsnummer kan inte kapas (föreningen är overifierad tills BankID-firmatecknare bekräftat), justering kan bara registreras av servern efter BankID, roller ges bara via inbjudan, en förening kan aldrig bli utan ordförande, rader kan inte peka in i en annan förening, och föreningar och personer kan raderas helt (GDPR).
+4. `20261208030000_valv_stamma_formular.sql`: stämman med motioner, fullmakter (högst ett år) och hemlig röstning, där rösterna bara registreras av servern efter BankID och styrelsen bara ser resultatet. Komponenter för K3. Medlemmarnas formulär, som kan anropas utan inloggning med föreningens nyckel och tar emot högst 30 meddelanden i timmen.
 
 ## Kom igång
 
@@ -27,6 +29,7 @@ npm install
 npm run dev        # utvecklingsserver
 npm run build      # bygger till dist/, fungerar från vilken sökväg som helst
 DATABASE_URL=postgres://localhost/valvtest npm run test:db
+npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 ```
 
 `test:db` kör migreringen och testet mot en tom Postgres. Skriptet lägger först in `supabase/tests/lokal_supabase_shim.sql`, som efterliknar Supabase. Mot ett riktigt Supabase-projekt körs bara migreringen, med `supabase db push`.
@@ -42,6 +45,8 @@ DATABASE_URL=postgres://localhost/valvtest npm run test:db
 - **Justerade protokoll är låsta** i databasen. Bara servern kan markera ett protokoll som justerat, och bara med minst två BankID-signaturer.
 - **AI är alltid märkt.** Allt som Valv skrivit bär texten "Skrivet av AI. Granska innan …" och attributet `data-ai-genererat`, inför AI-förordningens artikel 50.
 - **Ångra i stället för att fråga.** Varje åtgärd kan ångras i tio sekunder. Rutan står kvar medan fokus eller pekaren är i den.
+- **Språkvakten** stoppar utropstecken, orden dashboard, workflow, synka och notifikation, mässing som textfärg, knappar under 48 pixlar och för liten text.
+- **Utskrift** ger svart på vitt utan menyer och knappar, för protokoll, föreningsprofilen och årsredovisningen.
 - **Tillgänglighet** kontrolleras automatiskt: fokus i dialoger, hopplänk, inget som blir bredare än skärmen vid största textstorlek på 390 px.
 
 ## Nästa steg
