@@ -156,3 +156,76 @@ export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string
   kasta(error)
   return data as string
 }
+
+/* ---------------------------------------------------------------- styrelsen och inbjudningar */
+
+export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatTill: string | null }
+export type Inbjudan = { id: string; roll: string; epost: string | null; giltigTill: string }
+
+// Alla med en pågående roll i föreningen, ordföranden först.
+export async function hamtaStyrelsen(foreningId: string): Promise<Ledamot[]> {
+  const { data, error } = await supabase.from('roller')
+    .select('id, person_id, roll, firmatecknare, mandat_fran, mandat_till, personer(namn)')
+    .eq('forening_id', foreningId)
+  kasta(error)
+  const idag = new Date().toISOString().slice(0, 10)
+  return (data ?? [])
+    .filter((r) => r.roll !== 'boende' && r.mandat_fran <= idag && (!r.mandat_till || r.mandat_till >= idag))
+    .map((r) => ({
+      rollId: r.id, personId: r.person_id, roll: r.roll, firmatecknare: !!r.firmatecknare, mandatTill: r.mandat_till,
+      namn: (r.personer as unknown as { namn: string } | null)?.namn ?? 'Okänd',
+    }))
+    .sort((a, b) => ordning.indexOf(a.roll) - ordning.indexOf(b.roll) || a.namn.localeCompare(b.namn, 'sv'))
+}
+
+export async function farBjudaIn(foreningId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('far_hantera_roller', { f: foreningId })
+  kasta(error)
+  return data === true
+}
+
+// Inbjudningar som ingen har tackat ja till än. Bara ordföranden och firmatecknarna ser dem.
+export async function hamtaInbjudningar(foreningId: string): Promise<Inbjudan[]> {
+  const { data, error } = await supabase.from('inbjudningar')
+    .select('id, roll, epost, giltig_till')
+    .eq('forening_id', foreningId).is('anvand', null).gt('giltig_till', new Date().toISOString())
+    .order('giltig_till')
+  kasta(error)
+  return (data ?? []).map((i) => ({ id: i.id, roll: i.roll, epost: i.epost, giltigTill: i.giltig_till }))
+}
+
+export async function bjudIn(foreningId: string, roll: string): Promise<string> {
+  const { data, error } = await supabase.rpc('bjud_in', { p_forening: foreningId, p_roll: roll })
+  kasta(error)
+  return data as string
+}
+
+export async function dragTillbaka(id: string) {
+  const { error } = await supabase.from('inbjudningar').delete().eq('id', id)
+  kasta(error)
+}
+
+/* ---------------------------------------------------------------- att tacka ja */
+
+export async function inbjudanInfo(nyckel: string): Promise<{ forening: string; roll: string; giltigTill: string } | null> {
+  const { data, error } = await supabase.rpc('inbjudan_info', { p_nyckel: nyckel })
+  kasta(error)
+  const r = (data as { forening: string; roll: string; giltig_till: string }[] | null)?.[0]
+  return r ? { forening: r.forening, roll: r.roll, giltigTill: r.giltig_till } : null
+}
+
+// Servern låser inbjudan till adressen och skapar kontot. Felen från funktionen är skrivna för människor.
+export async function forberedKonto(nyckel: string, epost: string) {
+  const { error } = await supabase.functions.invoke('ta-emot-inbjudan', { body: { nyckel, epost } })
+  if (!error) return
+  const svar = (error as { context?: Response }).context
+  let text = ''
+  try { text = svar && typeof svar.json === 'function' ? ((await svar.json()) as { fel?: string }).fel ?? '' : '' } catch { /* inget svar att läsa */ }
+  if (text) throw new Fel(text)
+  throw new Error(error.message)
+}
+
+export async function tackaJa(nyckel: string, namn: string | null) {
+  const { error } = await supabase.rpc('tacka_ja', { p_nyckel: nyckel, p_namn: namn })
+  kasta(error)
+}

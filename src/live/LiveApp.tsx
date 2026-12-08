@@ -4,8 +4,9 @@ import { Etikett, Ikon, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp }
 import { supabase } from './klient'
 import { Lamna } from '../screens/Lamna'
 import {
-  attestera, avslutaArende, bekraftaBankgiro, Fel, formularForening, hamtaArenden, hamtaAttestgrans, hamtaFakturor,
-  hamtaFormularNyckel, hamtaMig, hamtaNamn, lamnaArende, type LiveArende, type LiveFaktura, type Mig,
+  attestera, avslutaArende, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
+  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
+  inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
 } from './data'
 
 const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
@@ -24,12 +25,24 @@ const vantat = (iso: string) => {
   return `Har väntat i ${d} dagar`
 }
 const formularLank = (nyckel: string) => `${location.origin}${location.pathname}?formular=${nyckel}`
+const inbjudanLank = (nyckel: string) => `${location.origin}${location.pathname}?inbjudan=${nyckel}`
+const ROLL: Record<string, string> = {
+  ordforande: 'Ordförande', sekreterare: 'Sekreterare', kassor: 'Kassör', ledamot: 'Ledamot', suppleant: 'Suppleant',
+  revisor: 'Revisor', forvaltare: 'Förvaltare', valberedning: 'Valberedning',
+}
+const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
+const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'styrelsen']
 
 // Riktigt läge: inloggning, Idag, attest och ärenden mot föreningens egen databas. Inget här är påhittat.
 // Med ?formular=<nyckel> i adressen visas medlemmarnas formulär, utan inloggning.
+// Med ?inbjudan=<nyckel> tackar en ny ledamot ja till styrelsen.
 export function LiveApp() {
-  const nyckel = new URLSearchParams(location.search).get('formular')
-  if (nyckel) return <LiveFormular nyckel={nyckel} />
+  const q = new URLSearchParams(location.search)
+  const formular = q.get('formular')
+  if (formular) return <LiveFormular nyckel={formular} />
+  const inbjudan = q.get('inbjudan')
+  if (inbjudan) return <LiveInbjudan nyckel={inbjudan} />
   return <Styrelsen />
 }
 
@@ -165,14 +178,15 @@ function Inloggad({ userId }: { userId: string }) {
   const forening = mig.forening
   return (
     <Ram hoger={<span className="flex items-center gap-2"><span className="hidden text-help text-muted sm:inline">{forening.namn}</span>{loggaUt}</span>}>
-      <nav aria-label="Sidor" className="mb-8 flex gap-2">
-        {[['idag', 'Idag'], ['ekonomi', 'Attest'], ['arenden', 'Ärenden']].map(([id, namn]) => (
-          <button key={id} onClick={() => ga(id)} aria-current={sida === id || (id === 'idag' && sida !== 'ekonomi' && sida !== 'arenden') ? 'page' : undefined}
+      <nav aria-label="Sidor" className="mb-8 flex flex-wrap gap-2">
+        {[['idag', 'Idag'], ['ekonomi', 'Attest'], ['arenden', 'Ärenden'], ['styrelsen', 'Styrelsen']].map(([id, namn]) => (
+          <button key={id} onClick={() => ga(id)} aria-current={sida === id || (id === 'idag' && !SIDOR.includes(sida)) ? 'page' : undefined}
             className="min-h-12 rounded-full border-2 border-line px-5 font-bold aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-card">{namn}</button>
         ))}
       </nav>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} />
         : sida === 'arenden' ? <Arenden foreningId={forening.id} />
+        : sida === 'styrelsen' ? <StyrelseSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
         : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />}
     </Ram>
   )
@@ -423,5 +437,281 @@ function Arenden({ foreningId }: { foreningId: string }) {
         </div>
       )}
     </div>
+  )
+}
+
+/* ---------------------------------------------------------------- styrelsen */
+
+const NYA_ROLLER = [
+  { id: 'ledamot', hjalp: 'Attesterar fakturor och ser föreningens ärenden.' },
+  { id: 'suppleant', hjalp: 'Ser samma sak som en ledamot och kan hoppa in.' },
+  { id: 'kassor', hjalp: 'Ledamot som har hand om ekonomin.' },
+  { id: 'sekreterare', hjalp: 'Ledamot som skriver protokollen.' },
+]
+
+function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
+  const { ga, meddela } = useApp()
+  const [ledamoter, setLedamoter] = useState<Ledamot[] | null>(null)
+  const [inbjudningar, setInbjudningar] = useState<Inbjudan[]>([])
+  const [farBjuda, setFarBjuda] = useState(false)
+  const [fel, setFel] = useState('')
+  const [roll, setRoll] = useState('ledamot')
+  const [skapar, setSkapar] = useState(false)
+  const [ny, setNy] = useState<{ nyckel: string; roll: string } | null>(null)
+  const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
+  const timers = useRef(new Map<string, number>())
+
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    let borta = false
+    Promise.all([hamtaStyrelsen(foreningId), farBjudaIn(foreningId)])
+      .then(async ([l, far]) => {
+        const i = far ? await hamtaInbjudningar(foreningId) : []
+        if (!borta) { setLedamoter(l); setFarBjuda(far); setInbjudningar(i); setFel('') }
+      })
+      .catch((e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
+  }, [foreningId, version])
+
+  const skapa = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSkapar(true)
+    try {
+      const nyckel = await bjudIn(foreningId, roll)
+      setNy({ nyckel, roll })
+      setVersion((v) => v + 1)
+    } catch (err) {
+      meddela(`Inbjudan kunde inte skapas. ${felText(err)}`)
+    }
+    setSkapar(false)
+  }
+
+  const kopiera = async (lank: string) => {
+    try { await navigator.clipboard.writeText(lank); meddela('Länken är kopierad. Skicka den till den du bjuder in, till exempel i ett mejl eller sms.') }
+    catch { meddela('Det gick inte att kopiera. Markera länken och kopiera den själv.') }
+  }
+
+  const ta = (i: Inbjudan) => {
+    setBorttagna((b) => new Set(b).add(i.id))
+    const timer = window.setTimeout(async () => {
+      timers.current.delete(i.id)
+      try { await dragTillbaka(i.id) } catch (err) { meddela(`Det gick inte att spara. ${felText(err)}`) }
+      setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
+      setVersion((v) => v + 1)
+    }, ANGRA_MS)
+    timers.current.set(i.id, timer)
+    meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om tio sekunder. Sedan fungerar länken inte längre.`, () => {
+      const t = timers.current.get(i.id)
+      if (t === undefined) { meddela('Inbjudan är redan borttagen. Skapa en ny om det blev fel.'); return }
+      clearTimeout(t); timers.current.delete(i.id)
+      setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
+    })
+  }
+
+  const lank = ny ? inbjudanLank(ny.nyckel) : ''
+  const mejl = ny ? `mailto:?subject=${encodeURIComponent(`Inbjudan till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(
+    `Hej\n\nDu är inbjuden som ${rollnamn(ny.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Valv. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar för en person.\n\n${lank}\n\nHälsningar\n${mig.namn}`)}` : ''
+  const synliga = inbjudningar.filter((i) => !borttagna.has(i.id))
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('idag')} titel="Styrelsen"
+        ingress={farBjuda ? 'Alla med ett pågående uppdrag i föreningen. Här bjuder du in nya ledamöter.' : 'Alla med ett pågående uppdrag i föreningen.'} />
+      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
+      {!ledamoter && !fel && <Skelett rader={3} />}
+      {ledamoter && (
+        <ul className="border-t border-line">
+          {ledamoter.map((l) => (
+            <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-4">
+              <span className="min-w-40 flex-1 font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
+              <span className="text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
+              {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {dag(l.mandatTill)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {ledamoter && farBjuda && (
+        <section aria-labelledby="bjud-in" className="mt-10">
+          <h2 id="bjud-in" className="text-h3">Bjud in en ny ledamot</h2>
+          {ny ? (
+            <div className="mt-4 rounded-[12px] border border-ink bg-card p-5" role="status">
+              <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inbjudan som {rollnamn(ny.roll).toLowerCase()} är skapad</p>
+              <p className="mt-2">Skicka länken till den du bjuder in. Den gäller i 14 dagar och fungerar för en person. Länken visas bara nu, så skicka eller kopiera den innan du lämnar sidan.</p>
+              <p className="mt-3 break-all text-help">{lank}</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Knapp variant="primar" onClick={() => kopiera(lank)}>Kopiera länken</Knapp>
+                <a href={mejl} className="inline-flex min-h-12 items-center rounded-full border-2 border-ink px-5 font-bold">Skicka med e-post</a>
+              </div>
+              <div className="mt-4"><Knapp variant="lank" onClick={() => setNy(null)}>Bjud in en till</Knapp></div>
+            </div>
+          ) : (
+            <form onSubmit={skapa} className="mt-4 space-y-5">
+              <fieldset>
+                <legend className="mb-3 font-bold">Vilket uppdrag ska personen ha?</legend>
+                <div className="space-y-2">
+                  {NYA_ROLLER.map((r) => (
+                    <label key={r.id} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-[12px] border bg-card p-4 ${roll === r.id ? 'border-ink' : 'border-kontroll'}`}>
+                      <input type="radio" name="roll" value={r.id} checked={roll === r.id} onChange={() => setRoll(r.id)} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
+                      <span>
+                        <span className="block font-bold">{rollnamn(r.id)}</span>
+                        <span className="block text-help text-muted">{r.hjalp}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Knapp variant="primar" type="submit" disabled={skapar}>{skapar ? 'Skapar inbjudan' : 'Skapa inbjudan'}</Knapp>
+              <Etikett>Du får en länk att skicka. Den som öppnar den skriver sitt namn och sin e-post och loggar in med en kod. Firmatecknare hämtas från Bolagsverket och sätts inte här.</Etikett>
+            </form>
+          )}
+
+          {synliga.length > 0 && (
+            <div className="mt-10">
+              <h3 className="font-bold">Inbjudningar som väntar</h3>
+              <ul className="mt-3 border-t border-line">
+                {synliga.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
+                    <span className="min-w-40 flex-1">
+                      <span className="block font-bold">{rollnamn(i.roll)}</span>
+                      <span className="text-help text-muted">{i.epost ? `Öppnad av ${i.epost}, som inte har tackat ja än.` : 'Ingen har öppnat länken än.'} Gäller till {datum(i.giltigTill)}.</span>
+                    </span>
+                    <Knapp onClick={() => ta(i)}>Dra tillbaka</Knapp>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+      {ledamoter && !farBjuda && (
+        <div className="mt-8"><Etikett>Ordföranden och firmatecknarna bjuder in nya ledamöter.</Etikett></div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- att tacka ja */
+
+// Den inbjudna skriver namn och e-post, får en kod och tackar ja. Kontot skapas bara för en giltig inbjudan.
+function LiveInbjudan({ nyckel }: { nyckel: string }) {
+  const giltigForm = /^[0-9a-f]{64}$/.test(nyckel)
+  const [info, setInfo] = useState<{ forening: string; roll: string; giltigTill: string } | null | undefined>(giltigForm ? undefined : null)
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [harNamn, setHarNamn] = useState(false)
+  const [steg, setSteg] = useState<'uppgifter' | 'kod'>('uppgifter')
+  const [namn, setNamn] = useState('')
+  const [epost, setEpost] = useState('')
+  const [kod, setKod] = useState('')
+  const [fel, setFel] = useState('')
+  const [laddfel, setLaddfel] = useState('')
+  const [arbetar, setArbetar] = useState(false)
+  const [skickadIgen, setSkickadIgen] = useState(false)
+
+  useEffect(() => {
+    if (!giltigForm) return
+    Promise.all([inbjudanInfo(nyckel), supabase.auth.getSession()])
+      .then(async ([i, { data }]) => {
+        const mig = data.session ? await hamtaMig(data.session.user.id) : null
+        setHarNamn(!!mig); setSession(data.session); setInfo(i)
+      })
+      .catch((e) => setLaddfel(felText(e)))
+  }, [nyckel, giltigForm])
+
+  const klar = () => location.replace(location.pathname + '#idag')
+  const fortsatt = async (namnet: string | null) => {
+    await tackaJa(nyckel, namnet)
+    klar()
+  }
+
+  const skickaKod = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!namn.trim()) { setFel('Skriv ditt namn så som det ska stå i styrelselistan.'); return }
+    setFel(''); setArbetar(true)
+    try {
+      await forberedKonto(nyckel, epost.trim())
+      const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false } })
+      if (error) throw new Fel('Valv kunde inte skicka en kod till den adressen just nu. Vänta en stund och försök igen.')
+      setSteg('kod')
+    } catch (err) { setFel(felText(err)) }
+    setArbetar(false)
+  }
+  const loggaIn = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFel(''); setArbetar(true)
+    const { error } = await supabase.auth.verifyOtp({ email: epost.trim(), token: kod.replace(/\s/g, ''), type: 'email' })
+    if (error) { setArbetar(false); setFel('Koden stämmer inte, eller så är den för gammal. Be om en ny kod.'); return }
+    try { await fortsatt(namn.trim()) } catch (err) { setFel(felText(err)); setArbetar(false) }
+  }
+  const nyKod = async () => {
+    setFel(''); setKod('')
+    const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false } })
+    setFel(error ? 'Valv kunde inte skicka en ny kod just nu. Vänta en minut och försök igen.' : '')
+    if (!error) setSkickadIgen(true)
+  }
+  const tackaJaInloggad = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!harNamn && !namn.trim()) { setFel('Skriv ditt namn så som det ska stå i styrelselistan.'); return }
+    setFel(''); setArbetar(true)
+    try { await fortsatt(harNamn ? null : namn.trim()) } catch (err) { setFel(felText(err)); setArbetar(false) }
+  }
+
+  if (laddfel) return <Ram><Sidhuvud titel="Inbjudan kunde inte öppnas" ingress={laddfel} /></Ram>
+  if (info === null) {
+    return (
+      <Ram>
+        <Sidhuvud titel="Inbjudan gäller inte längre" ingress="Länken är redan använd, har gått ut efter 14 dagar eller är tillbakadragen. Be den som bjöd in dig om en ny länk." />
+      </Ram>
+    )
+  }
+  if (info === undefined || session === undefined) return <Ram><Skelett rader={3} /></Ram>
+
+  const falt = 'mt-2 min-h-12 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 text-body'
+  const felrad = fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>
+  const namnfalt = (
+    <label className="block">
+      <span className="block font-bold">Ditt namn</span>
+      <input required autoComplete="name" value={namn} onChange={(e) => setNamn(e.target.value)} className={falt} />
+    </label>
+  )
+
+  return (
+    <Ram>
+      <div className="max-w-md">
+        <Sidhuvud titel={`Välkommen till styrelsen i ${info.forening}`}
+          ingress={`Du är inbjuden som ${rollnamn(info.roll).toLowerCase()}. Inbjudan gäller till ${datum(info.giltigTill)}.`} />
+        {session ? (
+          <form onSubmit={tackaJaInloggad} className="space-y-5">
+            <p>Du är inloggad som <span className="font-bold">{session.user.email}</span>. När du tackar ja ser du föreningen direkt.</p>
+            {!harNamn && namnfalt}
+            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Sparar' : 'Tacka ja'}</Knapp>
+            <Knapp variant="lank" onClick={() => supabase.auth.signOut().then(() => location.reload())}>Det är inte jag. Logga ut</Knapp>
+          </form>
+        ) : steg === 'uppgifter' ? (
+          <form onSubmit={skickaKod} className="space-y-5">
+            {namnfalt}
+            <label className="block">
+              <span className="block font-bold">E-postadress</span>
+              <input type="email" required autoComplete="email" value={epost} onChange={(e) => setEpost(e.target.value)} className={falt} />
+              <span className="mt-2 block text-help text-muted">Du får en kod med sex siffror. Kontrollera adressen noga: inbjudan låses till den, och det är den du loggar in med.</span>
+            </label>
+            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Skickar koden' : 'Skicka kod'}</Knapp>
+          </form>
+        ) : (
+          <form onSubmit={loggaIn} className="space-y-5">
+            <p role="status">{skickadIgen ? 'En ny kod är skickad' : 'Koden är skickad'} till {epost.trim()}. Den gäller i en timme.</p>
+            <label className="block">
+              <span className="block font-bold">Koden från e-posten</span>
+              <input inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
+                className={falt + ' tracking-[0.3em] tabular-nums'} />
+            </label>
+            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Tackar ja' : 'Tacka ja'}</Knapp>
+            <Knapp variant="lank" onClick={nyKod}>Skicka en ny kod</Knapp>
+          </form>
+        )}
+        {felrad}
+        <div className="mt-8"><Etikett>Har du inte väntat dig den här inbjudan kan du låta bli att svara. Den slutar gälla av sig själv.</Etikett></div>
+      </div>
+    </Ram>
   )
 }

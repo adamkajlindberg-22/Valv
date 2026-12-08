@@ -1141,5 +1141,70 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 34. Inbjudan skapar konto bara för en adress
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000e5', 'Eva.Ek@exempel.se'),
+  ('00000000-0000-0000-0000-0000000000e6', 'fel@exempel.se');
+create temp table inb (nyckel text);
+grant select, insert on inb to authenticated, anon, service_role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$ begin insert into inb values (public.bjud_in('20000000-0000-0000-0000-00000000000a', 'suppleant')); end $$;
+reset role;
+set local role anon;
+do $$
+declare k text := (select nyckel from inb);
+begin
+  if (select roll from public.inbjudan_info(k)) is distinct from 'suppleant' or (select forening from public.inbjudan_info(k)) is null then
+    raise exception 'FEL: inbjudan visar inte förening och roll';
+  end if;
+  if exists (select 1 from public.inbjudan_info(repeat('0', 64))) then raise exception 'FEL: en påhittad inbjudan visade något'; end if;
+  if has_function_privilege('anon', 'public.reservera_inbjudan(text, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.reservera_inbjudan(text, text)', 'execute') then
+    raise exception 'FEL: någon annan än servern kan låsa en inbjudan';
+  end if;
+  if has_function_privilege('anon', 'public.tacka_ja(text, text)', 'execute') then raise exception 'FEL: någon utan inloggning kan tacka ja'; end if;
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare k text := (select nyckel from inb);
+begin
+  if not public.reservera_inbjudan(k, 'Eva.Ek@exempel.se') then raise exception 'FEL: servern kunde inte låsa inbjudan'; end if;
+  if not public.reservera_inbjudan(k, ' eva.ek@exempel.se ') then raise exception 'FEL: samma adress en gång till gick inte'; end if;
+  if public.reservera_inbjudan(k, 'annan@exempel.se') then raise exception 'FEL: inbjudan kunde låsas till en andra adress'; end if;
+  if public.reservera_inbjudan(k, 'inte en adress') then raise exception 'FEL: en felaktig adress godtogs'; end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e6"}', true) \g /dev/null
+do $$
+begin
+  perform public.tacka_ja((select nyckel from inb), 'Fel Person');
+  raise exception 'FEL: någon med en annan adress kunde tacka ja';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e5"}', true) \g /dev/null
+do $$
+declare k text := (select nyckel from inb); f uuid;
+begin
+  begin
+    perform public.tacka_ja(k);
+    raise exception 'FEL: en ny person kunde tacka ja utan namn';
+  exception when invalid_parameter_value then null;
+  end;
+  f := public.tacka_ja(k, '  Eva Ek ');
+  if f <> '20000000-0000-0000-0000-00000000000a' then raise exception 'FEL: tacka ja gav fel förening'; end if;
+  if (select namn || ' ' || epost from public.personer where auth_user_id = auth.uid()) <> 'Eva Ek eva.ek@exempel.se' then
+    raise exception 'FEL: profilen fick fel namn eller adress';
+  end if;
+  if not exists (select 1 from public.roller where person_id = public.min_person_id() and roll = 'suppleant') then
+    raise exception 'FEL: Eva fick ingen roll';
+  end if;
+  if exists (select 1 from public.inbjudan_info(k)) then raise exception 'FEL: en använd inbjudan visas fortfarande'; end if;
+  raise notice 'ok 34: inbjudan låses till en adress, bara den kan tacka ja, och en ny person får sin profil i samma steg';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

@@ -9,7 +9,7 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (nio migreringar) | Klart och testat |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (tio migreringar) | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 27 kontroller, alla gröna |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 
@@ -26,12 +26,13 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 7. `20261208060000_valv_attest_offerter.sql`: fakturor och attester. Bara ordinarie ledamöter attesterar, över attestgränsen krävs två olika personer, och en attesterad faktura kan inte ändras. En faktura till ett nytt bankgiro spärras tills någon har ringt leverantören på avtalets nummer, och första betalningen dit kräver alltid två attester. Leverantörens bankgiro kan bara ändras på det sättet. Offertförfrågningar där offerterna syns först efter sista svarsdagen, för alla samtidigt, och där sista svarsdagen inte kan flyttas.
 8. `20261208070000_valv_harda_rattigheter.sql`: det Supabases egen granskning hittade när databasen lades upp. Ingen inloggad kan tömma en tabell (det skulle gå förbi radnivåskyddet), skriva i vyerna eller anropa triggerfunktionerna. Index på alla främmande nycklar, så att radering av en förening eller en person går snabbt.
 9. `20261208080000_valv_arenden_avslut.sql`: styrelsen avslutar medlemmarnas ärenden. Databasen sätter själv dagen och vem som avslutade, så att rensningen efter två år räknas från rätt dag. Det medlemmen skrev, och vem som skrev det, går inte att ändra i efterhand. Formuläret får visa föreningens namn för rätt nyckel, och inget annat.
+10. `20261208090000_valv_inbjudan.sql`: styrelsen bjuder in sina ledamöter. Den som har länken ser bara föreningens namn, rollen och sista dagen. Servern låser inbjudan till den första e-postadressen som skrivs in, och bara den som är inloggad med just den adressen kan tacka ja. Den som är ny i Valv får sin profil i samma steg.
 
 ## Riktigt läge
 
-Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest och ärenden från medlemmarna mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Koden ligger i `src/live/`.
+Med ett Supabase-projekt kopplat byggs den riktiga appen i stället för prototypen: inloggning med kod till e-posten, Idag, attest, ärenden från medlemmarna och styrelsen med inbjudningar mot föreningens egen databas. Medlemmarnas formulär nås utan inloggning på adressen med `?formular=` och föreningens nyckel. Styrelsen hittar länken längst ned på sidan Ärenden. Ordföranden och firmatecknarna bjuder in nya ledamöter på sidan Styrelsen. Den inbjudna får en länk med `?inbjudan=`, skriver namn och e-post, får en kod och tackar ja. Kontot skapas av funktionen `ta-emot-inbjudan`, bara för en giltig inbjudan. Koden ligger i `src/live/`.
 
-Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla nio migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionen `ta-emot-faktura` är driftsatt. Adressen och den publika nyckeln står i `.env.live`.
+Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla tio migreringar är körda, Supabases säkerhetsgranskning är genomgången och funktionerna `ta-emot-faktura` och `ta-emot-inbjudan` är driftsatta. Adressen och den publika nyckeln står i `.env.live`.
 
 - `npm run dev` och `npm run build` ger prototypen med påhittad data, precis som förut.
 - `npm run dev:live` och `npm run build:live` ger den riktiga appen mot Valvs projekt. Bygget hamnar i `dist-live`.
@@ -42,9 +43,10 @@ Det som återstår görs i Supabases kontrollpanel:
 2. **Din användare.** Authentication, Users, Add user, med din e-post. Appen skapar aldrig användare själv.
 3. **Testföreningen.** Kör `supabase/seed/testforening.sql` i SQL-redigeraren. Finns bara en användare väljs den. Du blir kassör i Brf Testlinden med fyra påhittade fakturor och fyra påhittade ärenden från medlemmarna.
 4. **Förvaltarens nyckel.** Edge Functions, Secrets: lägg till `VALV_FAKTURA_NYCKEL` med en lång slumpad nyckel. Tills den finns tar `ta-emot-faktura` inte emot något.
-5. **Stäng för nya konton.** Authentication, Sign In / Providers: slå av "Allow new users to sign up". Appen ber aldrig om nya konton, men sidan är öppen för alla, och utan det kan vem som helst skapa ett tomt konto direkt mot Supabase. Ett sådant konto ser ingenting, men det ska inte finnas. Add user fungerar ändå.
+5. **Stäng för nya konton.** Authentication, Sign In / Providers: slå av "Allow new users to sign up". Appen ber aldrig om nya konton, men sidan är öppen för alla, och utan det kan vem som helst skapa ett tomt konto direkt mot Supabase. Ett sådant konto ser ingenting, men det ska inte finnas. Add user och inbjudningarna fungerar ändå.
+6. **E-post till de andra i styrelsen.** Authentication, Emails, SMTP Settings: koppla en egen e-posttjänst, till exempel Resend. Supabases inbyggda e-post skickar bara till adresser i projektets team och tål få utskick i timmen. Utan egen e-post får du själv koden, men de du bjuder in får den inte.
 
-Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` med `verify_jwt = false`, och gör sedan stegen ovan.
+Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` och `supabase/functions/ta-emot-inbjudan` med `verify_jwt = false`, och gör sedan stegen ovan.
 
 Flödet testas på två sätt. `supabase/tests/live_flode_test.sql` kör samma frågor som appen mot databasen (ingår i `npm run test:db`). I webbläsaren testas inloggning, attest, ångra, nytt bankgiro, ärenden och medlemmarnas formulär mot ett simulerat Supabase. Hela flödet har också körts mot databasen i Stockholm i en transaktion som rullades tillbaka.
 

@@ -79,4 +79,35 @@ begin
   raise notice 'ok: ett ärende från formuläret hamnar hos styrelsen';
 end $$;
 reset role;
+
+-- Kassören bjuder in en ny ledamot. Servern låser inbjudan och skapar kontot, ledamoten tackar ja.
+create temp table inb (nyckel text);
+grant select, insert on inb to authenticated, service_role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000aa01"}', true) \g /dev/null
+do $$
+declare f uuid := (select id from public.foreningar where orgnr = '769699-0001');
+begin
+  -- hamtaStyrelsen: kassören och Anna syns med namn och roll
+  if (select count(*) from public.roller r join public.personer p on p.id = r.person_id where r.forening_id = f) <> 2 then
+    raise exception 'FEL: styrelsen syns inte med namn';
+  end if;
+  if not public.far_hantera_roller(f) then raise exception 'FEL: kassören som firmatecknare får inte bjuda in'; end if;
+  insert into inb values (public.bjud_in(f, 'ledamot'));
+  if (select count(*) from public.inbjudningar where forening_id = f and anvand is null) <> 1 then raise exception 'FEL: inbjudan syns inte'; end if;
+end $$;
+reset role;
+set local role service_role;
+do $$ begin if not public.reservera_inbjudan((select nyckel from inb), 'ny.ledamot@exempel.se') then raise exception 'FEL: servern kunde inte låsa inbjudan'; end if; end $$;
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000aa02', 'ny.ledamot@exempel.se');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000aa02"}', true) \g /dev/null
+do $$
+begin
+  if public.tacka_ja((select nyckel from inb), 'Ny Ledamot') is null then raise exception 'FEL: tacka ja gav ingen förening'; end if;
+  if not exists (select 1 from public.fakturor) then raise exception 'FEL: den nya ledamoten ser inte föreningens fakturor'; end if;
+  raise notice 'ok: kassören bjuder in en ledamot, som tackar ja och ser föreningen';
+end $$;
+reset role;
 rollback;
