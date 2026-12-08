@@ -8,6 +8,7 @@ import { LoggaIn } from './screens/LoggaIn'
 import { Idag } from './screens/Idag'
 import { Arshjulet } from './screens/Arshjulet' // hjulet visas redan på Idag
 import { arLive } from './live/lage'
+import { forening } from './data'
 const LiveApp = lazy(() => import('./live/LiveApp').then((m) => ({ default: m.LiveApp })))
 const Moten = lazy(() => import('./screens/Moten').then((m) => ({ default: m.Moten })))
 const Justering = lazy(() => import('./screens/Justering').then((m) => ({ default: m.Justering })))
@@ -79,7 +80,7 @@ function Innehall() {
   if (arLive) return <Suspense fallback={null}><LiveApp /></Suspense>
   if (sida === 'logga-in') return <LoggaIn />
   // Medlemmarnas formulär står för sig, utan styrelsens meny.
-  if (sida === 'lamna') return <Suspense fallback={null}><Lamna /></Suspense>
+  if (sida === 'lamna') return <Suspense fallback={null}><Lamna foreningNamn={forening.namn} jour={{ visas: '021-12 34 56', tel: '+4621123456' }} /></Suspense>
   return (
     <Skal>
       <AnimatePresence mode="wait">

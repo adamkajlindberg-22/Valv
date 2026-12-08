@@ -1084,5 +1084,62 @@ begin
   raise notice 'ok 31: ingen inloggad kan tömma en tabell, skriva i en vy eller anropa en triggerfunktion';
 end $$;
 
+-- ---------------------------------------------------------------- 32. Styrelsen avslutar ärenden, databasen sätter dagen
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare a uuid; d timestamptz;
+begin
+  select id into a from public.arenden where rubrik = 'Felanmälan från lägenhet 1101' limit 1;
+  update public.arenden set status = 'klart' where id = a;
+  select avslutad into d from public.arenden where id = a;
+  if d is null then raise exception 'FEL: avslutet fick ingen dag'; end if;
+  if (select ansvarig_person_id from public.arenden where id = a) <> public.min_person_id() then
+    raise exception 'FEL: den som avslutade blev inte ansvarig';
+  end if;
+  begin
+    update public.arenden set avslutad = now() - interval '3 years' where id = a;
+    raise exception 'FEL: avslutsdagen gick att hitta på, så att ärendet rensas för tidigt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.arenden set meddelande = 'Allt är bra' where id = a;
+    raise exception 'FEL: styrelsen kunde ändra det medlemmen skrev';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.arenden set avsandare_namn = 'Någon annan' where id = a;
+    raise exception 'FEL: styrelsen kunde ändra vem som skrev';
+  exception when insufficient_privilege then null;
+  end;
+  update public.arenden set rubrik = 'Droppande kran i tvättstugan' where id = a;
+  if (select avslutad from public.arenden where id = a) <> d then raise exception 'FEL: avslutsdagen flyttades av en annan ändring'; end if;
+  update public.arenden set status = 'nytt' where id = a;
+  if (select avslutad from public.arenden where id = a) is not null then raise exception 'FEL: ett öppnat ärende behöll sin avslutsdag'; end if;
+  if has_function_privilege('authenticated', 'public.stang_arende()', 'execute') then
+    raise exception 'FEL: triggerfunktionen stang_arende kan anropas utifrån';
+  end if;
+  raise notice 'ok 32: styrelsen avslutar ärenden, databasen sätter dagen och det medlemmen skrev står kvar';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 33. Formuläret visar bara föreningens namn
+set local role anon;
+do $$
+declare k text := (select nyckel from formular);
+begin
+  if public.formular_forening(k) is null then raise exception 'FEL: formuläret visar inte föreningens namn'; end if;
+  if public.formular_forening(repeat('0', 32)) is not null or public.formular_forening(null) is not null then
+    raise exception 'FEL: en felaktig nyckel gav ett föreningsnamn';
+  end if;
+  begin
+    perform formular_nyckel from public.foreningar;
+    raise exception 'FEL: någon utan inloggning kunde läsa formulärnycklarna';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 33: formuläret visar föreningens namn för rätt nyckel och inget annat';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

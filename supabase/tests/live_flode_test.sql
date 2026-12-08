@@ -1,5 +1,5 @@
 -- Testar det riktiga lägets flöde mot databasen: testföreningen läggs in, kassören loggar in,
--- ser fakturorna, attesterar, bekräftar ett nytt bankgiro och attesterar igen. Samma frågor som appen ställer.
+-- ser fakturorna, attesterar, bekräftar ett nytt bankgiro, attesterar igen och avslutar ett ärende. Samma frågor som appen ställer.
 -- Kör efter migreringarna: psql -v ON_ERROR_STOP=1 -f supabase/tests/live_flode_test.sql
 \set QUIET on
 begin;
@@ -48,7 +48,35 @@ begin
   if (select status from public.fakturor where id = x) <> 'att_attestera' then
     raise exception 'FEL: första betalningen till det nya bankgirot räckte med en attest';
   end if;
-  raise notice 'ok: kassören loggar in, ser fakturorna, attesterar och bekräftar ett nytt bankgiro, precis som i appen';
+  -- hamtaArenden: tre öppna ärenden från formuläret, det äldsta först; ett avslutat
+  if (select count(*) from public.arenden where forening_id = f and status <> 'klart') <> 3 then raise exception 'FEL: kassören ser inte tre öppna ärenden'; end if;
+  if (select avslutad from public.arenden where rubrik = 'Felanmälan från lägenhet 1101') is null then raise exception 'FEL: det avslutade ärendet saknar dag'; end if;
+  -- avslutaArende: status klart, databasen sätter dagen och kassören som ansvarig
+  update public.arenden set status = 'klart' where forening_id = f and rubrik = 'Fråga från lägenhet 1204';
+  if (select ansvarig_person_id from public.arenden where rubrik = 'Fråga från lägenhet 1204') <> jag then raise exception 'FEL: kassören blev inte ansvarig för det avslutade ärendet'; end if;
+  -- hamtaFormularNyckel: kassören ser länken till medlemmarnas formulär
+  if (select formular_nyckel from public.foreningar where id = f) is null then raise exception 'FEL: kassören ser inte formulärets nyckel'; end if;
+  raise notice 'ok: kassören loggar in, ser fakturorna, attesterar, bekräftar ett nytt bankgiro och avslutar ett ärende, precis som i appen';
+end $$;
+reset role;
+
+-- Medlemmens väg in: formuläret visar föreningens namn och ärendet hamnar hos kassören.
+select set_config('valv.nyckel', (select formular_nyckel from public.foreningar where orgnr = '769699-0001'), true) \g /dev/null
+set local role anon;
+do $$
+declare k text := current_setting('valv.nyckel');
+begin
+  if public.formular_forening(k) <> 'Brf Testlinden' then raise exception 'FEL: formuläret visar fel förening'; end if;
+  if length(public.lamna_arende(k, '1402', 'Prova Lind', 'fraga', 'När sotas ventilationen?')) <> 6 then raise exception 'FEL: inget ärendenummer'; end if;
+end $$;
+reset role;
+set local role authenticated;
+do $$
+begin
+  if not exists (select 1 from public.arenden where rubrik = 'Fråga från lägenhet 1402' and avsandare_namn = 'Prova Lind') then
+    raise exception 'FEL: ärendet från formuläret syns inte för kassören';
+  end if;
+  raise notice 'ok: ett ärende från formuläret hamnar hos styrelsen';
 end $$;
 reset role;
 rollback;

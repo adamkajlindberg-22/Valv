@@ -3,6 +3,7 @@
 -- 2. Kör filen i SQL-redigeraren i Supabase. Finns bara en användare väljs den. Finns flera,
 --    kör först: set valv.epost = 'din@adress.se';
 -- Du blir kassör i "Brf Testlinden". Anna Testsson är en påhittad ledamot som redan har attesterat en faktura.
+-- Ärendena från medlemmarna är också påhittade.
 -- Kör aldrig den här filen i en databas med riktiga föreningar.
 do $$
 declare
@@ -59,5 +60,14 @@ begin
   insert into public.attester (forening_id, faktura_id, person_id)
     select f, id, anna from public.fakturor where forening_id = f and fakturanummer = 'T-1004';
 
-  raise notice 'Klart. Logga in i Valv med din e-post och öppna Attest.';
+  -- Tre påhittade ärenden från medlemmarnas formulär och ett som redan är klart.
+  insert into public.arenden (forening_id, rubrik, kategori, kanal, kalla, meddelande, avsandare_namn, avsandare_kontakt, skapad) values
+    (f, 'Felanmälan från lägenhet 1102', 'felanmalan', 'formular', 'formulär', 'Lampan i trapphuset på plan 2 är trasig sedan i helgen.', 'Testa Persson', '070-000 00 01', now() - interval '2 days'),
+    (f, 'Fråga från lägenhet 1204', 'fraga', 'formular', 'formulär', 'Får man sätta upp en markis på balkongen?', 'Prov Andersson', null, now() - interval '5 hours'),
+    (f, 'Meddelande från lägenhet 1301', 'ovrigt', 'formular', 'formulär', 'Tack för den nya cykelparkeringen.', 'Exempel Nilsson', null, now() - interval '1 day');
+  insert into public.arenden (forening_id, rubrik, kategori, kanal, kalla, meddelande, avsandare_namn, status, skapad) values
+    (f, 'Felanmälan från lägenhet 1101', 'felanmalan', 'formular', 'formulär', 'Porten går inte i lås.', 'Test Berg', 'nytt', now() - interval '9 days');
+  update public.arenden set status = 'klart' where forening_id = f and rubrik = 'Felanmälan från lägenhet 1101';
+
+  raise notice 'Klart. Logga in i Valv med din e-post och öppna Attest eller Ärenden.';
 end $$;

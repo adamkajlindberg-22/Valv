@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { forening } from '../data'
 import { Ikon, Knapp, Logo, inmatning, useApp } from '../ui'
 import { t } from '../motion'
 
@@ -10,11 +9,19 @@ const typer = [
   { id: 'ovrigt', namn: 'Något annat', hjalp: 'Förslag, synpunkter eller beröm.' },
 ]
 
-type Fel = Partial<Record<'typ' | 'lgh' | 'namn' | 'text', string>>
+type Fel = Partial<Record<'typ' | 'lgh' | 'namn' | 'text' | 'server', string>>
+export type Inskick = { typ: string; lgh: string; namn: string; text: string; kontakt: string }
+type Props = {
+  foreningNamn: string
+  // Jourens nummer, om föreningen har lagt in det. Annars hänvisas till anslagstavlan.
+  jour?: { visas: string; tel: string } | null
+  // Skickar till databasen och ger ärendenumret tillbaka. Utan den är det prototypen.
+  skicka?: (d: Inskick) => Promise<string>
+}
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna() {
+export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
   const { ga } = useApp()
   const [typ, setTyp] = useState('')
   const [lgh, setLgh] = useState('')
@@ -25,13 +32,14 @@ export function Lamna() {
   const [ref, setRef] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [forsok, setForsok] = useState(0)
+  const [skickar, setSkickar] = useState(false)
 
   // Efter ett misslyckat försök: fokus till det första som behöver rättas, när felen syns.
   useEffect(() => {
     if (forsok) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [forsok])
 
-  const skicka = (e: FormEvent) => {
+  const skicka = async (e: FormEvent) => {
     e.preventDefault()
     const nya: Fel = {}
     if (!typ) nya.typ = 'Välj vad det gäller.'
@@ -40,7 +48,16 @@ export function Lamna() {
     if (!text.trim()) nya.text = 'Skriv vad du vill säga till styrelsen.'
     setFel(nya)
     if (Object.keys(nya).length) { setForsok((n) => n + 1); return }
-    setRef(Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0'))
+    if (!tillDatabasen) { setRef(Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0')); return }
+    setSkickar(true)
+    try {
+      setRef(await tillDatabasen({ typ, lgh, namn, text, kontakt }))
+    } catch (err) {
+      // Den som skickar ger alltid ett meddelande skrivet för människor.
+      const m = err instanceof Error && err.message ? err.message.replace(/\.$/, '') : 'Meddelandet kom inte fram. Kontrollera att du är uppkopplad och försök igen'
+      setFel({ server: `${m}. Det du skrev finns kvar.` })
+    }
+    setSkickar(false)
   }
 
   const felId = (k: keyof Fel) => (fel[k] ? `fel-${k}` : undefined)
@@ -51,7 +68,7 @@ export function Lamna() {
       <div className="mx-auto max-w-xl px-5 py-8 md:py-14">
         <div className="flex items-center justify-between gap-4">
           <Logo />
-          <span className="text-right font-bold">{forening.namn}</span>
+          <span className="text-right font-bold">{foreningNamn}</span>
         </div>
 
         <AnimatePresence mode="wait">
@@ -64,11 +81,13 @@ export function Lamna() {
                 <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
                 <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>
               </div>
-              <p className="mt-6 text-muted">Är något akut, som en vattenläcka, ring jouren dygnet runt på 021-12 34 56.</p>
-              <div className="mt-8 border-t border-line pt-6">
-                <button onClick={() => ga('arenden')} className="min-h-12 font-bold underline decoration-line underline-offset-4">Visa ärendet som styrelsen ser det</button>
-                <p className="mt-1 text-help text-muted">Bara i prototypen.</p>
-              </div>
+              <p className="mt-6 text-muted">Är något akut, som en vattenläcka, ring jouren dygnet runt{jour ? ` på ${jour.visas}` : '. Numret sitter på anslagstavlan'}.</p>
+              {!tillDatabasen && (
+                <div className="mt-8 border-t border-line pt-6">
+                  <button onClick={() => ga('arenden')} className="min-h-12 font-bold underline decoration-line underline-offset-4">Visa ärendet som styrelsen ser det</button>
+                  <p className="mt-1 text-help text-muted">Bara i prototypen.</p>
+                </div>
+              )}
             </motion.main>
           ) : (
             <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')} className="mt-10">
@@ -77,7 +96,9 @@ export function Lamna() {
 
               <div className="mt-6 flex items-start gap-3 rounded-[12px] border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
-                <p><strong>Är det akut?</strong> Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen: ring jouren dygnet runt på <a href="tel:+4621123456" className="font-bold underline underline-offset-4">021-12 34 56</a>.</p>
+                <p><strong>Är det akut?</strong> Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen: ring jouren dygnet runt{jour
+                  ? <> på <a href={`tel:${jour.tel}`} className="font-bold underline underline-offset-4">{jour.visas}</a>.</>
+                  : '. Numret sitter på anslagstavlan i entrén.'}</p>
               </div>
 
               <form ref={formRef} onSubmit={skicka} noValidate className="mt-8 space-y-7">
@@ -128,7 +149,8 @@ export function Lamna() {
                   <p id="kontakt-hjalp" className="mt-2 text-help text-muted">Annars får du svar med brev i brevlådan.</p>
                 </div>
 
-                <Knapp variant="primar" type="submit" full>Skicka till styrelsen</Knapp>
+                {fel.server && <p role="alert" className="flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel.server}</p>}
+                <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Skickar' : 'Skicka till styrelsen'}</Knapp>
                 <p className="text-help text-muted">Bara styrelsen läser det du skriver. Föreningen sparar meddelandet medan ärendet pågår och två år efter.</p>
               </form>
             </motion.main>

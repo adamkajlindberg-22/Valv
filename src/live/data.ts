@@ -15,9 +15,20 @@ export type LiveFaktura = {
   attesterare: string[]
 }
 
-// Fel från databasen visas som de är: skyddets egna meddelanden är skrivna för människor.
+// Fel från databasen visas som de är: skyddets egna meddelanden är skrivna för människor, på svenska.
+// Postgres egna meddelanden är på engelska och börjar med liten bokstav. De byts mot en svensk mening.
+// Utan felkod kom svaret aldrig fram, och då visas texten om uppkopplingen.
 export class Fel extends Error {}
-const kasta = (e: { message: string } | null) => { if (e) throw new Fel(e.message) }
+const kasta = (e: { message: string; code?: string } | null) => {
+  if (!e) return
+  if (!e.code) throw new Error(e.message)
+  if (e.code === 'PGRST301') throw new Fel('Inloggningen har gått ut. Logga ut och logga in igen.')
+  if (e.code.startsWith('PGRST')) throw new Fel('Valv kunde inte göra det just nu. Försök igen om en stund.')
+  if (/^[a-z]/.test(e.message)) {
+    throw new Fel(e.code === '42501' ? 'Du har inte behörighet att göra det här. Fråga ordföranden.' : 'Valv kunde inte göra det just nu. Försök igen om en stund.')
+  }
+  throw new Fel(e.message)
+}
 
 // Styrelseroller med pågående mandat. Ordförande först, så att den som har flest uppdrag hamnar rätt.
 const ordning = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant', 'revisor', 'forvaltare']
@@ -89,4 +100,59 @@ export async function bekraftaBankgiro(foreningId: string, f: LiveFaktura) {
   kasta(error)
   const { error: e2 } = await supabase.rpc('bekrafta_bankgiro', { p_faktura: f.id })
   kasta(e2)
+}
+
+/* ---------------------------------------------------------------- ärenden */
+
+export type LiveArende = {
+  id: string
+  rubrik: string
+  kategori: string
+  meddelande: string | null
+  avsandare: string | null
+  kontakt: string | null
+  skapad: string
+}
+
+// Öppna ärenden, det äldsta först: det har väntat längst.
+export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
+  const { data, error } = await supabase.from('arenden')
+    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad')
+    .eq('forening_id', foreningId)
+    .neq('status', 'klart')
+    .order('skapad')
+  kasta(error)
+  return (data ?? []).map((a) => ({
+    id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
+    avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
+  }))
+}
+
+// Bara status skickas. Databasen sätter själv dagen och vem som avslutade.
+export async function avslutaArende(id: string) {
+  const { error } = await supabase.from('arenden').update({ status: 'klart' }).eq('id', id)
+  kasta(error)
+}
+
+export async function hamtaFormularNyckel(foreningId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('foreningar').select('formular_nyckel').eq('id', foreningId).maybeSingle()
+  kasta(error)
+  return data?.formular_nyckel ?? null
+}
+
+/* ---------------------------------------------------------------- medlemmarnas formulär, utan inloggning */
+
+export async function formularForening(nyckel: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('formular_forening', { p_nyckel: nyckel })
+  kasta(error)
+  return (data as string | null) ?? null
+}
+
+export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string; typ: string; text: string; kontakt: string }): Promise<string> {
+  const { data, error } = await supabase.rpc('lamna_arende', {
+    p_nyckel: nyckel, p_lagenhet: d.lgh.trim(), p_namn: d.namn.trim(), p_kategori: d.typ,
+    p_meddelande: d.text.trim(), p_kontakt: d.kontakt.trim() || null,
+  })
+  kasta(error)
+  return data as string
 }
