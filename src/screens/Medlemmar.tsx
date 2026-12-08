@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { mallar, medlemmar } from '../data'
+import { arenden, mallar, medlemmar } from '../data'
 import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp } from '../ui'
 import { t } from '../motion'
 
 export function Medlemmar() {
-  const { meddela } = useApp()
+  const { ga, meddela } = useApp()
   const [sok, setSok] = useState('')
   const [visaAlla, setVisaAlla] = useState(false)
   const [utskick, setUtskick] = useState(false)
@@ -23,6 +23,24 @@ export function Medlemmar() {
   return (
     <div>
       <Sidhuvud titel="Medlemmar" ingress={`${medlemmar.length} hushåll. Var och en får utskick på det sätt de valt: e-post, SMS eller brev.`} />
+
+      <button onClick={() => ga('arenden')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+        <Ikon namn="inkorg" className="size-8 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">Ärenden från medlemmarna</span>
+          <span className="block text-muted">{arenden.filter((a) => a.atgard).length} har förslag från Valv som väntar på styrelsen.</span>
+        </span>
+        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+      </button>
+
+      <button onClick={() => ga('registret')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+        <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">Bostadsrättsregistret 2027</span>
+          <span className="block text-muted">Valv har gått igenom registret. Nio uppgifter behöver rättas.</span>
+        </span>
+        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+      </button>
 
       <section aria-labelledby="utskick-titel">
         <AnimatePresence mode="wait">
@@ -47,7 +65,12 @@ export function Medlemmar() {
               <h2 id="utskick-titel" className="text-h3">Nytt utskick</h2>
               <div className="mt-6 space-y-6">
                 <Falt etikett="Mall">
-                  <select className={inmatning} value={mall} onChange={(e) => { setMall(e.target.value); setText(mallar.find((m) => m.id === e.target.value)!.text) }}>
+                  <select className={inmatning} value={mall} onChange={(e) => {
+                    const forraMall = mall, forraText = text
+                    const andrad = text !== mallar.find((m) => m.id === mall)?.text
+                    setMall(e.target.value); setText(mallar.find((m) => m.id === e.target.value)!.text)
+                    if (andrad) meddela('Texten är bytt mot den nya mallen. Det du skrivit finns kvar om du ångrar.', () => { setMall(forraMall); setText(forraText) })
+                  }}>
                     {mallar.map((m) => <option key={m.id} value={m.id}>{m.namn}</option>)}
                   </select>
                 </Falt>
@@ -66,10 +89,10 @@ export function Medlemmar() {
                   </ul>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Utskicket till ${medlemmar.length} hushåll är på väg. Du kan ångra i tio sekunder.`, () => setSkickat(false)) }}>
+                  <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Utskicket går iväg till ${medlemmar.length} hushåll om tio sekunder. Till dess kan du ångra.`, () => setSkickat(false)) }}>
                     Skicka till {medlemmar.length} hushåll
                   </Knapp>
-                  <Knapp variant="lank" onClick={() => setUtskick(false)}>Spara som utkast</Knapp>
+                  <Knapp variant="lank" onClick={() => { setUtskick(false); meddela('Utkastet är sparat. Du hittar det här nästa gång du skriver ett utskick.') }}>Spara som utkast</Knapp>
                 </div>
               </div>
             </motion.div>

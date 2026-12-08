@@ -5,7 +5,7 @@
 -- Personnummer lagras aldrig i klartext och kan inte läsas av inloggade användare.
 -- Allt som ändras loggas i logg, utan att värdena sparas.
 
-create extension if not exists pgcrypto;
+-- Inga tillägg behövs: gen_random_uuid() och sha256() finns i Postgres själv.
 
 -- ---------------------------------------------------------------- tabeller
 

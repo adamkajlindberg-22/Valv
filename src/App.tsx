@@ -1,17 +1,23 @@
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { AppProvider, useApp } from './ui'
 import { Meny, Skal } from './Shell'
 import { t } from './motion'
+import { Skelett } from './ui'
 import { LoggaIn } from './screens/LoggaIn'
 import { Idag } from './screens/Idag'
-import { Moten } from './screens/Moten'
-import { Justering } from './screens/Justering'
-import { Minne } from './screens/Minne'
-import { Huset } from './screens/Huset'
-import { Ekonomi } from './screens/Ekonomi'
-import { Medlemmar } from './screens/Medlemmar'
-import { Arshjulet } from './screens/Arshjulet'
-import { Designsystem } from './screens/Designsystem'
+import { Arshjulet } from './screens/Arshjulet' // hjulet visas redan på Idag
+const Moten = lazy(() => import('./screens/Moten').then((m) => ({ default: m.Moten })))
+const Justering = lazy(() => import('./screens/Justering').then((m) => ({ default: m.Justering })))
+const Minne = lazy(() => import('./screens/Minne').then((m) => ({ default: m.Minne })))
+const Huset = lazy(() => import('./screens/Huset').then((m) => ({ default: m.Huset })))
+const Ekonomi = lazy(() => import('./screens/Ekonomi').then((m) => ({ default: m.Ekonomi })))
+const Medlemmar = lazy(() => import('./screens/Medlemmar').then((m) => ({ default: m.Medlemmar })))
+const Designsystem = lazy(() => import('./screens/Designsystem').then((m) => ({ default: m.Designsystem })))
+const Arenden = lazy(() => import('./screens/Arenden').then((m) => ({ default: m.Arenden })))
+const Registret = lazy(() => import('./screens/Registret').then((m) => ({ default: m.Registret })))
+const Kopplingar = lazy(() => import('./screens/Kopplingar').then((m) => ({ default: m.Kopplingar })))
+const Profil = lazy(() => import('./screens/Profil').then((m) => ({ default: m.Profil })))
 
 function Sida({ id }: { id: string }) {
   switch (id) {
@@ -26,8 +32,28 @@ function Sida({ id }: { id: string }) {
     case 'arshjulet': return <Arshjulet />
     case 'meny': return <Meny />
     case 'designsystem': return <Designsystem />
+    case 'arenden': return <Arenden />
+    case 'profil': return <Profil />
+    case 'registret': return <Registret />
+    case 'kopplingar': return <Kopplingar />
     default: return <Idag />
   }
+}
+
+// Vid sidbyte flyttas fokus till sidans rubrik, så att skärmläsare säger var man hamnat.
+function FokusVidSidbyte({ sida }: { sida: string }) {
+  const forsta = useRef(true)
+  useEffect(() => {
+    if (forsta.current) { forsta.current = false; return }
+    const id = setTimeout(() => {
+      const h1 = document.querySelector<HTMLElement>('#innehall h1')
+      if (!h1) return
+      h1.setAttribute('tabindex', '-1')
+      h1.focus({ preventScroll: true })
+    }, 400)
+    return () => clearTimeout(id)
+  }, [sida])
+  return null
 }
 
 function Innehall() {
@@ -36,10 +62,11 @@ function Innehall() {
   return (
     <Skal>
       <AnimatePresence mode="wait">
-        <motion.div key={sida} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('lugn')}>
-          <Sida id={sida} />
+        <motion.div key={sida} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: t('normal') }} exit={{ opacity: 0, transition: t('snabb') }}>
+          <Suspense fallback={<Skelett rader={4} />}><Sida id={sida} /></Suspense>
         </motion.div>
       </AnimatePresence>
+      <FokusVidSidbyte sida={sida} />
     </Skal>
   )
 }
@@ -48,7 +75,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AppProvider>
-        <a href="#innehall" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-card focus:p-3">Hoppa till innehållet</a>
+        <button onClick={() => { const m = document.getElementById('innehall'); m?.focus(); m?.scrollIntoView() }}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-card focus:p-3">Hoppa till innehållet</button>
         <Innehall />
       </AppProvider>
     </MotionConfig>

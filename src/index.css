@@ -31,6 +31,9 @@
   --c-ok-soft: #E7ECE5;
   --c-err-soft: #F4E3DF;
   --c-brass-soft: #F1EAD9;
+  /* Kanter på fält och knappar: minst 3:1 mot både Papper och Kalksten (WCAG 1.4.11). */
+  --c-kontroll: #858880;
+  --c-sloja: color-mix(in srgb, #1F2A2E 45%, transparent);
   color-scheme: light;
 }
 
@@ -48,6 +51,8 @@
   --c-ok-soft: #2C3B35;
   --c-err-soft: #3B2E2C;
   --c-brass-soft: #34322A;
+  --c-kontroll: #7E8C91;
+  --c-sloja: color-mix(in srgb, #000000 60%, transparent);
   color-scheme: dark;
 }
 
@@ -61,6 +66,7 @@
   --color-ink: var(--c-ink);
   --color-card: var(--c-card);
   --color-line: var(--c-line);
+  --color-kontroll: var(--c-kontroll);
   --color-brass: var(--c-brass);
   --color-ok: var(--c-ok);
   --color-err: var(--c-err);
@@ -96,7 +102,7 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
-h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
+h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; overflow-wrap: break-word; hyphens: auto; }
 p { margin: 0; }
 *:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 6px; }
 button { font: inherit; color: inherit; cursor: pointer; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { dokTyper, dokument, forslagFragor, kunskap, type Svar } from '../data'
-import { Etikett, Ikon, Knapp, Markning, Sidhuvud, Skelett, inmatning } from '../ui'
+import { Etikett, Falt, Ikon, Kallor, Knapp, Markning, Sidhuvud, Skelett, inmatning, rulla } from '../ui'
 import { kort, lista, t } from '../motion'
 
 function hittaSvar(fraga: string): Svar | null {
@@ -22,15 +22,20 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
   const [typ, setTyp] = useState<string | null>(null)
   const falt = useRef<HTMLInputElement>(null)
   const svarRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<number[]>([])
   useEffect(() => { if (fokus) falt.current?.focus() }, [fokus])
+  useEffect(() => () => timer.current.forEach(clearTimeout), [])
 
   const fraga_ = (q: string) => {
     if (!q.trim()) return
     setFraga(q)
     setStalld(q)
     setLaddar(true)
-    setTimeout(() => setLaddar(false), 700)
-    setTimeout(() => svarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50)
+    timer.current.forEach(clearTimeout)
+    timer.current = [
+      window.setTimeout(() => setLaddar(false), 700),
+      window.setTimeout(() => rulla(svarRef.current), 50),
+    ]
   }
   const svar = stalld ? hittaSvar(stalld) : null
   const visade = typ ? dokument.filter((d) => d.typ === typ) : dokument
@@ -57,18 +62,15 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
           {stalld && laddar && <motion.div key="laddar" className="mt-4" exit={{ opacity: 0 }} transition={t('snabb')}><Skelett rader={3} /></motion.div>}
           {stalld && !laddar && (
             <motion.div key={stalld} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal')}
-              className="mt-4 rounded-[12px] border border-line bg-card p-6">
+              className="mt-4 rounded-[12px] border border-line bg-card p-6" data-ai-genererat={svar ? 'true' : undefined}>
               <Etikett>Du frågade: {stalld}</Etikett>
               {svar ? (
                 <>
                   <p className="mt-3 text-body">{svar.svar}</p>
                   <div className="mt-5 border-t border-line pt-4">
-                    <p className="mb-2 font-bold">Källor</p>
-                    <ul className="space-y-2">
-                      {svar.kallor.map((k) => <li key={k} className="flex items-start gap-2"><Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />{k}</li>)}
-                    </ul>
+                    <Kallor kallor={svar.kallor} />
                   </div>
-                  <p className="mt-4 text-help text-muted">Valv ger information, inte juridisk rådgivning. Kontrollera alltid källan innan ni beslutar.</p>
+                  <p className="mt-4 text-help text-muted">Svaret är skrivet av AI utifrån föreningens egna dokument. Valv ger information, inte juridisk rådgivning. Kontrollera alltid källan innan ni beslutar.</p>
                 </>
               ) : (
                 <>
@@ -83,19 +85,20 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
 
       <section className="mt-12" aria-labelledby="arkivet">
         <h2 id="arkivet" className="text-h3">Arkivet</h2>
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Visa dokument av typ">
-          <button onClick={() => setTyp(null)} aria-pressed={typ === null} className={`min-h-12 rounded-full border px-4 ${typ === null ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>Alla</button>
-          {dokTyper.map((d) => (
-            <button key={d} onClick={() => setTyp(d)} aria-pressed={typ === d} className={`min-h-12 rounded-full border px-4 ${typ === d ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>{d}</button>
-          ))}
+        <div className="mt-4 max-w-sm">
+          <Falt etikett="Visa">
+            <select className={inmatning} value={typ ?? ''} onChange={(e) => setTyp(e.target.value || null)}>
+              <option value="">Alla dokument</option>
+              {dokTyper.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </Falt>
         </div>
         <motion.ul key={typ ?? 'alla'} variants={lista} initial="dold" animate="synlig" className="mt-4 border-t border-line">
           {visade.map((d) => (
-            <motion.li key={d.namn} variants={kort} className="flex items-center gap-4 border-b border-line py-4">
+            <motion.li key={d.namn} variants={kort} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-4">
               <Ikon namn="dokument" className="size-6 shrink-0 text-brass" />
-              <span className="flex-1">{d.namn}</span>
-              <Markning>{d.typ}</Markning>
-              <span className="w-12 text-right tabular-nums text-muted">{d.ar}</span>
+              <span className="min-w-0 flex-1">{d.namn}</span>
+              <span className="flex items-center gap-3"><Markning>{d.typ}</Markning><span className="tabular-nums text-muted">{d.ar}</span></span>
             </motion.li>
           ))}
         </motion.ul>

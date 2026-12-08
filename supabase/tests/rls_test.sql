@@ -18,9 +18,9 @@ insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
   ('10000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1', 'Rut Revisor', 'hmac-c'),
   ('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', 'Dag Avgått', 'hmac-d');
 
-insert into public.foreningar (id, namn, orgnr, typ) values
-  ('20000000-0000-0000-0000-00000000000a', 'Brf Linden', '769600-1962', 'brf'),
-  ('20000000-0000-0000-0000-00000000000b', 'Brf Eken', '769600-1975', 'brf');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
+  ('20000000-0000-0000-0000-00000000000a', 'Brf Linden', '769600-1962', 'brf', now()),
+  ('20000000-0000-0000-0000-00000000000b', 'Brf Eken', '769600-1975', 'brf', now());
 
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran, mandat_till) values
   ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a1', 'ordforande', true, current_date - 100, null),
@@ -144,16 +144,40 @@ begin
   raise notice 'ok 5: varje ändring loggas med person och fält, och loggen kan inte ändras';
 end $$;
 
--- 6. Ett justerat protokoll går inte att ändra
+-- 6. Bara BankID-signaturer kan justera ett protokoll, och sedan är det låst
+do $$
+declare p uuid;
+begin
+  begin
+    update public.protokoll set status = 'justerat' where forening_id = '20000000-0000-0000-0000-00000000000a';
+    raise exception 'FEL: en ledamot kunde själv sätta protokollet som justerat';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.protokoll (forening_id, mote_id, text, status, signaturer)
+      select forening_id, id, 'Falskt', 'justerat', '[{"namn":"Påhittad"}]' from public.moten where forening_id = '20000000-0000-0000-0000-00000000000a';
+    raise exception 'FEL: ett färdigjusterat protokoll kunde skapas';
+  exception when insufficient_privilege then null;
+  end;
+  select id into p from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a';
+  perform public.skicka_for_justering(p);
+  begin
+    perform public.registrera_justering(p, '[{"a":1},{"b":2}]');
+    raise exception 'FEL: en ledamot kunde registrera signaturer själv';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select public.registrera_justering(id, '[{"namn":"Erik"},{"namn":"Anna"}]') from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a' \g /dev/null
+set local role authenticated;
 do $$
 begin
-  update public.protokoll set status = 'justerat' where forening_id = '20000000-0000-0000-0000-00000000000a';
   begin
     update public.protokoll set text = 'Efterhandsändring' where forening_id = '20000000-0000-0000-0000-00000000000a';
     raise exception 'FEL: ett justerat protokoll gick att ändra';
   exception when insufficient_privilege then null;
   end;
-  raise notice 'ok 6: justerade protokoll är låsta';
+  raise notice 'ok 6: bara servern registrerar BankID-justering, och justerade protokoll är låsta';
 end $$;
 
 -- ---------------------------------------------------------------- 7. Revisorn läser men skriver inte
@@ -208,6 +232,231 @@ begin
   select count(*) into n from public.foreningar;
   if n <> 2 then raise exception 'FEL: Bengt ser % föreningar, väntat 2', n; end if;
   raise notice 'ok 10: välkomstguiden skapar föreningen och gör skaparen till ordförande';
+end $$;
+
+-- ---------------------------------------------------------------- 11. Lån och nyckeltal följer samma skydd
+reset role;
+create temp table lank (nyckel text);
+grant select, insert on lank to authenticated, anon;
+insert into public.arsbokslut (forening_id, ar, boarea_bostadsratt, arsavgifter, totala_intakter, skuld, sparande, energikostnad)
+  values ('20000000-0000-0000-0000-00000000000a', 2025, 2940, 2380000, 2600000, 18600000, 630000, 980000);
+insert into public.foreningsprofil (forening_id, fakta, godkand_datum)
+  values ('20000000-0000-0000-0000-00000000000a', '[{"fraga":"Pågående tvister","svar":"Inga"}]', current_date);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare n int; k numeric;
+begin
+  insert into public.lan (forening_id, namn, belopp, ranta) values ('20000000-0000-0000-0000-00000000000a', 'Lån 1', 6200000, 2.85);
+  select rantekanslighet_procent into k from public.nyckeltal where forening_id = '20000000-0000-0000-0000-00000000000a';
+  if k <> 7.8 then raise exception 'FEL: räntekänsligheten blev %, väntat 7.8', k; end if;
+  begin
+    insert into public.lan (forening_id, namn, belopp, ranta) values ('20000000-0000-0000-0000-00000000000b', 'Smuggellån', 1, 1);
+    raise exception 'FEL: A kunde lägga ett lån i B';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.logg where tabell = 'lan';
+  if n <> 1 then raise exception 'FEL: lånet loggades inte'; end if;
+  raise notice 'ok 11: lån och nyckeltal skyddas och loggas som allt annat';
+end $$;
+
+-- ---------------------------------------------------------------- 12. Bara styrelsen kan dela föreningsprofilen
+do $$
+declare nyckel text; n int;
+begin
+  nyckel := public.skapa_profillank('20000000-0000-0000-0000-00000000000a', 'Mäklarfirman');
+  if length(nyckel) <> 64 then raise exception 'FEL: nyckeln har fel längd'; end if;
+  insert into lank values (nyckel);
+  select count(*) into n from public.profil_delningar where nyckel_hash = convert_to(nyckel, 'UTF8');
+  if n <> 0 then raise exception 'FEL: nyckeln sparades i klartext'; end if;
+  begin
+    insert into public.profil_delningar (forening_id, nyckel_hash) values ('20000000-0000-0000-0000-00000000000a', '\x00');
+    raise exception 'FEL: en länk kunde skapas utan funktionen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.skapa_profillank('20000000-0000-0000-0000-00000000000b');
+    raise exception 'FEL: A kunde dela B:s profil';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1"}', true) \g /dev/null
+do $$
+begin
+  begin
+    perform public.skapa_profillank('20000000-0000-0000-0000-00000000000a');
+    raise exception 'FEL: revisorn kunde dela profilen';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 12: bara styrelsen kan dela profilen, och nyckeln sparas bara som hash';
+end $$;
+
+-- ---------------------------------------------------------------- 13. Mäklaren ser profilen och inget annat
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare p jsonb; nyckel text;
+begin
+  select l.nyckel into nyckel from lank l;
+  p := public.hamta_profil(nyckel);
+  if p #>> '{forening,namn}' <> 'Brf Linden' then raise exception 'FEL: profilen kom inte fram: %', p; end if;
+  if (p #>> '{nyckeltal,skuld_per_kvm}')::numeric <> 6327 then raise exception 'FEL: nyckeltalen saknas i profilen'; end if;
+  if p::text ilike '%protokoll%' or p::text ilike '%Medlem%' then raise exception 'FEL: profilen läcker annat än profilen'; end if;
+  if public.hamta_profil(repeat('0', 64)) is not null then raise exception 'FEL: en påhittad nyckel gav en profil'; end if;
+  if public.hamta_profil(null) is not null then raise exception 'FEL: tom nyckel gav en profil'; end if;
+  begin
+    perform 1 from public.profil_delningar;
+    raise exception 'FEL: anonym kunde läsa länkarna';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+update public.profil_delningar set giltig_till = now() - interval '1 minute';
+set local role anon;
+do $$
+begin
+  if public.hamta_profil((select nyckel from lank)) is not null then raise exception 'FEL: en utgången länk fungerade'; end if;
+  raise notice 'ok 13: mäklaren ser bara profilen, utgångna och påhittade länkar ger ingenting';
+end $$;
+
+-- ---------------------------------------------------------------- 14. Visningar loggas och kan läsas av föreningen
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare n int;
+begin
+  select count(*) into n from public.profil_visningar;
+  if n <> 1 then raise exception 'FEL: % visningar loggade, väntat 1', n; end if;
+  begin
+    insert into public.profil_visningar (delning_id, forening_id) select id, forening_id from public.profil_delningar;
+    raise exception 'FEL: visningsloggen gick att skriva i';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 14: varje visning av profilen loggas och loggen kan inte ändras';
+end $$;
+
+-- ---------------------------------------------------------------- 15. Ingen kan kapa en annan förenings organisationsnummer
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare falsk uuid; n int;
+begin
+  -- Ett påhittat anspråk ger bara ett tomt, overifierat skal. Det avslöjar inget och stänger inte ute den riktiga föreningen.
+  falsk := public.skapa_forening('Falska Linden', '769600-1962');
+  select count(*) into n from public.foreningar where id = falsk and verifierad is null;
+  if n <> 1 then raise exception 'FEL: anspråket blev verifierat'; end if;
+  select count(*) into n from public.roller where forening_id = falsk and firmatecknare;
+  if n <> 0 then raise exception 'FEL: den som skapar en förening blir firmatecknare utan kontroll'; end if;
+  select count(*) into n from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a';
+  if n <> 0 then raise exception 'FEL: anspråket gav åtkomst till den riktiga föreningen'; end if;
+  begin
+    update public.foreningar set orgnr = '769699-9999' where id = '20000000-0000-0000-0000-00000000000b';
+    raise exception 'FEL: styrelsen kunde byta organisationsnummer';
+  exception when insufficient_privilege then null;
+  end;
+  update public.foreningar set adress = 'Ekvägen 1' where id = '20000000-0000-0000-0000-00000000000b';
+  begin
+    insert into public.personer (auth_user_id, namn, inloggningssatt) values (auth.uid(), 'Bengt igen', 'bankid');
+    raise exception 'FEL: en användare kunde själv påstå att den loggat in med BankID';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 15: organisationsnummer och BankID-status kan inte förfalskas';
+end $$;
+
+-- ---------------------------------------------------------------- 16. Roller ges bara genom inbjudan som personen själv tackar ja till
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare nyckel text; n int;
+begin
+  nyckel := public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ledamot');
+  insert into lank values (nyckel);
+  update public.roller set mandat_till = current_date + 9999 where person_id = public.min_person_id();
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FEL: man kunde ändra sin egen roll'; end if;
+  begin
+    update public.roller set firmatecknare = true where forening_id = '20000000-0000-0000-0000-00000000000a';
+    raise exception 'FEL: firmateckning kunde sättas utan Bolagsverket';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.personer where namn = 'Bengt Ek';
+  if n <> 0 then raise exception 'FEL: Birgitta ser Bengt i en annan förening'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1"}', true) \g /dev/null
+do $$
+begin
+  begin
+    perform public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ordforande');
+    raise exception 'FEL: revisorn kunde bjuda in';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1"}', true) \g /dev/null
+do $$
+declare n int; k text;
+begin
+  for k in select nyckel from lank loop
+    begin perform public.tacka_ja(k); exception when invalid_parameter_value then null; end;
+  end loop;
+  select count(*) into n from public.protokoll;
+  if n <> 1 then raise exception 'FEL: Dag fick ingen behörighet efter att ha tackat ja'; end if;
+  begin
+    perform public.tacka_ja((select nyckel from lank limit 1));
+    perform public.tacka_ja(repeat('a', 64));
+    raise exception 'FEL: en använd eller påhittad inbjudan fungerade';
+  exception when invalid_parameter_value then null;
+  end;
+  raise notice 'ok 16: roller ges bara via inbjudan, och ingen kan ändra sin egen roll';
+end $$;
+
+-- ---------------------------------------------------------------- 17. Föreningen står aldrig utan ordförande
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  begin
+    delete from public.roller where person_id = public.min_person_id() and forening_id = '20000000-0000-0000-0000-00000000000a';
+    set constraints all immediate;
+    raise exception 'FEL: den sista ordföranden kunde ta bort sig själv';
+  exception when insufficient_privilege then null;
+  end;
+  set constraints all deferred;
+  raise notice 'ok 17: föreningen kan inte bli utan någon som hanterar roller';
+end $$;
+
+-- ---------------------------------------------------------------- 18. Rader kan inte peka in i en annan förening
+reset role;
+do $$
+declare b uuid;
+begin
+  select id into b from public.moten where forening_id = '20000000-0000-0000-0000-00000000000b';
+  begin
+    insert into public.protokoll (forening_id, mote_id, text) values ('20000000-0000-0000-0000-00000000000a', b, 'Pekar på B');
+    raise exception 'FEL: ett protokoll i A kunde peka på ett möte i B';
+  exception when foreign_key_violation then null;
+  end;
+  perform public.verifiera_forening('20000000-0000-0000-0000-00000000000a', array['10000000-0000-0000-0000-0000000000a1']::uuid[]);
+  if exists (select 1 from public.foreningar where orgnr = '769600-1962' and verifierad is null) then
+    raise exception 'FEL: falska anspråk blev kvar efter verifieringen';
+  end if;
+  raise notice 'ok 18: rader kan inte peka på något i en annan förening, och falska anspråk rensas';
+end $$;
+
+-- ---------------------------------------------------------------- 19. Föreningar och personer går att radera helt (GDPR)
+do $$
+declare n int;
+begin
+  update public.protokoll set status = 'for_justering' where forening_id = '20000000-0000-0000-0000-00000000000b';
+  perform public.registrera_justering(id, '[{"x":1},{"y":2}]') from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000b';
+  delete from public.foreningar where id = '20000000-0000-0000-0000-00000000000b';
+  select count(*) into n from public.logg where forening_id = '20000000-0000-0000-0000-00000000000b';
+  if n <> 0 then raise exception 'FEL: % loggrader blev kvar efter att föreningen togs bort', n; end if;
+  delete from public.personer where namn in ('Rut Revisor', 'Dag Avgått');
+  set constraints all immediate;
+  select count(*) into n from public.logg where person_id is null;
+  if n = 0 then raise exception 'FEL: loggen behöll inte raderna utan person'; end if;
+  raise notice 'ok 19: en förening eller en person kan raderas helt, loggen behåller bara att något hände';
 end $$;
 
 rollback;

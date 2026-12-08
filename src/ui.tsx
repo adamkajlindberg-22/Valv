@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { t, tempo, ease } from './motion'
 
@@ -24,6 +24,11 @@ const ikonVagar: Record<string, ReactNode> = {
   mane: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />,
   sol: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2" /></>,
   stang: <path d="M6 6l12 12M18 6 6 18" />,
+  inkorg: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19h-17Z" /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" /></>,
+  profil: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6Z" /><path d="m8.8 12 2.2 2.2 4.2-4.4" /></>,
+  koppling: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  procent: <><path d="M18.5 5.5 5.5 18.5" /><circle cx="7" cy="7" r="2.2" /><circle cx="17" cy="17" r="2.2" /></>,
+  nyckel: <><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2" /></>,
 }
 export function Ikon({ namn, className = 'size-6' }: { namn: string; className?: string }) {
   return (
@@ -45,7 +50,7 @@ export function Bagar({ className = 'size-10', rita = false, oppna = false }: { 
       strokeLinecap="round"
       initial={rita && !lugn ? { pathLength: 0 } : false}
       animate={{ pathLength: 1, x: oppna && !lugn ? riktning * 14 : 0, opacity: oppna ? 0 : 1 }}
-      transition={oppna ? t('lugn') : { duration: 1.4, ease, delay: fordrojning }}
+      transition={oppna ? t('lugn') : { duration: tempo.lugn, ease, delay: fordrojning }}
     />
   )
   return (
@@ -70,7 +75,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
   const bas = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-body font-bold transition-colors duration-[120ms] disabled:opacity-50'
   const stil = {
     primar: 'px-6 bg-primary text-on-primary hover:opacity-90',
-    sekundar: 'px-6 border border-ink/25 bg-card text-ink hover:border-ink',
+    sekundar: 'px-6 border border-kontroll bg-card text-ink hover:border-ink',
     lank: '-mx-2 px-2 text-ink underline decoration-brass decoration-1 underline-offset-4 hover:decoration-2',
     fara: 'px-6 border border-err bg-card text-err hover:bg-err-soft',
   }[variant]
@@ -126,7 +131,7 @@ export function Falt({ etikett, hjalp, children }: { etikett: string; hjalp?: st
     </label>
   )
 }
-export const inmatning = 'w-full min-h-12 rounded-[12px] border border-line bg-card px-4 py-3 text-body placeholder:text-muted/80 focus:border-ink focus:outline-none'
+export const inmatning = 'w-full min-h-12 rounded-[12px] border border-kontroll bg-card px-4 py-3 text-body placeholder:text-muted/80 focus:border-ink focus:outline-none'
 
 /* ---------- Siffror räknar upp på en halv sekund första gången de visas ---------- */
 export function Raknare({ varde, format = (n: number) => Math.round(n).toLocaleString('sv-SE') }: { varde: number; format?: (n: number) => string }) {
@@ -136,7 +141,7 @@ export function Raknare({ varde, format = (n: number) => Math.round(n).toLocaleS
   const [n, setN] = useState(lugn ? varde : 0)
   useEffect(() => {
     if (!synlig || lugn) { setN(varde); return }
-    const c = animate(0, varde, { duration: 0.5, ease, onUpdate: setN })
+    const c = animate(0, varde, { duration: tempo.lugn, ease, onUpdate: setN })
     return () => c.stop()
   }, [synlig, varde, lugn])
   return <span ref={ref} className="tabular-nums">{format(n)}</span>
@@ -148,6 +153,91 @@ export function Skelett({ rader = 3 }: { rader?: number }) {
     <div className="rounded-[12px] border border-line bg-card p-6" aria-label="Laddar" role="status">
       <div className="skeleton mb-4 h-6 w-1/2" />
       {Array.from({ length: rader }, (_, i) => <div key={i} className="skeleton mb-2 h-4" style={{ width: `${90 - i * 15}%` }} />)}
+    </div>
+  )
+}
+
+/* ---------- Dialog: fokus flyttas in, stannar inne, Escape stänger, fokus går tillbaka ---------- */
+export function useFokusfalla(ruta: React.RefObject<HTMLElement | null>, oppen: boolean, stang: () => void) {
+  const stangRef = useRef(stang)
+  stangRef.current = stang
+  useEffect(() => {
+    if (!oppen) return
+    const forra = document.activeElement as HTMLElement | null
+    const fokuserbara = () => Array.from(ruta.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])
+    const id = requestAnimationFrame(() => (fokuserbara()[0] ?? ruta.current)?.focus())
+    const tangent = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); stangRef.current() }
+      if (e.key !== 'Tab') return
+      const f = fokuserbara()
+      if (!f.length) return
+      const forsta = f[0], sista = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === forsta) { e.preventDefault(); sista.focus() }
+      else if (!e.shiftKey && document.activeElement === sista) { e.preventDefault(); forsta.focus() }
+    }
+    document.addEventListener('keydown', tangent)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      cancelAnimationFrame(id)
+      document.removeEventListener('keydown', tangent)
+      document.body.style.overflow = overflow
+      forra?.focus?.()
+    }
+  }, [oppen, ruta])
+}
+
+export function Dialog({ oppen, stang, titelId, children, bred = false }: { oppen: boolean; stang: () => void; titelId: string; children: ReactNode; bred?: boolean }) {
+  const ruta = useRef<HTMLDivElement>(null)
+  useFokusfalla(ruta, oppen, stang)
+  return (
+    <AnimatePresence>
+      {oppen && (
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-4 md:items-center" style={{ background: 'var(--c-sloja)' }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')} onClick={stang}>
+          <motion.div ref={ruta} role="dialog" aria-modal="true" aria-labelledby={titelId} tabIndex={-1} onClick={(e) => e.stopPropagation()}
+            initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={t('lugn')}
+            className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[12px] border border-line bg-card p-6 md:p-8 ${bred ? 'max-w-xl' : 'max-w-md'}`}>
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/* ---------- Källor: varje svar visar var det kommer ifrån, och vad som faktiskt står där ---------- */
+export function Kallor({ kallor, rubrik = 'Källor' }: { kallor: { namn: string; utdrag?: string }[]; rubrik?: string }) {
+  const [oppen, setOppen] = useState<string | null>(null)
+  return (
+    <div>
+      <p className="mb-2 font-bold">{rubrik}</p>
+      <ul className="space-y-2">
+        {kallor.map((k) => (
+          <li key={k.namn}>
+            {k.utdrag ? (
+              <>
+                <button onClick={() => setOppen(oppen === k.namn ? null : k.namn)} aria-expanded={oppen === k.namn}
+                  className="flex min-h-12 w-full items-start gap-2 py-2 text-left">
+                  <Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />
+                  <span className="flex-1 underline decoration-brass decoration-1 underline-offset-4">{k.namn}</span>
+                  <span className="shrink-0 text-help text-muted">{oppen === k.namn ? 'Dölj' : 'Visa stycket'}</span>
+                </button>
+                <AnimatePresence initial={false}>
+                  {oppen === k.namn && (
+                    <motion.blockquote initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={t('normal')}
+                      className="overflow-hidden">
+                      <p className="mb-2 ml-7 border-l-2 border-brass bg-brass-soft px-4 py-3 font-serif">”{k.utdrag}”</p>
+                    </motion.blockquote>
+                  )}
+                </AnimatePresence>
+              </>
+            ) : (
+              <span className="flex items-start gap-2 py-2"><Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />{k.namn}</span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -167,10 +257,16 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem']
-const lasHash = () => {
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret']
+const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
-  return SIDOR.includes(h) ? h : 'logga-in'
+  return SIDOR.includes(h) ? h : nuvarande
+}
+
+// Rullar fram ett element, mjukt bara för den som inte bett om mindre rörelse.
+export const rulla = (el: Element | null | undefined, block: ScrollLogicalPosition = 'nearest') => {
+  const lugn = matchMedia('(prefers-reduced-motion: reduce)').matches
+  el?.scrollIntoView({ behavior: lugn ? 'auto' : 'smooth', block })
 }
 const spara = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* utan lagring fungerar appen ändå */ } }
 const hamta = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -183,18 +279,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ring, setRing] = useState(false)
 
   useEffect(() => {
-    const f = () => setSida(lasHash())
+    const f = () => setSida((nu) => lasHash(nu))
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
   useEffect(() => { document.documentElement.dataset.size = String(storlek) }, [storlek])
   useEffect(() => { document.documentElement.dataset.theme = kvall ? 'kvall' : '' }, [kvall])
-  useEffect(() => {
-    if (!angra) return
-    const id = setTimeout(() => setAngra(null), 10000)
-    return () => clearTimeout(id)
-  }, [angra])
 
+  const stangAngra = useCallback(() => setAngra(null), [])
+  const angrat = useCallback(() => setAngra({ id: Date.now(), text: 'Ångrat. Allt är som innan.' }), [])
   const ga = (s: string) => {
     if (location.hash !== '#' + s) location.hash = s
     setSida(s)
@@ -210,28 +303,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={app}>
       {children}
-      <AngraRuta angra={angra} stang={() => setAngra(null)} />
+      <AngraRuta angra={angra} stang={stangAngra} angrat={angrat} />
       <RingOss oppen={ring} stang={() => setRing(false)} />
     </AppCtx.Provider>
   )
 }
 
-/* Ångra i tio sekunder i stället för "är du säker?". Säger vad som hände. */
-function AngraRuta({ angra, stang }: { angra: Angra | null; stang: () => void }) {
+/* Ångra i tio sekunder i stället för "är du säker?". Säger vad som hände.
+   Tiden står still medan pekaren eller fokus är i rutan. Försvann knappen man tryckte på flyttas fokus till Ångra. */
+function AngraRuta({ angra, stang, angrat }: { angra: Angra | null; stang: () => void; angrat: () => void }) {
+  const [pausad, setPausad] = useState(false)
+  const knapp = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!angra || pausad) return
+    const id = setTimeout(stang, angra.angra ? 10000 : 6000)
+    return () => clearTimeout(id)
+  }, [angra, pausad, stang])
+  useEffect(() => {
+    setPausad(false)
+    if (!angra?.angra) return
+    const id = requestAnimationFrame(() => {
+      const aktiv = document.activeElement
+      if (!aktiv || aktiv === document.body || !aktiv.isConnected) knapp.current?.focus()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [angra])
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-8">
       <AnimatePresence>
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}
+            onPointerEnter={() => setPausad(true)} onPointerLeave={() => setPausad(false)}
+            onFocus={() => setPausad(true)} onBlur={() => setPausad(false)}
             className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-[12px] bg-primary p-4 pl-6 text-on-primary">
             <div className="flex items-center gap-4">
               <Ikon namn="klar" className="size-6 shrink-0 text-brass" />
               <p className="flex-1">{angra.text}</p>
               {angra.angra && (
-                <button onClick={() => { angra.angra?.(); stang() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
+                <button ref={knapp} onClick={() => { angra.angra?.(); angrat() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
               )}
             </div>
-            <motion.div className="absolute bottom-0 left-0 h-0.5 bg-brass" initial={{ width: '100%' }} animate={{ width: 0 }} transition={{ duration: 10, ease: 'linear' }} />
+            {angra.angra && (
+              <motion.div key={pausad ? 'paus' : 'gar'} className="absolute bottom-0 left-0 h-0.5 bg-brass" initial={{ width: '100%' }}
+                animate={{ width: pausad ? '100%' : 0 }} transition={pausad ? { duration: 0 } : { duration: 10, ease: 'linear' }} />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -242,25 +357,16 @@ function AngraRuta({ angra, stang }: { angra: Angra | null; stang: () => void })
 function RingOss({ oppen, stang }: { oppen: boolean; stang: () => void }) {
   const { meddela } = useApp()
   return (
-    <AnimatePresence>
-      {oppen && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-4 md:items-center" style={{ background: 'color-mix(in srgb, #1F2A2E 45%, transparent)' }}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')} onClick={stang}>
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="ring-titel" onClick={(e) => e.stopPropagation()}
-            initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={t('lugn')}
-            className="w-full max-w-md rounded-[12px] border border-line bg-card p-8">
-            <h2 id="ring-titel" className="text-h3">Ring oss</h2>
-            <p className="mt-3">En människa på Valv svarar vardagar 8–18. Vi hjälper dig med allt i appen och med frågor om styrelsearbetet.</p>
-            <p className="mt-6 font-serif text-h3 tabular-nums">Numret läggs in före lansering</p>
-            <p className="mt-2 text-help text-muted">I prototypen finns inget riktigt nummer. Du kan också be oss ringa upp dig.</p>
-            <div className="mt-8 flex flex-col gap-3">
-              <Knapp variant="primar" full onClick={() => { stang(); meddela('Tack. Vi ringer upp dig inom en timme på numret i din profil. (I prototypen ringer ingen.)') }}>Be oss ringa upp mig</Knapp>
-              <Knapp variant="lank" onClick={stang}>Stäng</Knapp>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Dialog oppen={oppen} stang={stang} titelId="ring-titel">
+      <h2 id="ring-titel" className="text-h3">Ring oss</h2>
+      <p className="mt-3">En människa på Valv svarar vardagar 8–18. Vi hjälper dig med allt i appen och med frågor om styrelsearbetet.</p>
+      <p className="mt-6 font-serif text-h3 tabular-nums">Numret läggs in före lansering</p>
+      <p className="mt-2 text-help text-muted">I prototypen finns inget riktigt nummer. Du kan också be oss ringa upp dig.</p>
+      <div className="mt-8 flex flex-col gap-3">
+        <Knapp variant="primar" full onClick={() => { stang(); meddela('Tack. Vi ringer upp dig inom en timme på numret i din profil. I prototypen ringer ingen.') }}>Be oss ringa upp mig</Knapp>
+        <Knapp variant="lank" onClick={stang}>Stäng</Knapp>
+      </div>
+    </Dialog>
   )
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { forening, justering } from '../data'
-import { Bagar, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Bagar, Dialog, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { ease, t } from '../motion'
 
 // När sista person justerat landar föreningens monogram som ett lacksigill i mässing.
@@ -70,12 +70,8 @@ export function Justering() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {lage === 'bankid' && (
-          <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-4 md:items-center" style={{ background: 'color-mix(in srgb, #1F2A2E 45%, transparent)' }}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')}>
-            <motion.div role="dialog" aria-modal="true" aria-labelledby="bankid-titel" className="w-full max-w-md rounded-[12px] border border-line bg-card p-8 text-center"
-              initial={{ y: 16 }} animate={{ y: 0 }} exit={{ y: 16 }} transition={t('lugn')}>
+      <Dialog oppen={lage === 'bankid'} stang={() => setLage('las')} titelId="bankid-titel">
+            <div className="text-center">
               <div className="flex justify-center"><Bagar className="size-20" rita /></div>
               <h2 id="bankid-titel" className="mt-4 text-h3">Öppna BankID-appen</h2>
               <p className="mt-2 text-muted">Du skriver under: "Jag justerar protokollet från styrelsemötet 17 november 2026 i Brf Linden."</p>
@@ -84,10 +80,8 @@ export function Justering() {
                 <Knapp variant="primar" full onClick={() => setLage('klar')}>Godkänn i BankID</Knapp>
                 <Knapp variant="lank" onClick={() => setLage('las')}>Avbryt</Knapp>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+      </Dialog>
     </div>
   )
 }

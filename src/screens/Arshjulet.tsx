@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useInView, useReducedMotion } from 'motion/react'
 import { arshjul, datumText, IDAG, type Handelse } from '../data'
 import { Etikett, Markning, Sidhuvud, useApp } from '../ui'
-import { ease } from '../motion'
+import { ease, tempo } from '../motion'
 
 const MANADER = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 const dagIAret = (d: Date) => (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 86400000
@@ -18,9 +18,9 @@ export function Hjul({ storlek = 320, etiketter = true }: { storlek?: number; et
   const r = 120
   const kommande = arshjul.filter((h) => h.datum >= IDAG)
   return (
-    <svg ref={ref} viewBox="-160 -160 320 320" width={storlek} height={storlek} className="max-w-full" role="img"
+    <svg ref={ref} viewBox="-160 -160 320 320" width={storlek} height={storlek} className="h-auto max-w-full" role="img"
       aria-label={`Årshjulet. Idag är det ${datumText(IDAG)}. Nästa händelse: ${kommande[0]?.namn}.`}>
-      <motion.g initial={{ rotate: lugn ? mal : mal + 90 }} animate={{ rotate: synlig ? mal : mal + 90 }} transition={{ duration: 1.2, ease }}>
+      <motion.g initial={{ rotate: lugn ? mal : mal + 90 }} animate={{ rotate: synlig ? mal : mal + 90 }} transition={{ duration: tempo.lugn, ease }}>
         {/* osynlig ring gör hjulets yta symmetrisk så att det roterar kring mitten */}
         <circle r={140} fill="none" stroke="none" />
         <circle r={r} fill="none" stroke="var(--c-line)" strokeWidth={1} />
@@ -33,7 +33,7 @@ export function Hjul({ storlek = 320, etiketter = true }: { storlek?: number; et
               <line x1={Math.sin(v) * (r - 28)} y1={-Math.cos(v) * (r - 28)} x2={Math.sin(v) * r} y2={-Math.cos(v) * r} stroke="var(--c-line)" />
               {etiketter && (
                 <text x={Math.sin(vm) * (r - 14)} y={-Math.cos(vm) * (r - 14)} textAnchor="middle" dominantBaseline="central"
-                  fontSize={11} fill="var(--c-muted)" transform={`rotate(${(i + 0.5) * 30.4} ${Math.sin(vm) * (r - 14)} ${-Math.cos(vm) * (r - 14)})`}>
+                  fontSize={14} fill="var(--c-muted)" transform={`rotate(${(i + 0.5) * 30.4} ${Math.sin(vm) * (r - 14)} ${-Math.cos(vm) * (r - 14)})`}>
                   {m}
                 </text>
               )}
@@ -61,13 +61,13 @@ export function Arshjulet() {
     <div>
       <Sidhuvud titel="Årshjulet" tillbaka={() => ga('idag')}
         ingress="Styrelsens år, räknat från föreningens räkenskapsår och stadgar. Valv påminner i god tid före varje händelse." />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-        <div className="flex justify-center">{visa && <Hjul storlek={340} />}</div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 justify-center">{visa && <Hjul storlek={340} />}</div>
         <ol className="space-y-0 border-t border-line">
           {kommande.map((h) => (
-            <li key={h.namn} className="flex gap-4 border-b border-line py-4">
-              <span className="w-32 shrink-0 font-serif font-semibold tabular-nums">{datumText(h.datum)}</span>
-              <span className="flex-1">
+            <li key={h.namn} className="flex flex-col gap-1 border-b border-line py-4 sm:flex-row sm:gap-4">
+              <span className="shrink-0 font-serif font-semibold tabular-nums sm:w-32">{datumText(h.datum)}</span>
+              <span className="min-w-0 flex-1 break-words hyphens-auto">
                 <span className="block">{h.namn}</span>
                 <span className="mt-1 block"><Markning ton={h.typ === 'lag' ? 'mässing' : 'neutral'}>{typNamn[h.typ]}</Markning></span>
               </span>
@@ -76,6 +76,27 @@ export function Arshjulet() {
         </ol>
       </div>
       <div className="mt-6"><Etikett>Fyllda prickar är lagkrav. Händelserna är exempel för Brf Linden.</Etikett></div>
+
+      <section aria-labelledby="overlamning" className="mt-12 rounded-[12px] border border-line bg-card p-6 md:p-8">
+        <Markning ton="mässing">Efter stämman 20 maj</Markning>
+        <h2 id="overlamning" className="mt-3 text-h3">Överlämningen</h2>
+        <p className="mt-2 text-muted">När stämman har valt styrelse brukar kunskap och behörigheter försvinna på vägen. Valv gör överlämningen åt er, steg för steg.</p>
+        <ol className="mt-5 space-y-3">
+          {[
+            'Nya ledamöter bjuds in och loggar in med BankID samma kväll.',
+            'Var och en får en kort introduktion: föreningen, årshjulet och det som pågår.',
+            'Anmälan om ny styrelse till Bolagsverket är ifylld. Två firmatecknare skriver under med BankID.',
+            'Banken får en lista över vilka behörigheter som ska läggas till och tas bort.',
+            'Avgående ledamöters inloggning stängs. Allt de gjort finns kvar i föreningens minne.',
+          ].map((s, i) => (
+            <li key={s} className="flex gap-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brass/60 font-serif font-semibold">{i + 1}</span>
+              <span className="pt-1">{s}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-5 text-help text-muted">Klart senast 3 juni. Valv påminner den som har något kvar att göra.</p>
+      </section>
     </div>
   )
 }

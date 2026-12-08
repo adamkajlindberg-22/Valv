@@ -1,6 +1,6 @@
 # Valv
 
-Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Allt om vad Valv är och ska bli står i huvuddokumentet *Valv: huvuddokument*; den här koden är steg 1–3 i dess byggordning.
+Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Allt om vad Valv är och ska bli står i huvuddokumentet *Valv: huvuddokument*; den här koden är steg 1–3 i dess byggordning, plus det som kom fram i genomgången 8 december 2026.
 
 ## Vad som finns
 
@@ -9,10 +9,16 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` | Klart och testat |
-| Test: förening A ser aldrig förening B | `supabase/tests/rls_test.sql` | 10 kontroller, alla gröna |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` (tre migreringar) | Klart och testat |
+| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 19 kontroller, alla gröna |
 
-Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten, Medlemmar med utskick, Årshjulet och Meny. Sidan väljs med adressens `#`, till exempel `#moten`.
+Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Valv, Huset, Ekonomi med Bedrägerivakten, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Årshjulet med överlämning och Meny. Sidan väljs med adressens `#`, till exempel `#moten`.
+
+## Migreringar
+
+1. `20261208000000_valv_grund.sql`: föreningar, personer, roller, möten, protokoll, dokument, ekonomi, loggen.
+2. `20261208010000_valv_arenden_lan_profil.sql`: ärenden med AI-förslag och källor, lån och nyckeltal, föreningsprofilen med tidsbegränsade länkar (bara hashvärdet sparas), leverantörskontroller och kopplingar.
+3. `20261208020000_valv_sakerhet.sql`: rättelser från säkerhetsgranskningen. Ett organisationsnummer kan inte kapas (föreningen är overifierad tills BankID-firmatecknare bekräftat), justering kan bara registreras av servern efter BankID, roller ges bara via inbjudan, en förening kan aldrig bli utan ordförande, rader kan inte peka in i en annan förening, och föreningar och personer kan raderas helt (GDPR).
 
 ## Kom igång
 
@@ -33,11 +39,15 @@ DATABASE_URL=postgres://localhost/valvtest npm run test:db
 - **Mandattid styr behörigheten.** När `mandat_till` har passerat försvinner åtkomsten automatiskt.
 - **Personnummer** sparas bara som HMAC (`personnummer_hash`), sätts av servern efter BankID och kan inte läsas av inloggade användare.
 - **Loggen** sparar vem, vad, när och vilka fält som ändrades, aldrig värdena. Den går inte att ändra eller radera.
-- **Justerade protokoll är låsta** i databasen.
+- **Justerade protokoll är låsta** i databasen. Bara servern kan markera ett protokoll som justerat, och bara med minst två BankID-signaturer.
+- **AI är alltid märkt.** Allt som Valv skrivit bär texten "Skrivet av AI. Granska innan …" och attributet `data-ai-genererat`, inför AI-förordningens artikel 50.
+- **Ångra i stället för att fråga.** Varje åtgärd kan ångras i tio sekunder. Rutan står kvar medan fokus eller pekaren är i den.
+- **Tillgänglighet** kontrolleras automatiskt: fokus i dialoger, hopplänk, inget som blir bredare än skärmen vid största textstorlek på 390 px.
 
 ## Nästa steg
 
-1. Supabase-projekt i EU-region, kör migreringen och koppla appen till riktig data.
-2. Inloggning med e-postkod i testläge, sedan BankID via Criipto eller Signicat.
-3. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
-4. Mötesrummet med riktig ljudinspelning och tal till text.
+1. Supabase-projekt i EU-region, kör migreringarna och koppla appen till riktig data.
+2. Inloggning med e-postkod i testläge, sedan BankID via Idura (tidigare Criipto).
+3. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
+4. Importhjälpen och Fråga Valv mot riktiga dokument (Claude via API, svar med källa).
+5. Mötesrummet med riktig ljudinspelning och tal till text.

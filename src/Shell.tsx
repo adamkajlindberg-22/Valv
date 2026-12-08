@@ -10,10 +10,10 @@ export const HUVUDVAL = [
   { id: 'moten', namn: 'Möten', ikon: 'moten', text: 'Kallelser, protokoll och beslut' },
   { id: 'minne', namn: 'Föreningens minne', ikon: 'minne', text: 'Arkivet och Fråga Valv' },
   { id: 'huset', namn: 'Huset', ikon: 'huset', text: 'Underhållsplanen år för år' },
-  { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest och larm' },
-  { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Register och utskick' },
+  { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest, räntor och larm' },
+  { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
 ]
-const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne' }
+const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag', fraga: 'minne', arenden: 'medlemmar', profil: 'ekonomi', registret: 'medlemmar' }
 
 export function Installningar({ stor = false }: { stor?: boolean }) {
   const { storlek, setStorlek, kvall, setKvall } = useApp()
@@ -26,9 +26,17 @@ export function Installningar({ stor = false }: { stor?: boolean }) {
     <div className={stor ? 'space-y-6' : 'space-y-4'}>
       <div>
         <p className="mb-2 text-help text-muted" id="textstorlek">Textstorlek</p>
-        <div className="flex gap-2" role="radiogroup" aria-labelledby="textstorlek">
+        <div className="flex gap-2" role="radiogroup" aria-labelledby="textstorlek"
+          onKeyDown={(e) => {
+            const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+            if (!d) return
+            e.preventDefault()
+            const n = ((storlek - 1 + d + 3) % 3) + 1
+            setStorlek(n)
+            ;(e.currentTarget.querySelectorAll('button')[n - 1] as HTMLButtonElement)?.focus()
+          }}>
           {steg.map((s) => (
-            <button key={s.n} role="radio" aria-checked={storlek === s.n} aria-label={s.namn} onClick={() => setStorlek(s.n)}
+            <button key={s.n} role="radio" aria-checked={storlek === s.n} aria-label={s.namn} tabIndex={storlek === s.n ? 0 : -1} onClick={() => setStorlek(s.n)}
               className={`flex min-h-12 flex-1 items-center justify-center rounded-full border font-serif font-semibold transition-colors duration-[120ms] ${s.klass} ${storlek === s.n ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>
               A
             </button>
@@ -37,10 +45,10 @@ export function Installningar({ stor = false }: { stor?: boolean }) {
       </div>
       <button role="switch" aria-checked={kvall} onClick={() => setKvall(!kvall)}
         className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 text-left">
-        <Ikon namn={kvall ? 'sol' : 'mane'} className="size-5" />
-        <span className="flex-1">{kvall ? 'Dagsläge' : 'Kvällsläge'}</span>
-        <span className={`relative h-7 w-12 rounded-full transition-colors duration-[120ms] ${kvall ? 'bg-ok' : 'bg-line'}`}>
-          <motion.span className="absolute top-1 size-5 rounded-full bg-card" animate={{ left: kvall ? 24 : 4 }} transition={t('snabb')} />
+        <Ikon namn="mane" className="size-5" />
+        <span className="flex-1">Kvällsläge</span>
+        <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-[120ms] ${kvall ? 'border-ok bg-ok' : 'border-kontroll bg-line'}`}>
+          <motion.span className="absolute top-[3px] size-5 rounded-full bg-card shadow-[0_0_0_1px_var(--c-kontroll)]" animate={{ left: kvall ? 23 : 3 }} transition={t('snabb')} />
         </span>
       </button>
     </div>
@@ -61,7 +69,7 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
   const { sida, ga } = useApp()
   const aktiv = tillhor[sida] ?? sida
   return (
-    <nav aria-label="Huvudmeny" className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg md:flex ${hopfalld ? 'w-24' : 'w-72'} transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)]`}>
+    <nav aria-label="Huvudmeny" className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-line bg-bg md:flex ${hopfalld ? 'w-24' : 'w-72'} transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)]`}>
       <div className={`flex items-center gap-2 px-6 pb-6 pt-8 ${hopfalld ? 'justify-center px-2' : ''}`}>
         {hopfalld ? <Ikon namn="minne" className="size-8 text-brass" /> : <Logo />}
       </div>
@@ -94,7 +102,12 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
           {hopfalld ? 'Visa menyn' : 'Fäll ihop menyn'}
         </button>
         {!hopfalld && (
-          <button onClick={() => ga('designsystem')} className="block w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
+          <button onClick={() => ga('kopplingar')} className="block min-h-12 w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
+            Kopplingar
+          </button>
+        )}
+        {!hopfalld && (
+          <button onClick={() => ga('designsystem')} className="block min-h-12 w-full text-center text-help text-muted underline decoration-brass underline-offset-4">
             Designsystemet
           </button>
         )}
@@ -140,7 +153,7 @@ export function Skal({ children }: { children: ReactNode }) {
           <Logo />
           <span className="text-help text-muted">{forening.namn}</span>
         </div>
-        <main id="innehall" className="mx-auto w-full max-w-3xl px-5 pb-36 pt-8 md:px-10 md:pb-16 md:pt-14">{children}</main>
+        <main id="innehall" tabIndex={-1} className="mx-auto focus:outline-none w-full max-w-3xl px-5 pb-36 pt-8 md:px-10 md:pb-16 md:pt-14">{children}</main>
       </div>
       <Bottenmeny />
     </div>
@@ -170,6 +183,9 @@ export function Meny() {
       <div className="mt-10 space-y-4 border-t border-line pt-8">
         <Installningar stor />
         <RingOssKnapp />
+        <button onClick={() => ga('kopplingar')} className="block w-full min-h-12 text-center text-help text-muted underline decoration-brass underline-offset-4">
+          Kopplingar till andra system
+        </button>
         <button onClick={() => ga('designsystem')} className="block w-full min-h-12 text-center text-help text-muted underline decoration-brass underline-offset-4">
           Designsystemet
         </button>

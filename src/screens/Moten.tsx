@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { datumText, nastaMote, protokollUtkast, styrelse, tid, veckodag } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, rulla, useApp } from '../ui'
 import { t } from '../motion'
 
 // Protokollet skrivs fram stycke för stycke med en tunn mässingsmarkör.
@@ -23,11 +23,12 @@ function Utkast({ klart }: { klart: () => void }) {
   }, [stycke, tecken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="rounded-[12px] border border-line bg-card p-6 md:p-8">
-      <Markning ton="mässing">Utkast från Valv, granska innan du godkänner</Markning>
+    <div className="rounded-[12px] border border-line bg-card p-6 md:p-8" data-ai-genererat="true">
+      <Markning ton="mässing">Skrivet av AI. Granska innan du godkänner</Markning>
       <h3 className="mt-4 text-h3">Protokoll, styrelsemöte {datumText(nastaMote.datum)}</h3>
       <p className="mt-1 text-help text-muted">Brf Linden, {nastaMote.plats}. Skrivet från ljudinspelningen.</p>
-      <div className="mt-6 space-y-5" aria-live="polite">
+      <p className="sr-only" role="status">{stycke >= protokollUtkast.length ? 'Utkastet till protokoll är klart att läsa.' : 'Valv skriver utkastet till protokoll.'}</p>
+      <div className="mt-6 space-y-5">
         {protokollUtkast.slice(0, Math.min(stycke + 1, protokollUtkast.length)).map((s, i) => {
           const pagar = i === stycke
           const text = pagar ? s.text.slice(0, tecken) : s.text
@@ -48,7 +49,8 @@ export function Moten() {
   const [lage, setLage] = useState<'fore' | 'spelar' | 'skriver' | 'utkast' | 'skickat'>('fore')
   const [sek, setSek] = useState(0)
   const utkastRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (lage === 'skriver') utkastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [lage])
+  const lugn = useReducedMotion()
+  useEffect(() => { if (lage === 'skriver') rulla(utkastRef.current, 'start') }, [lage])
   const ledamoter = styrelse.filter((p) => p.roll !== 'Suppleant')
 
   useEffect(() => {
@@ -108,7 +110,7 @@ export function Moten() {
             <motion.div key="spelar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
               className="flex flex-col gap-4 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
               <span className="flex items-center gap-3">
-                <motion.span className="size-3 rounded-full bg-err" animate={{ opacity: [1, 0.35, 1] }} transition={{ duration: 2, repeat: Infinity }} />
+                <motion.span className="size-3 rounded-full bg-err" animate={lugn ? { opacity: 1 } : { opacity: [1, 0.35, 1] }} transition={lugn ? { duration: 0 } : { duration: 2, repeat: Infinity }} />
                 <span className="font-serif text-h3 tabular-nums" role="timer" aria-label={`Inspelningen har pågått ${mmss}`}>{mmss}</span>
               </span>
               <p className="flex-1 text-muted">Inspelning pågår. Prototypen spelar inte in något på riktigt.</p>

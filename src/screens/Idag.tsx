@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { anvandare, arshjul, attGora, datumText, IDAG, nastaMote, senasteBeslut, tid, veckodag, type Att } from '../data'
-import { Etikett, Ikon, Knapp, Markning, useApp } from '../ui'
+import { anvandare, arenden, arshjul, attGora, datumText, IDAG, nastaMote, senasteBeslut, tid, veckodag, type Att } from '../data'
+import { Etikett, Ikon, Knapp, Markning, useApp, useFokusfalla } from '../ui'
 import { kort, lista, t } from '../motion'
 import { Hjul } from './Arshjulet'
 
@@ -13,15 +13,17 @@ function halsning() {
 // Ett kort som trycks på växer till hela sidan. Tillbaka krymper det igen.
 function Detalj({ a, stang }: { a: Att; stang: () => void }) {
   const { ga } = useApp()
+  const ruta = useRef<HTMLDivElement>(null)
+  useFokusfalla(ruta, true, stang)
   return (
-    <motion.div layoutId={`kort-${a.id}`} transition={t('lugn')}
-      className="fixed inset-0 z-30 overflow-y-auto bg-card md:inset-y-6 md:left-auto md:right-6 md:w-[min(40rem,calc(100%-20rem))] md:rounded-[12px] md:border md:border-line">
+    <motion.div ref={ruta} layoutId={`kort-${a.id}`} transition={t('lugn')} role="dialog" aria-modal="true" aria-labelledby={`detalj-${a.id}`}
+      className="fixed inset-0 z-50 overflow-y-auto bg-card md:inset-y-6 md:left-auto md:right-6 md:w-[min(40rem,calc(100%-20rem))] md:rounded-[12px] md:border md:border-line">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal', { delay: 0.12 })} className="p-6 pb-32 md:p-10">
         <button onClick={stang} className="-ml-2 mb-6 inline-flex min-h-12 items-center gap-1 rounded-full px-2 font-bold">
           <Ikon namn="tillbaka" className="size-5" /> Tillbaka
         </button>
         <div><Markning ton={a.ton === 'varning' ? 'varning' : 'mässing'}>{a.fran}</Markning></div>
-        <h2 className="mt-4 text-h2">{a.rubrik}</h2>
+        <h2 id={`detalj-${a.id}`} className="mt-4 text-h2">{a.rubrik}</h2>
         <p className="mt-4 max-w-[60ch]">{a.text}</p>
         <div className="mt-8 space-y-3 border-t border-line pt-6">
           <h3 className="text-h4">Så här gör du</h3>
@@ -69,6 +71,17 @@ export function Idag() {
           </motion.li>
         ))}
 
+        <motion.li variants={kort}>
+          <button onClick={() => ga('arenden')} className="flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+            <Ikon namn="inkorg" className="size-7 shrink-0 text-brass" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-serif text-h4 font-semibold">Från medlemmarna</span>
+              <span className="block text-muted">{arenden.length} nya ärenden. Valv har skött {arenden.filter((a) => a.hanterat).length} och skrivit förslag på resten.</span>
+            </span>
+            <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+          </button>
+        </motion.li>
+
         <motion.li variants={kort} className="grid gap-4 md:grid-cols-2">
           <div className="rounded-[12px] border border-line bg-card p-6">
             <Etikett>Nästa möte, om {dagarKvar} dagar</Etikett>
@@ -101,7 +114,7 @@ export function Idag() {
       <AnimatePresence>
         {oppen && (
           <>
-            <motion.div key="slöja" className="fixed inset-0 z-20 hidden md:block" style={{ background: 'color-mix(in srgb, var(--c-ink) 25%, transparent)' }}
+            <motion.div key="slöja" className="fixed inset-0 z-40 hidden md:block" style={{ background: 'var(--c-sloja)' }}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')} onClick={() => setOppen(null)} />
             <Detalj key={oppen.id} a={oppen} stang={() => setOppen(null)} />
           </>

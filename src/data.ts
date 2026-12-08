@@ -130,38 +130,39 @@ export const dokument: Dok[] = [
 ]
 export const dokTyper = ['Protokoll', 'Avtal', 'Stadgar', 'Årsredovisning', 'Underhållsplan', 'Besiktning']
 
-export type Svar = { fragor: string[]; svar: string; kallor: string[] }
+export type Kalla = { namn: string; utdrag?: string }
+export type Svar = { fragor: string[]; svar: string; kallor: Kalla[] }
 // Fråga Valv svarar bara med det som står i föreningens dokument, alltid med källa.
 export const kunskap: Svar[] = [
   {
     fragor: ['städ', 'städavtal', 'uppsägning', 'lindgren'],
     svar: 'Städavtalet med Lindgrens Fastighetsservice gäller till 31 mars 2027 och har tre månaders uppsägningstid. Vill ni avsluta det måste uppsägningen nå dem senast 31 december 2026. Annars förlängs det med ett år.',
-    kallor: ['Avtal: Städning, Lindgrens Fastighetsservice, punkt 4', 'Avtalskollen'],
+    kallor: [{ namn: 'Avtal: Städning, Lindgrens Fastighetsservice, punkt 4', utdrag: 'Avtalet gäller till och med 31 mars 2027. Om avtalet inte sägs upp skriftligen senast tre månader före avtalstidens utgång förlängs det med ett år i taget.' }, { namn: 'Avtalskollen' }],
   },
   {
     fragor: ['andra hand', 'andrahand', 'uthyrning', 'hyra ut'],
     svar: 'Uthyrning i andra hand kräver styrelsens samtycke. Styrelsen har bestämt att samtycke ges för högst ett år i taget, och att skälet ska framgå av ansökan.',
-    kallor: ['Stadgar, registrerade 2019, § 38', 'Protokoll styrelsemöte 14 mars 2025, § 8'],
+    kallor: [{ namn: 'Stadgar, registrerade 2019, § 38', utdrag: 'En bostadsrättshavare får upplåta hela sin lägenhet i andra hand till någon annan för självständigt brukande endast om styrelsen ger sitt samtycke.' }, { namn: 'Protokoll styrelsemöte 14 mars 2025, § 8', utdrag: 'Styrelsen beslutade att samtycke till andrahandsupplåtelse ges för högst ett år i taget och att skälet ska framgå av ansökan.' }],
   },
   {
     fragor: ['stam', 'stambyte', 'rör', 'avlopp'],
     svar: 'Stammarna är original från 1962. Underhållsplanen har stambytet år 2029, beräknat till 14,2 miljoner kronor. Styrelsen har ännu inte fattat något beslut.',
-    kallor: ['Underhållsplan 2024–2073, komponent 3.1', 'Protokoll styrelsemöte 13 oktober 2026, § 7'],
+    kallor: [{ namn: 'Underhållsplan 2024–2073, komponent 3.1', utdrag: 'Tappvatten- och avloppsstammar, original 1962. Teknisk livslängd uppnådd. Åtgärd: stambyte inklusive badrum och kök. Planerat år 2029. Bedömd kostnad 14 200 000 kr.' }, { namn: 'Protokoll styrelsemöte 13 oktober 2026, § 7', utdrag: 'Styrelsen diskuterade stambytet. Beslut fattas när offerter har inkommit.' }],
   },
   {
     fragor: ['beslutsför', 'beslutsföra', 'närvarande', 'quorum'],
     svar: 'Styrelsen är beslutsför när fler än hälften av ledamöterna är närvarande, alltså minst tre av fem. En suppleant som träder in för en ledamot räknas med.',
-    kallor: ['Stadgar, registrerade 2019, § 27'],
+    kallor: [{ namn: 'Stadgar, registrerade 2019, § 27', utdrag: 'Styrelsen är beslutsför när antalet närvarande ledamöter vid sammanträdet överstiger hälften av samtliga styrelseledamöter.' }],
   },
   {
     fragor: ['firmatecknare', 'firmateckning', 'teckna', 'skriva under'],
     svar: 'Föreningen tecknas av två ledamöter i förening. Just nu är det Birgitta Holm, Erik Sandberg och Anna Ek som är registrerade, och två av dem skriver under tillsammans.',
-    kallor: ['Bolagsverket, hämtat 1 december 2026'],
+    kallor: [{ namn: 'Bolagsverket, hämtat 1 december 2026', utdrag: 'Firman tecknas av två i förening av ledamöterna Birgitta Holm, Erik Sandberg och Anna Ek.' }],
   },
   {
     fragor: ['avgift', 'årsavgift', 'höja'],
     svar: 'Årsavgiften höjdes senast med 3 procent från 1 april 2026. Budgeten för 2027 behandlas på mötet 15 december.',
-    kallor: ['Protokoll styrelsemöte 14 november 2025, § 5', 'Kallelse styrelsemöte 15 december 2026'],
+    kallor: [{ namn: 'Protokoll styrelsemöte 14 november 2025, § 5', utdrag: 'Styrelsen beslutade att höja årsavgiften med 3 procent från och med 1 april 2026.' }, { namn: 'Kallelse styrelsemöte 15 december 2026', utdrag: 'Punkt 6: Budget och årsavgift 2027.' }],
   },
 ]
 export const forslagFragor = ['När måste vi säga upp städavtalet?', 'Får man hyra ut i andra hand?', 'När ska stammarna bytas?']
@@ -171,14 +172,17 @@ export const arshjul: Handelse[] = [
   { datum: new Date(2026, 11, 15), namn: 'Styrelsemöte: budget och avgift', typ: 'mote' },
   { datum: new Date(2026, 11, 31), namn: 'Sista dag att säga upp städavtalet', typ: 'avtal' },
   { datum: new Date(2027, 0, 20), namn: 'Genomgång av behörigheter i banken', typ: 'lag' },
+  { datum: new Date(2027, 1, 1), namn: 'Begär ränteofferter inför lån 2', typ: 'avtal' },
   { datum: new Date(2027, 1, 12), namn: 'Hissbesiktning', typ: 'hus' },
-  { datum: new Date(2027, 2, 15), namn: 'Bokslut klart till revisorn', typ: 'lag' },
+  { datum: new Date(2027, 2, 15), namn: 'Bokslut klart till revisorn, första året med K3', typ: 'lag' },
+  { datum: new Date(2027, 3, 1), namn: 'Bostadsrättsregistret: ägaruppgifterna klara', typ: 'lag' },
   { datum: new Date(2027, 3, 29), namn: 'Kallelse till stämman skickas', typ: 'lag' },
   { datum: new Date(2027, 4, 20), namn: 'Föreningsstämma', typ: 'mote' },
   { datum: new Date(2027, 4, 27), namn: 'Konstituerande styrelsemöte', typ: 'mote' },
   { datum: new Date(2027, 5, 10), namn: 'OVK, ventilationskontroll', typ: 'hus' },
-  { datum: new Date(2027, 6, 31), namn: 'Årsredovisningen registrerad hos Bolagsverket', typ: 'lag' },
+  { datum: new Date(2027, 5, 3), namn: 'Överlämningen till nya styrelsen klar', typ: 'lag' },
   { datum: new Date(2027, 6, 1), namn: 'Påminnelse: försäkringen förnyas 1 oktober', typ: 'avtal' },
+  { datum: new Date(2027, 6, 31), namn: 'Sista dag för årsredovisningen hos Bolagsverket. Sen inlämning kostar 7 500 kr', typ: 'lag' },
   { datum: new Date(2027, 9, 12), namn: 'Budgetarbete börjar', typ: 'mote' },
 ]
 
@@ -242,3 +246,128 @@ export const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
 export const datumText = (d: Date) => d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 export const veckodag = (d: Date) => d.toLocaleDateString('sv-SE', { weekday: 'long' })
 export const tid = (d: Date) => d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+
+/* ---------- Lån och nyckeltal ---------- */
+// Boarea upplåten med bostadsrätt. Nyckeltalen är de som årsredovisningen ska visa.
+export const boarea = 2940
+export const arsavgifter = 2380000 // kronor per år
+export type Lan = { id: string; namn: string; belopp: number; ranta: number; villkor: string; omforhandlas?: Date }
+export const lan: Lan[] = [
+  { id: 'l1', namn: 'Lån 1', belopp: 6200000, ranta: 2.85, villkor: 'Rörlig ränta, ändras var tredje månad' },
+  { id: 'l2', namn: 'Lån 2', belopp: 7400000, ranta: 1.95, villkor: 'Bunden till 15 mars 2027', omforhandlas: new Date(2027, 2, 15) },
+  { id: 'l3', namn: 'Lån 3', belopp: 5000000, ranta: 2.1, villkor: 'Bunden till 30 september 2028', omforhandlas: new Date(2028, 8, 30) },
+]
+export const skuld = lan.reduce((s, l) => s + l.belopp, 0)
+export const snittranta = lan.reduce((s, l) => s + l.belopp * l.ranta, 0) / skuld
+export const typLagenhet = 70 // kvadratmeter, används i exemplen för en vanlig lägenhet
+
+export const nyckeltal = [
+  { namn: 'Årsavgift per kvadratmeter', varde: Math.round(arsavgifter / boarea), enhet: 'kr', forklaring: 'Vad medlemmarna betalar per år och kvadratmeter.' },
+  { namn: 'Skuld per kvadratmeter', varde: Math.round(skuld / boarea), enhet: 'kr', forklaring: 'Föreningens lån delat på boytan.' },
+  { namn: 'Sparande per kvadratmeter', varde: 214, enhet: 'kr', forklaring: 'Det som blir över till framtida underhåll.' },
+  { namn: 'Räntekänslighet', varde: Math.round((skuld * 0.01 / arsavgifter) * 1000) / 10, enhet: '%', forklaring: 'Så mycket måste avgiften höjas om räntan stiger en procentenhet.' },
+  { namn: 'Energikostnad per kvadratmeter', varde: Math.round((640000 + 180000 + 160000) / boarea), enhet: 'kr', forklaring: 'Värme, el och vatten.' },
+]
+
+/* ---------- Ärenden från medlemmarna ---------- */
+export type Arende = {
+  id: string
+  typ: 'Andrahand' | 'Felanmälan' | 'Renovering' | 'Fråga'
+  fran: string
+  lgh: string
+  kanal: 'E-post' | 'SMS' | 'Brev' | 'Formulär'
+  mottaget: string
+  meddelande: string
+  bedomning: string
+  kallor: Kalla[]
+  atgard: { knapp: string; klart: string; sedan: string } | null
+  hanterat?: string
+}
+export const arenden: Arende[] = [
+  {
+    id: 'r1', typ: 'Andrahand', fran: 'Karin Andersson', lgh: '1203', kanal: 'Formulär', mottaget: '7 december',
+    meddelande: 'Jag ska arbeta i Umeå i ett år och vill hyra ut lägenheten i andra hand från 1 februari 2027 till 31 januari 2028. Hyresgästen är min kusin. Kontraktet är bifogat.',
+    bedomning: 'Ansökan har det som behövs: skäl, tid och vem som ska bo där. Arbete på annan ort brukar räknas som skäl. Styrelsen ger samtycke för högst ett år i taget, och det här är ett år.',
+    kallor: [
+      { namn: 'Stadgar, registrerade 2019, § 38', utdrag: 'En bostadsrättshavare får upplåta hela sin lägenhet i andra hand till någon annan för självständigt brukande endast om styrelsen ger sitt samtycke.' },
+      { namn: 'Bostadsrättslagen 7 kap. 11 §', utdrag: 'Bostadsrättshavaren ska få samtycke om han eller hon har skäl för upplåtelsen och föreningen inte har befogad anledning att vägra.' },
+      { namn: 'Protokoll styrelsemöte 14 mars 2025, § 8', utdrag: 'Samtycke ges för högst ett år i taget och skälet ska framgå av ansökan.' },
+    ],
+    atgard: { knapp: 'Lägg på dagordningen 15 december', klart: 'Ansökan ligger på dagordningen 15 december som punkt 8. Karin får beskedet dagen efter mötet.', sedan: 'På dagordningen' },
+  },
+  {
+    id: 'r2', typ: 'Renovering', fran: 'Eva Carlsson', lgh: '1305', kanal: 'E-post', mottaget: '6 december',
+    meddelande: 'Vi vill byta golv och kakel i badrummet i mars. Behöver vi fråga er om det?',
+    bedomning: 'Ja. Ingrepp i våtrum kräver styrelsens tillstånd. Valv har skrivit ett svar med föreningens villkor: behörig våtrumsfirma, plan för arbetet innan start och intyg när det är klart.',
+    kallor: [
+      { namn: 'Bostadsrättslagen 7 kap. 7 §', utdrag: 'Bostadsrättshavaren får inte utan styrelsens tillstånd utföra åtgärder i lägenheten som innefattar ingrepp i en bärande konstruktion, ändring av befintliga ledningar för avlopp, värme, gas eller vatten, eller annan väsentlig förändring av lägenheten.' },
+      { namn: 'Stadgar, registrerade 2019, § 34', utdrag: 'Arbeten i våtrum ska utföras fackmässigt enligt gällande branschregler.' },
+    ],
+    atgard: { knapp: 'Skicka svaret till Eva', klart: 'Svaret är skickat till Eva med e-post. Valv påminner om intyget när arbetet ska vara klart i april.', sedan: 'Besvarat' },
+  },
+  {
+    id: 'r3', typ: 'Fråga', fran: 'Margareta Dahl', lgh: '1402', kanal: 'Brev', mottaget: '5 december',
+    meddelande: 'När ska stammarna bytas, och vad kommer det att kosta mig?',
+    bedomning: 'Valv har skrivit ett svar utifrån underhållsplanen. Det säger att stambytet är planerat till 2029, att styrelsen inte har beslutat än och att alla bjuds in till ett informationsmöte före beslut. Svaret lovar inget belopp.',
+    kallor: [{ namn: 'Underhållsplan 2024–2073, komponent 3.1', utdrag: 'Stambyte inklusive badrum och kök. Planerat år 2029. Bedömd kostnad 14 200 000 kr.' }],
+    atgard: { knapp: 'Skicka svaret som brev', klart: 'Svaret skrivs ut och skickas som brev till Margareta i morgon. En kopia sparas i föreningens minne.', sedan: 'Besvarat' },
+  },
+  {
+    id: 'r4', typ: 'Felanmälan', fran: 'Lars Berg', lgh: '1101', kanal: 'SMS', mottaget: '8 december',
+    meddelande: 'Kranen i tvättstugan droppar hela tiden.',
+    bedomning: 'Det ingår i fastighetsskötseln. Valv skickade felanmälan till Lindgrens Fastighetsservice och svarade Lars att de kommer inom tre arbetsdagar.',
+    kallor: [{ namn: 'Avtal: Städning och fastighetsskötsel, Lindgrens, bilaga 2', utdrag: 'Enklare reparationer i gemensamma utrymmen åtgärdas inom tre arbetsdagar från felanmälan.' }],
+    atgard: null,
+    hanterat: 'Skötts av Valv kl. 07.12',
+  },
+]
+
+/* ---------- Föreningsprofilen: det mäklare, banker och köpare frågar om ---------- */
+export const profil = {
+  verifierad: '1 december 2026',
+  verifieradAv: 'Birgitta Holm och Anna Ek',
+  kalla: 'årsredovisningen 2025, underhållsplanen 2024–2073 och styrelsens beslut',
+  fakta: [
+    { fraga: 'Äkta förening', svar: 'Ja, enligt bokslutet 2025' },
+    { fraga: 'Marken', svar: 'Föreningen äger marken' },
+    { fraga: 'Avgiftsändring beslutad', svar: 'Beslut tas 15 december 2026' },
+    { fraga: 'Större renoveringar planerade', svar: 'Fönster 2027, tak 2028, stambyte 2029 (inte beslutat)' },
+    { fraga: 'Andrahandsuthyrning', svar: 'Med styrelsens samtycke, högst ett år i taget' },
+    { fraga: 'Överlåtelse- och pantsättningsavgift', svar: 'Tas ut enligt stadgarna § 9' },
+    { fraga: 'Bostadsrättstillägg', svar: 'Ingår inte i föreningens försäkring' },
+    { fraga: 'Pågående tvister', svar: 'Inga' },
+  ],
+}
+
+/* ---------- Bostadsrättsregistret 2027 (lag 2026:484) ---------- */
+export type Registerkontroll = { id: string; namn: string; klara: number; av: number; avvikelse: string; atgard: string }
+export const registerkontroller: Registerkontroll[] = [
+  { id: 'k1', namn: 'Lägenhetsnummer stämmer med kommunens lägenhetsregister', klara: 40, av: 42,
+    avvikelse: 'Lägenhet 1306 och 1405 har andra nummer hos kommunen.', atgard: 'Valv har skrivit ett mejl till kommunen som ber dem rätta numren.' },
+  { id: 'k2', namn: 'Ägarandelarna blir tillsammans en hel lägenhet', klara: 41, av: 42,
+    avvikelse: 'Lägenhet 1203 har ägarna 1/2 och 1/3. En sjättedel saknas.', atgard: 'Valv har skrivit ett brev till ägarna som ber dem visa köpehandlingarna.' },
+  { id: 'k3', namn: 'Pantnoteringarna är aktuella', klara: 14, av: 17,
+    avvikelse: 'Tre panter gäller lån som bankerna har bekräftat är betalda.', atgard: 'Valv har förberett avregistreringen. Kassören godkänner med BankID.' },
+  { id: 'k4', namn: 'Ägarna är identifierade', klara: 39, av: 42,
+    avvikelse: 'Tre ägare har aldrig loggat in med BankID, så personnumret är inte kontrollerat.', atgard: 'De får en inbjudan att bekräfta sina uppgifter, med brev till den som vill.' },
+]
+
+/* ---------- Bedrägerivakten: vad Valv har kontrollerat ---------- */
+export const bankgiroKontroller = [
+  { kalla: 'Bankgirots sökning', resultat: 'avviker' as const, text: 'Bankgiro 5512-0937 tillhör ett annat företag, inte Lyftkraft Hiss AB.' },
+  { kalla: 'Bolagsverket', resultat: 'stammer' as const, text: 'Lyftkraft Hiss AB är aktivt. Ingen ny styrelse eller adress det senaste året.' },
+  { kalla: 'F-skatt', resultat: 'stammer' as const, text: 'Lyftkraft Hiss AB har F-skatt.' },
+]
+
+/* ---------- Kopplingar till andra system ---------- */
+export type Koppling = { id: string; namn: string; ger: string; status: 'pa' | 'kan' | 'snart'; detalj: string }
+export const kopplingar: Koppling[] = [
+  { id: 'bolagsverket', namn: 'Bolagsverket', ger: 'Styrelse och firmatecknare fylls i själva. Valv larmar om någon registrerar en ändring ni inte känner till.', status: 'pa', detalj: 'Hämtat 1 december. Bevakas varje natt.' },
+  { id: 'bankid', namn: 'BankID', ger: 'Inloggning, justering av protokoll och underskrifter.', status: 'pa', detalj: 'Via en svensk signeringstjänst.' },
+  { id: 'forvaltare', namn: 'Förvaltarens rapporter', ger: 'Budget mot utfall och fakturor att attestera.', status: 'pa', detalj: 'Månadsrapporten läses in som fil. Senast 30 november.' },
+  { id: 'kontroll', namn: 'Kontroll av leverantörer', ger: 'Bedrägerivakten kontrollerar F-skatt, bolagets status och vem ett bankgiro tillhör.', status: 'pa', detalj: 'Varje gång ett nytt bankgiro dyker upp.' },
+  { id: 'boverket', namn: 'Boverket', ger: 'Energideklarationen: energiklass och när den måste förnyas.', status: 'pa', detalj: 'Energiklass D. Ny deklaration behövs 2029.' },
+  { id: 'kivra', namn: 'Digital brevlåda', ger: 'Brev till medlemmar kommer i deras digitala brevlåda i stället för på papper.', status: 'kan', detalj: 'Fem hushåll får brev i dag. Kallelser kan nå dem digitalt.' },
+  { id: 'lantmateriet', namn: 'Lantmäteriets bostadsrättsregister', ger: 'Valv lämnar föreningens uppgifter åt er, som ombud.', status: 'snart', detalj: 'Öppnar under 2027. Ni kan förbereda redan nu.' },
+  { id: 'bokforing', namn: 'Fortnox eller Spiris', ger: 'För föreningar som bokför själva: fakturor och utfall direkt från bokföringen.', status: 'kan', detalj: 'Inte aktuellt för er, förvaltaren bokför.' },
+]

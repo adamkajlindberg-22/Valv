@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { andelAvAret, bankgiroLarm, budget, fakturor, kr } from '../data'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { andelAvAret, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
+import { Nyckeltal, Rantekollen } from './Rantekollen'
 import { t } from '../motion'
 
 export function Ekonomi() {
-  const { meddela } = useApp()
+  const { ga, meddela } = useApp()
+  const lugn = useReducedMotion()
   const [larm, setLarm] = useState<'oppet' | 'kontrollerat' | 'misstankt'>('oppet')
   const [attesterade, setAttesterade] = useState<string[]>([])
   const totB = budget.reduce((s, p) => s + p.budget, 0)
@@ -31,10 +33,21 @@ export function Ekonomi() {
               <dt className="text-muted">Tidigare</dt><dd className="tabular-nums">{bankgiroLarm.gammalt}</dd>
               <dt className="text-muted">Historik</dt><dd>{bankgiroLarm.sedan}</dd>
             </dl>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="font-bold">Det här har Valv kontrollerat</p>
+              <ul className="mt-2 space-y-2">
+                {bankgiroKontroller.map((k) => (
+                  <li key={k.kalla} className="flex items-start gap-2">
+                    <Ikon namn={k.resultat === 'stammer' ? 'klar' : 'varning'} className={`mt-0.5 size-5 shrink-0 ${k.resultat === 'stammer' ? 'text-ok' : 'text-err'}`} />
+                    <span><span className="font-bold">{k.kalla}:</span> {k.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             <p className="mt-4">Ring {bankgiroLarm.leverantor} på telefonnumret i avtalet, inte numret på fakturan, och fråga om de bytt bankgiro. Fakturan kan inte attesteras förrän det är kontrollerat.</p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Knapp variant="primar" onClick={() => { setLarm('kontrollerat'); meddela('Bankgirot är markerat som kontrollerat av dig. Det sparas i loggen.', () => setLarm('oppet')) }}>Jag har ringt och det stämmer</Knapp>
-              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Valv har gjort ett utkast till polisanmälan och meddelat förvaltaren.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
+              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Om tio sekunder meddelar Valv förvaltaren och gör ett utkast till polisanmälan.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
             </div>
           </motion.section>
         )}
@@ -99,7 +112,7 @@ export function Ekonomi() {
                   <span className="tabular-nums text-muted">{kr(p.utfall)} av {kr(p.budget)}</span>
                 </div>
                 <div className="relative mt-2 h-3 rounded-full bg-line" aria-hidden="true">
-                  <motion.div className={`h-full rounded-full ${over ? 'bg-err' : 'bg-ok'}`} initial={{ width: 0 }} animate={{ width: `${Math.min(100, (p.utfall / max) * 100)}%` }} transition={t('lugn', { delay: 0.2 })} />
+                  <motion.div className={`h-full rounded-full ${over ? 'bg-err' : 'bg-ok'}`} initial={lugn ? false : { width: 0 }} animate={{ width: `${Math.min(100, (p.utfall / max) * 100)}%` }} transition={t('lugn', { delay: 0.2 })} />
                   <span className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `${(p.budget / max) * 100}%` }} />
                 </div>
                 {over && <p className="mt-1 text-help text-err">{Math.round(andel * 100)} % av budgeten redan använt</p>}
@@ -110,6 +123,18 @@ export function Ekonomi() {
         </ul>
         <div className="mt-4"><Etikett>Det svarta strecket är helårsbudgeten. Röda staplar ligger mer än fem procentenheter före årets takt.</Etikett></div>
       </section>
+
+      <div className="mt-12"><Rantekollen /></div>
+      <div className="mt-12"><Nyckeltal /></div>
+
+      <button onClick={() => ga('profil')} className="mt-6 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+        <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">Föreningsprofilen</span>
+          <span className="block text-muted">Svaret till mäklare, banker och köpare. Godkänd av styrelsen 1 december.</span>
+        </span>
+        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+      </button>
     </div>
   )
 }
