@@ -1,0 +1,125 @@
+@import "@fontsource/source-serif-4/latin-400.css";
+@import "@fontsource/source-serif-4/latin-600.css";
+@import "@fontsource/atkinson-hyperlegible/latin-400.css";
+@import "@fontsource/atkinson-hyperlegible/latin-700.css";
+@import "tailwindcss";
+
+/*
+  Valvs designsystem. Källa: huvuddokumentet, avsnitt 3 "Designen".
+  Färgnamnen är semantiska variabler så att kvällsläget bara byter värden.
+*/
+:root {
+  --granit: #1F2A2E;
+  --kalksten: #F6F2EA;
+  --papper: #FFFFFF;
+  --dimma: #E4DED2;
+  --massing: #A8863F;
+  --salvia: #4E6553;
+  --tegel: #9C3F33;
+  --sekundar: #4A5559;
+
+  --c-bg: var(--kalksten);
+  --c-ink: var(--granit);
+  --c-card: var(--papper);
+  --c-line: var(--dimma);
+  --c-brass: var(--massing);
+  --c-ok: var(--salvia);
+  --c-err: var(--tegel);
+  --c-muted: var(--sekundar);
+  --c-primary: var(--granit);
+  --c-on-primary: var(--kalksten);
+  --c-ok-soft: #E7ECE5;
+  --c-err-soft: #F4E3DF;
+  --c-brass-soft: #F1EAD9;
+  color-scheme: light;
+}
+
+/* Kvällsläge: Granit blir bakgrund, Kalksten blir text, Mässing behålls. */
+:root[data-theme="kvall"] {
+  --c-bg: #1F2A2E;
+  --c-ink: #F6F2EA;
+  --c-card: #263338;
+  --c-line: #3B494F;
+  --c-ok: #9DBBA2;
+  --c-err: #E6998D;
+  --c-muted: #C3BDB1;
+  --c-primary: #F6F2EA;
+  --c-on-primary: #1F2A2E;
+  --c-ok-soft: #2C3B35;
+  --c-err-soft: #3B2E2C;
+  --c-brass-soft: #34322A;
+  color-scheme: dark;
+}
+
+/* Textstorlek i tre steg. Allt är satt i rem, så hela appen skalar. */
+:root { font-size: 16px; }
+:root[data-size="2"] { font-size: 18px; }
+:root[data-size="3"] { font-size: 20px; }
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-ink: var(--c-ink);
+  --color-card: var(--c-card);
+  --color-line: var(--c-line);
+  --color-brass: var(--c-brass);
+  --color-ok: var(--c-ok);
+  --color-err: var(--c-err);
+  --color-muted: var(--c-muted);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-on-primary);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-err-soft: var(--c-err-soft);
+  --color-brass-soft: var(--c-brass-soft);
+
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-sans: "Atkinson Hyperlegible", system-ui, sans-serif;
+
+  /* Typskala: 40 / 30 / 24 / 20 rubriker, 18 brödtext, 16 hjälptext. Aldrig mindre. */
+  --text-h1: 2.5rem;
+  --text-h2: 1.875rem;
+  --text-h3: 1.5rem;
+  --text-h4: 1.25rem;
+  --text-body: 1.125rem;
+  --text-help: 1rem;
+
+  --radius-card: 12px;
+  --ease-valv: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+html, body { background: var(--c-bg); color: var(--c-ink); }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+*:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; }
+}
+
+/* Laddning: kortens konturer med ett svagt ljus som vandrar, aldrig snurrande hjul. */
+.skeleton {
+  position: relative; overflow: hidden;
+  background: var(--c-line); border-radius: 8px;
+}
+.skeleton::after {
+  content: ""; position: absolute; inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-card) 70%, transparent), transparent);
+  animation: ljus 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+@keyframes ljus { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+/* Mässingsmarkören när protokollet skrivs fram. */
+.markor { display: inline-block; width: 2px; height: 1.1em; vertical-align: -0.15em; margin-left: 2px; background: var(--c-brass); }
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

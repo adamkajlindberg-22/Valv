@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { andelAvAret, bankgiroLarm, budget, fakturor, kr } from '../data'
+import { Etikett, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
+import { t } from '../motion'
+
+export function Ekonomi() {
+  const { meddela } = useApp()
+  const [larm, setLarm] = useState<'oppet' | 'kontrollerat' | 'misstankt'>('oppet')
+  const [attesterade, setAttesterade] = useState<string[]>([])
+  const totB = budget.reduce((s, p) => s + p.budget, 0)
+  const totU = budget.reduce((s, p) => s + p.utfall, 0)
+  const max = Math.max(...budget.map((p) => Math.max(p.budget, p.utfall)))
+
+  const attestera = (id: string, namn: string) => {
+    setAttesterade((a) => [...a, id])
+    meddela(`Fakturan från ${namn} är markerad som attesterad. Förvaltaren betalar den på förfallodagen.`, () => setAttesterade((a) => a.filter((x) => x !== id)))
+  }
+
+  return (
+    <div>
+      <Sidhuvud titel="Ekonomi" ingress="Budget mot utfall från förvaltarens rapport 30 november, fakturor att attestera och larm från Bedrägerivakten. Valv flyttar aldrig pengar." />
+
+      <AnimatePresence mode="wait">
+        {larm === 'oppet' && (
+          <motion.section key="larm" exit={{ opacity: 0 }} transition={t('normal')} aria-labelledby="larm-titel" className="mb-8 rounded-[12px] border border-err/60 bg-card p-6">
+            <Markning ton="varning"><Ikon namn="varning" className="size-4" />Bedrägerivakten</Markning>
+            <h2 id="larm-titel" className="mt-3 text-h3">{bankgiroLarm.leverantor} har nytt bankgiro</h2>
+            <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
+              <dt className="text-muted">På senaste fakturan</dt><dd className="font-bold tabular-nums text-err">{bankgiroLarm.nytt}</dd>
+              <dt className="text-muted">Tidigare</dt><dd className="tabular-nums">{bankgiroLarm.gammalt}</dd>
+              <dt className="text-muted">Historik</dt><dd>{bankgiroLarm.sedan}</dd>
+            </dl>
+            <p className="mt-4">Ring {bankgiroLarm.leverantor} på telefonnumret i avtalet, inte numret på fakturan, och fråga om de bytt bankgiro. Fakturan kan inte attesteras förrän det är kontrollerat.</p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <Knapp variant="primar" onClick={() => { setLarm('kontrollerat'); meddela('Bankgirot är markerat som kontrollerat av dig. Det sparas i loggen.', () => setLarm('oppet')) }}>Jag har ringt och det stämmer</Knapp>
+              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Valv har gjort ett utkast till polisanmälan och meddelat förvaltaren.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
+            </div>
+          </motion.section>
+        )}
+        {larm !== 'oppet' && (
+          <motion.div key="lugnt" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={t('normal')} className="mb-8">
+            <Kort ton={larm === 'kontrollerat' ? 'klar' : 'varning'}>
+              <p className={`flex items-center gap-2 font-bold ${larm === 'kontrollerat' ? 'text-ok' : 'text-err'}`}>
+                <Ikon namn={larm === 'kontrollerat' ? 'klar' : 'varning'} className="size-5" />
+                {larm === 'kontrollerat' ? 'Bankgirot är kontrollerat' : 'Fakturan från Lyftkraft Hiss AB är stoppad'}
+              </p>
+              <p className="mt-1 text-muted">{larm === 'kontrollerat' ? 'Fakturan kan nu attesteras.' : 'Nästa steg: ordföranden granskar utkastet till polisanmälan.'}</p>
+            </Kort>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <section aria-labelledby="attest">
+        <h2 id="attest" className="text-h3">Att attestera</h2>
+        <p className="mt-1 text-muted">Attestordning: upp till 25 000 kr attesterar kassören. Över det krävs två.</p>
+        <ul className="mt-4 border-t border-line">
+          {fakturor.map((f) => {
+            const klar = attesterade.includes(f.id)
+            const last = f.larm && larm !== 'kontrollerat'
+            return (
+              <li key={f.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
+                <span className="min-w-40 flex-1">
+                  <span className="block font-bold">{f.leverantor}</span>
+                  <span className="text-help text-muted">Förfaller {f.forfaller}</span>
+                </span>
+                <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
+                {klar ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad</Markning>
+                  : last ? <Markning ton="varning">Kontrollera bankgirot först</Markning>
+                  : <Knapp onClick={() => attestera(f.id, f.leverantor)}>Attestera</Knapp>}
+              </li>
+            )
+          })}
+        </ul>
+        <Etikett>I den riktiga appen öppnar knappen förvaltarens attestsystem. Valv har aldrig behörighet till föreningens konto.</Etikett>
+      </section>
+
+      <section className="mt-12" aria-labelledby="budget">
+        <h2 id="budget" className="text-h3">Budget och utfall 2026</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-[12px] border border-line bg-card p-6">
+            <Etikett>Kostnader januari–november</Etikett>
+            <p className="mt-1 font-serif text-h2 font-semibold"><Raknare varde={totU} format={(n) => kr(Math.round(n))} /></p>
+          </div>
+          <div className="rounded-[12px] border border-line bg-card p-6">
+            <Etikett>Andel av helårsbudgeten</Etikett>
+            <p className="mt-1 font-serif text-h2 font-semibold"><Raknare varde={(totU / totB) * 100} format={(n) => `${Math.round(n)} %`} /></p>
+            <p className="text-help text-muted">Efter elva månader väntas cirka {Math.round(andelAvAret * 100)} %.</p>
+          </div>
+        </div>
+        <ul className="mt-6 space-y-5" aria-label="Utfall per post">
+          {budget.map((p) => {
+            const andel = p.utfall / p.budget
+            const over = !p.arsvis && andel > andelAvAret + 0.05
+            return (
+              <li key={p.namn}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span className="font-bold">{p.namn}</span>
+                  <span className="tabular-nums text-muted">{kr(p.utfall)} av {kr(p.budget)}</span>
+                </div>
+                <div className="relative mt-2 h-3 rounded-full bg-line" aria-hidden="true">
+                  <motion.div className={`h-full rounded-full ${over ? 'bg-err' : 'bg-ok'}`} initial={{ width: 0 }} animate={{ width: `${Math.min(100, (p.utfall / max) * 100)}%` }} transition={t('lugn', { delay: 0.2 })} />
+                  <span className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `${(p.budget / max) * 100}%` }} />
+                </div>
+                {over && <p className="mt-1 text-help text-err">{Math.round(andel * 100)} % av budgeten redan använt</p>}
+                {p.arsvis && <p className="mt-1 text-help text-muted">Betalas en gång om året</p>}
+              </li>
+            )
+          })}
+        </ul>
+        <div className="mt-4"><Etikett>Det svarta strecket är helårsbudgeten. Röda staplar ligger mer än fem procentenheter före årets takt.</Etikett></div>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,16 @@
+-- Bara för att köra testerna mot en vanlig Postgres utan Supabase.
+-- Efterliknar det Supabase redan har: rollerna anon och authenticated,
+-- auth.uid() som läser användarens id ur JWT, och standardrättigheterna i schemat public.
+-- Kör INTE den här filen i ett riktigt Supabase-projekt.
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid
+$$;
+grant usage on schema auth to anon, authenticated;
+grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
