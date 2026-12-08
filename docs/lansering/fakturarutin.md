@@ -33,11 +33,11 @@ from public.abonnemang a join public.foreningar f on f.id = a.forening_id
 where a.bestalld is not null and a.faktura_forfaller is null;
 ```
 
-1. Skicka fakturan från fakturaprogrammet, med OCR och bankgiro, inom en vecka. Belopp: `pris_per_ar`. Betalningstid 30 dagar.
+1. Skicka fakturan från fakturaprogrammet, med OCR och bankgiro, inom en vecka. Belopp: `pris_per_ar` exklusive moms, plus 25 procent moms. 3 500 kr blir 4 375 kr att betala. Betalningstid 30 dagar.
 2. Markera den i Valv:
 
    ```sql
-   select public.markera_fakturerad('<föreningens id>', 'V-1001', 4400, current_date, current_date + 30);
+   select public.markera_fakturerad('<föreningens id>', 'V-1001', 4375, current_date, current_date + 30);
    ```
 
 ## När betalningen har kommit

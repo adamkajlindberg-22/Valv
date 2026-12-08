@@ -20,7 +20,7 @@ Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga 
 
 ## 4. Pris och betalning
 
-- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset anges inklusive moms.
+- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset anges exklusive moms. Moms läggs till på fakturan.
 - Föreningen får en faktura per år, i förskott, som e-faktura eller PDF. Betalningstiden är 30 dagar.
 - Antalet hushåll kontrolleras bara när året förnyas, aldrig mitt i året.
 - Valv meddelar prisändringar minst tre månader innan de gäller. Föreningen kan då säga upp avtalet till det nya årets början.

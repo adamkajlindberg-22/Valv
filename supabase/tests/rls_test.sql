@@ -1211,9 +1211,9 @@ reset role;
 -- 35. Priset i databasen är samma som i appen (src/pris.ts).
 do $$
 begin
-  if public.pris_per_ar('brf', 15) <> 1900 or public.pris_per_ar('brf', 16) <> 4400 or public.pris_per_ar('brf', 40) <> 4400
-     or public.pris_per_ar('brf', 41) <> 8800 or public.pris_per_ar('brf', 120) <> 8800 or public.pris_per_ar('brf', 121) <> 15000
-     or public.pris_per_ar('samfallighet', 300) <> 1900 then
+  if public.pris_per_ar('brf', 15) <> 1500 or public.pris_per_ar('brf', 16) <> 3500 or public.pris_per_ar('brf', 40) <> 3500
+     or public.pris_per_ar('brf', 41) <> 7000 or public.pris_per_ar('brf', 120) <> 7000 or public.pris_per_ar('brf', 121) <> 12000
+     or public.pris_per_ar('samfallighet', 300) <> 1500 then
     raise exception 'FEL: priset i databasen stämmer inte med src/pris.ts';
   end if;
   if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 60 then
@@ -1276,7 +1276,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   pris := public.bestall(f, 30, ' Brf Linden, Box 1, 123 45 Linköping ', 'pdf', ' Kassor@Linden.se ', 'Birgitta', '2027-01');
-  if pris <> 4400 then raise exception 'FEL: priset blev %, väntat 4400', pris; end if;
+  if pris <> 3500 then raise exception 'FEL: priset blev %, väntat 3500', pris; end if;
   if (select bestalld_av_namn || ' ' || villkor_version || ' ' || mottagare from public.abonnemang where forening_id = f)
      <> 'Birgitta Holm 2027-01 kassor@linden.se' then
     raise exception 'FEL: beställningen sparade inte vem, vilken version eller adressen';
@@ -1301,11 +1301,11 @@ set local role service_role;
 do $$
 declare f uuid := '20000000-0000-0000-0000-00000000000a'; till date;
 begin
-  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 61);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 61);
   if public.abonnemang_lage(f) <> 'last' then raise exception 'FEL: läget är inte läsläge efter 60 dagar'; end if;
-  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 60);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 60);
   if public.abonnemang_lage(f) <> 'obetald' then raise exception 'FEL: läget är inte obetald inom 60 dagar'; end if;
-  perform public.markera_fakturerad(f, 'V-1001', 4400, current_date - 100, current_date - 61);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 61);
 end $$;
 reset role;
 set local role authenticated;
@@ -1397,7 +1397,7 @@ begin
   if (select roll from public.roller where forening_id = f and person_id = public.min_person_id()) <> 'ordforande' then
     raise exception 'FEL: den som tackade ja blev inte ordförande';
   end if;
-  if public.bestall(f, 300, 'Björkvägen 1, 123 45 Ort', 'peppol', '0007:7179001234', null, '2027-01') <> 1900 then
+  if public.bestall(f, 300, 'Björkvägen 1, 123 45 Ort', 'peppol', '0007:7179001234', null, '2027-01') <> 1500 then
     raise exception 'FEL: en samfällighet fick fel pris';
   end if;
   raise notice 'ok 40: vi lägger upp föreningen med provperiod, ordföranden tackar ja och beställer';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { angraMs, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
-import { exklMoms, momsDel, PRISER, prisniva, VILLKOR_VERSION } from '../pris'
+import { inklMoms, momsPa, PRISER, prisniva, VILLKOR_VERSION } from '../pris'
 import {
   arLasLage, bestall, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
@@ -79,7 +79,7 @@ function lageText(ab: Abonnemang): string {
     case 'slut': return `Provperioden slutade ${dag(ab.provTill)}. Valv är i läsläge tills föreningen har beställt. Allt finns kvar.`
     case 'bestalld': return ab.betaldTill
       ? `Valv var betalt till ${dag(ab.betaldTill)}. Fakturan för nästa år kommer inom en vecka.`
-      : `Beställt ${dag(ab.bestalld ?? '')}${ab.bestalldAv ? ` av ${ab.bestalldAv}` : ''}. Fakturan på ${kr(ab.prisPerAr ?? 0)} kommer inom en vecka.`
+      : `Beställt ${dag(ab.bestalld ?? '')}${ab.bestalldAv ? ` av ${ab.bestalldAv}` : ''}. Fakturan på ${kr(inklMoms(ab.prisPerAr ?? 0))} med moms kommer inom en vecka.`
     case 'fakturerad': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} är skickad och förfaller ${dag(ab.fakturaForfaller ?? '')}.`
     case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar blir Valv läsläge.`
     case 'last': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Valv är i läsläge tills den är betald.`
@@ -115,7 +115,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
       timer.current = null
       try {
         const pris = await bestall(ab.foreningId, { hushall, fakturaadress: u.fakturaadress, leverans: u.leverans, mottagare: u.mottagare, referens: u.referens, villkorVersion: VILLKOR_VERSION })
-        meddela(`Beställningen är gjord. Fakturan på ${kr(pris)} kommer till ${u.mottagare.trim()} inom en vecka. Valv fungerar som vanligt under tiden.`)
+        meddela(`Beställningen är gjord. Fakturan på ${kr(inklMoms(pris))} med moms kommer till ${u.mottagare.trim()} inom en vecka. Valv fungerar som vanligt under tiden.`)
         uppdatera()
       } catch (err) {
         setFel(`Beställningen kunde inte sparas. ${felText(err)}`)
@@ -136,7 +136,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
       {harBestallt && (
         <dl className="mb-10 grid gap-x-6 gap-y-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr]">
           <dt className="text-muted">Antal hushåll</dt><dd className="font-bold">{ab.hushall}</dd>
-          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(ab.prisPerAr ?? 0)} inklusive moms</dd>
+          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(ab.prisPerAr ?? 0)} plus moms, {kr(inklMoms(ab.prisPerAr ?? 0))} med moms</dd>
           <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som PDF till '}{ab.mottagare}</dd>
           <dt className="text-muted">Fakturaadress</dt><dd className="whitespace-pre-line font-bold">{ab.fakturaadress}</dd>
           {ab.bestalldAv && <><dt className="text-muted">Godkänt av</dt><dd className="font-bold">{ab.bestalldAv}, {dag(ab.bestalld ?? '')}</dd></>}
@@ -145,12 +145,12 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
 
       <section aria-labelledby="priser">
         <h2 id="priser" className="text-h3">Pris per år</h2>
-        <p className="mt-1 text-help text-muted">Inklusive moms. Ett år i taget, med en faktura i förskott. Antalet hushåll kontrolleras bara när året förnyas.</p>
+        <p className="mt-1 text-help text-muted">Exklusive moms, som läggs till på fakturan. Ett år i taget, med en faktura i förskott. Antalet hushåll kontrolleras bara när året förnyas.</p>
         <ul className="mt-4 border-t border-line">
           {PRISER.map((p) => (
             <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-3 ${niva === p ? 'font-bold' : ''}`}>
               <span>{p.text}{niva === p ? ' (er förening)' : ''}</span>
-              <span className="tabular-nums">{kr(p.inklMoms)}</span>
+              <span className="tabular-nums">{kr(p.exklMoms)}</span>
             </li>
           ))}
         </ul>
@@ -165,7 +165,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
               <span className="block font-bold">Antal hushåll i föreningen</span>
               <input inputMode="numeric" value={u.hushall} onChange={(e) => satt('hushall', e.target.value.replace(/[^0-9]/g, ''))} className={falt} />
               <span aria-live="polite" className="mt-2 block text-help text-muted">
-                {niva ? `${kr(niva.inklMoms)} per år inklusive moms. Det är ${kr(exklMoms(niva.inklMoms))} och ${kr(momsDel(niva.inklMoms))} i moms.` : 'Priset visas när du har skrivit antalet.'}
+                {niva ? `${kr(niva.exklMoms)} per år plus ${kr(momsPa(niva.exklMoms))} i moms. Fakturan blir ${kr(inklMoms(niva.exklMoms))}.` : 'Priset visas när du har skrivit antalet.'}
               </span>
             </label>
             <label className="block">

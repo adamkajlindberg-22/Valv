@@ -8,7 +8,7 @@ En färdig text för styrelsemötet där föreningen bestämmer om den ska forts
 
 Styrelsen har provat [Valv] sedan [datum]. Valv samlar styrelsens protokoll, avtal, fakturor att attestera och medlemmarnas ärenden, och gör överlämningen till en ny styrelse enklare.
 
-Kostnaden är [belopp] kr per år inklusive moms för en förening med [antal] hushåll. Avtalet gäller ett år i taget och kan sägas upp inför varje nytt år. Föreningens uppgifter kan alltid tas ut utan kostnad.
+Kostnaden är [belopp] kr per år exklusive moms, [belopp] kr med moms, för en förening med [antal] hushåll. Avtalet gäller ett år i taget och kan sägas upp inför varje nytt år. Föreningens uppgifter kan alltid tas ut utan kostnad.
 
 Styrelsen beslutar
 
