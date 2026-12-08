@@ -39,12 +39,13 @@ Valvs projekt ligger i Supabase i Stockholm (`eu-north-1`). Alla tio migreringar
 
 Det som återstår görs i Supabases kontrollpanel:
 
-1. **E-postmallen.** Authentication, Emails, mallen Magic Link. Klistra in `supabase/templates/inloggningskod.html` och sätt ämnesraden till "Din kod till Valv". Utan det får man en länk i stället för en kod.
+1. **Adressen till appen.** Authentication, URL Configuration: sätt Site URL till `https://adamkajlindberg-22.github.io/Valv/` och lägg till `https://adamkajlindberg-22.github.io/Valv/**` under Redirect URLs. Supabases vanliga mejl har en länk, och länken leder hit. Utan det leder den till en adress som inte finns.
 2. **Din användare.** Authentication, Users, Add user, med din e-post. Appen skapar aldrig användare själv.
 3. **Testföreningen.** Kör `supabase/seed/testforening.sql` i SQL-redigeraren. Finns bara en användare väljs den. Du blir kassör i Brf Testlinden med fyra påhittade fakturor och fyra påhittade ärenden från medlemmarna.
 4. **Förvaltarens nyckel.** Edge Functions, Secrets: lägg till `VALV_FAKTURA_NYCKEL` med en lång slumpad nyckel. Tills den finns tar `ta-emot-faktura` inte emot något.
 5. **Stäng för nya konton.** Authentication, Sign In / Providers: slå av "Allow new users to sign up". Appen ber aldrig om nya konton, men sidan är öppen för alla, och utan det kan vem som helst skapa ett tomt konto direkt mot Supabase. Ett sådant konto ser ingenting, men det ska inte finnas. Add user och inbjudningarna fungerar ändå.
 6. **E-post till de andra i styrelsen.** Authentication, Emails, SMTP Settings: koppla en egen e-posttjänst, till exempel Resend. Supabases inbyggda e-post skickar bara till adresser i projektets team och tål få utskick i timmen. Utan egen e-post får du själv koden, men de du bjuder in får den inte.
+7. **E-postmallen, när egen e-post finns.** Authentication, Emails, mallen Magic Link. Klistra in `supabase/templates/inloggningskod.html` och sätt ämnesraden till "Din kod till Valv". Då står det en kod i mejlet. Tills dess fungerar länken i Supabases vanliga mejl lika bra: appen tar emot både kod och länk.
 
 Ett eget projekt sätts upp så här: kör migreringarna med `supabase link` och `supabase db push`, kopiera `.env.example` till `.env.live.local` och fyll i projektets adress och publika nyckel, driftsätt `supabase/functions/ta-emot-faktura` och `supabase/functions/ta-emot-inbjudan` med `verify_jwt = false`, och gör sedan stegen ovan.
 

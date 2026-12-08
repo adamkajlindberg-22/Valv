@@ -33,6 +33,25 @@ const ROLL: Record<string, string> = {
 const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 const SIDOR = ['idag', 'ekonomi', 'arenden', 'styrelsen']
+const NAMN_NYCKEL = 'valv-inbjudan-namn'
+
+// Supabases vanliga mejl har en länk i stället för en kod. Länken leder tillbaka hit med inloggningen
+// i adressen efter #. Den läses här och tas sedan bort ur adressen, så att den inte sparas i historiken.
+async function lasLankFranMejl(): Promise<string> {
+  const h = new URLSearchParams(location.hash.slice(1))
+  const rensa = () => history.replaceState(history.state, '', location.pathname + location.search)
+  const access = h.get('access_token'), refresh = h.get('refresh_token')
+  if (access && refresh) {
+    rensa()
+    const { error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh })
+    return error ? 'Länken i mejlet fungerade inte. Be om ett nytt mejl.' : ''
+  }
+  if (h.get('error_code') || h.get('error')) {
+    rensa()
+    return 'Länken i mejlet är för gammal eller redan använd. Be om ett nytt mejl.'
+  }
+  return ''
+}
 
 // Riktigt läge: inloggning, Idag, attest och ärenden mot föreningens egen databas. Inget här är påhittat.
 // Med ?formular=<nyckel> i adressen visas medlemmarnas formulär, utan inloggning.
@@ -48,13 +67,18 @@ export function LiveApp() {
 
 function Styrelsen() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [lankfel, setLankfel] = useState('')
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_h, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    let borta = false
+    lasLankFranMejl().then(async (f) => {
+      const { data } = await supabase.auth.getSession()
+      if (!borta) { setLankfel(f); setSession(data.session) }
+    })
+    const { data } = supabase.auth.onAuthStateChange((_h, s) => { if (!borta) setSession(s) })
+    return () => { borta = true; data.subscription.unsubscribe() }
   }, [])
   if (session === undefined) return <Ram><Skelett rader={3} /></Ram>
-  if (!session) return <Ram><LoggaInMedKod /></Ram>
+  if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} /></Ram>
   return <Inloggad userId={session.user.id} />
 }
 
@@ -94,17 +118,19 @@ function LiveFormular({ nyckel }: { nyckel: string }) {
 /* ---------------------------------------------------------------- inloggning */
 
 // Kod till e-posten tills BankID är kopplat. Personen måste redan finnas i en styrelse för att se något.
-function LoggaInMedKod() {
+function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
   const [steg, setSteg] = useState<'epost' | 'kod'>('epost')
   const [epost, setEpost] = useState('')
   const [kod, setKod] = useState('')
-  const [fel, setFel] = useState('')
+  const [fel, setFel] = useState(lankfel)
   const [skickar, setSkickar] = useState(false)
 
   const skickaKod = async (e: React.FormEvent) => {
     e.preventDefault()
     setFel(''); setSkickar(true)
-    const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false } })
+    const { error } = await supabase.auth.signInWithOtp({
+      email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname },
+    })
     setSkickar(false)
     if (error) setFel('Det gick inte att skicka en kod till den adressen. Kontrollera att det är adressen styrelsen har bjudit in.')
     else setSteg('kod')
@@ -120,8 +146,8 @@ function LoggaInMedKod() {
   return (
     <div className="max-w-md">
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
-        ? 'Skriv din e-postadress. Du får en kod med sex siffror.'
-        : `Koden är skickad till ${epost.trim()}. Den gäller i en timme.`} />
+        ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
+        : `Mejlet är skickat till ${epost.trim()}. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den, så loggas du in. Båda gäller i en timme.`} />
       {steg === 'epost' ? (
         <form onSubmit={skickaKod} className="space-y-5">
           <label className="block">
@@ -610,15 +636,21 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
 
   useEffect(() => {
     if (!giltigForm) return
-    Promise.all([inbjudanInfo(nyckel), supabase.auth.getSession()])
-      .then(async ([i, { data }]) => {
+    lasLankFranMejl()
+      .then(async (lankfel) => {
+        const [i, { data }] = await Promise.all([inbjudanInfo(nyckel), supabase.auth.getSession()])
         const mig = data.session ? await hamtaMig(data.session.user.id) : null
-        setHarNamn(!!mig); setSession(data.session); setInfo(i)
+        if (!mig) { try { setNamn(localStorage.getItem(NAMN_NYCKEL) ?? '') } catch { /* utan lagring skriver man namnet igen */ } }
+        setFel(lankfel); setHarNamn(!!mig); setSession(data.session); setInfo(i)
       })
       .catch((e) => setLaddfel(felText(e)))
   }, [nyckel, giltigForm])
 
-  const klar = () => location.replace(location.pathname + '#idag')
+  const tillbaka = location.origin + location.pathname + location.search
+  const klar = () => {
+    try { localStorage.removeItem(NAMN_NYCKEL) } catch { /* inget att städa */ }
+    location.replace(location.pathname + '#idag')
+  }
   const fortsatt = async (namnet: string | null) => {
     await tackaJa(nyckel, namnet)
     klar()
@@ -630,7 +662,8 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
     setFel(''); setArbetar(true)
     try {
       await forberedKonto(nyckel, epost.trim())
-      const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false } })
+      try { localStorage.setItem(NAMN_NYCKEL, namn.trim()) } catch { /* namnet frågas igen om länken i mejlet används */ }
+      const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: tillbaka } })
       if (error) throw new Fel('Valv kunde inte skicka en kod till den adressen just nu. Vänta en stund och försök igen.')
       setSteg('kod')
     } catch (err) { setFel(felText(err)) }
@@ -645,8 +678,8 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
   }
   const nyKod = async () => {
     setFel(''); setKod('')
-    const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false } })
-    setFel(error ? 'Valv kunde inte skicka en ny kod just nu. Vänta en minut och försök igen.' : '')
+    const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: tillbaka } })
+    setFel(error ? 'Valv kunde inte skicka ett nytt mejl just nu. Vänta en minut och försök igen.' : '')
     if (!error) setSkickadIgen(true)
   }
   const tackaJaInloggad = async (e: React.FormEvent) => {
@@ -693,20 +726,20 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
             <label className="block">
               <span className="block font-bold">E-postadress</span>
               <input type="email" required autoComplete="email" value={epost} onChange={(e) => setEpost(e.target.value)} className={falt} />
-              <span className="mt-2 block text-help text-muted">Du får en kod med sex siffror. Kontrollera adressen noga: inbjudan låses till den, och det är den du loggar in med.</span>
+              <span className="mt-2 block text-help text-muted">Du får ett mejl med en kod eller en länk. Kontrollera adressen noga: inbjudan låses till den, och det är den du loggar in med.</span>
             </label>
             <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Skickar koden' : 'Skicka kod'}</Knapp>
           </form>
         ) : (
           <form onSubmit={loggaIn} className="space-y-5">
-            <p role="status">{skickadIgen ? 'En ny kod är skickad' : 'Koden är skickad'} till {epost.trim()}. Den gäller i en timme.</p>
+            <p role="status">{skickadIgen ? 'Ett nytt mejl är skickat' : 'Mejlet är skickat'} till {epost.trim()}. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den och tackar ja på sidan som öppnas. Båda gäller i en timme.</p>
             <label className="block">
               <span className="block font-bold">Koden från e-posten</span>
               <input inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
                 className={falt + ' tracking-[0.3em] tabular-nums'} />
             </label>
             <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Tackar ja' : 'Tacka ja'}</Knapp>
-            <Knapp variant="lank" onClick={nyKod}>Skicka en ny kod</Knapp>
+            <Knapp variant="lank" onClick={nyKod}>Skicka ett nytt mejl</Knapp>
           </form>
         )}
         {felrad}
