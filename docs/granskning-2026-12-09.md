@@ -9,6 +9,27 @@ Fyra genomgångar gjordes samtidigt:
 
 Inget ändrades i koden under granskningen. Skärmbilderna ligger i sessionens arbetsmapp.
 
+## Status efter rättelserna, 9 december 2026
+
+**Gjort.** Numren hänvisar till listan under Före piloten.
+
+- 1, 3, 4, 5, 8, 9: appen säger det som har hänt. Fel står kvar tills man stänger dem, svar via e-post heter "Svar skrivet", bankgirot står på en rad, samtalet om ett nytt bankgiro sparas med nummer och namn, inloggningen har "Skicka ny kod" och anslaget med QR-kod går att skriva ut. Föreningen kan lägga in jour och förvaltare.
+- 2: delvis. Ångra sparar fortfarande efter tidsfristen, men det som väntar sparas direkt om fliken stängs eller telefonen låses.
+- 6: rutan "Behöver du hjälp?" finns på inloggningen och under Meny. Den visas när telefonnummer och e-post är inlagda som variabler på GitHub.
+- 7: attest och svar till medlemmar fungerar 30 dagar in i läsläget.
+- 12, 13: rättigheterna är borttagna. En inbjudan gäller bara sin e-postadress, och ordförandens i 7 dagar.
+- 15: en felsida som går att ladda om från. Felrapportering och bevakning återstår.
+- 16: delvis. Bygget har en säkerhetspolicy (CSP), och den riktiga appen vägrar att visas inuti en annan sida. Flytten till en värd inom EU återstår.
+- 17: gallringen schemaläggs varje natt när pg_cron är påslaget.
+- 18: en annan ordinarie ledamot kan beställa med hänvisning till ett styrelsebeslut.
+- 19: delvis. Styrelsen väljer om suppleanter får attestera.
+- 23: provperioden är högst 90 dagar överallt.
+- 24–28: prototypen är rättad, med en sida om Styrsam.
+- Priset: nya steg, med moms först, och egna steg för samfälligheter.
+- Säkerhetskopian tar inte med inloggningar och engångskoder.
+
+**Kvar, och kräver ägaren:** 10 (Supabase Pro och nycklarna till kopian), 11 (Brevo, stängda konton och kodens giltighetstid i Supabase), 14 (lämna förvaltarnyckeln oinlagd), 16 (värd inom EU), 20–22 (jurist och samfälligheternas röstregler).
+
 ## Sammanfattning
 
 Grunden är stark:

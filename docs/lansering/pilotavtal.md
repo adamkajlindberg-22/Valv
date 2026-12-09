@@ -35,7 +35,7 @@ Styrsam behandlar personuppgifter för föreningens räkning enligt [personuppgi
 ## 7. När piloten slutar
 
 - **Föreningen beställer:** allt finns kvar och fungerar som förut.
-- **Föreningen beställer inte:** Styrsam blir läsläge. Styrelsen kan fortfarande läsa och ta ut allt, men inte lägga till något nytt. Föreningen kan när som helst begära att uppgifterna raderas. Annars raderas de tolv månader efter provperiodens slut, och föreningen får besked en månad innan.
+- **Föreningen beställer inte:** Styrsam blir läsläge. Styrelsen kan fortfarande läsa och ta ut allt, men inte lägga till något nytt. Attest och svar till medlemmar fungerar 30 dagar till, så att inget fastnar. Föreningen kan när som helst begära att uppgifterna raderas. Annars raderas de tolv månader efter provperiodens slut, och föreningen får besked en månad innan.
 - **Föreningen vill sluta tidigare:** säg till, så avslutas piloten samma dag på samma sätt.
 
 Föreningen kan alltid ta ut sina uppgifter under Meny, Föreningen i Styrsam, utan kostnad.

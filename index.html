@@ -43,14 +43,7 @@
       <div class="namn" aria-hidden="true">Styrsam</div>
       <span class="sr">Styrsam öppnas</span>
     </div>
-    <script>
-      // Kom ihåg när startbilden syntes, och ta bort den om appen inte har gjort det inom åtta sekunder.
-      (function () {
-        var e = document.getElementById('start')
-        e.addEventListener('animationstart', function (h) { if (h.target === e && !window.valvStartSyns) window.valvStartSyns = performance.now() })
-        setTimeout(function () { if (e.parentNode) e.remove() }, 8000)
-      })()
-    </script>
+    <script src="./start.js"></script>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

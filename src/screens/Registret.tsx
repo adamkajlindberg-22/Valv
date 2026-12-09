@@ -3,8 +3,9 @@ import { motion } from 'motion/react'
 import { registerkontroller } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Sidhuvud, useApp, angraTid } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage } from '../Shell'
 
-// Bostadsrättsregistret: från 2027 ska varje förening lämna sina uppgifter till Lantmäteriet.
+// Bostadsrättsregistret: varje förening ska lämna sina uppgifter till Lantmäteriet. Styrsam förbereder, styrelsen lämnar in.
 export function Registret() {
   const { ga, meddela } = useApp()
   const [skickat, setSkickat] = useState(false)
@@ -15,7 +16,8 @@ export function Registret() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Bostadsrättsregistret"
-        ingress="Under 2027 ska varje bostadsrättsförening lämna uppgifter om lägenheter, ägare och panter till Lantmäteriets nya register. Styrsam har gått igenom ert register och hittat det som behöver rättas innan dess." />
+        ingress="Varje bostadsrättsförening ska lämna uppgifter om lägenheter och ägare till Lantmäteriets nya register. Styrsam har gått igenom ert register och hittat det som behöver rättas innan dess." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <Kort>
         <div className="flex items-center gap-6">
@@ -26,7 +28,7 @@ export function Registret() {
           </svg>
           <div>
             <p className="font-serif text-h2 font-semibold tabular-nums">{andel} % klart</p>
-            <p className="text-muted">{alla - klara} uppgifter behöver rättas. {skickat ? 'Frågorna är skickade. Styrsam samlar svaren.' : 'Styrsam har skrivit frågorna till dem som berörs. De går iväg när du säger till.'}</p>
+            <p className="text-muted">{alla - klara} uppgifter behöver rättas. {skickat ? 'Frågorna är skickade. Svaren samlas här.' : 'Styrsam har skrivit frågorna till dem som berörs. De går iväg när du skickar dem.'}</p>
           </div>
         </div>
       </Kort>
@@ -51,7 +53,7 @@ export function Registret() {
         {skickat ? (
           <Kort ton="klar">
             <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Frågorna är skickade</p>
-            <p className="mt-1">Styrsam samlar svaren och säger till när allt stämmer. När insamlingen öppnar har ni allt klart att lämna i Lantmäteriets e-tjänst, eller via förvaltaren.</p>
+            <p className="mt-1">Svaren samlas här, och Styrsam säger till när allt stämmer. Då har ni allt klart att lämna in själva i Lantmäteriets e-tjänst, eller via förvaltaren.</p>
           </Kort>
         ) : (
           <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Mejlet till kommunen och breven till ägarna går iväg om ${angraTid()}. Till dess kan du ångra.`, () => setSkickat(false)) }}>
@@ -59,7 +61,7 @@ export function Registret() {
           </Knapp>
         )}
       </div>
-      <div className="mt-6"><Etikett>Lantmäteriet tar emot uppgifterna från våren 2027, och sista dag är 31 december 2027. Styrsam kontrollerar och förbereder. Själva inlämningen görs i Lantmäteriets e-tjänst eller av förvaltaren.</Etikett></div>
+      <div className="mt-6"><Etikett>Lantmäteriet bestämmer när registret öppnar och när uppgifterna senast ska vara inne. Styrsam kontrollerar och förbereder. Själva inlämningen gör styrelsen i Lantmäteriets e-tjänst, eller förvaltaren.</Etikett></div>
     </div>
   )
 }

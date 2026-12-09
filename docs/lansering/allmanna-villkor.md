@@ -1,6 +1,6 @@
 # Allmänna villkor för Styrsam
 
-**Utkast, version 2027-01-utkast. Ska granskas av jurist innan det används.**
+**Utkast, version 2027-01-utkast-2. Ska granskas av jurist innan det används.**
 
 Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Styrsam”).
 
@@ -12,7 +12,7 @@ Styrsam är inte en bank. Styrsam flyttar inga pengar, tar inte emot betalningar
 
 ## 2. Hur avtalet ingås
 
-Ordföranden eller en firmatecknare beställer Styrsam i appen för styrelsens räkning och godkänner då dessa villkor och personuppgiftsbiträdesavtalet. Styrsam sparar vem som godkände, när och vilken version av villkoren. Avtalet gäller från beställningen.
+Ordföranden eller en firmatecknare beställer Styrsam i appen för styrelsens räkning. En annan ordinarie ledamot kan beställa om styrelsen har beslutat det, och anger då vilket beslut, till exempel protokollets datum och paragraf. Den som beställer godkänner då dessa villkor och personuppgiftsbiträdesavtalet. Styrsam sparar vem som godkände, när och vilken version av villkoren. Avtalet gäller från beställningen.
 
 ## 3. Avtalstid och uppsägning
 
@@ -20,7 +20,7 @@ Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga 
 
 ## 4. Pris och betalning
 
-- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset anges exklusive moms. Moms läggs till på fakturan.
+- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset visas med moms, eftersom de flesta föreningar inte kan dra av momsen, och även utan moms.
 - Föreningen får en faktura per år, i förskott, som e-faktura eller PDF. Betalningstiden är 30 dagar.
 - Antalet hushåll kontrolleras bara när året förnyas, aldrig mitt i året.
 - Styrsam meddelar prisändringar minst tre månader innan de gäller. Föreningen kan då säga upp avtalet till det nya årets början.
@@ -30,6 +30,7 @@ Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga 
 - 10 dagar efter förfallodagen skickar Styrsam en påminnelse, utan avgift.
 - 30 dagar efter förfallodagen mejlar Styrsam till ordföranden.
 - 60 dagar efter förfallodagen blir Styrsam läsläge. Styrelsen kan läsa och ta ut allt, men inte lägga till något nytt. Ingenting raderas.
+- Fakturor som väntar på attest och frågor från medlemmar fastnar inte: attest och svar till medlemmar fungerar 30 dagar till.
 - När betalningen kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.
 
 ## 6. Föreningens uppgifter

@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { forening, justering } from '../data'
 import { Bagar, Dialog, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { ease, t } from '../motion'
+import { Lage } from '../Shell'
 
 // När sista person justerat landar föreningens monogram som ett lacksigill i mässing.
 function Sigill() {
@@ -37,6 +38,7 @@ export function Justering() {
   return (
     <div>
       <Sidhuvud titel="Justera protokollet" tillbaka={() => ga('moten')} ingress={justering.mote} />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <AnimatePresence mode="wait">
         {lage === 'klar' ? (

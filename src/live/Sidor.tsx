@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { angraMs, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
+  hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter,
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { dag, dagarTill, felText } from './text'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
+import { Kontakt, harKontakt } from './Kontakt'
 
 export const FelRad = ({ text }: { text: string }) =>
   text ? <p role="alert" className="mt-4 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{text}</p> : null
@@ -31,13 +33,19 @@ export function Meny() {
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
         <Installningar />
       </section>
+      {harKontakt() && (
+        <section aria-labelledby="hjalp" className="mt-12 max-w-md border-t border-line pt-6">
+          <h2 id="hjalp" className="text-h3">Hjälp</h2>
+          <Kontakt rubrik="Fastnar ni, eller fungerar något inte som det ska?" />
+        </section>
+      )}
     </div>
   )
 }
 
 /* ---------------------------------------------------------------- föreningen */
 
-export function Foreningen({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
+export function Foreningen({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga } = useApp()
   return (
     <div>
@@ -46,8 +54,62 @@ export function Foreningen({ foreningId, foreningNamn }: { foreningId: string; f
         <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Styrsam." onClick={() => ga('abonnemang')} />
         <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
       </div>
+      <Uppgifter foreningId={foreningId} farSkriva={farSkriva} />
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
+  )
+}
+
+// Jouren och förvaltaren. Jourens nummer står i medlemmarnas formulär och på anslaget med QR-koden.
+function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: boolean }) {
+  const { meddela } = useApp()
+  const [u, setU] = useState<Foreningsuppgifter | null>(null)
+  const [utkast, setUtkast] = useState<Foreningsuppgifter | null>(null)
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  useEffect(() => { hamtaForeningsuppgifter(foreningId).then(setU, (e) => setFel(felText(e))) }, [foreningId])
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!utkast) return
+    if (utkast.jourTelefon.trim() && !/^[0-9 +()-]{6,20}$/.test(utkast.jourTelefon.trim())) { setFel('Skriv jourens nummer med siffror, till exempel 08-123 456 78.'); return }
+    setFel(''); setSparar(true)
+    try {
+      await sparaForeningsuppgifter(foreningId, utkast)
+      setU(utkast); setUtkast(null)
+      meddela('Uppgifterna är sparade. Jourens nummer står nu i medlemmarnas formulär och på nästa anslag du skriver ut.')
+    } catch (err) { setFel(`Uppgifterna sparades inte. ${felText(err)}`) }
+    setSparar(false)
+  }
+  return (
+    <section aria-labelledby="uppgifter" className="mt-12">
+      <h2 id="uppgifter" className="text-h3">Jour och förvaltare</h2>
+      {!u && !fel && <Skelett rader={2} />}
+      {u && !utkast && (
+        <>
+          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr]">
+            <dt className="text-muted">Jourens nummer</dt><dd className="font-bold">{u.jourTelefon || 'Inte inlagt'}</dd>
+            <dt className="text-muted">Förvaltare</dt><dd className="font-bold">{u.forvaltare || 'Inte inlagd'}</dd>
+          </dl>
+          {farSkriva && <div className="mt-4"><Knapp onClick={() => setUtkast(u)}>Ändra</Knapp></div>}
+        </>
+      )}
+      {utkast && (
+        <form onSubmit={spara} className="mt-4 max-w-md space-y-5">
+          <Falt etikett="Jourens nummer" hjalp="Det nummer medlemmarna ringer vid vattenläcka eller stopp, dygnet runt.">
+            <input value={utkast.jourTelefon} onChange={(e) => setUtkast({ ...utkast, jourTelefon: e.target.value })} inputMode="tel" maxLength={20} className={inmatning} />
+          </Falt>
+          <Falt etikett="Förvaltare" hjalp="Företaget som sköter ekonomin eller fastigheten, om ni har ett.">
+            <input value={utkast.forvaltare} onChange={(e) => setUtkast({ ...utkast, forvaltare: e.target.value })} maxLength={200} className={inmatning} />
+          </Falt>
+          <FelRad text={fel} />
+          <div className="flex flex-wrap items-center gap-4">
+            <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara'}</Knapp>
+            <Knapp variant="lank" onClick={() => { setUtkast(null); setFel('') }}>Avbryt</Knapp>
+          </div>
+        </form>
+      )}
+      {!utkast && <FelRad text={fel} />}
+    </section>
   )
 }
 
@@ -160,7 +222,7 @@ const TRETTIO_DAGAR = 30 * 24 * 3600 * 1000
 const giltigBegaran = (d: Dok) => !!d.raderingBegardAv && !!d.raderingBegard && Date.now() - new Date(d.raderingBegard).getTime() < TRETTIO_DAGAR
 
 export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
-  const { ga, meddela } = useApp()
+  const { ga, meddela, meddelaFel } = useApp()
   const [dok, setDok] = useState<Dok[] | null>(null)
   const [avtal, setAvtal] = useState<LiveAvtal[]>([])
   const [ledamoter, setLedamoter] = useState<Ledamot[]>([])
@@ -193,21 +255,21 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const senare = (id: string, text: string, gor: () => Promise<void>, angrat: string) => {
     setBorta((b) => new Set(b).add(id))
     const ta = () => setBorta((b) => { const n = new Set(b); n.delete(id); return n })
-    const timer = window.setTimeout(async () => {
+    const timer = skjutUpp(async () => {
       timers.current.delete(id)
-      try { await gor() } catch (e) { meddela(`Det gick inte att spara. ${felText(e)}`) }
+      try { await gor() } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
       ta(); setVersion((v) => v + 1)
-    }, angraMs())
+    })
     timers.current.set(id, timer)
     meddela(text, () => {
       const t = timers.current.get(id)
       if (t === undefined) { meddela(angrat); return false }
-      clearTimeout(t); timers.current.delete(id); ta()
+      avbrytUppskjutet(t); timers.current.delete(id); ta()
     })
   }
   const direkt = async (id: string, gor: () => Promise<string>) => {
     setArbetar(id)
-    try { meddela(await gor()) } catch (e) { meddela(`Det gick inte att spara. ${felText(e)}`) }
+    try { meddela(await gor()) } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
     setArbetar(''); setVersion((v) => v + 1)
   }
 
@@ -437,7 +499,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
 /* ---------------------------------------------------------------- beslut */
 
 export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
-  const { ga, meddela } = useApp()
+  const { ga, meddela, meddelaFel } = useApp()
   const [beslut, setBeslut] = useState<LiveBeslut[] | null>(null)
   const [ledamoter, setLedamoter] = useState<Ledamot[]>([])
   const [dok, setDok] = useState<Dok[]>([])
@@ -463,16 +525,16 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   const genomfort = (b: LiveBeslut) => {
     setKlara((k) => new Set(k).add(b.id))
     const ta = () => setKlara((k) => { const n = new Set(k); n.delete(b.id); return n })
-    const timer = window.setTimeout(async () => {
+    const timer = skjutUpp(async () => {
       timers.current.delete(b.id)
-      try { await beslutGenomfort(b.id) } catch (e) { meddela(`Det gick inte att spara. ${felText(e)}`) }
+      try { await beslutGenomfort(b.id) } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
       ta(); setVersion((v) => v + 1)
-    }, angraMs())
+    })
     timers.current.set(b.id, timer)
     meddela(`Beslutet är genomfört och sparas om ${angraTid()}. Det försvinner ur listan men finns kvar när ni tar ut föreningens uppgifter.`, () => {
       const t = timers.current.get(b.id)
       if (t === undefined) { meddela('Det är redan sparat som genomfört.'); return false }
-      clearTimeout(t); timers.current.delete(b.id); ta()
+      avbrytUppskjutet(t); timers.current.delete(b.id); ta()
     })
   }
 

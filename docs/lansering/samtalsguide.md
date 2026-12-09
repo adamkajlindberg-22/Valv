@@ -12,7 +12,7 @@ För de 20 samtalen i fas 1. Målet är att ta reda på om problemet finns, inte
 
 Fråga om hur de gör i dag. Låt bli att beskriva Styrsam förrän i slutet. Den som får höra om en lösning först svarar artigt, inte sant.
 
-1. **Om föreningen.** Hur många hushåll? Har ni en förvaltare, och vad gör den åt er? Hur länge har du suttit i styrelsen?
+1. **Om föreningen.** Vem betalar era fakturor i dag, och hur går attesten till? Hur många hushåll? Har ni en förvaltare, och vad gör den åt er? Hur länge har du suttit i styrelsen?
 2. **Papperen.** Var finns protokoll, avtal och stadgar i dag? Senast någon letade efter ett papper, hur gick det?
 3. **Fakturorna.** Hur attesteras en faktura hos er? Vem betalar? Har ni fått en faktura som ni var osäkra på?
 4. **Medlemmarna.** Hur kommer felanmälningar och frågor in? Hur vet ni att alla har fått svar?

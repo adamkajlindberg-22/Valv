@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { datumText, IDAG, stamma, tid, veckodag } from '../data'
 import { angraTid, Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage, Planerat } from '../Shell'
 
 const stor = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -45,7 +46,8 @@ export function Stamman() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('moten')} titel="Stämman 2027"
-        ingress={`${stor(veckodag(stamma.datum))} ${datumText(stamma.datum)} kl. ${tid(stamma.datum)}. ${stamma.plats}. Styrsam håller ordning på datumen, motionerna och rösterna.`} />
+        ingress={`${stor(veckodag(stamma.datum))} ${datumText(stamma.datum)} kl. ${tid(stamma.datum)}. ${stamma.plats}. Styrsam håller ordning på datumen och motionerna.`} />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <Kort>
         <Markning ton="klar">{stamma.form}stämma</Markning>
@@ -54,7 +56,7 @@ export function Stamman() {
 
       <section aria-labelledby="tidsplan" className="mt-10">
         <h2 id="tidsplan" className="text-h3">Tidsplanen</h2>
-        <p className="mt-1 text-muted">Räknad ur stadgarna och lagen. Styrsam gör det som står och säger till innan.</p>
+        <p className="mt-1 text-muted">Räknad ur stadgarna och lagen. Styrsam säger till i god tid före varje steg.</p>
         <ol className="mt-4 border-t border-line">
           {stamma.steg.map((s, i) => {
             const nu = i === 0
@@ -127,14 +129,16 @@ export function Stamman() {
 
       <section aria-labelledby="rosta" className="mt-12">
         <h2 id="rosta" className="text-h3">Så är en medlem med hemifrån</h2>
-        <p className="mt-1 text-muted">Medlemmen följer stämman på telefonen eller datorn. När ordföranden öppnar en omröstning visas frågan, och rösterna från lokalen och hemifrån räknas ihop. Ingen kan rösta före stämman. Att rösta i förväg, poströstning, är inte tillåtet i en bostadsrättsförening.</p>
+        <Planerat>Att följa stämman och rösta hemifrån finns inte än.</Planerat>
+        <p className="mt-3 text-muted">Medlemmen följer stämman på telefonen eller datorn. När ordföranden öppnar en omröstning visas frågan, och rösterna från lokalen och hemifrån räknas ihop. Ingen kan rösta före stämman. Att rösta i förväg, poströstning, är inte tillåtet i en bostadsrättsförening.</p>
         <div className="mt-5"><Rostkort /></div>
         <ul className="mt-6 space-y-2">
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Röstlängden görs ur medlemsregistret dagen före stämman, med en röst per medlem oavsett hur många lägenheter medlemmen har. I dag är det {stamma.rostlangd.medlemmar} medlemmar.</li>
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Fullmakter lämnas skriftligt och gäller högst ett år. Ett ombud kan företräda en medlem, om inte stadgarna säger annat.</li>
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />En helt digital stämma erbjuds bara om stadgarna tillåter det. Styrsam läser stadgarna och säger till.</li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>Röstlängden görs ur medlemsregistret dagen före stämman. I en bostadsrättsförening har varje medlem en röst, oavsett hur många lägenheter medlemmen har. Äger flera en lägenhet tillsammans har de en röst gemensamt. Föreningen har {stamma.rostlangd.lagenheter} lägenheter.</span></li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>I en samfällighetsförening gäller också en röst per medlem. Men om någon begär det röstar man i stället efter andelstal, enligt lagen om förvaltning av samfälligheter 48 §.</span></li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>Fullmakter lämnas skriftligt och gäller högst ett år. Ett ombud kan företräda en medlem, om inte stadgarna säger annat.</span></li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>En helt digital stämma kräver stöd i stadgarna. Läs stadgarna innan ni bestämmer hur stämman ska hållas.</span></li>
         </ul>
-        <div className="mt-4"><Etikett>Röstning med BankID och hemlig omröstning kommer i en senare version. I prototypen räknas inga röster.</Etikett></div>
+        <div className="mt-4"><Etikett>I prototypen räknas inga röster.</Etikett></div>
       </section>
     </div>
   )

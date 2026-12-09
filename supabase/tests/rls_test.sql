@@ -224,14 +224,26 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
 do $$
-declare ny uuid; n int;
 begin
-  ny := public.skapa_forening('Brf Ny', '769600-2024');
+  if has_function_privilege('authenticated', 'public.skapa_forening(text, text, text)', 'execute') then
+    raise exception 'FEL: en inloggad kan själv lägga upp en förening';
+  end if;
+end $$;
+-- Funktionen finns kvar för servern. Resten av testerna bygger på föreningen den skapar.
+reset role;
+do $$
+declare ny uuid := public.skapa_forening('Brf Ny', '769600-2024'); n int;
+begin
   select count(*) into n from public.roller where forening_id = ny and roll = 'ordforande';
   if n <> 1 then raise exception 'FEL: skapa_forening gav ingen ordföranderoll'; end if;
+end $$;
+set local role authenticated;
+do $$
+declare n int;
+begin
   select count(*) into n from public.foreningar;
   if n <> 2 then raise exception 'FEL: Bengt ser % föreningar, väntat 2', n; end if;
-  raise notice 'ok 10: välkomstguiden skapar föreningen och gör skaparen till ordförande';
+  raise notice 'ok 10: bara servern lägger upp föreningar, och den som läggs upp blir ordförande';
 end $$;
 
 -- ---------------------------------------------------------------- 11. Lån och nyckeltal följer samma skydd
@@ -341,11 +353,15 @@ end $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+reset role;
+create temp table falsk_id (id uuid);
+grant select on falsk_id to authenticated;
+insert into falsk_id select public.skapa_forening('Falska Linden', '769600-1962');
+set local role authenticated;
 do $$
-declare falsk uuid; n int;
+declare falsk uuid := (select id from falsk_id); n int;
 begin
   -- Ett påhittat anspråk ger bara ett tomt, overifierat skal. Det avslöjar inget och stänger inte ute den riktiga föreningen.
-  falsk := public.skapa_forening('Falska Linden', '769600-1962');
   select count(*) into n from public.foreningar where id = falsk and verifierad is null;
   if n <> 1 then raise exception 'FEL: anspråket blev verifierat'; end if;
   select count(*) into n from public.roller where forening_id = falsk and firmatecknare;
@@ -367,11 +383,22 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- 16. Roller ges bara genom inbjudan som personen själv tackar ja till
+reset role;
+update auth.users set email = 'dag@exempel.se' where id = '00000000-0000-0000-0000-0000000000d1';
+set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
 do $$
 declare nyckel text; n int;
 begin
-  nyckel := public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ledamot');
+  nyckel := public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ledamot', ' Dag@Exempel.se ');
+  if (select epost from public.inbjudningar where nyckel_hash = sha256(convert_to(nyckel, 'UTF8'))) <> 'dag@exempel.se' then
+    raise exception 'FEL: inbjudan sparade inte adressen';
+  end if;
+  begin
+    perform public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ledamot', 'ingen adress');
+    raise exception 'FEL: en inbjudan utan riktig adress godtogs';
+  exception when invalid_parameter_value then null;
+  end;
   insert into lank values (nyckel);
   update public.roller set mandat_till = current_date + 9999 where person_id = public.min_person_id();
   get diagnostics n = row_count;
@@ -388,7 +415,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 begin
   begin
-    perform public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ordforande');
+    perform public.bjud_in('20000000-0000-0000-0000-00000000000a', 'ordforande', 'rut@exempel.se');
     raise exception 'FEL: revisorn kunde bjuda in';
   exception when insufficient_privilege then null;
   end;
@@ -1149,7 +1176,7 @@ create temp table inb (nyckel text);
 grant select, insert on inb to authenticated, anon, service_role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
-do $$ begin insert into inb values (public.bjud_in('20000000-0000-0000-0000-00000000000a', 'suppleant')); end $$;
+do $$ begin insert into inb values (public.bjud_in('20000000-0000-0000-0000-00000000000a', 'suppleant', 'Eva.Ek@exempel.se')); end $$;
 reset role;
 set local role anon;
 do $$
@@ -1211,9 +1238,12 @@ reset role;
 -- 35. Priset i databasen är samma som i appen (src/pris.ts).
 do $$
 begin
-  if public.pris_per_ar('brf', 15) <> 1500 or public.pris_per_ar('brf', 16) <> 3500 or public.pris_per_ar('brf', 40) <> 3500
-     or public.pris_per_ar('brf', 41) <> 7000 or public.pris_per_ar('brf', 120) <> 7000 or public.pris_per_ar('brf', 121) <> 12000
-     or public.pris_per_ar('samfallighet', 300) <> 1500 then
+  if public.pris_per_ar('brf', 15) <> 1600 or public.pris_per_ar('brf', 16) <> 2800 or public.pris_per_ar('brf', 30) <> 2800
+     or public.pris_per_ar('brf', 31) <> 4000 or public.pris_per_ar('brf', 50) <> 4000 or public.pris_per_ar('brf', 51) <> 5600
+     or public.pris_per_ar('brf', 80) <> 5600 or public.pris_per_ar('brf', 81) <> 7200 or public.pris_per_ar('brf', 120) <> 7200
+     or public.pris_per_ar('brf', 121) <> 9600 or public.pris_per_ar('samfallighet', 30) <> 1200
+     or public.pris_per_ar('samfallighet', 31) <> 2400 or public.pris_per_ar('samfallighet', 100) <> 2400
+     or public.pris_per_ar('samfallighet', 300) <> 3600 then
     raise exception 'FEL: priset i databasen stämmer inte med src/pris.ts';
   end if;
   if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 60 then
@@ -1237,12 +1267,25 @@ begin
   end;
   begin
     perform public.bestall(f, 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf', 'kassor@linden.se', null, '2027-01');
-    raise exception 'FEL: en vanlig ledamot kunde beställa';
-  exception when insufficient_privilege then null;
+    raise exception 'FEL: en vanlig ledamot kunde beställa utan styrelsebeslut';
+  exception when invalid_parameter_value then null;
   end;
   select count(*) into n from public.abonnemang;
   if n <> 1 then raise exception 'FEL: ledamoten ser % abonnemang, väntat 1', n; end if;
-  raise notice 'ok 36: styrelsen ser sitt abonnemang, ingen kan ändra det, och en ledamot kan inte beställa';
+  raise notice 'ok 36: styrelsen ser sitt abonnemang, ingen kan ändra det, och en ledamot beställer bara med styrelsebeslut';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  begin
+    perform public.bestall('20000000-0000-0000-0000-00000000000a', 30, 'Brf Linden, Box 1, 123 45 Linköping', 'pdf',
+      'kassor@linden.se', null, '2027-01', 'Protokoll 2027-01-12 § 5');
+    raise exception 'FEL: revisorn kunde beställa';
+  exception when insufficient_privilege then null;
+  end;
+  if public.abonnemang_lage('20000000-0000-0000-0000-00000000000c') is not null then
+    raise exception 'FEL: revisorn i Linden ser abonnemanget för Aspen';
+  end if;
 end $$;
 reset role;
 
@@ -1276,7 +1319,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   pris := public.bestall(f, 30, ' Brf Linden, Box 1, 123 45 Linköping ', 'pdf', ' Kassor@Linden.se ', 'Birgitta', '2027-01');
-  if pris <> 3500 then raise exception 'FEL: priset blev %, väntat 3500', pris; end if;
+  if pris <> 2800 then raise exception 'FEL: priset blev %, väntat 2800', pris; end if;
   if (select bestalld_av_namn || ' ' || villkor_version || ' ' || mottagare from public.abonnemang where forening_id = f)
      <> 'Birgitta Holm 2027-01 kassor@linden.se' then
     raise exception 'FEL: beställningen sparade inte vem, vilken version eller adressen';
@@ -1349,7 +1392,7 @@ begin
   if has_function_privilege('authenticated', 'public.markera_fakturerad(uuid, text, numeric, date, date)', 'execute')
      or has_function_privilege('authenticated', 'public.markera_betald(uuid, date)', 'execute')
      or has_function_privilege('authenticated', 'public.forlang_prov(uuid, date)', 'execute')
-     or has_function_privilege('authenticated', 'public.admin_ny_forening(text, text, text, int)', 'execute')
+     or has_function_privilege('authenticated', 'public.admin_ny_forening(text, text, text, int, text)', 'execute')
      or has_function_privilege('authenticated', 'public.pilot_lage()', 'execute')
      or has_function_privilege('anon', 'public.registrera_besok(uuid)', 'execute')
      or has_table_privilege('authenticated', 'public.besok', 'select') then
@@ -1372,9 +1415,9 @@ grant select, insert on upplagd to authenticated, service_role;
 set local role service_role;
 do $$
 begin
-  insert into upplagd select * from public.admin_ny_forening('Samfälligheten Björken', '717900-1234', 'samfallighet', 75);
+  insert into upplagd select * from public.admin_ny_forening('Samfälligheten Björken', '717900-1234', 'samfallighet', 75, 'erik@exempel.se');
   begin
-    perform public.admin_ny_forening('För lång', '717900-9999', 'brf', 91);
+    perform public.admin_ny_forening('För lång', '717900-9999', 'brf', 91, 'x@exempel.se');
     raise exception 'FEL: en provperiod på 91 dagar godtogs';
   exception when invalid_parameter_value then null;
   end;
@@ -1386,7 +1429,11 @@ begin
   if (select verifierad from public.foreningar where id = f) is null then raise exception 'FEL: föreningen blev inte kontrollerad'; end if;
   if (select prov_till from public.abonnemang where forening_id = f) <> current_date + 75 then raise exception 'FEL: provperioden blev fel'; end if;
   if (select pilot.lage from public.pilot_lage() pilot where pilot.forening_id = f) <> 'prov' then raise exception 'FEL: piloten syns inte i pilot_lage'; end if;
+  if (select giltig_till from public.inbjudningar where forening_id = f) > now() + interval '7 days 1 minute' then
+    raise exception 'FEL: ordförandens inbjudan gäller längre än sju dagar';
+  end if;
 end $$;
+update auth.users set email = 'erik@exempel.se' where id = '00000000-0000-0000-0000-0000000000e1';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
 do $$
@@ -1397,7 +1444,7 @@ begin
   if (select roll from public.roller where forening_id = f and person_id = public.min_person_id()) <> 'ordforande' then
     raise exception 'FEL: den som tackade ja blev inte ordförande';
   end if;
-  if public.bestall(f, 300, 'Björkvägen 1, 123 45 Ort', 'peppol', '0007:7179001234', null, '2027-01') <> 1500 then
+  if public.bestall(f, 300, 'Björkvägen 1, 123 45 Ort', 'peppol', '0007:7179001234', null, '2027-01') <> 3600 then
     raise exception 'FEL: en samfällighet fick fel pris';
   end if;
   raise notice 'ok 40: vi lägger upp föreningen med provperiod, ordföranden tackar ja och beställer';
@@ -1584,8 +1631,9 @@ begin
   end;
 end $$;
 reset role;
-insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 1)
-  on conflict (forening_id) do update set prov_till = current_date - 1, bestalld = null, betald_till = null;
+-- 31 dagar efter provperioden, så att respiten för attest och svar också är slut.
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 31)
+  on conflict (forening_id) do update set prov_till = current_date - 31, bestalld = null, betald_till = null;
 insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000c', 'Ärende i Aspen');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
@@ -1600,7 +1648,7 @@ begin
   end;
   begin
     perform public.svara_arende((select id from public.arenden where forening_id = c limit 1), 'Svar i läsläge', 'brev');
-    raise exception 'FEL: ett svar kunde sparas i läsläge';
+    raise exception 'FEL: ett svar kunde sparas i läsläge efter respiten';
   exception when insufficient_privilege then null;
   end;
   begin
@@ -1762,6 +1810,107 @@ begin
   if not exists (select 1 from public.logg where rad_id = annat and handling = 'delete') then raise exception 'FEL: raderingen syns inte i loggen'; end if;
   if (select dokument_id from public.beslut where id = (select id from hand where namn = 'beslut med protokoll')) is null then raise exception 'FEL: beslutet tappade sitt protokoll'; end if;
   raise notice 'ok 47: inget raderas direkt, protokoll sparas för gott, radering kräver två, revisorn kastar inget, beslut pekar på protokoll';
+end $$;
+reset role;
+
+-- 48. Respit i läsläget, suppleanter som attesterar, ny formulärnyckel
+reset role;
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 10)
+  on conflict (forening_id) do update set prov_till = current_date - 10, bestalld = null, betald_till = null,
+    faktura_forfaller = null, faktura_betald = null;
+create temp table resp (namn text, id uuid);
+grant select on resp to authenticated;
+do $$
+declare l uuid;
+begin
+  insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-00000000000c', 'Snöröjning AB', '555-0101')
+    returning id into l;
+  with x as (insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+    values ('20000000-0000-0000-0000-00000000000c', l, 'S-48', 900, '555-0101', current_date + 10) returning id)
+  insert into resp select 'faktura', id from x;
+  with x as (insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000c', 'Fråga under respiten') returning id)
+  insert into resp select 'ärende', id from x;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare c uuid := '20000000-0000-0000-0000-00000000000c';
+begin
+  if public.abonnemang_lage(c) <> 'slut' then raise exception 'FEL: Aspen är inte i läsläge'; end if;
+  if public.respit_till(c) <> current_date + 20 then raise exception 'FEL: respiten räknas fel: %', public.respit_till(c); end if;
+  insert into public.attester (forening_id, faktura_id)
+    values (c, (select id from resp where namn = 'faktura'));
+  if (select status from public.fakturor where id = (select id from resp where namn = 'faktura')) <> 'attesterad' then
+    raise exception 'FEL: attesten under respiten gick inte igenom';
+  end if;
+  perform public.svara_arende((select id from resp where namn = 'ärende'), 'Vi tittar på det i veckan', 'telefon');
+  begin
+    perform public.lagg_in_faktura(c, 'Ny leverantör', null, 'N-1', 100, '111-2222', current_date + 5, null);
+    raise exception 'FEL: en ny faktura kunde läggas in i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+update public.abonnemang set prov_till = current_date - 31 where forening_id = '20000000-0000-0000-0000-00000000000c';
+update public.fakturor set status = 'att_attestera' where id = (select id from resp where namn = 'faktura');
+delete from public.attester where faktura_id = (select id from resp where namn = 'faktura');
+set local role authenticated;
+do $$
+begin
+  if public.respit_till('20000000-0000-0000-0000-00000000000c') >= current_date then raise exception 'FEL: respiten tog inte slut'; end if;
+  begin
+    insert into public.attester (forening_id, faktura_id)
+      values ('20000000-0000-0000-0000-00000000000c', (select id from resp where namn = 'faktura'));
+    raise exception 'FEL: attest gick efter respiten';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Suppleanter attesterar bara om styrelsen beslutat det
+reset role;
+update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-00000000000c';
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000b8');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000b8', 'Sara Suppleant', 'hmac-b8');
+insert into public.roller (forening_id, person_id, roll, mandat_fran) values
+  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b8', 'suppleant', current_date - 10);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b8"}', true) \g /dev/null
+do $$
+begin
+  insert into public.attester (forening_id, faktura_id)
+    values ('20000000-0000-0000-0000-00000000000c', (select id from resp where namn = 'faktura'));
+  raise exception 'FEL: en suppleant attesterade utan beslut';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+insert into public.attestordning (forening_id, grans, suppleanter_attesterar) values ('20000000-0000-0000-0000-00000000000c', 25000, true)
+  on conflict (forening_id) do update set suppleanter_attesterar = true;
+set local role authenticated;
+do $$
+declare c uuid := '20000000-0000-0000-0000-00000000000c'; gammal text; ny text;
+begin
+  insert into public.attester (forening_id, faktura_id)
+    values (c, (select id from resp where namn = 'faktura'));
+  if (select status from public.fakturor where id = (select id from resp where namn = 'faktura')) <> 'attesterad' then
+    raise exception 'FEL: suppleanten kunde inte attestera trots beslut';
+  end if;
+  gammal := (select formular_nyckel from public.foreningar where id = c);
+  ny := public.ny_formularnyckel(c);
+  if ny = gammal or (select formular_nyckel from public.foreningar where id = c) <> ny then raise exception 'FEL: formulärets nyckel byttes inte'; end if;
+  begin
+    perform public.ny_formularnyckel('20000000-0000-0000-0000-00000000000a');
+    raise exception 'FEL: en annan förenings suppleant bytte formulärets nyckel';
+  exception when insufficient_privilege then null;
+  end;
+  update public.foreningar set jour_telefon = '08-123 456 78', forvaltare = 'Exempelförvaltning' where id = c;
+  if (select jour_telefon from public.formular_info(ny)) <> '08-123 456 78' then raise exception 'FEL: formuläret visar inte jouren'; end if;
+  if exists (select 1 from public.formular_info(gammal)) then raise exception 'FEL: den gamla nyckeln fungerar fortfarande'; end if;
+  begin
+    update public.foreningar set jour_telefon = 'ring mig' where id = c;
+    raise exception 'FEL: ett jourummer med text godtogs';
+  exception when check_violation then null;
+  end;
+  raise notice 'ok 48: attest och svar fungerar 30 dagar in i läsläget, suppleanter attesterar bara efter beslut, styrelsen byter formulärets nyckel och lägger in jouren';
 end $$;
 reset role;
 

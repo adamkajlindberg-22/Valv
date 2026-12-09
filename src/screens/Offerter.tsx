@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { datumText, kr, nastaMote, offertBedomning, offertforfragan, offertKallor, offertKostnad, offerter, type Offert } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp, Senare } from '../ui'
+import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Planerat } from '../Shell'
 import { kort, lista, t } from '../motion'
 
 const q = offertforfragan
@@ -28,8 +29,8 @@ export function Offerter() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('avtal')} titel={`Offerter på ${q.rubrik.toLowerCase()}`}
-        ingress={`Styrsam skickade samma underlag till ${q.tillfragade} firmor ${datumText(q.skickad)}, enligt ${q.beslut}. ${offerter.length} svarade. Offerterna öppnades samtidigt ${datumText(q.oppnad)}, dagen efter sista svarsdagen.`} />
-      <div className="-mt-4 mb-8"><Senare>I första versionen skickar Styrsam förfrågan med en sista svarsdag. Att offerterna hålls förseglade till sista dagen kommer senare.</Senare></div>
+        ingress={`Styrelsen skickade samma underlag till ${q.tillfragade} firmor ${datumText(q.skickad)}, enligt ${q.beslut}. ${offerter.length} svarade. Offerterna öppnades samtidigt ${datumText(q.oppnad)}, dagen efter sista svarsdagen.`} />
+      <div className="-mt-4 mb-8"><Planerat>Hela sidan visar hur offerter kan jämföras. Inget av det finns än.</Planerat></div>
 
       <section aria-labelledby="underlag">
         <h2 id="underlag" className="text-h3">Det här bad ni om</h2>
@@ -69,7 +70,7 @@ export function Offerter() {
       </section>
 
       <section aria-labelledby="kontroll" className="mt-12">
-        <h2 id="kontroll" className="text-h3">Det här har Styrsam kontrollerat</h2>
+        <h2 id="kontroll" className="text-h3">Det här ska Styrsam kunna kontrollera</h2>
         <ul className="mt-3 space-y-3">
           <li className="flex items-start gap-3"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>Alla tre har F-skatt. <span className="text-help text-muted">(Skatteverket, 5 december)</span></span></li>
           <li className="flex items-start gap-3"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" /><span>Alla tre bolagen är aktiva och har inga skulder hos Kronofogden. <span className="text-help text-muted">(Bolagsverket och Kronofogden, 5 december)</span></span></li>
@@ -95,13 +96,13 @@ export function Offerter() {
               <motion.div key="klar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <Kort ton="klar">
                   <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Förslaget är punkt {punkt} på dagordningen</p>
-                  <p className="mt-1">Offerterna och jämförelsen följer med kallelsen. När styrelsen har beslutat skickar Styrsam avtalet till {basta.firma} för underskrift, och ett tack till de andra.</p>
+                  <p className="mt-1">Offerterna och jämförelsen följer med kallelsen. När styrelsen har beslutat finns utkast till svar till alla firmorna. Ni skickar dem.</p>
                 </Kort>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <div className="mt-4"><Etikett>Styrsam skickar inget till firmorna förrän styrelsen har beslutat.</Etikett></div>
+        <div className="mt-4"><Etikett>Styrsam skickar aldrig något till firmorna. Det gör styrelsen.</Etikett></div>
       </section>
 
       <Kort className="mt-12">

@@ -59,9 +59,14 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
 }
 
 export async function hamtaAttestgrans(foreningId: string): Promise<number> {
-  const { data, error } = await supabase.from('attestordning').select('grans').eq('forening_id', foreningId).maybeSingle()
+  return (await hamtaAttestregler(foreningId)).grans
+}
+
+// Styrelsens beslut om attest: beloppsgränsen för två attester och om suppleanter får attestera.
+export async function hamtaAttestregler(foreningId: string): Promise<{ grans: number; suppleanter: boolean }> {
+  const { data, error } = await supabase.from('attestordning').select('grans, suppleanter_attesterar').eq('forening_id', foreningId).maybeSingle()
   kasta(error)
-  return data ? Number(data.grans) : 25000
+  return { grans: data ? Number(data.grans) : 25000, suppleanter: !!data?.suppleanter_attesterar }
 }
 
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
@@ -102,10 +107,11 @@ export async function attestera(foreningId: string, fakturaId: string) {
 }
 
 // Samtalet sparas först som kontroll, sedan bekräftar databasen bankgirot. Båda syns i loggen.
-export async function bekraftaBankgiro(foreningId: string, f: LiveFaktura) {
+// Samtalet sparas med numret som ringdes och vem som svarade, så att revisorn kan följa kontrollen.
+export async function bekraftaBankgiro(foreningId: string, f: LiveFaktura, samtal: { nummer: string; person: string }) {
   const { error } = await supabase.from('leverantorskontroller').insert({
     forening_id: foreningId, leverantor_id: f.leverantorId, typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer',
-    detalj: `Bankgiro ${f.bankgiro} bekräftat i telefon på avtalets nummer`, kalla: 'ledamot',
+    detalj: `Bankgiro ${f.bankgiro} bekräftat i telefon. Ringde ${samtal.nummer.trim()} och talade med ${samtal.person.trim()}.`, kalla: 'ledamot',
   })
   kasta(error)
   const { error: e2 } = await supabase.rpc('bekrafta_bankgiro', { p_faktura: f.id })
@@ -283,6 +289,22 @@ export type LiveArende = {
   besvaradAv: string | null
 }
 
+// Avslutade ärenden, det senast besvarade först, så att styrelsen kan se vad som sades.
+export async function hamtaAvslutadeArenden(foreningId: string): Promise<LiveArende[]> {
+  const { data, error } = await supabase.from('arenden')
+    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av')
+    .eq('forening_id', foreningId)
+    .eq('status', 'klart')
+    .order('skapad', { ascending: false })
+    .limit(100)
+  kasta(error)
+  return (data ?? []).map((a) => ({
+    id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
+    avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
+    svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
+  }))
+}
+
 // Öppna ärenden, det äldsta först: det har väntat längst.
 export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
   const { data, error } = await supabase.from('arenden')
@@ -310,6 +332,13 @@ export async function avslutaArende(id: string) {
   kasta(error)
 }
 
+// Byter nyckeln i formulärets länk och QR-kod. Den gamla slutar fungera direkt.
+export async function nyFormularNyckel(foreningId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('ny_formularnyckel', { p_forening: foreningId })
+  kasta(error)
+  return data as string
+}
+
 export async function hamtaFormularNyckel(foreningId: string): Promise<string | null> {
   const { data, error } = await supabase.from('foreningar').select('formular_nyckel').eq('id', foreningId).maybeSingle()
   kasta(error)
@@ -318,10 +347,24 @@ export async function hamtaFormularNyckel(foreningId: string): Promise<string | 
 
 /* ---------------------------------------------------------------- medlemmarnas formulär, utan inloggning */
 
-export async function formularForening(nyckel: string): Promise<string | null> {
-  const { data, error } = await supabase.rpc('formular_forening', { p_nyckel: nyckel })
+// Det formuläret får veta om föreningen: namnet, om det är en samfällighet och jourens nummer.
+export async function formularForening(nyckel: string): Promise<{ namn: string; samfallighet: boolean; jour: string | null } | null> {
+  const { data, error } = await supabase.rpc('formular_info', { p_nyckel: nyckel })
   kasta(error)
-  return (data as string | null) ?? null
+  const r = (data as { namn: string; typ: string; jour_telefon: string | null }[] | null)?.[0]
+  return r ? { namn: r.namn, samfallighet: r.typ === 'samfallighet', jour: r.jour_telefon } : null
+}
+
+export type Foreningsuppgifter = { jourTelefon: string; forvaltare: string }
+export async function hamtaForeningsuppgifter(foreningId: string): Promise<Foreningsuppgifter> {
+  const { data, error } = await supabase.from('foreningar').select('jour_telefon, forvaltare').eq('id', foreningId).maybeSingle()
+  kasta(error)
+  return { jourTelefon: data?.jour_telefon ?? '', forvaltare: data?.forvaltare ?? '' }
+}
+export async function sparaForeningsuppgifter(foreningId: string, u: Foreningsuppgifter) {
+  const { error } = await supabase.from('foreningar')
+    .update({ jour_telefon: u.jourTelefon.trim() || null, forvaltare: u.forvaltare.trim() || null }).eq('id', foreningId)
+  kasta(error)
 }
 
 export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string; typ: string; text: string; kontakt: string }): Promise<string> {
@@ -370,8 +413,9 @@ export async function hamtaInbjudningar(foreningId: string): Promise<Inbjudan[]>
   return (data ?? []).map((i) => ({ id: i.id, roll: i.roll, epost: i.epost, giltigTill: i.giltig_till }))
 }
 
-export async function bjudIn(foreningId: string, roll: string): Promise<string> {
-  const { data, error } = await supabase.rpc('bjud_in', { p_forening: foreningId, p_roll: roll })
+// Inbjudan gäller bara den adress som skrivs här. Någon annan kan inte tacka ja med länken.
+export async function bjudIn(foreningId: string, roll: string, epost: string): Promise<string> {
+  const { data, error } = await supabase.rpc('bjud_in', { p_forening: foreningId, p_roll: roll, p_epost: epost.trim() })
   kasta(error)
   return data as string
 }
@@ -383,11 +427,11 @@ export async function dragTillbaka(id: string) {
 
 /* ---------------------------------------------------------------- att tacka ja */
 
-export async function inbjudanInfo(nyckel: string): Promise<{ forening: string; roll: string; giltigTill: string } | null> {
+export async function inbjudanInfo(nyckel: string): Promise<{ forening: string; roll: string; giltigTill: string; inbjudenAv: string | null } | null> {
   const { data, error } = await supabase.rpc('inbjudan_info', { p_nyckel: nyckel })
   kasta(error)
-  const r = (data as { forening: string; roll: string; giltig_till: string }[] | null)?.[0]
-  return r ? { forening: r.forening, roll: r.roll, giltigTill: r.giltig_till } : null
+  const r = (data as { forening: string; roll: string; giltig_till: string; inbjuden_av?: string | null }[] | null)?.[0]
+  return r ? { forening: r.forening, roll: r.roll, giltigTill: r.giltig_till, inbjudenAv: r.inbjuden_av ?? null } : null
 }
 
 // Servern låser inbjudan till adressen och skapar kontot. Felen från funktionen är skrivna för människor.
@@ -499,19 +543,27 @@ export type Abonnemang = {
   fakturaForfaller: string | null
   betaldTill: string | null
   typ: string
+  // Sista dagen som attest och svar till medlemmar fungerar i läsläge. Null utanför läsläge.
+  respitTill: string | null
+  bestalltEnligt: string | null
 }
+
+// I läsläge fungerar attest och svar till medlemmar 30 dagar till, så att inget fastnar.
+export const iRespit = (ab: Abonnemang | null) => !!ab && arLasLage(ab.lage) && !!ab.respitTill && ab.respitTill >= lokalIdag()
 
 // Läget räknas av databasen ur datumen. Läsläge är 'slut' och 'last'.
 export const arLasLage = (l: Lage) => l === 'slut' || l === 'last'
 
 export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
-  const [a, l, f] = await Promise.all([
+  const [a, l, f, rt] = await Promise.all([
     supabase.from('abonnemang')
-      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, faktura_belopp, faktura_forfaller, betald_till')
+      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, bestallt_enligt, faktura_belopp, faktura_forfaller, betald_till')
       .eq('forening_id', foreningId).maybeSingle(),
     supabase.rpc('abonnemang_lage', { f: foreningId }),
     supabase.from('foreningar').select('typ').eq('id', foreningId).maybeSingle(),
+    supabase.rpc('respit_till', { f: foreningId }),
   ])
+  // Respiten är en extra uppgift: går den inte att hämta visas ingen respit, och databasen avgör ändå vad som går.
   kasta(a.error); kasta(l.error); kasta(f.error)
   const r = a.data
   return {
@@ -529,13 +581,16 @@ export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
     fakturaForfaller: r?.faktura_forfaller ?? null,
     betaldTill: r?.betald_till ?? null,
     typ: f.data?.typ ?? 'brf',
+    respitTill: rt.error ? null : (rt.data as string | null) ?? null,
+    bestalltEnligt: r?.bestallt_enligt ?? null,
   }
 }
 
-export async function bestall(foreningId: string, d: { hushall: number; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; villkorVersion: string }): Promise<number> {
+export async function bestall(foreningId: string, d: { hushall: number; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; villkorVersion: string; beslut: string }): Promise<number> {
   const { data, error } = await supabase.rpc('bestall', {
     p_forening: foreningId, p_hushall: d.hushall, p_fakturaadress: d.fakturaadress.trim(), p_leverans: d.leverans,
     p_mottagare: d.mottagare.trim(), p_referens: d.referens.trim() || null, p_villkor_version: d.villkorVersion,
+    p_beslut: d.beslut.trim() || null,
   })
   kasta(error)
   return Number(data)

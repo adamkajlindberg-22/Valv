@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { avtalLista, boarea, dagarTill, datumText, kr, uppsagningsbrev, type Avtal, type Jamforelse } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid, Senare } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid } from '../ui'
+import { Lage, Planerat } from '../Shell'
 import { kort, lista, t } from '../motion'
 
 const perKvm = (a: Avtal) => (a.kostnad == null ? null : Math.round(a.kostnad / boarea))
@@ -54,7 +55,8 @@ export function AvtalSida() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('huset')} titel="Avtalen"
-        ingress="Alla föreningens avtal, när de senast måste sägas upp och vad de kostar jämfört med liknande föreningar. Styrsam säger till i god tid." />
+        ingress="Alla föreningens avtal och när de senast måste sägas upp. Styrsam påminner er i god tid." />
+      <div className="-mt-4 mb-8"><Lage finns /></div>
 
       <section aria-labelledby="stad" className="rounded-[12px] border border-brass/60 bg-card p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Sista dag om {dagar} dagar</Markning>
@@ -62,7 +64,8 @@ export function AvtalSida() {
         <p className="mt-2">Annars förlängs avtalet med {stad.motpart} ett år till, för {kr(stad.kostnad!)}.</p>
         {delar && stad.jamforelse && (
           <>
-            <p className="mt-4">Ni betalar <strong>{egen} kronor per kvadratmeter</strong> om året. Hälften av {stad.jamforelse.foreningar} liknande föreningar betalar mellan {stad.jamforelse.kvartil1} och {stad.jamforelse.kvartil3} kronor. Med ett pris i mitten skulle föreningen spara ungefär {kr(Math.round((egen - stad.jamforelse.median) * boarea / 1000) * 1000)} om året.</p>
+            <Planerat>Jämförelsen med andra föreningar finns inte än.</Planerat>
+            <p className="mt-3">Ni betalar <strong>{egen} kronor per kvadratmeter</strong> om året. Hälften av {stad.jamforelse.foreningar} liknande föreningar betalar mellan {stad.jamforelse.kvartil1} och {stad.jamforelse.kvartil3} kronor. Med ett pris i mitten skulle föreningen spara ungefär {kr(Math.round((egen - stad.jamforelse.median) * boarea / 1000) * 1000)} om året.</p>
             <Spridning j={stad.jamforelse} egen={egen} />
           </>
         )}
@@ -77,13 +80,13 @@ export function AvtalSida() {
             {lageBrev === 'utkast' && (
               <motion.div key="utkast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <div data-ai-genererat="true" className="rounded-[12px] border border-line bg-bg p-6">
-                  <Markning ton="mässing">Skrivet av AI. Granska innan du skickar</Markning>
+                  <div className="flex flex-wrap gap-2"><Markning ton="mässing">Skrivet av AI. Granska innan du skickar</Markning><Lage /></div>
                   <p className="mt-4 text-help text-muted">Till {uppsagningsbrev.till}</p>
                   <p className="mt-2 font-serif text-h4 font-semibold">{uppsagningsbrev.rubrik}</p>
                   {uppsagningsbrev.text.map((s) => <p key={s} className="mt-3">{s}</p>)}
                   <p className="mt-4 text-muted">{uppsagningsbrev.undertecknas}</p>
                 </div>
-                <p className="mt-4">Brevet går till Anna och dig för underskrift med BankID. Sedan skickar Styrsam det med e-post och rekommenderat brev, och sparar kvittot.</p>
+                <p className="mt-4">Brevet går till Anna och dig för underskrift. Sedan skickar ni det med e-post och rekommenderat brev. Spara kvittot i Styrsam.</p>
                 <div className="mt-4">
                   <Knapp variant="primar" onClick={() => { setLageBrev('skickat'); meddela(`Uppsägningen går till Anna och dig för underskrift om ${angraTid()}. Till dess kan du ångra.`, () => setLageBrev('utkast')) }}>Skicka för underskrift</Knapp>
                 </div>
@@ -93,7 +96,7 @@ export function AvtalSida() {
               <motion.div key="skickat" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <Kort ton="klar">
                   <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Skickad för underskrift</p>
-                  <p className="mt-1">När Anna och du har skrivit under skickas uppsägningen. Styrsam ber sedan tre städbolag om offert till 1 april och visar dem bredvid varandra.</p>
+                  <p className="mt-1">När Anna och du har skrivit under är uppsägningen klar att skicka. Styrsam kan sedan förbereda en förfrågan om offert till tre städbolag.</p>
                 </Kort>
               </motion.div>
             )}
@@ -132,7 +135,7 @@ export function AvtalSida() {
           <div className="min-w-0">
             <h2 id="dela" className="text-h4">Jämför med andra föreningar</h2>
             <p className="mt-2">Föreningen delar sina priser anonymt med andra föreningar i Styrsam och får se deras i gengäld. Ni ser aldrig en enskild förening, bara spridningen, och bara när minst fem föreningar finns med.</p>
-            <Senare>Jämförelsen byggs när tillräckligt många föreningar är med för att den ska stämma.</Senare>
+            <Planerat>Jämförelsen byggs när tillräckligt många föreningar är med för att den ska stämma.</Planerat>
           </div>
           <button role="switch" aria-checked={delar} aria-labelledby="dela" onClick={vaxlaDelning}
             className={`relative mt-1 h-12 w-[4.5rem] shrink-0 rounded-full border-2 transition-colors duration-[220ms] ${delar ? 'border-ok bg-ok' : 'border-kontroll bg-card'}`}>

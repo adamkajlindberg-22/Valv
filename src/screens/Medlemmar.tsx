@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { arenden, forsaljning, mallar, medlemmar } from '../data'
 import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp, angraTid } from '../ui'
 import { t } from '../motion'
+import { Lage } from '../Shell'
 
 export function Medlemmar() {
   const { ga, meddela } = useApp()
@@ -22,13 +23,14 @@ export function Medlemmar() {
 
   return (
     <div>
-      <Sidhuvud titel="Medlemmar" ingress={`${medlemmar.length} hushåll. Var och en får utskick på det sätt de valt: e-post, SMS eller brev.`} />
+      <Sidhuvud titel="Medlemmar" ingress={`${medlemmar.length} lägenheter. Var och en får utskick på det sätt de valt: e-post, SMS eller brev.`} />
 
       <button onClick={() => ga('arenden')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
         <Ikon namn="inkorg" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
+          <span className="mb-1 block"><Lage finns /></span>
           <span className="block font-serif text-h4 font-semibold">Ärenden från medlemmarna</span>
-          <span className="block text-muted">{arenden.filter((a) => a.atgard).length} har förslag från Styrsam som väntar på styrelsen.</span>
+          <span className="block text-muted">{arenden.length} ärenden väntar på styrelsen.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
@@ -36,8 +38,9 @@ export function Medlemmar() {
       <button onClick={() => ga('forsaljning')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
         <Ikon namn="nyckel" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
+          <span className="mb-1 block"><Lage /></span>
           <span className="block font-serif text-h4 font-semibold">Köp och försäljning</span>
-          <span className="block text-muted">Lägenhet {forsaljning.lgh} är såld. Styrsam har kontrollerat köparna och väntar på styrelsens beslut.</span>
+          <span className="block text-muted">Lägenhet {forsaljning.lgh} är såld. Underlaget om köparna väntar på styrelsens beslut.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
@@ -45,7 +48,8 @@ export function Medlemmar() {
       <button onClick={() => ga('registret')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
         <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
-          <span className="block font-serif text-h4 font-semibold">Bostadsrättsregistret 2027</span>
+          <span className="mb-1 block"><Lage /></span>
+          <span className="block font-serif text-h4 font-semibold">Bostadsrättsregistret</span>
           <span className="block text-muted">Styrsam har gått igenom registret. Nio uppgifter behöver rättas.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
@@ -56,6 +60,7 @@ export function Medlemmar() {
           {!utskick ? (
             <motion.div key="knapp" exit={{ opacity: 0 }} transition={t('snabb')} className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
               <div className="flex-1">
+                <div className="mb-1"><Lage /></div>
                 <h2 id="utskick-titel" className="text-h4">Nytt utskick till alla</h2>
                 <p className="text-muted">Välj en mall, ändra texten och skicka.</p>
               </div>
@@ -110,7 +115,7 @@ export function Medlemmar() {
       </section>
 
       <section className="mt-12" aria-labelledby="register">
-        <h2 id="register" className="text-h3">Register</h2>
+        <div className="flex flex-wrap items-center gap-3"><h2 id="register" className="text-h3">Register</h2><Lage /></div>
         <div className="mt-4">
           <Falt etikett="Sök på namn eller lägenhet">
             <input className={inmatning} value={sok} onChange={(e) => setSok(e.target.value)} placeholder="Till exempel Berg eller 1104" />

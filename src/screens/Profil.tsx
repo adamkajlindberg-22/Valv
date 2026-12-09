@@ -2,6 +2,8 @@ import { motion } from 'motion/react'
 import { forening, IDAG, kr, nyckeltal, profil, underhall } from '../data'
 import { Etikett, Ikon, Knapp, Sidhuvud, useApp } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage } from '../Shell'
+import { Rantekollen } from './Rantekollen'
 
 // Det mäklare, banker och köpare frågar om. Godkänt av styrelsen en gång, aktuellt hela året.
 export function Profil() {
@@ -11,7 +13,8 @@ export function Profil() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('ekonomi')} titel="Föreningsprofilen"
-        ingress="Det mäklare, banker och köpare brukar fråga om, samlat på en sida. Styrelsen godkänner den en gång. Styrsam håller den aktuell och säger till när något ändras." />
+        ingress="Det mäklare, banker och köpare brukar fråga om, samlat på en sida. Styrelsen godkänner den. Styrsam säger till när något har ändrats, så att ni kan uppdatera den." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}
         className="rounded-[12px] border border-line bg-card p-6 md:p-8">
@@ -66,8 +69,10 @@ export function Profil() {
           <Knapp variant="primar" ikon="koppling" onClick={() => meddela('En länk som gäller i 30 dagar är kopierad. Klistra in den i mejlet till mäklaren. I prototypen kopieras ingen riktig länk.')}>Kopiera en länk</Knapp>
           <Knapp ikon="dokument" onClick={() => print()}>Skriv ut</Knapp>
         </div>
-        <div className="mt-4"><Etikett>Mäklare som frågar styrelsen direkt får automatiskt den här länken som svar.</Etikett></div>
+        <div className="mt-4"><Etikett>När en mäklare frågar styrelsen kan ni svara med länken. Styrsam föreslår svaret, ni skickar det.</Etikett></div>
       </section>
+
+      <div className="mt-12"><Rantekollen /></div>
     </div>
   )
 }

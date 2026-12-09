@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { datumText, nastaMote, protokollUtkast, styrelse, tid, veckodag } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Sidhuvud, rulla, useApp } from '../ui'
 import { t } from '../motion'
+import { Lage, Planerat } from '../Shell'
 
 // Protokollet skrivs fram stycke för stycke med en tunn mässingsmarkör.
 function Utkast({ klart }: { klart: () => void }) {
@@ -63,6 +64,7 @@ export function Moten() {
   return (
     <div>
       <Sidhuvud titel="Möten" ingress="Kallelse, dagordning, protokoll och justering på ett ställe." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <section aria-labelledby="nasta" className="space-y-4">
         <Kort>
@@ -102,7 +104,10 @@ export function Moten() {
           {lage === 'fore' && (
             <motion.div key="fore" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
               className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
-              <p className="flex-1 text-muted">Lägg telefonen på bordet och tryck. Styrsam skriver ett utkast till protokoll när mötet är slut.</p>
+              <div className="flex-1">
+                <p className="text-muted">Lägg telefonen på bordet och tryck. Styrsam skriver ett utkast till protokoll när mötet är slut. Alla på mötet ska veta att det spelas in.</p>
+                <Planerat>Inspelning och protokoll med AI finns inte än.</Planerat>
+              </div>
               <Knapp variant="primar" ikon="mic" onClick={() => { setSek(0); setLage('spelar') }}>Spela in mötet</Knapp>
             </motion.div>
           )}

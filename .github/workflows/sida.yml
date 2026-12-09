@@ -55,6 +55,11 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:text
       - name: Den riktiga appen, med prototypen under /prototyp/
+        env:
+          # Kontaktuppgifterna som visas under Ring oss. Läggs in under Settings, Secrets and variables, Actions, Variables.
+          VITE_KONTAKT_TELEFON: ${{ vars.KONTAKT_TELEFON }}
+          VITE_KONTAKT_EPOST: ${{ vars.KONTAKT_EPOST }}
+          VITE_KONTAKT_TIDER: ${{ vars.KONTAKT_TIDER }}
         run: |
           npm run build:live
           cp -r dist dist-live/prototyp

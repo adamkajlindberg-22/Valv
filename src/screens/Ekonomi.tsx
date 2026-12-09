@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { andelAvAret, arsredovisning, attestgrans, dagarTill, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr, type Faktura } from '../data'
+import { andelAvAret, attestgrans, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr, type Faktura } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
-import { Nyckeltal, Rantekollen } from './Rantekollen'
+import { Lage } from '../Shell'
 import { t } from '../motion'
 
 export function Ekonomi() {
@@ -28,12 +28,12 @@ export function Ekonomi() {
 
   return (
     <div>
-      <Sidhuvud titel="Ekonomi" ingress="Budget mot utfall från förvaltarens rapport 30 november, fakturor att attestera och larm från Bedrägerivakten. Styrsam flyttar aldrig pengar." />
+      <Sidhuvud titel="Ekonomi" ingress="Fakturor att attestera och larm från Bedrägerivakten. Styrsam flyttar aldrig pengar." />
 
       <AnimatePresence mode="wait">
         {larm === 'oppet' && (
           <motion.section key="larm" exit={{ opacity: 0 }} transition={t('normal')} aria-labelledby="larm-titel" className="mb-8 rounded-[12px] border border-err/60 bg-card p-6">
-            <Markning ton="varning"><Ikon namn="varning" className="size-4" />Bedrägerivakten</Markning>
+            <div className="flex flex-wrap gap-2"><Markning ton="varning"><Ikon namn="varning" className="size-4" />Bedrägerivakten</Markning><Lage finns /></div>
             <h2 id="larm-titel" className="mt-3 text-h3">{bankgiroLarm.leverantor} har nytt bankgiro</h2>
             <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
               <dt className="text-muted">På senaste fakturan</dt><dd className="font-bold tabular-nums text-err">{bankgiroLarm.nytt}</dd>
@@ -41,7 +41,7 @@ export function Ekonomi() {
               <dt className="text-muted">Historik</dt><dd>{bankgiroLarm.sedan}</dd>
             </dl>
             <div className="mt-5 border-t border-line pt-4">
-              <p className="font-bold">Det här har Styrsam kontrollerat</p>
+              <div className="flex flex-wrap items-center gap-2"><p className="font-bold">Det här ska Styrsam kunna kontrollera</p><Lage /></div>
               <ul className="mt-2 space-y-2">
                 {bankgiroKontroller.map((k) => (
                   <li key={k.kalla} className="flex items-start gap-2">
@@ -51,10 +51,10 @@ export function Ekonomi() {
                 ))}
               </ul>
             </div>
-            <p className="mt-4">Ring {bankgiroLarm.leverantor} på telefonnumret i avtalet, inte numret på fakturan, och fråga om de bytt bankgiro. Fakturan kan inte attesteras förrän det är kontrollerat.</p>
+            <p className="mt-4">Ring {bankgiroLarm.leverantor} på telefonnumret i avtalet, inte numret på fakturan, och fråga om de bytt bankgiro. Fakturan går inte att attestera förrän någon har ringt.</p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Knapp variant="primar" onClick={() => { setLarm('kontrollerat'); meddela('Bankgirot är markerat som kontrollerat av dig. Det sparas i loggen.', () => setLarm('oppet')) }}>Jag har ringt och det stämmer</Knapp>
-              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Om tio sekunder meddelar Styrsam förvaltaren och gör ett utkast till polisanmälan.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
+              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Ett utkast till mejl till förvaltaren ligger klart. Du skickar det.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
             </div>
           </motion.section>
         )}
@@ -65,14 +65,14 @@ export function Ekonomi() {
                 <Ikon namn={larm === 'kontrollerat' ? 'klar' : 'varning'} className="size-5" />
                 {larm === 'kontrollerat' ? 'Bankgirot är kontrollerat' : 'Fakturan från Lyftkraft Hiss AB är stoppad'}
               </p>
-              <p className="mt-1 text-muted">{larm === 'kontrollerat' ? 'Fakturan kan nu attesteras. Första betalningen till det nya bankgirot kräver två attester.' : 'Nästa steg: ordföranden granskar utkastet till polisanmälan.'}</p>
+              <p className="mt-1 text-muted">{larm === 'kontrollerat' ? 'Fakturan kan nu attesteras. Första betalningen till det nya bankgirot kräver två attester.' : 'Nästa steg: skicka mejlet till förvaltaren. Fundera på att göra en polisanmälan.'}</p>
             </Kort>
           </motion.div>
         )}
       </AnimatePresence>
 
       <section aria-labelledby="attest">
-        <h2 id="attest" className="text-h3">Att attestera</h2>
+        <div className="flex flex-wrap items-center gap-3"><h2 id="attest" className="text-h3">Att attestera</h2><Lage finns /></div>
         <p className="mt-1 text-muted">Upp till {kr(attestgrans)} räcker en attest. Över det, och första gången till ett nytt bankgiro, krävs två olika ledamöter.</p>
         <ul className="mt-4 border-t border-line">
           {fakturor.map((f) => {
@@ -101,11 +101,12 @@ export function Ekonomi() {
             )
           })}
         </ul>
-        <Etikett>I den riktiga appen öppnar knappen förvaltarens attestsystem. Styrsam har aldrig behörighet till föreningens konto.</Etikett>
+        <div className="mt-4"><Etikett>Attesten görs i Styrsam. Fakturor på papper kan läggas in för hand med ett foto. Betalningen gör ni eller förvaltaren i banken, som vanligt. Styrsam har aldrig behörighet till föreningens konto.</Etikett></div>
       </section>
 
       <section className="mt-12" aria-labelledby="budget">
-        <h2 id="budget" className="text-h3">Budget och utfall 2026</h2>
+        <div className="flex flex-wrap items-center gap-3"><h2 id="budget" className="text-h3">Budget och utfall 2026</h2><Lage /></div>
+        <p className="mt-1 text-muted">Inläst från förvaltarens rapport 30 november.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="rounded-[12px] border border-line bg-card p-6">
             <Etikett>Kostnader januari–november</Etikett>
@@ -140,12 +141,9 @@ export function Ekonomi() {
         <div className="mt-4"><Etikett>Det svarta strecket är helårsbudgeten. Röda staplar ligger mer än fem procentenheter före årets takt.</Etikett></div>
       </section>
 
-      <div className="mt-12"><Rantekollen /></div>
-      <div className="mt-12"><Nyckeltal /></div>
-
-      <div className="mt-6 space-y-3">
-        <Lankkort ikon="dokument" titel="Årsredovisningen 2026" text={`Första året med K3. ${dagarTill(arsredovisning.sistaDag)} dagar kvar till sista dagen hos Bolagsverket.`} onClick={() => ga('arsredovisning')} />
-        <Lankkort ikon="profil" titel="Föreningsprofilen" text="Svaret till mäklare, banker och köpare. Godkänd av styrelsen 1 december." onClick={() => ga('profil')} />
+      <div className="mt-12 space-y-3">
+        <Lankkort ikon="dokument" titel="Årsredovisningen 2026" text="Första året med K3. Tidsplanen fram till stämman." onClick={() => ga('arsredovisning')} />
+        <Lankkort ikon="profil" titel="Föreningsprofilen" text="Nyckeltal, lån och Räntekollen. Det mäklare, banker och köpare frågar om." onClick={() => ga('profil')} />
       </div>
     </div>
   )

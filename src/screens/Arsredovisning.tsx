@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { arsredovisning, dagarTill, datumText, kr } from '../data'
+import { arsredovisning, dagarTill, datumText, kr, stamma } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage } from '../Shell'
 
-// Första året med K3. Styrsam räknar baklänges från sista dagen hos Bolagsverket.
+// Första året med K3. Styrsam räknar baklänges från stämman.
 export function Arsredovisning() {
   const { ga, meddela } = useApp()
   const [skickad, setSkickad] = useState(false)
-  const kvar = dagarTill(arsredovisning.sistaDag)
+  const kvar = dagarTill(stamma.datum)
   const klara = arsredovisning.steg.filter((s) => s.klart).length
   const komp = arsredovisning.komponenter.map((k) => ({ ...k, perAr: Math.round(k.varde / k.period / 1000) * 1000 }))
   const summa = komp.reduce((s, k) => s + k.perAr, 0)
@@ -16,11 +17,13 @@ export function Arsredovisning() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('ekonomi')} titel="Årsredovisningen 2026"
-        ingress="Det första året med K3, de regler som alla bostadsrättsföreningar ska följa från räkenskapsåret 2026. Styrsam har förberett det som går och påminner om resten i tid." />
+        ingress="Det första året med K3, de regler som alla bostadsrättsföreningar ska följa från räkenskapsåret 2026. Styrsam påminner i tid om varje steg." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <Kort>
-        <p className="font-serif text-h2 font-semibold tabular-nums">{kvar} dagar kvar</p>
-        <p className="mt-1">Årsredovisningen ska vara hos Bolagsverket senast {datumText(arsredovisning.sistaDag)} 2027. Sen inlämning ger en förseningsavgift.</p>
+        <p className="font-serif text-h2 font-semibold tabular-nums">{kvar} dagar kvar till stämman</p>
+        <p className="mt-1">Styrelsen skriver under årsredovisningen i så god tid att revisorn hinner granska den och den kan finnas för medlemmarna före stämman, så som stadgarna säger.</p>
+        <p className="mt-2">Efter stämman skickar ni årsredovisningen med revisionsberättelsen till Bolagsverket. Det ska ske inom en månad från att stämman fastställde den. Styrsam påminner er {datumText(arsredovisning.tillBolagsverket)}.</p>
         <p className="mt-3 text-muted">{klara} av {arsredovisning.steg.length} steg är klara.</p>
       </Kort>
 

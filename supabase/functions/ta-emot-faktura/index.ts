@@ -55,12 +55,12 @@ Deno.serve(async (req) => {
   // Leverantören hittas på organisationsnummer. En ny leverantör får inget bankgiro, så första fakturan spärras.
   const { data: finns, error: e1 } = await db.from('leverantorer').select('id')
     .eq('forening_id', f.forening_id!).eq('orgnr', f.leverantor_orgnr!).maybeSingle()
-  if (e1) return svar(500, { fel: e1.message })
+  if (e1) { console.error('leverantörer', e1); return svar(500, { fel: 'Databasen svarade inte' }) }
   let leverantorId = finns?.id as string | undefined
   if (!leverantorId) {
     const { data: ny, error: e2 } = await db.from('leverantorer')
       .insert({ forening_id: f.forening_id, namn: f.leverantor_namn, orgnr: f.leverantor_orgnr }).select('id').single()
-    if (e2) return svar(500, { fel: e2.message })
+    if (e2) { console.error('ny leverantör', e2); return svar(500, { fel: 'Leverantören kunde inte sparas' }) }
     leverantorId = ny.id
   }
 
@@ -68,6 +68,10 @@ Deno.serve(async (req) => {
     forening_id: f.forening_id, leverantor_id: leverantorId, fakturanummer: f.fakturanummer,
     belopp: f.belopp, bankgiro: f.bankgiro, forfaller: f.forfaller,
   }).select('id, status, sparr_skal').single()
-  if (error) return svar(error.code === '23505' ? 409 : 500, { fel: error.code === '23505' ? 'Fakturan finns redan' : error.message })
+  if (error) {
+    if (error.code === '23505') return svar(409, { fel: 'Fakturan finns redan' })
+    console.error('faktura', error)
+    return svar(500, { fel: 'Fakturan kunde inte sparas' })
+  }
   return svar(201, data)
 })

@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { forening, styrelse } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage } from '../Shell'
 
 const sorter = [
   { namn: 'Protokoll', antal: 38 },
@@ -18,11 +19,11 @@ const fynd = [
   { ikon: 'dokument', text: '6 avtal. Städavtalet måste sägas upp senast 31 december.', mal: 'avtal' },
   { ikon: 'hjul', text: '17 datum i årshjulet, från stadgarna, avtalen och lagen.', mal: 'arshjulet' },
   { ikon: 'minne', text: '214 beslut ur protokollen 2019–2026. Alla går att söka i Föreningens minne.', mal: 'minne' },
-  { ikon: 'medlemmar', text: 'Andrahandsuthyrningen i lägenhet 1104 går ut 31 december 2027. Styrsam påminner i oktober.', mal: 'medlemmar' },
-  { ikon: 'varning', text: '4 dokument som Styrsam inte kände igen. De ligger under Övrigt tills någon tittar på dem.', mal: 'minne' },
+  { ikon: 'medlemmar', text: 'Andrahandsuthyrningen i lägenhet 1104 går ut 31 december 2027. Styrsam påminner er i oktober.', mal: 'medlemmar' },
+  { ikon: 'varning', text: '4 dokument som Styrsam inte kände igen. De ligger under Övrigt tills någon av er tittar på dem.', mal: 'minne' },
 ]
 
-// En ny förening ska kunna börja på en kväll, utan att skriva in något för hand.
+// En ny förening ska kunna börja på en kväll. Styrsam föreslår, styrelsen kontrollerar.
 export function KomIgang() {
   const { ga, meddela } = useApp()
   const lugn = useReducedMotion()
@@ -50,7 +51,8 @@ export function KomIgang() {
   return (
     <div>
       <Sidhuvud tillbaka={() => (steg > 1 ? setSteg(steg - 1) : ga('meny'))} titel="Kom igång på en kväll"
-        ingress="Styrsam hämtar det som går att hämta och läser resten. Ni behöver inte skriva in något." />
+        ingress="Ni lägger in det ni har. Styrsam sorterar och föreslår var det hör hemma. Ni kontrollerar att det blev rätt." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <ol className="mb-8 flex gap-2" aria-label="Steg">
         {rubriker.map((r, i) => (
@@ -68,7 +70,7 @@ export function KomIgang() {
 
           {steg === 1 && (
             <>
-              <p className="mt-2 text-muted">Hämtat från Bolagsverket i dag. Stämmer det?</p>
+              <p className="mt-2 text-muted">Så här kan uppgifterna från Bolagsverket se ut. Stämmer det?</p>
               <Kort className="mt-4">
                 <p className="font-serif text-h4 font-semibold">{forening.namn}</p>
                 <p className="text-muted">Org.nr {forening.orgnr}. {forening.adress}.</p>
@@ -89,7 +91,7 @@ export function KomIgang() {
 
           {steg === 2 && (
             <>
-              <p className="mt-2 text-muted">Lägg in allt ni har: stadgar, protokoll, avtal, årsredovisningar och underhållsplanen. Papper fotograferar ni med telefonen. Styrsam sorterar och läser.</p>
+              <p className="mt-2 text-muted">Lägg in allt ni har: stadgar, protokoll, avtal, årsredovisningar och underhållsplanen. Papper fotograferar ni med telefonen. Styrsam föreslår var varje dokument hör hemma.</p>
               <input ref={filer} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={() => setLast(lugn ? alla : 0)} />
               {last < 0 ? (
                 <div className="mt-5 rounded-[12px] border-2 border-dashed border-kontroll p-8 text-center">

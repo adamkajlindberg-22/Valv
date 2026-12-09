@@ -54,13 +54,18 @@ export function LoggaIn() {
           <Bagar className="size-24" rita={lage !== 'start'} oppna={lage === 'klar'} key={lage === 'vantar' ? 'rita' : 'vila'} />
         </motion.div>
         <h1 className="text-h1">Styrsam</h1>
-        <p className="mt-2 text-muted">Brf Lindens digitala kansli</p>
+        <p className="mt-2 text-muted">Exempel med den påhittade föreningen Brf Linden</p>
 
         <AnimatePresence mode="wait">
           {lage === 'start' && (
-            <motion.div key="start" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')} className="mt-10 space-y-4">
-              <Knapp variant="primar" full onClick={() => { setLage('vantar'); setKvar(30) }}>Logga in med BankID</Knapp>
-              <p className="text-help text-muted">Vi ber aldrig om inloggning via länk i e-post.</p>
+            <motion.div key="start" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')} className="mt-8 space-y-4">
+              <div className="rounded-[12px] border border-line bg-card p-5 text-left">
+                <p className="font-bold">Det här är en visning</p>
+                <p className="mt-1">Brf Linden är en påhittad förening. Ingen riktig inloggning görs, och inget du gör sparas.</p>
+                <p className="mt-2 text-help text-muted">I den riktiga appen loggar ni i dag in med en kod som kommer med e-post. BankID är planerat.</p>
+              </div>
+              <Knapp variant="primar" full onClick={() => { setLage('vantar'); setKvar(30) }}>Visa hur BankID ska fungera</Knapp>
+              <Knapp variant="lank" onClick={() => ga('idag')}>Hoppa över och gå till exemplet</Knapp>
             </motion.div>
           )}
           {lage === 'vantar' && (

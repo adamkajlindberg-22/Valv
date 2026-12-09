@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { angraMs, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
-import { inklMoms, momsPa, PRISER, prisniva, VILLKOR_VERSION } from '../pris'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from '../pris'
 import {
-  arLasLage, bestall, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
+  arLasLage, bestall, iRespit, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
   hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut,
 } from './data'
@@ -13,8 +13,12 @@ import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
 
 /* ---------------------------------------------------------------- läsläge */
 
+// Vem som får beställa: ordföranden och firmatecknarna direkt, andra ordinarie ledamöter med ett styrelsebeslut.
+export type BestallRatt = 'fri' | 'beslut' | 'nej'
+
 // Visas överst på varje sida när Styrsam är i läsläge. Säger vad som gäller och hur föreningen kommer ur det.
-export function LasRuta({ ab, farBestalla }: { ab: Abonnemang; farBestalla: boolean }) {
+export function LasRuta({ ab, bestallRatt }: { ab: Abonnemang; bestallRatt: BestallRatt }) {
+  const farBestalla = bestallRatt !== 'nej'
   const { ga, sida } = useApp()
   if (!arLasLage(ab.lage)) return null
   const fakturan = ab.lage === 'last'
@@ -27,10 +31,13 @@ export function LasRuta({ ab, farBestalla }: { ab: Abonnemang; farBestalla: bool
           : `Provperioden slutade ${dag(ab.provTill)}. `}
         Ni kan läsa och ta ut allt som finns här, men inte lägga till något nytt. Ingenting har raderats.
       </p>
+      {iRespit(ab) && ab.respitTill && (
+        <p className="mt-2">Fakturor som väntar kan attesteras, och medlemmar kan få svar, till och med {dag(ab.respitTill)}.</p>
+      )}
       <p className="mt-2 text-muted">
         {fakturan
           ? 'När betalningen har kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.'
-          : farBestalla ? 'När föreningen har beställt öppnas Styrsam igen direkt.' : 'Ordföranden eller en firmatecknare beställer Styrsam under Meny, Föreningen.'}
+          : farBestalla ? 'När föreningen har beställt öppnas Styrsam igen direkt.' : 'En ordinarie ledamot i styrelsen beställer Styrsam under Meny, Föreningen.'}
         {' '}Medlemmarnas formulär fungerar som vanligt.
       </p>
       {sida !== 'abonnemang' && (fakturan || farBestalla) && (
@@ -88,11 +95,12 @@ function lageText(ab: Abonnemang): string {
   }
 }
 
-type Utkast = { hushall: string; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; godkant: boolean }
+type Utkast = { hushall: string; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; beslut: string; godkant: boolean }
 
-export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { ab: Abonnemang | null; farBestalla: boolean; foreningNamn: string; uppdatera: () => void }) {
-  const { ga, meddela } = useApp()
-  const [u, setU] = useState<Utkast>({ hushall: '', fakturaadress: '', leverans: 'pdf', mottagare: '', referens: '', godkant: false })
+export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { ab: Abonnemang | null; bestallRatt: BestallRatt; foreningNamn: string; uppdatera: () => void }) {
+  const farBestalla = bestallRatt !== 'nej'
+  const { ga, meddela, meddelaFel } = useApp()
+  const [u, setU] = useState<Utkast>({ hushall: '', fakturaadress: '', leverans: 'pdf', mottagare: '', referens: '', beslut: '', godkant: false })
   const [fel, setFel] = useState('')
   const [skickar, setSkickar] = useState(false)
   const timer = useRef<number | null>(null)
@@ -109,26 +117,31 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
 
   const skicka = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!giltigt) { setFel('Skriv hur många hushåll föreningen har, med siffror.'); return }
-    if (u.fakturaadress.trim().length < 5) { setFel('Skriv föreningens fakturaadress.'); return }
-    if (!u.mottagare.trim()) { setFel(u.leverans === 'pdf' ? 'Skriv e-postadressen som fakturan ska skickas till.' : 'Skriv föreningens adress för e-faktura.'); return }
-    if (!u.godkant) { setFel('Kryssa i att du godkänner villkoren och biträdesavtalet för styrelsens räkning.'); return }
+    // Allt som saknas sägs på en gång, så att man inte behöver trycka flera gånger.
+    const saknas = [
+      !giltigt && `Skriv hur många ${ab.typ === 'samfallighet' ? 'fastigheter' : 'hushåll'} föreningen har, med siffror.`,
+      u.fakturaadress.trim().length < 5 && 'Skriv föreningens fakturaadress.',
+      !u.mottagare.trim() && (u.leverans === 'pdf' ? 'Skriv e-postadressen som fakturan ska skickas till.' : 'Skriv föreningens adress för e-faktura.'),
+      bestallRatt === 'beslut' && u.beslut.trim().length < 3 && 'Skriv vilket styrelsebeslut beställningen bygger på.',
+      !u.godkant && 'Kryssa i att du godkänner villkoren och biträdesavtalet för styrelsens räkning.',
+    ].filter(Boolean)
+    if (saknas.length > 0) { setFel(saknas.join(' ')); return }
     setFel(''); setSkickar(true)
-    timer.current = window.setTimeout(async () => {
+    timer.current = skjutUpp(async () => {
       timer.current = null
       try {
-        const pris = await bestall(ab.foreningId, { hushall, fakturaadress: u.fakturaadress, leverans: u.leverans, mottagare: u.mottagare, referens: u.referens, villkorVersion: VILLKOR_VERSION })
+        const pris = await bestall(ab.foreningId, { hushall, fakturaadress: u.fakturaadress, leverans: u.leverans, mottagare: u.mottagare, referens: u.referens, villkorVersion: VILLKOR_VERSION, beslut: u.beslut })
         meddela(`Beställningen är gjord. Fakturan på ${kr(inklMoms(pris))} med moms kommer till ${u.mottagare.trim()} inom en vecka. Styrsam fungerar som vanligt under tiden.`)
         uppdatera()
       } catch (err) {
         if (kvar.current) setFel(`Beställningen kunde inte sparas. ${felText(err)}`)
-        else meddela(`Beställningen kunde inte sparas. ${felText(err)}`)
+        else meddelaFel(`Beställningen kunde inte sparas. ${felText(err)}`)
       }
       if (kvar.current) setSkickar(false)
-    }, angraMs())
+    })
     meddela(`Beställningen av Styrsam för ${foreningNamn} skickas om ${angraTid()}.`, () => {
       if (timer.current === null) { meddela('Beställningen är redan skickad. Ring oss om det blev fel.'); return false }
-      clearTimeout(timer.current); timer.current = null; setSkickar(false)
+      avbrytUppskjutet(timer.current); timer.current = null; setSkickar(false)
     })
   }
 
@@ -139,22 +152,23 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
 
       {harBestallt && (
         <dl className="mb-10 grid gap-x-6 gap-y-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr]">
-          <dt className="text-muted">Antal hushåll</dt><dd className="font-bold">{ab.hushall}</dd>
-          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(ab.prisPerAr ?? 0)} plus moms, {kr(inklMoms(ab.prisPerAr ?? 0))} med moms</dd>
+          <dt className="text-muted">{ab.typ === 'samfallighet' ? 'Antal fastigheter' : 'Antal hushåll'}</dt><dd className="font-bold">{ab.hushall}</dd>
+          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(inklMoms(ab.prisPerAr ?? 0))} med moms ({kr(ab.prisPerAr ?? 0)} plus moms)</dd>
           <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som PDF till '}{ab.mottagare}</dd>
           <dt className="text-muted">Fakturaadress</dt><dd className="whitespace-pre-line font-bold">{ab.fakturaadress}</dd>
           {ab.bestalldAv && <><dt className="text-muted">Godkänt av</dt><dd className="font-bold">{ab.bestalldAv}, {dag(ab.bestalld ?? '')}</dd></>}
+          {ab.bestalltEnligt && <><dt className="text-muted">Enligt beslut</dt><dd className="font-bold">{ab.bestalltEnligt}</dd></>}
         </dl>
       )}
 
       <section aria-labelledby="priser">
         <h2 id="priser" className="text-h3">Pris per år</h2>
-        <p className="mt-1 text-help text-muted">Exklusive moms, som läggs till på fakturan. Ett år i taget, med en faktura i förskott. Antalet hushåll kontrolleras bara när året förnyas.</p>
+        <p className="mt-1 text-help text-muted">Det fakturan blir, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
         <ul className="mt-4 border-t border-line">
-          {PRISER.map((p) => (
+          {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
             <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-3 ${niva === p ? 'font-bold' : ''}`}>
               <span>{p.text}{niva === p ? ' (er förening)' : ''}</span>
-              <span className="tabular-nums">{kr(p.exklMoms)}</span>
+              <span className="text-right tabular-nums">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
             </li>
           ))}
         </ul>
@@ -166,10 +180,10 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
           <p className="mt-1 max-w-prose">Du beställer för styrelsens räkning. Föreningen får en faktura för ett år i taget. Ni kan säga upp Styrsam inför varje nytt år.</p>
           <form onSubmit={skicka} className="mt-6 max-w-md space-y-6">
             <label className="block">
-              <span className="block font-bold">Antal hushåll i föreningen</span>
+              <span className="block font-bold">{ab.typ === 'samfallighet' ? 'Antal fastigheter i samfälligheten' : 'Antal hushåll i föreningen'}</span>
               <input inputMode="numeric" value={u.hushall} onChange={(e) => satt('hushall', e.target.value.replace(/[^0-9]/g, ''))} className={falt} />
               <span aria-live="polite" className="mt-2 block text-help text-muted">
-                {niva ? `${kr(niva.exklMoms)} per år plus ${kr(momsPa(niva.exklMoms))} i moms. Fakturan blir ${kr(inklMoms(niva.exklMoms))}.` : 'Priset visas när du har skrivit antalet.'}
+                {niva ? `Fakturan blir ${kr(inklMoms(niva.exklMoms))} per år: ${kr(niva.exklMoms)} plus ${kr(momsPa(niva.exklMoms))} i moms.` : 'Priset visas när du har skrivit antalet.'}
               </span>
             </label>
             <label className="block">
@@ -200,6 +214,13 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
               <input value={u.referens} onChange={(e) => satt('referens', e.target.value)} className={falt} />
             </label>
 
+            {bestallRatt === 'beslut' && (
+              <label className="block">
+                <span className="block font-bold">Styrelsebeslutet om att beställa</span>
+                <input value={u.beslut} onChange={(e) => satt('beslut', e.target.value)} maxLength={200} className={falt} />
+                <span className="mt-2 block text-help text-muted">Till exempel: Styrelsemöte 12 januari 2027, paragraf 5. Ordföranden eller en firmatecknare kan beställa utan att skriva det här.</span>
+              </label>
+            )}
             <div className="rounded-[12px] border border-line bg-card p-5">
               <p className="font-bold">Det viktigaste i villkoren</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -228,7 +249,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
       )}
 
       {!harBestallt && !farBestalla && (
-        <div className="mt-10"><Etikett>Ordföranden eller en firmatecknare beställer Styrsam för styrelsens räkning.</Etikett></div>
+        <div className="mt-10"><Etikett>En ordinarie ledamot i styrelsen beställer Styrsam för styrelsens räkning.</Etikett></div>
       )}
       {!harBestallt && (
         <p className="mt-10 max-w-prose text-help text-muted">Vill ni inte fortsätta behöver ni inte göra något. Efter provperioden kan ni fortfarande läsa och ta ut allt, men inte lägga till något nytt.</p>

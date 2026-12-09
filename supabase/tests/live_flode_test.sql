@@ -93,7 +93,7 @@ begin
     raise exception 'FEL: styrelsen syns inte med namn';
   end if;
   if not public.far_hantera_roller(f) then raise exception 'FEL: kassören som firmatecknare får inte bjuda in'; end if;
-  insert into inb values (public.bjud_in(f, 'ledamot'));
+  insert into inb values (public.bjud_in(f, 'ledamot', 'ny.ledamot@exempel.se'));
   if (select count(*) from public.inbjudningar where forening_id = f and anvand is null) <> 1 then raise exception 'FEL: inbjudan syns inte'; end if;
 end $$;
 reset role;

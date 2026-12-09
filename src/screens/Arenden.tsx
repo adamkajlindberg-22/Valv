@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { arenden, type Arende } from '../data'
 import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage } from '../Shell'
 
 const kanalText: Record<Arende['kanal'], string> = {
   'E-post': 'kom med e-post',
@@ -13,13 +14,13 @@ const kanalText: Record<Arende['kanal'], string> = {
 
 const kanalMening = (a: Arende) => `Kom ${kanalText[a.kanal].slice(4)} ${a.mottaget}.`
 
-// Allt som medlemmarna skickar hamnar på ett ställe. Styrsam sorterar och föreslår, styrelsen bestämmer.
+// Allt som medlemmarna skickar hamnar på ett ställe. Styrsam förbereder, styrelsen bestämmer och skickar.
 export function Arenden() {
   const { ga, meddela } = useApp()
   const [vald, setVald] = useState<string | null>(null)
   const [klara, setKlara] = useState<string[]>([])
   const arende = arenden.find((a) => a.id === vald)
-  const vantar = arenden.filter((a) => a.atgard && !klara.includes(a.id))
+  const vantar = arenden.filter((a) => !klara.includes(a.id))
 
   if (arende) {
     const klar = klara.includes(arende.id)
@@ -34,7 +35,7 @@ export function Arenden() {
         </blockquote>
 
         <section aria-labelledby="forslag" data-ai-genererat="true" className="mt-4 rounded-[12px] border border-brass/50 bg-brass-soft p-6">
-          <Markning ton="mässing">Förslag skrivet av AI. Granska innan du skickar</Markning>
+          <div className="flex flex-wrap gap-2"><Markning ton="mässing">Förslag skrivet av AI. Granska innan du skickar</Markning><Lage /></div>
           <h2 id="forslag" className="sr-only">Styrsams förslag</h2>
           <p className="mt-3">{arende.bedomning}</p>
           <div className="mt-5 border-t border-brass/30 pt-4">
@@ -43,22 +44,17 @@ export function Arenden() {
         </section>
 
         <div className="mt-6">
-          {arende.hanterat ? (
+          {klar ? (
             <Kort ton="klar">
-              <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{arende.hanterat}</p>
-              <p className="mt-1 text-muted">Styrsam sköter enkla felanmälningar själv när avtalet säger vem som ska göra vad. Allt syns här och i loggen.</p>
-            </Kort>
-          ) : klar ? (
-            <Kort ton="klar">
-              <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{arende.atgard?.sedan}</p>
-              <p className="mt-1">{arende.atgard?.klart}</p>
+              <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{arende.atgard.sedan}</p>
+              <p className="mt-1">{arende.atgard.klart}</p>
               <div className="mt-4"><Knapp onClick={() => setVald(null)}>Till alla ärenden</Knapp></div>
             </Kort>
-          ) : arende.atgard && (
+          ) : (
             <Knapp variant="primar" onClick={() => {
               const id = arende.id
               setKlara((k) => [...k, id])
-              meddela(arende.atgard!.klart, () => setKlara((k) => k.filter((x) => x !== id)))
+              meddela(arende.atgard.klart, () => setKlara((k) => k.filter((x) => x !== id)))
             }}>{arende.atgard.knapp}</Knapp>
           )}
         </div>
@@ -70,7 +66,8 @@ export function Arenden() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Ärenden"
-        ingress="Allt medlemmarna skickar hamnar här, oavsett om det kommer som mejl, sms, brev eller via formuläret. Styrsam läser stadgarna och avtalen och skriver ett förslag. Styrelsen bestämmer." />
+        ingress="Allt medlemmarna skickar hamnar här. Ni läser, bestämmer och svarar med e-post, brev eller telefon." />
+      <div className="-mt-4 mb-6"><Lage finns /></div>
 
       <p className="mb-4 font-bold" aria-live="polite">
         {vantar.length === 0 ? 'Inget väntar på styrelsen just nu.' : `${vantar.length} ${vantar.length === 1 ? 'ärende väntar' : 'ärenden väntar'} på styrelsen.`}
@@ -78,7 +75,7 @@ export function Arenden() {
 
       <motion.ul variants={lista} initial="dold" animate="synlig" className="space-y-3">
         {arenden.map((a) => {
-          const klar = klara.includes(a.id) || !!a.hanterat
+          const klar = klara.includes(a.id)
           return (
             <motion.li key={a.id} variants={kort}>
               <button onClick={() => setVald(a.id)} className="flex w-full items-start gap-4 rounded-[12px] border border-line bg-card p-5 text-left hover:border-ink/40">
@@ -88,9 +85,8 @@ export function Arenden() {
                     <span className="font-serif text-h4 font-semibold">{a.typ}</span>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span key={klar ? 'klar' : 'vantar'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('snabb')}>
-                        {a.hanterat ? <Markning ton="klar">Skött av Styrsam</Markning>
-                          : klar ? <Markning ton="klar">{a.atgard?.sedan}</Markning>
-                          : <Markning ton="mässing">Förslag klart</Markning>}
+                        {klar ? <Markning ton="klar">{a.atgard.sedan}</Markning>
+                          : <Markning ton="mässing">Väntar på styrelsen</Markning>}
                       </motion.span>
                     </AnimatePresence>
                   </span>
@@ -106,7 +102,10 @@ export function Arenden() {
 
       <div className="mt-8 rounded-[12px] border border-dashed border-line p-6">
         <p className="font-bold">Så kommer ärendena in</p>
-        <p className="mt-1 text-muted">Medlemmarna mejlar eller sms:ar till föreningens Styrsam-nummer, fyller i formuläret på föreningens sida eller lägger ett brev i styrelsens brevlåda. Brev skannas av den som tömmer lådan, med telefonen.</p>
+        <p className="mt-1 text-muted">Medlemmarna fyller i formuläret på föreningens sida.</p>
+        <div className="mt-2"><Lage finns /></div>
+        <p className="mt-4 text-muted">Att ta emot mejl och sms direkt, och att skanna in brev med telefonen, är planerat.</p>
+        <div className="mt-2"><Lage /></div>
         <div className="mt-4"><Knapp ikon="pil" onClick={() => ga('lamna')}>Se formuläret som medlemmarna ser</Knapp></div>
       </div>
     </div>

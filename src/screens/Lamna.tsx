@@ -15,13 +15,15 @@ type Props = {
   foreningNamn: string
   // Jourens nummer, om föreningen har lagt in det. Annars hänvisas till anslagstavlan.
   jour?: { visas: string; tel: string } | null
+  // En samfällighet har fastigheter, inte lägenheter, och oftast ingen hiss.
+  samfallighet?: boolean
   // Skickar till databasen och ger ärendenumret tillbaka. Utan den är det prototypen.
   skicka?: (d: Inskick) => Promise<string>
 }
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
+export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen }: Props) {
   const { ga } = useApp()
   const [typ, setTyp] = useState('')
   const [lgh, setLgh] = useState('')
@@ -43,7 +45,7 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
     e.preventDefault()
     const nya: Fel = {}
     if (!typ) nya.typ = 'Välj vad det gäller.'
-    if (!lgh.trim()) nya.lgh = 'Skriv ditt lägenhetsnummer.'
+    if (!lgh.trim()) nya.lgh = samfallighet ? 'Skriv din adress eller fastighet.' : 'Skriv ditt lägenhetsnummer.'
     if (!namn.trim()) nya.namn = 'Skriv ditt namn.'
     if (!text.trim()) nya.text = 'Skriv vad du vill säga till styrelsen.'
     setFel(nya)
@@ -96,9 +98,9 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
 
               <div className="mt-6 flex items-start gap-3 rounded-[12px] border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
-                <p><strong>Är det akut?</strong> Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen: ring jouren dygnet runt{jour
+                <p><strong>Är det akut?</strong> {samfallighet ? 'Vid vattenläcka eller ett stopp i avloppet' : 'Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen'}: ring jouren dygnet runt{jour
                   ? <> på <a href={`tel:${jour.tel}`} className="font-bold underline underline-offset-4">{jour.visas}</a>.</>
-                  : '. Numret sitter på anslagstavlan i entrén.'}</p>
+                  : samfallighet ? '. Numret finns hos styrelsen.' : '. Numret sitter på anslagstavlan i entrén.'}</p>
               </div>
 
               <form ref={formRef} onSubmit={skicka} noValidate className="mt-8 space-y-7">
@@ -122,10 +124,10 @@ export function Lamna({ foreningNamn, jour, skicka: tillDatabasen }: Props) {
 
                 <div className="grid gap-7 sm:grid-cols-[10rem_minmax(0,1fr)]">
                   <div>
-                    <label htmlFor="lgh" className="mb-2 block font-bold">Lägenhet</label>
-                    <input id="lgh" inputMode="numeric" autoComplete="off" value={lgh} onChange={(e) => setLgh(e.target.value)}
+                    <label htmlFor="lgh" className="mb-2 block font-bold">{samfallighet ? 'Adress eller fastighet' : 'Lägenhet'}</label>
+                    <input id="lgh" inputMode={samfallighet ? 'text' : 'numeric'} autoComplete="off" value={lgh} onChange={(e) => setLgh(e.target.value)}
                       aria-invalid={!!fel.lgh || undefined} aria-describedby={['lgh-hjalp', felId('lgh')].filter(Boolean).join(' ')} className={inmatning} />
-                    <p id="lgh-hjalp" className="mt-2 text-help text-muted">Numret står på dörren.</p>
+                    <p id="lgh-hjalp" className="mt-2 text-help text-muted">{samfallighet ? 'Till exempel Björkvägen 4.' : 'Numret står på dörren.'}</p>
                     {felrad('lgh')}
                   </div>
                   <div>

@@ -321,7 +321,7 @@ function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => voi
 
 /* ---------- Appens tillstånd: sida, textstorlek, kvällsläge, ångra, Ring oss ---------- */
 // angra svarar false när det redan var för sent att ångra, och har då själv sagt vad som gäller.
-type Angra = { id: number; text: string; angra?: () => boolean | void }
+type Angra = { id: number; text: string; angra?: () => boolean | void; fel?: boolean }
 type App = {
   sida: string
   ga: (s: string) => void
@@ -332,12 +332,14 @@ type App = {
   merTid: boolean
   setMerTid: (b: boolean) => void
   meddela: (text: string, angra?: () => boolean | void) => void
+  // Ett fel ligger kvar tills man stänger det, med en varningssymbol, så att det inte går förbi.
+  meddelaFel: (text: string) => void
   ringOss: () => void
 }
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'dokument', 'beslut', 'foreningen']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande
@@ -354,6 +356,30 @@ const hamta = (k: string) => { try { return localStorage.getItem(k) } catch { re
 // Tiden att ångra går att förlänga i inställningarna, för den som behöver mer tid (WCAG 2.2.1).
 export const angraMs = () => (hamta('valv-angra') === '30' ? 30000 : 10000)
 export const angraTid = () => (angraMs() === 30000 ? 'trettio sekunder' : 'tio sekunder')
+
+/* Det som väntar på att ångra-tiden ska gå ut. Stängs appen, eller läggs telefonen undan, sparas det direkt
+   i stället för att försvinna. Den som kommer tillbaka och trycker Ångra får veta att det redan är sparat. */
+const vantande = new Map<number, () => void>()
+export function skjutUpp(fn: () => void, ms = angraMs()): number {
+  const id = window.setTimeout(() => { vantande.delete(id); fn() }, ms)
+  vantande.set(id, fn)
+  return id
+}
+// Avbryter det som väntar. Svarar false om det redan har sparats.
+export function avbrytUppskjutet(id: number | null | undefined): boolean {
+  if (id == null || !vantande.has(id)) return false
+  clearTimeout(id); vantande.delete(id)
+  return true
+}
+function sparaAlltSomVantar() {
+  for (const [id, fn] of [...vantande]) { clearTimeout(id); vantande.delete(id); fn() }
+}
+if (typeof window !== 'undefined') {
+  addEventListener('pagehide', sparaAlltSomVantar)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sparaAlltSomVantar() })
+}
+// Hur länge ett meddelande utan Ångra visas: längre för en längre text, så att den hinner läsas.
+const lasTid = (text: string) => Math.min(20000, Math.max(6000, text.split(/\s+/).length * 450))
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [sida, setSida] = useState(lasHash)
@@ -384,6 +410,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setStorlek: (n) => { setStorlekState(n); spara('valv-storlek', String(n)) },
     setKvall: (b) => { setKvallState(b); spara('valv-kvall', b ? '1' : '0') },
     meddela: (text, fn) => setAngra({ id: Date.now(), text, angra: fn }),
+    meddelaFel: (text) => setAngra({ id: Date.now(), text, fel: true }),
     ringOss: () => setRing(true),
   }
   return (
@@ -402,7 +429,8 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
   const knapp = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!angra) return
-    const id = setTimeout(stang, angra.angra ? Math.max(0, angra.id + ms - Date.now()) : 6000)
+    if (angra.fel) return
+    const id = setTimeout(stang, angra.angra ? Math.max(0, angra.id + ms - Date.now()) : lasTid(angra.text))
     return () => clearTimeout(id)
   }, [angra, stang, ms])
   useEffect(() => {
@@ -414,14 +442,17 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
     return () => cancelAnimationFrame(id)
   }, [angra])
   return (
-    <div aria-live="polite" className="utskrift-dold pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-8">
+    <div aria-live={angra?.fel ? 'assertive' : 'polite'} className="utskrift-dold pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-8">
       <AnimatePresence>
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}
             className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-[12px] bg-primary p-4 pl-6 text-on-primary">
             <div className="flex items-center gap-4">
-              <Ikon namn="klar" className="size-6 shrink-0 text-brass" />
+              <Ikon namn={angra.fel ? 'varning' : 'klar'} className="size-6 shrink-0 text-brass" />
               <p className="flex-1">{angra.text}</p>
+              {angra.fel && (
+                <button onClick={stang} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Stäng</button>
+              )}
               {angra.angra && (
                 <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
               )}

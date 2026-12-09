@@ -7,13 +7,13 @@ Funktionerna nedan körs i Supabase med servernyckeln, i SQL-redigeraren i Supab
 ## Lägga upp en ny förening (piloten)
 
 1. Kontrollera styrelsen och firmatecknarna hos Bolagsverket.
-2. Kör, med föreningens namn, organisationsnummer, typ och antal dagars prov (högst 90):
+2. Kör, med föreningens namn, organisationsnummer, typ, antal dagars prov (högst 90) och ordförandens e-postadress:
 
    ```sql
-   select * from public.admin_ny_forening('Brf Exempel', '769600-0000', 'brf', 60);
+   select * from public.admin_ny_forening('Brf Exempel', '769600-0000', 'brf', 90, 'ordforande@exempel.se');
    ```
 
-3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/?inbjudan=<inbjudan>`. Den gäller i 30 dagar och fungerar för en person.
+3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/?inbjudan=<inbjudan>`. Den gäller i 7 dagar, fungerar för en person och bara med den e-postadressen.
 4. När ordföranden har tackat ja bjuder ordföranden in resten av styrelsen under Styrelsen.
 
 Ska provet gälla till dagen efter nästa styrelsemöte:
@@ -82,7 +82,15 @@ Ring samma vecka:
 
 För grind G2: räkna föreningarna med `aktiva_veckor_av_4` lika med 4. Minst hälften av piloterna ska ha det den 15 mars.
 
-## En gång i månaden
+## Gallring
+
+Med tillägget pg_cron påslaget (Database, Extensions) gallrar databasen själv varje natt: ärenden enligt sparreglerna (`rensa_gamla_arenden`), besöksdagar äldre än 13 månader (`rensa_besok`) och konton som aldrig bekräftats (`rensa_overifierade`). Migreringen `20261209120000_styrsam_granskning.sql` lägger in körningarna om pg_cron finns. Kontrollera att de finns med:
+
+```sql
+select jobname, schedule from cron.job where jobname like 'styrsam-%';
+```
+
+Saknas de, kör funktionerna för hand en gång i månaden:
 
 ```sql
 select public.rensa_besok();

@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { avtalLista, dagarTill, forening, IDAG, underhall } from '../data'
 import { Etikett, Ikon, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
 import { kort, lista } from '../motion'
+import { Lage } from '../Shell'
 
 const mkr = (n: number) => n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mkr'
 
@@ -16,6 +17,7 @@ export function Huset() {
   return (
     <div>
       <Sidhuvud titel="Huset" ingress={`${forening.adress}. Byggt ${forening.byggar}, ${forening.lagenheter} lägenheter. Underhållsplanen läses in från PDF och visas år för år.`} />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-[12px] border border-line bg-card p-6">

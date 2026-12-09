@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { anvandare, arenden, arshjul, attGora, datumText, forening, IDAG } from '../data'
 import { Etikett, Ikon, Kort, Sidhuvud, useApp } from '../ui'
+import { Lage } from '../Shell'
 
 type Kanal = 'E-post' | 'Brev på papper' | 'Inget brev'
 const kanaler: { v: Kanal; text: string }[] = [
-  { v: 'E-post', text: 'Kommer måndag klockan sju. Knapparna i brevet öppnar Styrsam med BankID.' },
+  { v: 'E-post', text: 'Kommer måndag klockan sju. Knapparna i brevet öppnar Styrsam.' },
   { v: 'Brev på papper', text: 'Kommer med posten på tisdagen. Det som ska signeras gör du sedan i Styrsam, eller ber någon i styrelsen om hjälp.' },
   { v: 'Inget brev', text: 'Du ser samma sak under Idag när du loggar in.' },
 ]
@@ -21,7 +22,6 @@ export function Brevet() {
   const { ga, meddela } = useApp()
   const [kanal, setKanal] = useState<Kanal>('E-post')
   const kommande = arshjul.filter((h) => h.datum >= nastaMandag).sort((a, b) => +a.datum - +b.datum).slice(0, 3)
-  const skott = arenden.filter((a) => a.hanterat).length
 
   const valj = (v: Kanal) => {
     if (v === kanal) return
@@ -33,14 +33,15 @@ export function Brevet() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('idag')} titel="Måndagsbrevet"
-        ingress="Varje måndag en sida om det som behöver dig och det som Styrsam har skött. Den som inte vill logga in varje vecka behöver inte göra det." />
+        ingress="Varje måndag en sida om det som behöver dig. Den som inte vill logga in varje vecka behöver inte göra det." />
+      <div className="-mt-4 mb-8"><Lage /></div>
 
       <section aria-labelledby="forhand">
         <h2 id="forhand" className="text-h3">Så ser ditt brev ut {datumText(nastaMandag)}</h2>
         <article className="mt-4 rounded-[4px] border border-line bg-card px-6 py-8 shadow-sm sm:px-10">
           <p className="text-help text-muted">Från Styrsam, för {forening.namn}</p>
           <p className="mt-6 font-serif text-h4">Hej {anvandare.fornamn},</p>
-          <p className="mt-3">Den här veckan behöver {attGora.length} saker dig. Resten håller Styrsam ordning på.</p>
+          <p className="mt-3">Den här veckan behöver {attGora.length} saker dig.</p>
           <ol className="mt-4 space-y-3">
             {attGora.map((a, i) => (
               <li key={a.id} className="flex gap-3">
@@ -49,7 +50,7 @@ export function Brevet() {
               </li>
             ))}
           </ol>
-          <p className="mt-6"><span className="font-bold">Det här har Styrsam skött.</span> {skott} av {arenden.length} nya ärenden från medlemmarna är redan besvarade. På de andra {arenden.length - skott} finns förslag till svar som väntar på styrelsen.</p>
+          <p className="mt-6"><span className="font-bold">Från medlemmarna.</span> {arenden.length} nya ärenden väntar på att styrelsen svarar.</p>
           <p className="mt-6 font-bold">Kommande datum</p>
           <ul className="mt-2 space-y-1">
             {kommande.map((h) => <li key={h.namn} className="flex gap-3"><span className="w-28 shrink-0 tabular-nums text-muted">{datumText(h.datum)}</span><span>{h.namn}</span></li>)}

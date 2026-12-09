@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { AppProvider, useApp } from './ui'
-import { Meny, Skal } from './Shell'
+import { InstallningarSida, Meny, Skal } from './Shell'
 import { t } from './motion'
 import { Skelett } from './ui'
 import { LoggaIn } from './screens/LoggaIn'
@@ -30,6 +30,7 @@ const Brevet = lazy(() => import('./screens/Brevet').then((m) => ({ default: m.B
 const Forsaljning = lazy(() => import('./screens/Forsaljning').then((m) => ({ default: m.Forsaljning })))
 const Offerter = lazy(() => import('./screens/Offerter').then((m) => ({ default: m.Offerter })))
 const Profil = lazy(() => import('./screens/Profil').then((m) => ({ default: m.Profil })))
+const Om = lazy(() => import('./screens/Om').then((m) => ({ default: m.Om })))
 
 function Sida({ id }: { id: string }) {
   switch (id) {
@@ -43,6 +44,9 @@ function Sida({ id }: { id: string }) {
     case 'medlemmar': return <Medlemmar />
     case 'arshjulet': return <Arshjulet />
     case 'meny': return <Meny />
+    case 'installningar': return <InstallningarSida />
+    case 'om': return <Om />
+    // Designsystemet är bara för oss. Det har ingen länk i menyerna, men adressen fungerar.
     case 'designsystem': return <Designsystem />
     case 'arenden': return <Arenden />
     case 'profil': return <Profil />
@@ -75,9 +79,25 @@ function FokusVidSidbyte({ sida }: { sida: string }) {
   return null
 }
 
+// Den riktiga appen öppnas aldrig inuti en annan sida. Då kan ingen lägga en osynlig sida ovanpå
+// knapparna och lura någon att attestera. Prototypen får visas i en ram.
+const iRam = (() => { try { return window.top !== window.self } catch { return true } })()
+
+function IRam() {
+  useEffect(() => { startKlar() }, [])
+  return (
+    <main className="mx-auto max-w-prose p-8">
+      <h1 className="font-serif text-2xl">Styrsam öppnas i ett eget fönster</h1>
+      <p className="mt-4">Av säkerhetsskäl går Styrsam inte att använda inuti en annan sida.</p>
+      <p className="mt-6"><a className="underline" href={window.location.href} target="_top" rel="noopener">Öppna Styrsam</a></p>
+    </main>
+  )
+}
+
 function Innehall() {
   const { sida } = useApp()
   // Med ett Supabase-projekt kopplat visas den riktiga appen i stället för prototypen.
+  if (arLive && iRam) return <IRam />
   if (arLive) return <Suspense fallback={null}><LiveApp /></Suspense>
   if (sida === 'logga-in') return <LoggaIn />
   // Medlemmarnas formulär står för sig, utan styrelsens meny.

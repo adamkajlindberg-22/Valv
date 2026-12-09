@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { dokTyper, dokument, forslagFragor, kunskap, type Svar } from '../data'
 import { Etikett, Falt, Ikon, Kallor, Knapp, Markning, Sidhuvud, Skelett, inmatning, rulla } from '../ui'
 import { kort, lista, t } from '../motion'
+import { Lage, Planerat } from '../Shell'
 
 function hittaSvar(fraga: string): Svar | null {
   const f = fraga.toLowerCase()
@@ -46,6 +47,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
 
       <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-[12px] border border-line bg-card p-6">
         <label htmlFor="fraga" className="font-serif text-h3 font-semibold">Fråga Styrsam</label>
+        <Planerat>Fråga Styrsam bygger på AI och finns inte än.</Planerat>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <input id="fraga" ref={falt} value={fraga} onChange={(e) => setFraga(e.target.value)} className={inmatning} placeholder="Skriv din fråga, till exempel om stadgarna" autoComplete="off" />
           <Knapp type="submit" variant="primar" ikon="fraga">Fråga</Knapp>
@@ -84,7 +86,8 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
       </div>
 
       <section className="mt-12" aria-labelledby="arkivet">
-        <h2 id="arkivet" className="text-h3">Arkivet</h2>
+        <div className="flex flex-wrap items-center gap-3"><h2 id="arkivet" className="text-h3">Arkivet</h2><Lage finns /></div>
+        <p className="mt-1 text-muted">Dokument och avtal. Det som läggs i papperskorgen kan tas tillbaka. För att radera för gott krävs två i styrelsen.</p>
         <div className="mt-4 max-w-sm">
           <Falt etikett="Visa">
             <select className={inmatning} value={typ ?? ''} onChange={(e) => setTyp(e.target.value || null)}>
@@ -104,8 +107,10 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
         </motion.ul>
         <div className="mt-6 rounded-[12px] border border-dashed border-line p-6">
           <p className="font-bold">Har ni gamla pärmar?</p>
-          <p className="mt-1 text-muted">Fotografera, ladda upp eller vidarebefordra mejl till föreningens Styrsam-adress. Importhjälpen sorterar allt och gör en gratis Föreningsrapport.</p>
+          <p className="mt-1 text-muted">Fotografera eller ladda upp dem. Importhjälpen ska kunna föreslå var varje dokument hör hemma.</p>
+          <div className="mt-2"><Lage /></div>
         </div>
+        <div className="mt-4"><Etikett>Bokföringen ska sparas i sju år. Tiden räknas till slutet av det sjunde året efter det kalenderår då räkenskapsåret slutade.</Etikett></div>
       </section>
     </div>
   )

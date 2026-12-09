@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { arsavgifter, boarea, datumText, kr, lan, nyckeltal, skuld, snittranta, typLagenhet } from '../data'
-import { Etikett, Ikon, Knapp, Senare } from '../ui'
+import { Etikett, Ikon, Knapp } from '../ui'
+import { Planerat } from '../Shell'
 import { kort, lista, t } from '../motion'
 
 const procent = (n: number, d = 2) => n.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' %'
@@ -41,7 +42,7 @@ export function Rantekollen() {
     <section aria-labelledby="rantekollen">
       <h2 id="rantekollen" className="text-h3">Räntekollen</h2>
       <p className="mt-1 text-muted">Föreningen lånar {kr(skuld)} till en snittränta på cirka {procent(idag)}. Pröva vad en annan ränta skulle betyda för avgiften.</p>
-      <Senare>Räntekollen är ett räkneexempel, aldrig ett råd om lån. Den byggs när det finns säkra uppgifter om lånen från bankerna.</Senare>
+      <Planerat>Räntekollen är ett räkneexempel, aldrig ett råd om lån.</Planerat>
 
       <div className="mt-4 rounded-[12px] border border-line bg-card p-6">
         <label htmlFor="ranta" className="font-bold">Om snitträntan blir</label>
@@ -88,7 +89,7 @@ export function Rantekollen() {
       {narmast && (
         <p className="mt-4 flex items-start gap-2 rounded-[12px] border border-brass/50 bg-brass-soft p-4">
           <Ikon namn="hjul" className="mt-0.5 size-5 shrink-0 text-brass" />
-          <span>{narmast.namn} ska förhandlas om {datumText(narmast.omforhandlas!)}. Styrsam påminner 1 februari och hjälper er be minst två banker om offert. Det står i årshjulet.</span>
+          <span>{narmast.namn} ska förhandlas om {datumText(narmast.omforhandlas!)}. Styrsam påminner 1 februari, så att ni hinner be minst två banker om offert. Det står i årshjulet.</span>
         </p>
       )}
       <div className="mt-3"><Etikett>Beräkningen är förenklad: den tar bara med räntan. Förvaltarens budget gäller.</Etikett></div>
