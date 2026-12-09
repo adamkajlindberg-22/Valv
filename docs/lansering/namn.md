@@ -54,5 +54,5 @@ Loggan är två mässingsbågar som möts i mitten och bildar ett S: en kurs som
 Kvar att göra:
 - Sök på Styrsam i PRV:s varumärkesdatabas och hos Bolagsverket. Den svenska kontrollen blev aldrig klar här.
 - Ansök om varumärket hos PRV i klass 9, 35, 36 och 42.
-- Peka styrsam.se mot appen och sätt upp e-post på domänen, med SPF, DKIM och DMARC.
+- Peka styrsam.se mot appen och skicka inloggningskoderna via Brevo, enligt `docs/drift/doman-och-epost.md`.
 - Tills dess ligger appen kvar på adamkajlindberg-22.github.io/Valv/. Adressen byts när domänen pekar rätt.
