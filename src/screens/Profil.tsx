@@ -17,7 +17,7 @@ export function Profil() {
       <div className="-mt-4 mb-8"><Lage /></div>
 
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}
-        className="rounded-[12px] border border-line bg-card p-6 md:p-8">
+        className="rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8">
         <div className="flex items-start gap-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full border-2 border-brass font-serif text-h4 font-semibold">{forening.monogram}</span>
           <div className="min-w-0 flex-1">
@@ -55,14 +55,16 @@ export function Profil() {
           {kommande.map((u) => (
             <li key={u.namn} className="flex gap-4 border-b border-line py-3">
               <span className="w-14 shrink-0 font-serif font-semibold tabular-nums">{u.ar}</span>
-              <span className="flex-1">{u.namn}</span>
-              <span className="tabular-nums text-muted">{u.kostnad.toLocaleString('sv-SE')} mkr</span>
+              <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4">
+                <span className="min-w-0">{u.namn}</span>
+                <span className="whitespace-nowrap tabular-nums text-muted">{u.kostnad.toLocaleString('sv-SE')} mkr</span>
+              </span>
             </li>
           ))}
         </ul>
       </motion.div>
 
-      <section aria-labelledby="dela" data-utskrift="dold" className="mt-8 rounded-[12px] border border-line bg-card p-6">
+      <section aria-labelledby="dela" data-utskrift="dold" className="mt-8 rounded-[12px] border border-line bg-card p-5 sm:p-6">
         <h2 id="dela" className="text-h3">Dela med en mäklare eller bank</h2>
         <p className="mt-2">Mottagaren får en egen länk och ser bara den här sidan. Aldrig protokoll, medlemsregister eller ekonomi utöver nyckeltalen. Varje gång länken öppnas syns det i loggen.</p>
         <div className="mt-5 flex flex-wrap gap-3">

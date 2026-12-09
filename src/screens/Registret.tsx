@@ -38,7 +38,7 @@ export function Registret() {
           <motion.li key={k.id} variants={kort} className="rounded-[12px] border border-line bg-card p-5">
             <p className="flex items-start gap-3">
               <Ikon namn={k.klara === k.av ? 'klar' : 'varning'} className={`mt-0.5 size-5 shrink-0 ${k.klara === k.av ? 'text-ok' : 'text-brass'}`} />
-              <span className="flex-1">
+              <span className="min-w-0 flex-1">
                 <span className="block font-bold">{k.namn}</span>
                 <span className="block text-help text-muted tabular-nums">{k.klara} av {k.av} stämmer</span>
               </span>

@@ -195,7 +195,7 @@ export function Meny() {
           <li key={v.id}>
             <button onClick={() => ga(v.id)} className="flex min-h-20 w-full items-center gap-4 rounded-[12px] border border-line bg-card px-5 py-4 text-left">
               <Ikon namn={v.ikon} className="size-8 shrink-0 text-brass" />
-              <span className="flex-1">
+              <span className="min-w-0 flex-1">
                 <span className="block font-serif text-h4 font-semibold">{v.namn}</span>
                 <span className="block text-help text-muted">{v.text}</span>
               </span>

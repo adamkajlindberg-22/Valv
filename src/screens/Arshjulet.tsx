@@ -82,7 +82,7 @@ export function Arshjulet() {
       </div>
       <div className="mt-6"><Etikett>Fyllda prickar är krav i lag eller stadgar. Bra rutin betyder att inget krav finns, men att det är klokt. Händelserna är exempel för Brf Linden.</Etikett></div>
 
-      <section aria-labelledby="overlamning" className="mt-12 rounded-[12px] border border-line bg-card p-6 md:p-8">
+      <section aria-labelledby="overlamning" className="mt-12 rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8">
         <Markning ton="mässing">Efter stämman 20 maj</Markning>
         <h2 id="overlamning" className="mt-3 text-h3">Överlämningen</h2>
         <p className="mt-2 text-muted">När stämman har valt styrelse brukar kunskap och behörigheter försvinna på vägen. Styrsam ger er en lista att gå efter. Ni gör stegen, och Styrsam håller reda på vad som är klart.</p>

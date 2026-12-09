@@ -58,10 +58,10 @@ export function Idag() {
         {attGora.map((a, i) => (
           <motion.li key={a.id} variants={kort}>
             <motion.button layoutId={`kort-${a.id}`} transition={t('lugn')} onClick={() => setOppen(a)}
-              className={`w-full rounded-[12px] border bg-card p-6 text-left ${a.ton === 'varning' ? 'border-err/60' : 'border-line'} hover:border-ink/40`}>
+              className={`w-full rounded-[12px] border bg-card p-5 sm:p-6 text-left ${a.ton === 'varning' ? 'border-err/60' : 'border-line'} hover:border-ink/40`}>
               <div className="flex items-start gap-4">
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full border border-brass/60 font-serif font-semibold">{i + 1}</span>
-                <span className="flex-1">
+                <span className="min-w-0 flex-1">
                   <span className="mb-2 flex flex-wrap gap-2"><Markning ton={a.ton === 'varning' ? 'varning' : 'neutral'}>{a.ton === 'varning' && <Ikon namn="varning" className="size-4" />}{a.fran}</Markning><Lage finns={a.finns} /></span>
                   <span className="block font-serif text-h4 font-semibold">{a.rubrik}</span>
                   <span className="mt-1 block text-muted">{a.text}</span>
@@ -73,7 +73,7 @@ export function Idag() {
         ))}
 
         <motion.li variants={kort}>
-          <button onClick={() => ga('arenden')} className="flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40">
+          <button onClick={() => ga('arenden')} className="flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
             <Ikon namn="inkorg" className="size-7 shrink-0 text-brass" />
             <span className="min-w-0 flex-1">
               <span className="mb-2 block"><Lage finns /></span>
@@ -85,7 +85,7 @@ export function Idag() {
         </motion.li>
 
         <motion.li variants={kort} className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-[12px] border border-line bg-card p-6">
+          <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
             <div className="mb-2"><Lage /></div>
             <Etikett>Nästa möte, om {dagarKvar} dagar</Etikett>
             <p className="mt-1 font-serif text-h4 font-semibold first-letter:uppercase">{veckodag(nastaMote.datum)} {datumText(nastaMote.datum)} kl. {tid(nastaMote.datum)}</p>
@@ -93,7 +93,7 @@ export function Idag() {
             <p className="mt-3"><Markning ton="klar"><Ikon namn="klar" className="size-4" />{nastaMote.svar.kommer} av {nastaMote.svar.ledamoter} kommer</Markning></p>
             <div className="mt-4"><Knapp variant="lank" onClick={() => ga('moten')}>Se dagordningen</Knapp></div>
           </div>
-          <div className="rounded-[12px] border border-line bg-card p-6">
+          <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
             <div className="mb-2"><Lage finns /></div>
             <Etikett>Senaste beslut, {senasteBeslut.datum} {senasteBeslut.paragraf}</Etikett>
             <p className="mt-1">{senasteBeslut.text}</p>
@@ -102,13 +102,13 @@ export function Idag() {
         </motion.li>
 
         <motion.li variants={kort}>
-          <button onClick={() => ga('arshjulet')} className="grid w-full items-center gap-6 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <button onClick={() => ga('arshjulet')} className="grid w-full items-center gap-6 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40 sm:grid-cols-[auto_minmax(0,1fr)]">
             <span className="flex justify-center"><Hjul storlek={168} etiketter={false} /></span>
             <span>
               <span className="mb-2 block"><Lage /></span>
               <span className="block font-serif text-h4 font-semibold">Årshjulet</span>
-              <ul className="mt-2 space-y-1">
-                {nasta.map((h) => <li key={h.namn} className="flex gap-3"><span className="w-28 shrink-0 tabular-nums text-muted">{datumText(h.datum)}</span><span>{h.namn}</span></li>)}
+              <ul className="mt-2 space-y-3 sm:space-y-1">
+                {nasta.map((h) => <li key={h.namn} className="flex flex-col sm:flex-row sm:gap-3"><span className="shrink-0 tabular-nums text-muted sm:w-28">{datumText(h.datum)}</span><span className="min-w-0">{h.namn}</span></li>)}
               </ul>
               <span className="mt-3 inline-flex items-center gap-1 font-bold underline decoration-brass underline-offset-4">Hela året <Ikon namn="pil" className="size-4" /></span>
             </span>

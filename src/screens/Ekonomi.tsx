@@ -32,12 +32,12 @@ export function Ekonomi() {
 
       <AnimatePresence mode="wait">
         {larm === 'oppet' && (
-          <motion.section key="larm" exit={{ opacity: 0 }} transition={t('normal')} aria-labelledby="larm-titel" className="mb-8 rounded-[12px] border border-err/60 bg-card p-6">
+          <motion.section key="larm" exit={{ opacity: 0 }} transition={t('normal')} aria-labelledby="larm-titel" className="mb-8 rounded-[12px] border border-err/60 bg-card p-5 sm:p-6">
             <div className="flex flex-wrap gap-2"><Markning ton="varning"><Ikon namn="varning" className="size-4" />Bedrägerivakten</Markning><Lage finns /></div>
             <h2 id="larm-titel" className="mt-3 text-h3">{bankgiroLarm.leverantor} har nytt bankgiro</h2>
-            <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
-              <dt className="text-muted">På senaste fakturan</dt><dd className="font-bold tabular-nums text-err">{bankgiroLarm.nytt}</dd>
-              <dt className="text-muted">Tidigare</dt><dd className="tabular-nums">{bankgiroLarm.gammalt}</dd>
+            <dl className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-2">
+              <dt className="text-muted">På senaste fakturan</dt><dd className="mb-2 whitespace-nowrap font-bold tabular-nums text-err sm:mb-0">{bankgiroLarm.nytt}</dd>
+              <dt className="text-muted">Tidigare</dt><dd className="mb-2 whitespace-nowrap tabular-nums sm:mb-0">{bankgiroLarm.gammalt}</dd>
               <dt className="text-muted">Historik</dt><dd>{bankgiroLarm.sedan}</dd>
             </dl>
             <div className="mt-5 border-t border-line pt-4">
@@ -81,16 +81,18 @@ export function Ekonomi() {
             const vantar = klar && tvaKravs(f) && !f.attesterat
             return (
               <li key={f.id} className="border-b border-line py-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-40 flex-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <span className="sm:min-w-40 sm:flex-1">
                     <span className="block font-bold">{f.leverantor}</span>
                     <span className="text-help text-muted">Förfaller {f.forfaller}</span>
                   </span>
+                  <span className="flex flex-wrap items-center justify-between gap-3 sm:contents">
                   <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
                   {vantar ? <Markning ton="mässing">Väntar på en attest till</Markning>
                     : klar ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad</Markning>
                     : last ? <Markning ton="varning">Kontrollera bankgirot först</Markning>
                     : <Knapp onClick={() => attestera(f)}>Attestera</Knapp>}
+                  </span>
                 </div>
                 <p className="mt-2 flex items-start gap-2 text-help">
                   <Ikon namn={last ? 'varning' : 'klar'} className={`mt-0.5 size-4 shrink-0 ${last ? 'text-err' : 'text-ok'}`} />
@@ -108,11 +110,11 @@ export function Ekonomi() {
         <div className="flex flex-wrap items-center gap-3"><h2 id="budget" className="text-h3">Budget och utfall 2026</h2><Lage /></div>
         <p className="mt-1 text-muted">Inläst från förvaltarens rapport 30 november.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-[12px] border border-line bg-card p-6">
+          <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
             <Etikett>Kostnader januari–november</Etikett>
             <p className="mt-1 font-serif text-h2 font-semibold"><Raknare varde={totU} format={(n) => kr(Math.round(n))} /></p>
           </div>
-          <div className="rounded-[12px] border border-line bg-card p-6">
+          <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
             <Etikett>Andel av helårsbudgeten</Etikett>
             <p className="mt-1 font-serif text-h2 font-semibold"><Raknare varde={(totU / totB) * 100} format={(n) => `${Math.round(n)} %`} /></p>
             <p className="text-help text-muted">Efter elva månader väntas cirka {Math.round(andelAvAret * 100)} %.</p>
@@ -130,7 +132,7 @@ export function Ekonomi() {
                 </div>
                 <div className="relative mt-2 h-3 rounded-full bg-line" aria-hidden="true">
                   <motion.div className={`h-full rounded-full ${over ? 'bg-err' : 'bg-ok'}`} initial={lugn ? false : { width: 0 }} animate={{ width: `${Math.min(100, (p.utfall / max) * 100)}%` }} transition={t('lugn', { delay: 0.2 })} />
-                  <span className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `${(p.budget / max) * 100}%` }} />
+                  <span className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `min(${(p.budget / max) * 100}%, calc(100% - 2px))` }} />
                 </div>
                 {over && <p className="mt-1 text-help text-err">{Math.round(andel * 100)} % av budgeten redan använt</p>}
                 {p.arsvis && <p className="mt-1 text-help text-muted">Betalas en gång om året</p>}

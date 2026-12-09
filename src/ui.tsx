@@ -92,7 +92,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
 /* ---------- Kort: vita kort på kalksten, tunna linjer, inga skuggor ---------- */
 export function Kort({ children, className = '', ton }: { children: ReactNode; className?: string; ton?: 'varning' | 'klar' }) {
   const kant = ton === 'varning' ? 'border-err/60' : ton === 'klar' ? 'border-ok/60' : 'border-line'
-  return <div className={`rounded-[12px] border ${kant} bg-card p-6 ${className}`}>{children}</div>
+  return <div className={`rounded-[12px] border ${kant} bg-card p-5 sm:p-6 ${className}`}>{children}</div>
 }
 
 export function Markning({ children, ton = 'neutral' }: { children: ReactNode; ton?: 'neutral' | 'klar' | 'varning' | 'mässing' }) {
@@ -102,13 +102,13 @@ export function Markning({ children, ton = 'neutral' }: { children: ReactNode; t
     varning: 'bg-err-soft text-err border-err/30',
     mässing: 'bg-brass-soft text-ink border-brass/40',
   }[ton]
-  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-help font-bold ${stil}`}>{children}</span>
+  return <span className={`inline-flex max-w-full items-center gap-1.5 rounded-[14px] border px-3 py-0.5 text-help font-bold ${stil}`}>{children}</span>
 }
 
 // Ett helt kort som leder vidare till en annan sida.
 export function Lankkort({ ikon, titel, text, onClick, className = '' }: { ikon: string; titel: string; text: ReactNode; onClick: () => void; className?: string }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-6 text-left hover:border-ink/40 ${className}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40 ${className}`}>
       <Ikon namn={ikon} className="size-8 shrink-0 text-brass" />
       <span className="min-w-0 flex-1">
         <span className="block font-serif text-h4 font-semibold">{titel}</span>
@@ -176,7 +176,7 @@ export function Raknare({ varde, format = (n: number) => Math.round(n).toLocaleS
 /* ---------- Laddning som konturer ---------- */
 export function Skelett({ rader = 3 }: { rader?: number }) {
   return (
-    <div className="rounded-[12px] border border-line bg-card p-6" aria-label="Laddar" role="status">
+    <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6" aria-label="Laddar" role="status">
       <div className="skeleton mb-4 h-6 w-1/2" />
       {Array.from({ length: rader }, (_, i) => <div key={i} className="skeleton mb-2 h-4" style={{ width: `${90 - i * 15}%` }} />)}
     </div>
@@ -223,7 +223,7 @@ export function Dialog({ oppen, stang, titelId, children, bred = false }: { oppe
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')} onClick={stang}>
           <motion.div ref={ruta} role="dialog" aria-modal="true" aria-labelledby={titelId} tabIndex={-1} onClick={(e) => e.stopPropagation()}
             initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={t('lugn')}
-            className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[12px] border border-line bg-card p-6 md:p-8 ${bred ? 'max-w-xl' : 'max-w-md'}`}>
+            className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8 ${bred ? 'max-w-xl' : 'max-w-md'}`}>
             {children}
           </motion.div>
         </motion.div>
@@ -311,7 +311,7 @@ function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => voi
     <button role="switch" aria-checked={pa} onClick={vaxla}
       className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 py-2 text-left">
       <Ikon namn={ikon} className="size-5 shrink-0" />
-      <span className="flex-1">{namn}{hjalp && <span className="block text-help text-muted">{hjalp}</span>}</span>
+      <span className="min-w-0 flex-1">{namn}{hjalp && <span className="block text-help text-muted">{hjalp}</span>}</span>
       <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-[120ms] ${pa ? 'border-ok bg-ok' : 'border-kontroll bg-line'}`}>
         <motion.span className="absolute top-[3px] size-5 rounded-full bg-card shadow-[0_0_0_1px_var(--c-kontroll)]" animate={{ left: pa ? 23 : 3 }} transition={t('snabb')} />
       </span>
@@ -449,7 +449,7 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
             className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-[12px] bg-primary p-4 pl-6 text-on-primary">
             <div className="flex items-center gap-4">
               <Ikon namn={angra.fel ? 'varning' : 'klar'} className="size-6 shrink-0 text-brass" />
-              <p className="flex-1">{angra.text}</p>
+              <p className="min-w-0 flex-1">{angra.text}</p>
               {angra.fel && (
                 <button onClick={stang} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Stäng</button>
               )}

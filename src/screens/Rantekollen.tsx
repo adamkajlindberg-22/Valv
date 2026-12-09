@@ -44,7 +44,7 @@ export function Rantekollen() {
       <p className="mt-1 text-muted">Föreningen lånar {kr(skuld)} till en snittränta på cirka {procent(idag)}. Pröva vad en annan ränta skulle betyda för avgiften.</p>
       <Planerat>Räntekollen är ett räkneexempel, aldrig ett råd om lån.</Planerat>
 
-      <div className="mt-4 rounded-[12px] border border-line bg-card p-6">
+      <div className="mt-4 rounded-[12px] border border-line bg-card p-5 sm:p-6">
         <label htmlFor="ranta" className="font-bold">Om snitträntan blir</label>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <Knapp onClick={() => andra(-0.25)}>Lägre</Knapp>
@@ -78,11 +78,11 @@ export function Rantekollen() {
 
       <ul className="mt-4 border-t border-line" aria-label="Föreningens lån">
         {lan.map((l) => (
-          <li key={l.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-3">
-            <span className="w-16 font-bold">{l.namn}</span>
-            <span className="flex-1 text-muted">{l.villkor}</span>
-            <span className="tabular-nums">{kr(l.belopp)}</span>
-            <span className="w-20 text-right tabular-nums">{procent(l.ranta)}</span>
+          <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 border-b border-line py-3">
+            <span className="font-bold">{l.namn}</span>
+            <span className="whitespace-nowrap text-right tabular-nums">{kr(l.belopp)}</span>
+            <span className="text-muted">{l.villkor}</span>
+            <span className="whitespace-nowrap text-right tabular-nums">{procent(l.ranta)}</span>
           </li>
         ))}
       </ul>

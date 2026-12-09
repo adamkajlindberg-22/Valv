@@ -29,7 +29,7 @@ export function Arenden() {
         <Sidhuvud tillbaka={() => setVald(null)} titel={`${arende.typ} från lägenhet ${arende.lgh}`}
           ingress={`${arende.fran}. ${kanalMening(arende)}`} />
 
-        <blockquote className="rounded-[12px] border border-line bg-card p-6">
+        <blockquote className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
           <Etikett>Det här skrev {arende.fran.split(' ')[0]}</Etikett>
           <p className="mt-2 font-serif text-h4">”{arende.meddelande}”</p>
         </blockquote>

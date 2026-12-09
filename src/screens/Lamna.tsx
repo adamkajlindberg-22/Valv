@@ -78,7 +78,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
             <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')} className="mt-10">
               <h1 ref={(el) => el?.focus()} tabIndex={-1} className="text-h2 focus:outline-none md:text-h1">Tack, {namn.trim().split(' ')[0]}</h1>
               <p className="mt-4">Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det{kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.</p>
-              <div className="mt-6 rounded-[12px] border border-line bg-card p-6">
+              <div className="mt-6 rounded-[12px] border border-line bg-card p-5 sm:p-6">
                 <p className="text-help text-muted">Ditt ärendenummer</p>
                 <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
                 <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>

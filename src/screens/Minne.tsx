@@ -45,7 +45,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
     <div>
       <Sidhuvud titel="Föreningens minne" ingress="Allt föreningen har bestämt, skrivit under och fått, samlat och sökbart. Fråga Styrsam svarar bara utifrån föreningens egna dokument och visar alltid var svaret kommer ifrån." />
 
-      <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-[12px] border border-line bg-card p-6">
+      <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
         <label htmlFor="fraga" className="font-serif text-h3 font-semibold">Fråga Styrsam</label>
         <Planerat>Fråga Styrsam bygger på AI och finns inte än.</Planerat>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -64,7 +64,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
           {stalld && laddar && <motion.div key="laddar" className="mt-4" exit={{ opacity: 0 }} transition={t('snabb')}><Skelett rader={3} /></motion.div>}
           {stalld && !laddar && (
             <motion.div key={stalld} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal')}
-              className="mt-4 rounded-[12px] border border-line bg-card p-6" data-ai-genererat={svar ? 'true' : undefined}>
+              className="mt-4 rounded-[12px] border border-line bg-card p-5 sm:p-6" data-ai-genererat={svar ? 'true' : undefined}>
               <Etikett>Du frågade: {stalld}</Etikett>
               {svar ? (
                 <>
@@ -100,8 +100,8 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
           {visade.map((d) => (
             <motion.li key={d.namn} variants={kort} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-4">
               <Ikon namn="dokument" className="size-6 shrink-0 text-brass" />
-              <span className="min-w-0 flex-1">{d.namn}</span>
-              <span className="flex items-center gap-3"><Markning>{d.typ}</Markning><span className="tabular-nums text-muted">{d.ar}</span></span>
+              <span className="min-w-0 flex-1 basis-40">{d.namn}</span>
+              <span className="ml-10 flex items-center gap-3 sm:ml-0"><Markning>{d.typ}</Markning><span className="tabular-nums text-muted">{d.ar}</span></span>
             </motion.li>
           ))}
         </motion.ul>

@@ -58,7 +58,7 @@ export function AvtalSida() {
         ingress="Alla föreningens avtal och när de senast måste sägas upp. Styrsam påminner er i god tid." />
       <div className="-mt-4 mb-8"><Lage finns /></div>
 
-      <section aria-labelledby="stad" className="rounded-[12px] border border-brass/60 bg-card p-6">
+      <section aria-labelledby="stad" className="rounded-[12px] border border-brass/60 bg-card p-5 sm:p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Sista dag om {dagar} dagar</Markning>
         <h2 id="stad" className="mt-3 text-h3">Städavtalet måste sägas upp senast {datumText(stad.sagUppSenast!)}</h2>
         <p className="mt-2">Annars förlängs avtalet med {stad.motpart} ett år till, för {kr(stad.kostnad!)}.</p>
@@ -130,7 +130,7 @@ export function AvtalSida() {
         </motion.ul>
       </section>
 
-      <section aria-labelledby="dela" className="mt-12 rounded-[12px] border border-line bg-card p-6">
+      <section aria-labelledby="dela" className="mt-12 rounded-[12px] border border-line bg-card p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 id="dela" className="text-h4">Jämför med andra föreningar</h2>

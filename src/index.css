@@ -101,12 +101,29 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  /* Ett långt ord som Bostadsrättsregistret får aldrig sticka ut ur sin ruta på en smal telefon. */
+  overflow-wrap: break-word;
 }
+.font-serif { hyphens: auto; -webkit-hyphens: auto; }
 h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; overflow-wrap: break-word; hyphens: auto; }
 p { margin: 0; }
 *:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 6px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }
+/* Telefonen. Safari på iPhone ger datum- och tidsfält en egen minsta bredd och centrerar texten, så
+   fältet sticker ut ur rutan. Fälten får aldrig bli bredare än rutan de står i, och texten står till vänster. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+input, textarea, select { min-width: 0; max-width: 100%; }
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  display: block; text-align: left; line-height: normal;
+}
+input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input::-webkit-datetime-edit { padding: 0; }
+@supports (-webkit-touch-callout: none) {
+  /* Bara iPhone och iPad: utan detta behåller datumfältet sin egen bredd och höjd. */
+  input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { -webkit-appearance: none; appearance: none; }
+  input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="search"], input[type="password"], input:not([type]), textarea { -webkit-appearance: none; appearance: none; }
+}
 }
 
 /* Laddning: kortens konturer med ett svagt ljus som vandrar, aldrig snurrande hjul. */

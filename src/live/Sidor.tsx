@@ -458,7 +458,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
   }
 
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Filval etikett="Filen" val={val} satt={valj}
         hjalp="En pdf, eller ett foto av varje sida. Flera foton blir en pdf. På telefonen kan du fotografera direkt. Högst 20 MB." />
@@ -612,7 +612,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Skriv in ett beslut</h2>
       {antal > 0 && <p role="status" className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{antal === 1 ? 'Ett beslut sparat' : `${antal} beslut sparade`}</p>}
       {protokoll.length > 0 && (

@@ -58,13 +58,13 @@ export function Justering() {
               <ul className="mt-3 border-t border-line">
                 {signerare.map((s) => (
                   <li key={s.namn} className="flex flex-wrap items-center gap-3 border-b border-line py-3">
-                    <span className="flex-1"><span className="font-bold">{s.namn}</span> <span className="text-muted">{s.roll.toLowerCase()}</span></span>
+                    <span className="min-w-0 flex-1"><span className="font-bold">{s.namn}</span> <span className="text-muted">{s.roll.toLowerCase()}</span></span>
                     {s.klar ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Signerat {s.klar}</Markning> : <Markning ton="mässing">Väntar på dig</Markning>}
                   </li>
                 ))}
               </ul>
             </Kort>
-            <div className="rounded-[12px] border border-line bg-card p-6">
+            <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
               <p className="text-muted">När du justerar går protokollet inte att ändra. Det signeras med BankID och sparas i arkivet.</p>
               <div className="mt-4"><Knapp variant="primar" onClick={() => setLage('bankid')}>Justera med BankID</Knapp></div>
             </div>

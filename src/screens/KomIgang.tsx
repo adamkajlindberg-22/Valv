@@ -56,7 +56,7 @@ export function KomIgang() {
 
       <ol className="mb-8 flex gap-2" aria-label="Steg">
         {rubriker.map((r, i) => (
-          <li key={r} aria-current={steg === i + 1 ? 'step' : undefined} className="flex-1">
+          <li key={r} aria-current={steg === i + 1 ? 'step' : undefined} className="min-w-0 flex-1">
             <span className={`block h-1.5 rounded-full ${i + 1 <= steg ? 'bg-ink' : 'bg-line'}`} />
             <span className={`mt-2 hidden text-help sm:block ${i + 1 === steg ? 'font-bold' : 'text-muted'}`}>{r}</span>
           </li>

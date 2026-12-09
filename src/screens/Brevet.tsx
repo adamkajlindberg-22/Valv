@@ -52,8 +52,8 @@ export function Brevet() {
           </ol>
           <p className="mt-6"><span className="font-bold">Från medlemmarna.</span> {arenden.length} nya ärenden väntar på att styrelsen svarar.</p>
           <p className="mt-6 font-bold">Kommande datum</p>
-          <ul className="mt-2 space-y-1">
-            {kommande.map((h) => <li key={h.namn} className="flex gap-3"><span className="w-28 shrink-0 tabular-nums text-muted">{datumText(h.datum)}</span><span>{h.namn}</span></li>)}
+          <ul className="mt-2 space-y-3 sm:space-y-1">
+            {kommande.map((h) => <li key={h.namn} className="flex flex-col sm:flex-row sm:gap-3"><span className="shrink-0 tabular-nums text-muted sm:w-28">{datumText(h.datum)}</span><span className="min-w-0">{h.namn}</span></li>)}
           </ul>
           <p className="mt-8 text-muted">Frågor om brevet? Svara på det, så ringer vi upp.</p>
         </article>

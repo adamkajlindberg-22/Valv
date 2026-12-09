@@ -24,7 +24,7 @@ function Utkast({ klart }: { klart: () => void }) {
   }, [stycke, tecken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="rounded-[12px] border border-line bg-card p-6 md:p-8" data-ai-genererat="true">
+    <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8" data-ai-genererat="true">
       <Markning ton="mässing">Skrivet av AI. Granska innan du godkänner</Markning>
       <h3 className="mt-4 text-h3">Protokoll, styrelsemöte {datumText(nastaMote.datum)}</h3>
       <p className="mt-1 text-help text-muted">Brf Linden, {nastaMote.plats}. Skrivet från ljudinspelningen.</p>
@@ -88,7 +88,7 @@ export function Moten() {
             {nastaMote.dagordning.map((d, i) => (
               <li key={d} className="flex gap-4 border-b border-line py-3">
                 <span className="w-8 shrink-0 font-serif font-semibold tabular-nums text-muted">{i + 1}</span>
-                <span className="flex-1">{d}</span>
+                <span className="min-w-0 flex-1">{d}</span>
                 {i + 1 === nastaMote.jav.punkt && <Markning>Jäv</Markning>}
               </li>
             ))}
@@ -103,8 +103,8 @@ export function Moten() {
         <AnimatePresence mode="wait">
           {lage === 'fore' && (
             <motion.div key="fore" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
-              className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
-              <div className="flex-1">
+              className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
                 <p className="text-muted">Lägg telefonen på bordet och tryck. Styrsam skriver ett utkast till protokoll när mötet är slut. Alla på mötet ska veta att det spelas in.</p>
                 <Planerat>Inspelning och protokoll med AI finns inte än.</Planerat>
               </div>
@@ -113,7 +113,7 @@ export function Moten() {
           )}
           {lage === 'spelar' && (
             <motion.div key="spelar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
-              className="flex flex-col gap-4 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
+              className="flex flex-col gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
               <span className="flex items-center gap-3">
                 <motion.span className="size-3 rounded-full bg-err" animate={lugn ? { opacity: 1 } : { opacity: [1, 0.35, 1] }} transition={lugn ? { duration: 0 } : { duration: 2, repeat: Infinity }} />
                 <span className="font-serif text-h3 tabular-nums" role="timer" aria-label={`Inspelningen har pågått ${mmss}`}>{mmss}</span>
@@ -129,7 +129,7 @@ export function Moten() {
             <Utkast klart={() => setLage((l) => (l === 'skriver' ? 'utkast' : l))} />
             {lage === 'utkast' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={t('normal')}
-                className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
+                className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
                 <p className="flex-1 text-muted">Läs igenom och ändra det som inte stämmer. När du skickar går det till Anna Ek och dig för justering med BankID.</p>
                 <Knapp variant="primar" onClick={() => { setLage('skickat'); meddela('Protokollet är skickat till Anna och dig för justering. Styrsam påminner Anna om två dagar.', () => setLage('utkast')) }}>Skicka för justering</Knapp>
               </motion.div>
@@ -157,7 +157,7 @@ export function Moten() {
           ].map((m) => (
             <li key={m.namn} className="border-b border-line">
               <button onClick={() => ga(m.mal)} className="flex min-h-16 w-full items-center gap-3 py-3 text-left">
-                <span className="flex-1">{m.namn}</span>
+                <span className="min-w-0 flex-1">{m.namn}</span>
                 <Markning ton={m.ton}>{m.status}</Markning>
                 <Ikon namn="pil" className="size-5 text-muted" />
               </button>

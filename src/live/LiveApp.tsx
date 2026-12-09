@@ -525,12 +525,13 @@ function Attest({ mig, foreningId, farSkriva, farAttestera }: { mig: Mig; foreni
             const pagar = vantar[f.id]
             return (
               <li key={f.id} className="border-b border-line py-5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-40 flex-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <span className="sm:min-w-40 sm:flex-1">
                     <span className="block font-bold">{f.leverantor}</span>
                     <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span> <span className="whitespace-nowrap">Förfaller {dag(f.forfaller)}</span></span>
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}
                   </span>
+                  <span className="flex flex-wrap items-center justify-between gap-3 sm:contents">
                   <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
                   {pagar === 'attest' ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Attesterad av dig</Markning>
                     : f.status === 'sparrad' ? <Markning ton="varning">Spärrad</Markning>
@@ -542,6 +543,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera }: { mig: Mig; foreni
                         : tvaKravs(f)
                           ? `Din attest på fakturan från ${f.leverantor} sparas om ${angraTid()}. Sedan behövs en ledamot till.`
                           : `Fakturan från ${f.leverantor} är attesterad och sparas om ${angraTid()}. Förvaltaren betalar den ${dag(f.forfaller)}.`)}>Attestera</Knapp>}
+                  </span>
                 </div>
                 {inlagdAvMig && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
@@ -635,7 +637,7 @@ function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: stri
     }
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en faktura</h2>
       <p className="text-muted">Skriv av det som står på fakturan. Styrsam jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
       <Filval etikett="Foto eller pdf av fakturan" val={val} satt={setVal}
