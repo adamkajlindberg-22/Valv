@@ -26,5 +26,5 @@ Kontrollerat 9 december 2026. Det här är en första sållning och ingen juridi
 
 1. Kontrollera styrhus.se och husvalv.se på internetstiftelsen.se och köp den ni väljer direkt. Ta gärna .nu och .com också om de är lediga.
 2. Sök själva namnet på PRV:s söktjänst för varumärken och hos Bolagsverket (företagsnamn).
-3. Ansök om varumärke hos PRV i klass 9, 35, 36 och 42. Från 2 000 kronor för en klass, plus 900 kronor för varje ytterligare klass.
+3. Ansök om varumärke hos PRV i klass 9, 35, 36 och 42. Ansökan i PRV:s e-tjänst kostar 2 700 kronor för en klass, och varje klass till kostar extra. Se PRV:s sida om avgifter för varumärke.
 4. Säg till mig, så byter jag namn i appen, texterna, mejlen och avtalen, och sätter upp e-post med SPF, DKIM och DMARC på domänen.
