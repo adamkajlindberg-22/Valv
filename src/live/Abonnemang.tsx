@@ -13,14 +13,14 @@ import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
 
 /* ---------------------------------------------------------------- läsläge */
 
-// Visas överst på varje sida när Valv är i läsläge. Säger vad som gäller och hur föreningen kommer ur det.
+// Visas överst på varje sida när Styrsam är i läsläge. Säger vad som gäller och hur föreningen kommer ur det.
 export function LasRuta({ ab, farBestalla }: { ab: Abonnemang; farBestalla: boolean }) {
   const { ga, sida } = useApp()
   if (!arLasLage(ab.lage)) return null
   const fakturan = ab.lage === 'last'
   return (
     <Kort ton="varning" className="mb-8">
-      <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Valv är i läsläge</p>
+      <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Styrsam är i läsläge</p>
       <p className="mt-2">
         {fakturan
           ? `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? ab.provTill)} och är inte betald. `
@@ -29,12 +29,12 @@ export function LasRuta({ ab, farBestalla }: { ab: Abonnemang; farBestalla: bool
       </p>
       <p className="mt-2 text-muted">
         {fakturan
-          ? 'När betalningen har kommit fram öppnas Valv igen, oftast inom två arbetsdagar.'
-          : farBestalla ? 'När föreningen har beställt öppnas Valv igen direkt.' : 'Ordföranden eller en firmatecknare beställer Valv under Meny, Föreningen.'}
+          ? 'När betalningen har kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.'
+          : farBestalla ? 'När föreningen har beställt öppnas Styrsam igen direkt.' : 'Ordföranden eller en firmatecknare beställer Styrsam under Meny, Föreningen.'}
         {' '}Medlemmarnas formulär fungerar som vanligt.
       </p>
       {sida !== 'abonnemang' && (fakturan || farBestalla) && (
-        <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>{fakturan ? 'Se fakturan' : 'Beställ Valv'}</Knapp></div>
+        <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>{fakturan ? 'Se fakturan' : 'Beställ Styrsam'}</Knapp></div>
       )}
     </Kort>
   )
@@ -50,11 +50,11 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     const snart = n <= 14
     return (
       <Kort>
-        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag' : `Ni provar Valv till ${dag(ab.provTill)}. ${dagarText(n)} kvar.`}</p>
+        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag' : `Ni provar Styrsam till ${dag(ab.provTill)}. ${dagarText(n)} kvar.`}</p>
         <p className="mt-1 text-muted">{snart
-          ? 'Vill ni fortsätta beställer ordföranden Valv i appen. Det tar fem minuter. Gör ni inget kan ni fortfarande läsa och ta ut allt efteråt.'
+          ? 'Vill ni fortsätta beställer ordföranden Styrsam i appen. Det tar fem minuter. Gör ni inget kan ni fortfarande läsa och ta ut allt efteråt.'
           : 'Det kostar ingenting att prova. Inget betalas om ni inte beställer.'}</p>
-        <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>{snart ? 'Beställ Valv' : 'Läs om abonnemanget'}</Knapp></div>
+        <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>{snart ? 'Beställ Styrsam' : 'Läs om abonnemanget'}</Knapp></div>
       </Kort>
     )
   }
@@ -62,8 +62,8 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     const kvar = Math.max(0, 60 + dagarTill(ab.fakturaForfaller))
     return (
       <Kort ton="varning">
-        <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Fakturan för Valv är inte betald</p>
-        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. Är den inte betald om {dagarText(kvar)} blir Valv läsläge. Ingenting raderas.</p>
+        <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Fakturan för Styrsam är inte betald</p>
+        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. Är den inte betald om {dagarText(kvar)} blir Styrsam läsläge. Ingenting raderas.</p>
         <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>Se fakturan</Knapp></div>
       </Kort>
     )
@@ -76,15 +76,15 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
 function lageText(ab: Abonnemang): string {
   const n = dagarTill(ab.provTill)
   switch (ab.lage) {
-    case 'prov': return `Ni provar Valv gratis till ${dag(ab.provTill)}, ${dagarText(Math.max(0, n))} kvar. Inget betalas om ni inte beställer.`
-    case 'slut': return `Provperioden slutade ${dag(ab.provTill)}. Valv är i läsläge tills föreningen har beställt. Allt finns kvar.`
+    case 'prov': return `Ni provar Styrsam gratis till ${dag(ab.provTill)}, ${dagarText(Math.max(0, n))} kvar. Inget betalas om ni inte beställer.`
+    case 'slut': return `Provperioden slutade ${dag(ab.provTill)}. Styrsam är i läsläge tills föreningen har beställt. Allt finns kvar.`
     case 'bestalld': return ab.betaldTill
-      ? `Valv var betalt till ${dag(ab.betaldTill)}. Fakturan för nästa år kommer inom en vecka.`
+      ? `Styrsam var betalt till ${dag(ab.betaldTill)}. Fakturan för nästa år kommer inom en vecka.`
       : `Beställt ${dag(ab.bestalld ?? '')}${ab.bestalldAv ? ` av ${ab.bestalldAv}` : ''}. Fakturan på ${kr(inklMoms(ab.prisPerAr ?? 0))} med moms kommer inom en vecka.`
     case 'fakturerad': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} är skickad och förfaller ${dag(ab.fakturaForfaller ?? '')}.`
-    case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar blir Valv läsläge.`
-    case 'last': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Valv är i läsläge tills den är betald.`
-    case 'aktiv': return `Valv är betalt till ${datumMedAr(ab.betaldTill ?? '')}. Fakturan för nästa år kommer en månad innan.`
+    case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar blir Styrsam läsläge.`
+    case 'last': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Styrsam är i läsläge tills den är betald.`
+    case 'aktiv': return `Styrsam är betalt till ${datumMedAr(ab.betaldTill ?? '')}. Fakturan för nästa år kommer en månad innan.`
   }
 }
 
@@ -96,7 +96,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
   const [fel, setFel] = useState('')
   const [skickar, setSkickar] = useState(false)
   const timer = useRef<number | null>(null)
-  // Beställningen skickas även om man lämnar sidan under ångra-tiden, som allt annat i Valv.
+  // Beställningen skickas även om man lämnar sidan under ångra-tiden, som allt annat i Styrsam.
   const kvar = useRef(true)
   useEffect(() => { kvar.current = true; return () => { kvar.current = false } }, [])
 
@@ -118,7 +118,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
       timer.current = null
       try {
         const pris = await bestall(ab.foreningId, { hushall, fakturaadress: u.fakturaadress, leverans: u.leverans, mottagare: u.mottagare, referens: u.referens, villkorVersion: VILLKOR_VERSION })
-        meddela(`Beställningen är gjord. Fakturan på ${kr(inklMoms(pris))} med moms kommer till ${u.mottagare.trim()} inom en vecka. Valv fungerar som vanligt under tiden.`)
+        meddela(`Beställningen är gjord. Fakturan på ${kr(inklMoms(pris))} med moms kommer till ${u.mottagare.trim()} inom en vecka. Styrsam fungerar som vanligt under tiden.`)
         uppdatera()
       } catch (err) {
         if (kvar.current) setFel(`Beställningen kunde inte sparas. ${felText(err)}`)
@@ -126,7 +126,7 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
       }
       if (kvar.current) setSkickar(false)
     }, angraMs())
-    meddela(`Beställningen av Valv för ${foreningNamn} skickas om ${angraTid()}.`, () => {
+    meddela(`Beställningen av Styrsam för ${foreningNamn} skickas om ${angraTid()}.`, () => {
       if (timer.current === null) { meddela('Beställningen är redan skickad. Ring oss om det blev fel.'); return false }
       clearTimeout(timer.current); timer.current = null; setSkickar(false)
     })
@@ -162,8 +162,8 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
 
       {!harBestallt && farBestalla && (
         <section aria-labelledby="bestall" className="mt-12">
-          <h2 id="bestall" className="text-h3">Beställ Valv</h2>
-          <p className="mt-1 max-w-prose">Du beställer för styrelsens räkning. Föreningen får en faktura för ett år i taget. Ni kan säga upp Valv inför varje nytt år.</p>
+          <h2 id="bestall" className="text-h3">Beställ Styrsam</h2>
+          <p className="mt-1 max-w-prose">Du beställer för styrelsens räkning. Föreningen får en faktura för ett år i taget. Ni kan säga upp Styrsam inför varje nytt år.</p>
           <form onSubmit={skicka} className="mt-6 max-w-md space-y-6">
             <label className="block">
               <span className="block font-bold">Antal hushåll i föreningen</span>
@@ -204,10 +204,10 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
               <p className="font-bold">Det viktigaste i villkoren</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>Ett år i taget, med en faktura i förskott. 30 dagar att betala.</li>
-                <li>Ni kan säga upp Valv inför varje nytt år.</li>
+                <li>Ni kan säga upp Styrsam inför varje nytt år.</li>
                 <li>Uppgifterna tillhör föreningen och kan alltid tas ut, utan kostnad.</li>
-                <li>Slutar Valv får föreningen besked minst sex månader i förväg.</li>
-                <li>Valv är ett kansli för styrelsen. Valv flyttar inga pengar och ersätter inte revisorn.</li>
+                <li>Slutar Styrsam får föreningen besked minst sex månader i förväg.</li>
+                <li>Styrsam är ett kansli för styrelsen. Styrsam flyttar inga pengar och ersätter inte revisorn.</li>
               </ul>
               <p className="mt-3 text-help">
                 <a href="./villkor.txt" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">Läs hela villkoren</a>
@@ -220,15 +220,15 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
               <input type="checkbox" checked={u.godkant} onChange={(e) => satt('godkant', e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--c-ink)]" />
               <span>Jag godkänner villkoren och biträdesavtalet för styrelsens räkning i {foreningNamn}.</span>
             </label>
-            <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Beställningen skickas' : 'Beställ Valv'}</Knapp>
-            <Etikett>Valv sparar att du godkände, när och vilken version av villkoren. Det syns för hela styrelsen här.</Etikett>
+            <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Beställningen skickas' : 'Beställ Styrsam'}</Knapp>
+            <Etikett>Styrsam sparar att du godkände, när och vilken version av villkoren. Det syns för hela styrelsen här.</Etikett>
           </form>
           {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
         </section>
       )}
 
       {!harBestallt && !farBestalla && (
-        <div className="mt-10"><Etikett>Ordföranden eller en firmatecknare beställer Valv för styrelsens räkning.</Etikett></div>
+        <div className="mt-10"><Etikett>Ordföranden eller en firmatecknare beställer Styrsam för styrelsens räkning.</Etikett></div>
       )}
       {!harBestallt && (
         <p className="mt-10 max-w-prose text-help text-muted">Vill ni inte fortsätta behöver ni inte göra något. Efter provperioden kan ni fortfarande läsa och ta ut allt, men inte lägga till något nytt.</p>
@@ -259,7 +259,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('foreningen')} titel={`Överlämning i ${foreningNamn}`}
-        ingress={`Till den nya styrelsen. Utskriven ${datumMedAr(idag)}. Allt här finns också i Valv, och det som ändras efter i dag syns bara där.`} />
+        ingress={`Till den nya styrelsen. Utskriven ${datumMedAr(idag)}. Allt här finns också i Styrsam, och det som ändras efter i dag syns bara där.`} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!d && !fel && <Skelett rader={4} />}
       {d && (

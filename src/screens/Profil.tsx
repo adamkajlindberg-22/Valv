@@ -11,7 +11,7 @@ export function Profil() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('ekonomi')} titel="Föreningsprofilen"
-        ingress="Det mäklare, banker och köpare brukar fråga om, samlat på en sida. Styrelsen godkänner den en gång. Valv håller den aktuell och säger till när något ändras." />
+        ingress="Det mäklare, banker och köpare brukar fråga om, samlat på en sida. Styrelsen godkänner den en gång. Styrsam håller den aktuell och säger till när något ändras." />
 
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}
         className="rounded-[12px] border border-line bg-card p-6 md:p-8">

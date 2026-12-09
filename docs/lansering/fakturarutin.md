@@ -1,6 +1,6 @@
 # Fakturarutin
 
-Hur vi lägger upp föreningar, skickar fakturor och följer piloten. Allt i Valv följer av datumen: påminnelser, läsläge och vad styrelsen ser. Vi behöver bara markera när en faktura har skickats och när den är betald.
+Hur vi lägger upp föreningar, skickar fakturor och följer piloten. Allt i Styrsam följer av datumen: påminnelser, läsläge och vad styrelsen ser. Vi behöver bara markera när en faktura har skickats och när den är betald.
 
 Funktionerna nedan körs i Supabase med servernyckeln, i SQL-redigeraren i Supabase. Appen kan aldrig anropa dem.
 
@@ -13,7 +13,7 @@ Funktionerna nedan körs i Supabase med servernyckeln, i SQL-redigeraren i Supab
    select * from public.admin_ny_forening('Brf Exempel', '769600-0000', 'brf', 60);
    ```
 
-3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://[adressen till Valv]/?inbjudan=<inbjudan>`. Den gäller i 30 dagar och fungerar för en person.
+3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/?inbjudan=<inbjudan>`. Den gäller i 30 dagar och fungerar för en person.
 4. När ordföranden har tackat ja bjuder ordföranden in resten av styrelsen under Styrelsen.
 
 Ska provet gälla till dagen efter nästa styrelsemöte:
@@ -34,7 +34,7 @@ where a.bestalld is not null and a.faktura_forfaller is null;
 ```
 
 1. Skicka fakturan från fakturaprogrammet, med OCR och bankgiro, inom en vecka. Belopp: `pris_per_ar` exklusive moms, plus 25 procent moms. 3 500 kr blir 4 375 kr att betala. Betalningstid 30 dagar.
-2. Markera den i Valv:
+2. Markera den i Styrsam:
 
    ```sql
    select public.markera_fakturerad('<föreningens id>', 'V-1001', 4375, current_date, current_date + 30);
@@ -46,7 +46,7 @@ where a.bestalld is not null and a.faktura_forfaller is null;
 select public.markera_betald('<föreningens id>');
 ```
 
-Svaret är dagen då året är betalt till. Valv öppnas direkt om det var i läsläge.
+Svaret är dagen då året är betalt till. Styrsam öppnas direkt om det var i läsläge.
 
 ## Påminnelser
 
@@ -62,8 +62,8 @@ order by a.faktura_forfaller;
 | Dagar efter förfallodagen | Vad vi gör |
 | --- | --- |
 | 10 | Påminnelse från fakturaprogrammet, utan avgift |
-| 30 | Mejl till ordföranden: fakturan är obetald, och efter 60 dagar blir Valv läsläge |
-| 60 | Valv blir läsläge av sig självt. Ring ordföranden |
+| 30 | Mejl till ordföranden: fakturan är obetald, och efter 60 dagar blir Styrsam läsläge |
+| 60 | Styrsam blir läsläge av sig självt. Ring ordföranden |
 
 ## Förnyelse
 

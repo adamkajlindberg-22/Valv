@@ -8,7 +8,7 @@ För första kontakten. Skrivs ut på en sida med minst 14 punkters text, eller 
 
 Hej,
 
-Jag heter [namn] och bygger [Valv], ett digitalt kansli för styrelser i bostadsrättsföreningar och samfälligheter. Det samlar protokoll, avtal, fakturor att attestera och medlemmarnas ärenden på ett ställe, så att ingenting försvinner när styrelsen byts.
+Jag heter [namn] och bygger Styrsam, ett digitalt kansli för styrelser i bostadsrättsföreningar och samfälligheter. Det samlar protokoll, avtal, fakturor att attestera och medlemmarnas ärenden på ett ställe, så att ingenting försvinner när styrelsen byts.
 
 Innan vi börjar sälja vill jag förstå hur styrelser gör i dag. Därför skulle jag vilja prata med er ordförande eller kassör i en halvtimme, i telefon eller hos er. Jag säljer ingenting i samtalet.
 
@@ -20,6 +20,7 @@ Med vänliga hälsningar
 [namn]
 [telefonnummer]
 [e-postadress]
+styrsam.se
 
 ---
 

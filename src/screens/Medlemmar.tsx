@@ -28,7 +28,7 @@ export function Medlemmar() {
         <Ikon namn="inkorg" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">Ärenden från medlemmarna</span>
-          <span className="block text-muted">{arenden.filter((a) => a.atgard).length} har förslag från Valv som väntar på styrelsen.</span>
+          <span className="block text-muted">{arenden.filter((a) => a.atgard).length} har förslag från Styrsam som väntar på styrelsen.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
@@ -37,7 +37,7 @@ export function Medlemmar() {
         <Ikon namn="nyckel" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">Köp och försäljning</span>
-          <span className="block text-muted">Lägenhet {forsaljning.lgh} är såld. Valv har kontrollerat köparna och väntar på styrelsens beslut.</span>
+          <span className="block text-muted">Lägenhet {forsaljning.lgh} är såld. Styrsam har kontrollerat köparna och väntar på styrelsens beslut.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
@@ -46,7 +46,7 @@ export function Medlemmar() {
         <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">Bostadsrättsregistret 2027</span>
-          <span className="block text-muted">Valv har gått igenom registret. Nio uppgifter behöver rättas.</span>
+          <span className="block text-muted">Styrsam har gått igenom registret. Nio uppgifter behöver rättas.</span>
         </span>
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>

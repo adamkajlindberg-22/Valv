@@ -23,7 +23,7 @@ export const DOKTYPER: [string, string][] = [
 ]
 export const typnamn = (t: string) => DOKTYPER.find(([id]) => id === t.toLowerCase())?.[1] ?? t
 
-// Hur länge varje sorts dokument sparas. Det är Valvs förslag. Styrelsen bestämmer, och Valv raderar aldrig något själv.
+// Hur länge varje sorts dokument sparas. Det är Styrsams förslag. Styrelsen bestämmer, och Styrsam raderar aldrig något själv.
 export const SPARREGLER: Record<string, string> = {
   protokoll: 'Sparas så länge föreningen finns. Efter det första dygnet kan protokollet inte tas bort.',
   stadgar: 'Sparas så länge föreningen finns. De senaste stadgarna visas som gällande, och de gamla finns kvar.',
@@ -32,7 +32,7 @@ export const SPARREGLER: Record<string, string> = {
   forsakring: 'Det senaste försäkringsbrevet visas som gällande. Spara gärna de gamla, eftersom en skada kan upptäckas långt senare.',
   energideklaration: 'En energideklaration gäller i tio år. Den senaste visas som gällande.',
   ritning: 'Ritningar, besiktningar och beslut om ombyggnad hör till huset och sparas så länge föreningen finns.',
-  ansokan: 'Innehåller personuppgifter. Valv föreslår att den gallras två år efter datumet. Beslutet står kvar i protokollet.',
+  ansokan: 'Innehåller personuppgifter. Styrsam föreslår att den gallras två år efter datumet. Beslutet står kvar i protokollet.',
   ovrigt: 'Bestäm själva hur länge. Det som innehåller personuppgifter tas bort när det inte längre behövs.',
 }
 export const sparregel = (t: string) => SPARREGLER[t.toLowerCase()] ?? SPARREGLER.ovrigt

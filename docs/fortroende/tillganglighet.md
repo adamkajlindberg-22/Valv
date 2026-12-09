@@ -1,10 +1,10 @@
 # Tillgänglighetsredogörelse
 
-**Utkast. Gäller Valv i december 2026.**
+**Utkast. Gäller Styrsam i december 2026.**
 
-Valv ska gå att använda för alla, och särskilt för den som är över 65. Målet är att följa WCAG 2.2 på nivå AA, och på flera punkter går Valv längre.
+Styrsam ska gå att använda för alla, och särskilt för den som är över 65. Målet är att följa WCAG 2.2 på nivå AA, och på flera punkter går Styrsam längre.
 
-## Det Valv gör
+## Det Styrsam gör
 
 - Brödtext minst 18 pixlar och hjälptext minst 16 pixlar. Texten kan göras större i tre steg i inställningarna.
 - Knappar minst 48 pixlar höga.
@@ -23,6 +23,6 @@ Valv ska gå att använda för alla, och särskilt för den som är över 65. M�
 
 ## Kontakt
 
-Har du svårt att använda Valv vill vi veta det. [E-post och telefon, bestäms före lansering.]
+Har du svårt att använda Styrsam vill vi veta det. [E-post och telefon, bestäms före lansering.]
 
-Valv säljs till föreningar, inte till konsumenter, och omfattas därför troligen inte av lagen (2023:254) om vissa produkters och tjänsters tillgänglighet. Vi följer WCAG ändå.
+Styrsam säljs till föreningar, inte till konsumenter, och omfattas därför troligen inte av lagen (2023:254) om vissa produkters och tjänsters tillgänglighet. Vi följer WCAG ändå.

@@ -18,8 +18,8 @@ const fynd = [
   { ikon: 'dokument', text: '6 avtal. Städavtalet måste sägas upp senast 31 december.', mal: 'avtal' },
   { ikon: 'hjul', text: '17 datum i årshjulet, från stadgarna, avtalen och lagen.', mal: 'arshjulet' },
   { ikon: 'minne', text: '214 beslut ur protokollen 2019–2026. Alla går att söka i Föreningens minne.', mal: 'minne' },
-  { ikon: 'medlemmar', text: 'Andrahandsuthyrningen i lägenhet 1104 går ut 31 december 2027. Valv påminner i oktober.', mal: 'medlemmar' },
-  { ikon: 'varning', text: '4 dokument som Valv inte kände igen. De ligger under Övrigt tills någon tittar på dem.', mal: 'minne' },
+  { ikon: 'medlemmar', text: 'Andrahandsuthyrningen i lägenhet 1104 går ut 31 december 2027. Styrsam påminner i oktober.', mal: 'medlemmar' },
+  { ikon: 'varning', text: '4 dokument som Styrsam inte kände igen. De ligger under Övrigt tills någon tittar på dem.', mal: 'minne' },
 ]
 
 // En ny förening ska kunna börja på en kväll, utan att skriva in något för hand.
@@ -45,12 +45,12 @@ export function KomIgang() {
     return { ...s, n: Math.max(0, Math.min(s.antal, last - fore)) }
   })
   const klar = last >= alla
-  const rubriker = ['Föreningen och styrelsen', 'Dokumenten', 'Det här hittade Valv']
+  const rubriker = ['Föreningen och styrelsen', 'Dokumenten', 'Det här hittade Styrsam']
 
   return (
     <div>
       <Sidhuvud tillbaka={() => (steg > 1 ? setSteg(steg - 1) : ga('meny'))} titel="Kom igång på en kväll"
-        ingress="Valv hämtar det som går att hämta och läser resten. Ni behöver inte skriva in något." />
+        ingress="Styrsam hämtar det som går att hämta och läser resten. Ni behöver inte skriva in något." />
 
       <ol className="mb-8 flex gap-2" aria-label="Steg">
         {rubriker.map((r, i) => (
@@ -89,18 +89,18 @@ export function KomIgang() {
 
           {steg === 2 && (
             <>
-              <p className="mt-2 text-muted">Lägg in allt ni har: stadgar, protokoll, avtal, årsredovisningar och underhållsplanen. Papper fotograferar ni med telefonen. Valv sorterar och läser.</p>
+              <p className="mt-2 text-muted">Lägg in allt ni har: stadgar, protokoll, avtal, årsredovisningar och underhållsplanen. Papper fotograferar ni med telefonen. Styrsam sorterar och läser.</p>
               <input ref={filer} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={() => setLast(lugn ? alla : 0)} />
               {last < 0 ? (
                 <div className="mt-5 rounded-[12px] border-2 border-dashed border-kontroll p-8 text-center">
                   <Ikon namn="dokument" className="mx-auto size-10 text-brass" />
                   <p className="mt-3">Välj filerna, eller dra hit dem.</p>
                   <div className="mt-5"><Knapp variant="primar" onClick={() => filer.current?.click()}>Välj filer</Knapp></div>
-                  <p className="mt-4 text-help text-muted">I prototypen läses inga filer. Valv visar ett exempel.</p>
+                  <p className="mt-4 text-help text-muted">I prototypen läses inga filer. Styrsam visar ett exempel.</p>
                 </div>
               ) : (
                 <div className="mt-5">
-                  <p className="font-bold" role="status">{klar ? `Valv har läst ${alla} dokument` : `Valv läser ${last} av ${alla} dokument`}</p>
+                  <p className="font-bold" role="status">{klar ? `Styrsam har läst ${alla} dokument` : `Styrsam läser ${last} av ${alla} dokument`}</p>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-ok transition-[width] duration-[120ms]" style={{ width: `${(last / alla) * 100}%` }} /></div>
                   <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                     {fordelning.map((s) => (
@@ -110,7 +110,7 @@ export function KomIgang() {
                       </li>
                     ))}
                   </ul>
-                  {klar && <div className="mt-6"><Knapp variant="primar" onClick={() => setSteg(3)}>Visa vad Valv hittade</Knapp></div>}
+                  {klar && <div className="mt-6"><Knapp variant="primar" onClick={() => setSteg(3)}>Visa vad Styrsam hittade</Knapp></div>}
                 </div>
               )}
             </>
@@ -132,7 +132,7 @@ export function KomIgang() {
                 ))}
               </motion.ul>
               <div className="mt-6">
-                <Knapp variant="primar" onClick={() => { ga('idag'); meddela('Valv är klart att använda. Det som behöver er finns under Idag.') }}>Börja använda Valv</Knapp>
+                <Knapp variant="primar" onClick={() => { ga('idag'); meddela('Styrsam är klart att använda. Det som behöver er finns under Idag.') }}>Börja använda Styrsam</Knapp>
               </div>
             </>
           )}

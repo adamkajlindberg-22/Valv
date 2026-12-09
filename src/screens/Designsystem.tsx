@@ -8,7 +8,7 @@ const farger = [
   { namn: 'Kalksten', hex: '#F6F2EA', till: 'Bakgrund på alla sidor' },
   { namn: 'Papper', hex: '#FFFFFF', till: 'Kort, formulär och utskrifter' },
   { namn: 'Dimma', hex: '#E4DED2', till: 'Linjer, ramar, inaktiva fält' },
-  { namn: 'Mässing', hex: '#A8863F', till: 'Logotypens båge och tunna detaljer. Aldrig text' },
+  { namn: 'Mässing', hex: '#A8863F', till: 'Logotypens S och tunna detaljer. Aldrig text' },
   { namn: 'Salvia', hex: '#4E6553', till: 'Klart, godkänt, signerat' },
   { namn: 'Tegel', hex: '#9C3F33', till: 'Varningar och fel, alltid med text' },
   { namn: 'Sekundär text', hex: '#4A5559', till: 'Hjälptexter och etiketter' },
@@ -58,7 +58,7 @@ export function Designsystem() {
             <Markning>Planerat</Markning>
             <Markning ton="klar"><Ikon namn="klar" className="size-4" />Signerat</Markning>
             <Markning ton="varning"><Ikon namn="varning" className="size-4" />Kontrollera</Markning>
-            <Markning ton="mässing">Utkast från Valv</Markning>
+            <Markning ton="mässing">Utkast från Styrsam</Markning>
           </div>
           <div className="flex flex-wrap gap-6 text-muted">
             {['idag', 'moten', 'minne', 'huset', 'ekonomi', 'medlemmar'].map((i) => (
@@ -101,7 +101,7 @@ export function Designsystem() {
         <div key={nyckel} className="grid gap-4 sm:grid-cols-2">
           <Kort>
             <Etikett>Logotypen ritas upp</Etikett>
-            <div className="mt-3 flex items-center gap-4"><Bagar className="size-20" rita /><span className="font-serif text-h2 font-semibold">Valv</span></div>
+            <div className="mt-3 flex items-center gap-4"><Bagar className="size-20" rita /><span className="font-serif text-h2 font-semibold">Styrsam</span></div>
           </Kort>
           <Kort>
             <Etikett>Siffror räknar upp</Etikett>

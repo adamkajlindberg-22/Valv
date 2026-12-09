@@ -15,7 +15,7 @@ export function Registret() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Bostadsrättsregistret"
-        ingress="Under 2027 ska varje bostadsrättsförening lämna uppgifter om lägenheter, ägare och panter till Lantmäteriets nya register. Valv har gått igenom ert register och hittat det som behöver rättas innan dess." />
+        ingress="Under 2027 ska varje bostadsrättsförening lämna uppgifter om lägenheter, ägare och panter till Lantmäteriets nya register. Styrsam har gått igenom ert register och hittat det som behöver rättas innan dess." />
 
       <Kort>
         <div className="flex items-center gap-6">
@@ -26,7 +26,7 @@ export function Registret() {
           </svg>
           <div>
             <p className="font-serif text-h2 font-semibold tabular-nums">{andel} % klart</p>
-            <p className="text-muted">{alla - klara} uppgifter behöver rättas. {skickat ? 'Frågorna är skickade. Valv samlar svaren.' : 'Valv har skrivit frågorna till dem som berörs. De går iväg när du säger till.'}</p>
+            <p className="text-muted">{alla - klara} uppgifter behöver rättas. {skickat ? 'Frågorna är skickade. Styrsam samlar svaren.' : 'Styrsam har skrivit frågorna till dem som berörs. De går iväg när du säger till.'}</p>
           </div>
         </div>
       </Kort>
@@ -51,7 +51,7 @@ export function Registret() {
         {skickat ? (
           <Kort ton="klar">
             <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Frågorna är skickade</p>
-            <p className="mt-1">Valv samlar svaren och säger till när allt stämmer. När insamlingen öppnar har ni allt klart att lämna i Lantmäteriets e-tjänst, eller via förvaltaren.</p>
+            <p className="mt-1">Styrsam samlar svaren och säger till när allt stämmer. När insamlingen öppnar har ni allt klart att lämna i Lantmäteriets e-tjänst, eller via förvaltaren.</p>
           </Kort>
         ) : (
           <Knapp variant="primar" onClick={() => { setSkickat(true); meddela(`Mejlet till kommunen och breven till ägarna går iväg om ${angraTid()}. Till dess kan du ångra.`, () => setSkickat(false)) }}>
@@ -59,7 +59,7 @@ export function Registret() {
           </Knapp>
         )}
       </div>
-      <div className="mt-6"><Etikett>Lantmäteriet tar emot uppgifterna från våren 2027, och sista dag är 31 december 2027. Valv kontrollerar och förbereder. Själva inlämningen görs i Lantmäteriets e-tjänst eller av förvaltaren.</Etikett></div>
+      <div className="mt-6"><Etikett>Lantmäteriet tar emot uppgifterna från våren 2027, och sista dag är 31 december 2027. Styrsam kontrollerar och förbereder. Själva inlämningen görs i Lantmäteriets e-tjänst eller av förvaltaren.</Etikett></div>
     </div>
   )
 }

@@ -1,9 +1,9 @@
-// Valvs säkerhetskopia. Körs varje natt av .github/workflows/sakerhetskopia.yml.
+// Styrsams säkerhetskopia. Körs varje natt av .github/workflows/sakerhetskopia.yml.
 //
 // 1. Kopierar nya och ändrade filer från Supabase Storage till en lagringsplats hos en annan
 //    leverantör (S3-kompatibel, till exempel Hetzner i Helsingfors), under filer/<lagringsplats>/.
 // 2. Sparar kopian av databasen, om den finns, under databas/<datum>.dump.
-// 3. En fil som har raderats i Valv markeras som borttagen i kopian. Den gamla versionen låses
+// 3. En fil som har raderats i Styrsam markeras som borttagen i kopian. Den gamla versionen låses
 //    i SPARA_DAGAR dagar från raderingen, så att den går att få tillbaka om raderingen var ett misstag.
 // 4. Versioner och databaskopior som är äldre än SPARA_DAGAR dagar tas bort för gott, så att
 //    personuppgifter inte sparas längre än så.
@@ -83,7 +83,7 @@ async function lasHelt(kropp) {
   return Buffer.concat(delar)
 }
 
-// Vad som ska kopieras och vad som har försvunnit ur Valv. Filerna i Valv byts aldrig ut
+// Vad som ska kopieras och vad som har försvunnit ur Styrsam. Filerna i Styrsam byts aldrig ut
 // (de får nya namn), men en fil med samma namn och annan storlek eller nyare tid kopieras igen.
 export function jamfor(kalla, kopia, prefix) {
   const finns = new Map(kopia.map((o) => [o.Key.slice(prefix.length), o]))
@@ -174,7 +174,7 @@ export async function kopiera({ kalla, kopia, bucket, lagringsplatser, dumpFil, 
     s.andrade += andrade.length
 
     if (borta.length && forMangaBorta(borta.length, iKopian.length) && !tillatMangaBorta) {
-      throw new Error(`${borta.length} av ${iKopian.length} filer i ${plats} verkar ha försvunnit ur Valv. Inget har markerats som borttaget. Kontrollera inställningarna innan nästa körning.`)
+      throw new Error(`${borta.length} av ${iKopian.length} filer i ${plats} verkar ha försvunnit ur Styrsam. Inget har markerats som borttaget. Kontrollera inställningarna innan nästa körning.`)
     }
     for (const o of borta) {
       // Lås den sista versionen i SPARA_DAGAR dagar från i dag, innan den slutar gälla.
@@ -240,7 +240,7 @@ export function felText(e) {
 export function sammanfattning(s) {
   return [
     `Nya filer kopierade: ${s.nya}. Ändrade filer kopierade igen: ${s.andrade}. Sammanlagt ${mb(s.byte)}.`,
-    `Filer som har raderats i Valv och markerats som borttagna i kopian: ${s.borta}.`,
+    `Filer som har raderats i Styrsam och markerats som borttagna i kopian: ${s.borta}.`,
     s.databas ? `Databasen är sparad (${mb(s.databas)}).` : 'Ingen kopia av databasen den här gången.',
     `Gamla versioner som har tagits bort för gott: ${s.rensade}.${s.lasta ? ` ${s.lasta} är fortfarande låsta och tas bort en senare natt.` : ''}`,
   ].join('\n')

@@ -88,7 +88,7 @@ export function Rantekollen() {
       {narmast && (
         <p className="mt-4 flex items-start gap-2 rounded-[12px] border border-brass/50 bg-brass-soft p-4">
           <Ikon namn="hjul" className="mt-0.5 size-5 shrink-0 text-brass" />
-          <span>{narmast.namn} ska förhandlas om {datumText(narmast.omforhandlas!)}. Valv påminner 1 februari och hjälper er be minst två banker om offert. Det står i årshjulet.</span>
+          <span>{narmast.namn} ska förhandlas om {datumText(narmast.omforhandlas!)}. Styrsam påminner 1 februari och hjälper er be minst två banker om offert. Det står i årshjulet.</span>
         </p>
       )}
       <div className="mt-3"><Etikett>Beräkningen är förenklad: den tar bara med räntan. Förvaltarens budget gäller.</Etikett></div>

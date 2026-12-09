@@ -5,7 +5,7 @@
 @import "tailwindcss";
 
 /*
-  Valvs designsystem. Källa: huvuddokumentet, avsnitt 3 "Designen".
+  Styrsams designsystem. Källa: huvuddokumentet, avsnitt 3 "Designen".
   Färgnamnen är semantiska variabler så att kvällsläget bara byter värden.
 */
 :root {

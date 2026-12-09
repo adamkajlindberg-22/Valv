@@ -4,8 +4,8 @@ import { Etikett, Ikon, Kort, Sidhuvud, useApp } from '../ui'
 
 type Kanal = 'E-post' | 'Brev på papper' | 'Inget brev'
 const kanaler: { v: Kanal; text: string }[] = [
-  { v: 'E-post', text: 'Kommer måndag klockan sju. Knapparna i brevet öppnar Valv med BankID.' },
-  { v: 'Brev på papper', text: 'Kommer med posten på tisdagen. Det som ska signeras gör du sedan i Valv, eller ber någon i styrelsen om hjälp.' },
+  { v: 'E-post', text: 'Kommer måndag klockan sju. Knapparna i brevet öppnar Styrsam med BankID.' },
+  { v: 'Brev på papper', text: 'Kommer med posten på tisdagen. Det som ska signeras gör du sedan i Styrsam, eller ber någon i styrelsen om hjälp.' },
   { v: 'Inget brev', text: 'Du ser samma sak under Idag när du loggar in.' },
 ]
 
@@ -16,7 +16,7 @@ const nastaMandag = (() => {
   return d
 })()
 
-// Den som inte loggar in ska ändå veta vad som händer. Brevet är hela Valv på en sida.
+// Den som inte loggar in ska ändå veta vad som händer. Brevet är hela Styrsam på en sida.
 export function Brevet() {
   const { ga, meddela } = useApp()
   const [kanal, setKanal] = useState<Kanal>('E-post')
@@ -33,14 +33,14 @@ export function Brevet() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('idag')} titel="Måndagsbrevet"
-        ingress="Varje måndag en sida om det som behöver dig och det som Valv har skött. Den som inte vill logga in varje vecka behöver inte göra det." />
+        ingress="Varje måndag en sida om det som behöver dig och det som Styrsam har skött. Den som inte vill logga in varje vecka behöver inte göra det." />
 
       <section aria-labelledby="forhand">
         <h2 id="forhand" className="text-h3">Så ser ditt brev ut {datumText(nastaMandag)}</h2>
         <article className="mt-4 rounded-[4px] border border-line bg-card px-6 py-8 shadow-sm sm:px-10">
-          <p className="text-help text-muted">Från Valv, för {forening.namn}</p>
+          <p className="text-help text-muted">Från Styrsam, för {forening.namn}</p>
           <p className="mt-6 font-serif text-h4">Hej {anvandare.fornamn},</p>
-          <p className="mt-3">Den här veckan behöver {attGora.length} saker dig. Resten håller Valv ordning på.</p>
+          <p className="mt-3">Den här veckan behöver {attGora.length} saker dig. Resten håller Styrsam ordning på.</p>
           <ol className="mt-4 space-y-3">
             {attGora.map((a, i) => (
               <li key={a.id} className="flex gap-3">
@@ -49,7 +49,7 @@ export function Brevet() {
               </li>
             ))}
           </ol>
-          <p className="mt-6"><span className="font-bold">Det här har Valv skött.</span> {skott} av {arenden.length} nya ärenden från medlemmarna är redan besvarade. På de andra {arenden.length - skott} finns förslag till svar som väntar på styrelsen.</p>
+          <p className="mt-6"><span className="font-bold">Det här har Styrsam skött.</span> {skott} av {arenden.length} nya ärenden från medlemmarna är redan besvarade. På de andra {arenden.length - skott} finns förslag till svar som väntar på styrelsen.</p>
           <p className="mt-6 font-bold">Kommande datum</p>
           <ul className="mt-2 space-y-1">
             {kommande.map((h) => <li key={h.namn} className="flex gap-3"><span className="w-28 shrink-0 tabular-nums text-muted">{datumText(h.datum)}</span><span>{h.namn}</span></li>)}
@@ -76,7 +76,7 @@ export function Brevet() {
 
       <Kort className="mt-10">
         <p className="flex items-center gap-2 font-bold"><Ikon namn="nyckel" className="size-5 text-brass" />Brevet ber aldrig om lösenord</p>
-        <p className="mt-1">Brevet ber dig aldrig skriva in lösenord eller kortuppgifter. Allt som ska signeras gör du med BankID inne i Valv. Ett brev som ber om något annat kommer inte från oss.</p>
+        <p className="mt-1">Brevet ber dig aldrig skriva in lösenord eller kortuppgifter. Allt som ska signeras gör du med BankID inne i Styrsam. Ett brev som ber om något annat kommer inte från oss.</p>
       </Kort>
       <div className="mt-4"><Etikett>I prototypen skickas inga brev.</Etikett></div>
     </div>

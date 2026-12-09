@@ -28,9 +28,9 @@ function Detalj({ a, stang }: { a: Att; stang: () => void }) {
         <div className="mt-8 space-y-3 border-t border-line pt-6">
           <h3 className="text-h4">Så här gör du</h3>
           <ol className="list-decimal space-y-2 pl-6">
-            {a.id === 'a1' && <><li>Läs sammanfattningen av protokollet.</li><li>Justera med BankID.</li><li>Valv arkiverar protokollet och berättar för styrelsen att det är klart.</li></>}
+            {a.id === 'a1' && <><li>Läs sammanfattningen av protokollet.</li><li>Justera med BankID.</li><li>Styrsam arkiverar protokollet och berättar för styrelsen att det är klart.</li></>}
             {a.id === 'a2' && <><li>Se vilket bankgiro som har ändrats.</li><li>Ring Lyftkraft Hiss AB på numret i avtalet, inte numret på fakturan.</li><li>Markera vad de svarade. Först då kan fakturan attesteras.</li></>}
-            {a.id === 'a3' && <><li>Läs vad avtalet säger om uppsägning.</li><li>Ta upp frågan på mötet 15 december.</li><li>Valv gör ett utkast till uppsägning om styrelsen beslutar det.</li></>}
+            {a.id === 'a3' && <><li>Läs vad avtalet säger om uppsägning.</li><li>Ta upp frågan på mötet 15 december.</li><li>Styrsam gör ett utkast till uppsägning om styrelsen beslutar det.</li></>}
           </ol>
         </div>
         <div className="mt-8"><Knapp variant="primar" onClick={() => ga(a.mal)}>{a.knapp}</Knapp></div>
@@ -50,7 +50,7 @@ export function Idag() {
       <header className="mb-8">
         <p className="text-muted first-letter:uppercase">{veckodag(IDAG)} {datumText(IDAG)}</p>
         <h1 className="mt-1 text-h2 md:text-h1">{halsning()}, {anvandare.fornamn}</h1>
-        <p className="mt-3 text-muted">Tre saker behöver dig. Resten håller Valv ordning på.</p>
+        <p className="mt-3 text-muted">Tre saker behöver dig. Resten håller Styrsam ordning på.</p>
       </header>
 
       <motion.ul variants={lista} initial="dold" animate="synlig" className="space-y-4" aria-label="Att göra nu">
@@ -76,7 +76,7 @@ export function Idag() {
             <Ikon namn="inkorg" className="size-7 shrink-0 text-brass" />
             <span className="min-w-0 flex-1">
               <span className="block font-serif text-h4 font-semibold">Från medlemmarna</span>
-              <span className="block text-muted">{arenden.length} nya ärenden. Valv har skött {arenden.filter((a) => a.hanterat).length} och skrivit förslag på resten.</span>
+              <span className="block text-muted">{arenden.length} nya ärenden. Styrsam har skött {arenden.filter((a) => a.hanterat).length} och skrivit förslag på resten.</span>
             </span>
             <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
           </button>
@@ -93,7 +93,7 @@ export function Idag() {
           <div className="rounded-[12px] border border-line bg-card p-6">
             <Etikett>Senaste beslut, {senasteBeslut.datum} {senasteBeslut.paragraf}</Etikett>
             <p className="mt-1">{senasteBeslut.text}</p>
-            <p className="mt-3 text-help text-muted">Ansvarig: {senasteBeslut.ansvarig}. Valv frågar {senasteBeslut.uppfoljning} om det blev gjort.</p>
+            <p className="mt-3 text-help text-muted">Ansvarig: {senasteBeslut.ansvarig}. Styrsam frågar {senasteBeslut.uppfoljning} om det blev gjort.</p>
           </div>
         </motion.li>
 

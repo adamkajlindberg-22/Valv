@@ -2,13 +2,13 @@
 
 **Utkast. Ska granskas av jurist innan det används.**
 
-Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolagets namn] (”Valv”), som är personuppgiftsbiträde. Det följer artikel 28 i dataskyddsförordningen (GDPR) och accepteras av föreningen när avtalet om Valv börjar gälla.
+Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolagets namn] (”Styrsam”), som är personuppgiftsbiträde. Det följer artikel 28 i dataskyddsförordningen (GDPR) och accepteras av föreningen när avtalet om Styrsam börjar gälla.
 
 ## 1. Vem gör vad
 
 - **Föreningen** bestämmer varför och hur personuppgifter behandlas. I praktiken gör styrelsen det för föreningens räkning.
-- **Valv** behandlar personuppgifter bara enligt föreningens dokumenterade instruktioner, som är det här avtalet och de val styrelsen gör i tjänsten.
-- Om Valv anser att en instruktion strider mot dataskyddsreglerna säger Valv till föreningen innan instruktionen följs.
+- **Styrsam** behandlar personuppgifter bara enligt föreningens dokumenterade instruktioner, som är det här avtalet och de val styrelsen gör i tjänsten.
+- Om Styrsam anser att en instruktion strider mot dataskyddsreglerna säger Styrsam till föreningen innan instruktionen följs.
 
 ## 2. Vad som behandlas
 
@@ -17,29 +17,29 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
 | Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll, styrelsens svar och vem som svarade | Handlägga felanmälningar och frågor |
 | Styrelseledamöter | Vem som lade in en faktura för hand, vem som laddade upp ett dokument | Att den som lade in en faktura inte själv kan attestera den |
-| Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Valv läser inte innehållet |
+| Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Styrsam läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
-| Styrelseledamöter | Vilka dagar de använt Valv (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
-| Den som beställer Valv | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
+| Styrelseledamöter | Vilka dagar de använt Styrsam (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
+| Den som beställer Styrsam | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
 
-Valv behandlar inga personnummer i klartext. När BankID kopplas in sparas bara en omvandlad kod (HMAC) som inte går att räkna tillbaka till personnumret.
+Styrsam behandlar inga personnummer i klartext. När BankID kopplas in sparas bara en omvandlad kod (HMAC) som inte går att räkna tillbaka till personnumret.
 
 Ärenden från boende kan innehålla känsliga uppgifter, till exempel om hälsa eller störningar. Formuläret ber därför den som skriver att inte lämna fler uppgifter än som behövs.
 
-## 3. Valvs åtaganden
+## 3. Styrsams åtaganden
 
-1. Behandla uppgifterna bara för föreningens räkning och aldrig för egna ändamål. Valv använder inte föreningens uppgifter för att träna AI och säljer dem aldrig.
-2. Se till att de som arbetar för Valv har tystnadsplikt.
+1. Behandla uppgifterna bara för föreningens räkning och aldrig för egna ändamål. Styrsam använder inte föreningens uppgifter för att träna AI och säljer dem aldrig.
+2. Se till att de som arbetar för Styrsam har tystnadsplikt.
 3. Skydda uppgifterna med de åtgärder som beskrivs i [Säkerhet](sakerhet.md).
 4. Anlita underbiträden bara enligt punkt 4.
 5. Hjälpa föreningen att svara när en registrerad vill ta del av, rätta eller radera sina uppgifter.
 6. Hjälpa föreningen med konsekvensbedömningar och kontakter med Integritetsskyddsmyndigheten (IMY).
-7. Meddela föreningen utan onödigt dröjsmål, och senast inom 24 timmar, när Valv upptäcker en personuppgiftsincident. Se [Incidentrutin](incidentrutin.md).
+7. Meddela föreningen utan onödigt dröjsmål, och senast inom 24 timmar, när Styrsam upptäcker en personuppgiftsincident. Se [Incidentrutin](incidentrutin.md).
 8. Låta föreningen eller en revisor som föreningen utser granska att avtalet följs, med rimligt varsel.
 
 ## 4. Underbiträden
 
-Föreningen godkänner de underbiträden som står i [Underbiträden](underbitraden.md). Valv meddelar föreningen minst 30 dagar innan ett nytt underbiträde anlitas. Föreningen kan invända, och om invändningen inte kan lösas får föreningen säga upp avtalet utan kostnad. Valv ansvarar för att varje underbiträde har samma skyldigheter som Valv.
+Föreningen godkänner de underbiträden som står i [Underbiträden](underbitraden.md). Styrsam meddelar föreningen minst 30 dagar innan ett nytt underbiträde anlitas. Föreningen kan invända, och om invändningen inte kan lösas får föreningen säga upp avtalet utan kostnad. Styrsam ansvarar för att varje underbiträde har samma skyldigheter som Styrsam.
 
 ## 5. Överföring utanför EU och EES
 
@@ -47,7 +47,7 @@ Uppgifterna lagras i Stockholm. Vissa underbiträden är amerikanska bolag eller
 
 ## 6. När avtalet upphör
 
-Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior hos Hetzner i Helsingfors raderas inom 90 dagar. Det gäller också uppgifter som föreningen själv har raderat.
+Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Styrsam dem, utom det som lag kräver att Styrsam sparar. Säkerhetskopior hos Hetzner i Helsingfors raderas inom 90 dagar. Det gäller också uppgifter som föreningen själv har raderat.
 
 ## 7. Ansvar
 

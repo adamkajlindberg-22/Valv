@@ -53,7 +53,7 @@ export function LoggaIn() {
         <motion.div className="mx-auto mb-6 flex justify-center" animate={lage === 'klar' ? { scale: 1.6, opacity: 0 } : { scale: 1, opacity: 1 }} transition={t('lugn', { delay: lage === 'klar' ? 0.25 : 0 })}>
           <Bagar className="size-24" rita={lage !== 'start'} oppna={lage === 'klar'} key={lage === 'vantar' ? 'rita' : 'vila'} />
         </motion.div>
-        <h1 className="text-h1">Valv</h1>
+        <h1 className="text-h1">Styrsam</h1>
         <p className="mt-2 text-muted">Brf Lindens digitala kansli</p>
 
         <AnimatePresence mode="wait">
@@ -82,7 +82,7 @@ export function LoggaIn() {
           )}
           {lage === 'klar' && (
             <motion.p key="klar" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={t('normal')} className="mt-10 font-bold" role="status">
-              Välkommen, Birgitta. Valvet öppnas.
+              Välkommen, Birgitta. Styrsam öppnas.
             </motion.p>
           )}
         </AnimatePresence>

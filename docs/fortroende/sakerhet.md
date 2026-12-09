@@ -1,10 +1,10 @@
-# Säkerhet i Valv, på en sida
+# Säkerhet i Styrsam, på en sida
 
 **Utkast.**
 
 - **Var och en ser bara sin egen förening.** Databasen kontrollerar vid varje fråga vem som frågar och vilken förening personen hör till (radnivåskydd i Postgres). Skyddet sitter i databasen, inte i appen.
 - **Rätt person gör rätt sak.** Bara ordinarie ledamöter med pågående uppdrag attesterar. Över attestgränsen krävs två olika personer. Bara ordföranden och firmatecknarna bjuder in nya ledamöter.
-- **Nya bankgiron spärras.** En faktura till ett annat bankgiro än det kända stoppas tills någon har ringt leverantören på ett nummer föreningen redan har. Valv flyttar aldrig pengar.
+- **Nya bankgiron spärras.** En faktura till ett annat bankgiro än det kända stoppas tills någon har ringt leverantören på ett nummer föreningen redan har. Styrsam flyttar aldrig pengar.
 - **Dokument raderas inte av en person.** Ett dokument läggs i papperskorgen och kan läggas tillbaka. Att radera för gott kräver två i styrelsen, och protokoll, stadgar och årsredovisningar sparas för gott. Filen kan bara tas bort ur lagringen när raden är raderad.
 - **Allt viktigt loggas.** Varje ändring sparas med vem och när. Ingen användare kan ändra eller radera loggen.
 - **Inga lösenord.** Inloggning med kod till e-posten, och senare BankID och Freja eID. Appen skapar konton bara via en inbjudan, och öppen registrering stängs i Supabase före lansering.

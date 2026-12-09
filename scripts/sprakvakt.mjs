@@ -1,4 +1,4 @@
-// Språkvakten: kontrollerar att det användaren ser följer Valvs regler.
+// Språkvakten: kontrollerar att det användaren ser följer Styrsams regler.
 // Körs med `npm run test:text` efter `npm run build`. Kräver Playwright med Chromium.
 //
 // Reglerna, ur huvuddokumentet:

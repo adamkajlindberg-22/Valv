@@ -11,7 +11,7 @@ Föreningen får ett meddelande minst 30 dagar innan ett nytt underbiträde anli
 | Hetzner Online GmbH (Tyskland) | Säkerhetskopia av databasen och de uppladdade filerna, låst i 90 dagar och sedan raderad | Helsingfors | Behövs inte |
 | GitHub Inc. (USA) | Värd för appens sidor, som ser besökarens IP-adress när sidan laddas. Kör också säkerhetskopian varje natt: uppgifterna passerar GitHubs servrar medan kopian görs och tas bort efteråt. | USA och globalt | Standardavtalsklausuler, EU–USA-ramverket |
 | [E-postleverantör, väljs] | Skickar inloggningskoder och inbjudningar | [Väljs inom EU] | [Ska vara inom EU] |
-| [AI-leverantör, väljs när protokoll och Fråga Valv byggs] | Utkast till protokoll och svar med källa | [Ska vara inom EU, utan lagring och utan träning på kunddata] | [Ska inte behövas] |
+| [AI-leverantör, väljs när protokoll och Fråga Styrsam byggs] | Utkast till protokoll och svar med källa | [Ska vara inom EU, utan lagring och utan träning på kunddata] | [Ska inte behövas] |
 | [BankID-förmedlare, till exempel Idura] | Inloggning med BankID och Freja eID | [EU] | [Ska inte behövas] |
 
 ## Det vi vill vara ärliga med
@@ -20,4 +20,4 @@ Databasen ligger i Stockholm, men Supabase och GitHub är amerikanska bolag. Det
 
 - väljer vi leverantörer inom EU för e-post, AI och BankID,
 - flyttar vi appens sidor från GitHub Pages, och säkerhetskopian från GitHubs servrar, till en värd inom EU när egen domän finns,
-- utreder vi en EU-ägd Postgres-värd för databasen. Valv använder vanlig Postgres, så en flytt kräver ingen ombyggnad.
+- utreder vi en EU-ägd Postgres-värd för databasen. Styrsam använder vanlig Postgres, så en flytt kräver ingen ombyggnad.

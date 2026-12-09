@@ -31,9 +31,9 @@ const kasta = (e: { message: string; code?: string } | null) => {
   if (!e) return
   if (!e.code) throw new Error(e.message)
   if (e.code === 'PGRST301') throw new Fel('Inloggningen har gått ut. Logga ut och logga in igen.')
-  if (e.code.startsWith('PGRST')) throw new Fel('Valv kunde inte göra det just nu. Försök igen om en stund.')
+  if (e.code.startsWith('PGRST')) throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   if (/^[a-z]/.test(e.message)) {
-    throw new Fel(e.code === '42501' ? 'Du har inte behörighet att göra det här. Fråga ordföranden.' : 'Valv kunde inte göra det just nu. Försök igen om en stund.')
+    throw new Fel(e.code === '42501' ? 'Du har inte behörighet att göra det här. Fråga ordföranden.' : 'Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
   throw new Fel(e.message)
 }
@@ -136,7 +136,7 @@ const FILTYPER = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'i
 // Filen läggs under föreningens mapp med ett slumpat namn. Det ursprungliga namnet sparas aldrig i sökvägen.
 export async function laddaUpp(foreningId: string, mapp: string, fil: File): Promise<string> {
   if (fil.size > FIL_MAX) throw new Fel('Filen är större än 20 MB. Ta ett nytt foto eller dela upp pdf:en.')
-  if (fil.type && !FILTYPER.includes(fil.type)) throw new Fel('Valv tar emot pdf och foton. Spara filen som pdf och försök igen.')
+  if (fil.type && !FILTYPER.includes(fil.type)) throw new Fel('Styrsam tar emot pdf och foton. Spara filen som pdf och försök igen.')
   const slut = (fil.name.split('.').pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
   const vag = `${foreningId}/${mapp}/${crypto.randomUUID()}.${slut}`
   const { error } = await supabase.storage.from('dokument').upload(vag, fil, { contentType: fil.type || undefined, upsert: false })
@@ -298,7 +298,7 @@ export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
   }))
 }
 
-// Valv skickar inte svaret. Det sparas här, med hur det når medlemmen, så att resten av styrelsen ser det.
+// Styrsam skickar inte svaret. Det sparas här, med hur det når medlemmen, så att resten av styrelsen ser det.
 export async function svaraArende(id: string, svar: string, via: 'epost' | 'brev' | 'telefon') {
   const { error } = await supabase.rpc('svara_arende', { p_arende: id, p_svar: svar.trim(), p_via: via })
   kasta(error)
@@ -541,7 +541,7 @@ export async function bestall(foreningId: string, d: { hushall: number; fakturaa
   return Number(data)
 }
 
-// Bara vilken dag någon i styrelsen använde Valv, för att se om piloten fungerar. Ett fel här stoppar ingenting.
+// Bara vilken dag någon i styrelsen använde Styrsam, för att se om piloten fungerar. Ett fel här stoppar ingenting.
 export async function registreraBesok(foreningId: string) {
   try { await supabase.rpc('registrera_besok', { p_forening: foreningId }) } catch { /* besöket räknas nästa gång */ }
 }

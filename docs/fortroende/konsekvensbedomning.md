@@ -1,12 +1,12 @@
 # Konsekvensbedömning (DPIA)
 
-**Utkast. Ska granskas av jurist och uppdateras när protokoll från inspelning och Fråga Valv byggs.**
+**Utkast. Ska granskas av jurist och uppdateras när protokoll från inspelning och Fråga Styrsam byggs.**
 
-En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Valv kombinerar uppgifter om boende, ekonomiska kontroller och, längre fram, AI och ljudinspelning. Föreningen är personuppgiftsansvarig, och Valv tar fram bedömningen som stöd.
+En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Styrsam kombinerar uppgifter om boende, ekonomiska kontroller och, längre fram, AI och ljudinspelning. Föreningen är personuppgiftsansvarig, och Styrsam tar fram bedömningen som stöd.
 
 ## Behandlingen
 
-Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende och svar till dem, föreningens dokument och avtal, uppföljning av beslut, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
+Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende och svar till dem, föreningens dokument och avtal, uppföljning av beslut, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
 
 ## Nödvändighet och proportionalitet
 
@@ -16,10 +16,10 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | Attester med tid och person | Räkenskapsinformation enligt bokföringslagen | Sju år efter räkenskapsårets slut |
 | Ärenden från boende, med styrelsens svar | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
 | Fakturabilder och vem som lade in fakturan | Räkenskapsinformation och skydd mot att samma person lägger in och attesterar | Sju år efter räkenskapsårets slut |
-| Dokument som styrelsen laddar upp (protokoll, avtal, stadgar) | Föreningens arkiv | Så länge föreningen vill. Styrelsen tar bort dem själv. När avtalet med Valv upphört raderas de efter tolv månader |
+| Dokument som styrelsen laddar upp (protokoll, avtal, stadgar) | Föreningens arkiv | Så länge föreningen vill. Styrelsen tar bort dem själv. När avtalet med Styrsam upphört raderas de efter tolv månader |
 | Inbjudningar | Att lägga till nya ledamöter | Gäller i 14 dagar |
 | Loggen | Spårbarhet och revision | Lika länge som det loggade |
-| Besöksdagar (vilken dag en ledamot använt Valv) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
+| Besöksdagar (vilken dag en ledamot använt Styrsam) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
 | Vem som beställde och vilken version av villkoren | Visa vem som ingick avtalet | Så länge avtalet gäller och sju år därefter, som räkenskapsinformation |
 
 ## Risker och åtgärder
@@ -31,8 +31,8 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | Känsliga uppgifter i ärenden från boende | Medel | Hög | Formuläret ber om så lite som möjligt, bara styrelsen läser, radering efter två år |
 | Känsliga uppgifter i uppladdade dokument | Medel | Medel | Filerna ligger i ett privat lagringsutrymme per förening, öppnas bara genom länkar som gäller i fem minuter, bara styrelse och revisor kan läsa dem. Ansökningar om andrahand och medlemskap märks när de är äldre än två år, och Idag föreslår att de gallras. Beslutet står kvar i protokollet |
 | Ett dokument raderas av misstag eller av någon som vill dölja något | Låg | Medel | Papperskorg i stället för radering, två i styrelsen måste säga ja för att radera för gott, protokoll, stadgar och årsredovisningar kan inte raderas alls efter det första dygnet |
-| Uppgifter i säkerhetskopian finns kvar efter att de har raderats i Valv | Hög | Låg | Kopian låses i 90 dagar och raderas sedan för gott, automatiskt. Den ligger hos ett europeiskt bolag inom EU och kan inte läsas av någon annan än Valv |
-| Nätfiske i Valvs namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
+| Uppgifter i säkerhetskopian finns kvar efter att de har raderats i Styrsam | Hög | Låg | Kopian låses i 90 dagar och raderas sedan för gott, automatiskt. Den ligger hos ett europeiskt bolag inom EU och kan inte läsas av någon annan än Styrsam |
+| Nätfiske i Styrsams namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
 | AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
 | Ljudinspelning av styrelsemöten (senare) | Medel | Medel | Information i förväg, möjlighet att säga nej, ljudet raderas när protokollet är justerat |

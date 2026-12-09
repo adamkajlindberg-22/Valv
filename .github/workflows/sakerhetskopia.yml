@@ -1,4 +1,4 @@
-# Valvs säkerhetskopia, varje natt: databasen och alla uppladdade filer kopieras från Supabase
+# Styrsams säkerhetskopia, varje natt: databasen och alla uppladdade filer kopieras från Supabase
 # till en lagringsplats hos en annan leverantör (Hetzner i Helsingfors), där kopiorna är låsta i 90 dagar.
 # Supabases egna säkerhetskopior tar inte med filerna, och gratisabonnemanget ger ingen kopia att hämta.
 #
@@ -71,9 +71,9 @@ jobs:
         if: steps.koll.outputs.klar == 'ja'
         run: |
           umask 077
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --schema=public --schema=auth --schema=storage -f "$RUNNER_TEMP/valv.dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --schema=public --schema=auth --schema=storage -f "$RUNNER_TEMP/styrsam.dump"
           # Kontrollera att filen går att läsa och att det viktigaste finns med.
-          /usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/valv.dump" > "$RUNNER_TEMP/innehall.txt"
+          /usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/styrsam.dump" > "$RUNNER_TEMP/innehall.txt"
           for t in "public dokument" "public fakturor" "public personer" "auth users" "storage objects"; do
             grep -q "TABLE DATA $t " "$RUNNER_TEMP/innehall.txt" || { echo "Kopian av databasen saknar $t."; exit 1; }
           done
@@ -82,8 +82,8 @@ jobs:
         if: steps.koll.outputs.klar == 'ja'
         run: node scripts/sakerhetskopia.mjs
         env:
-          DUMP_FIL: ${{ runner.temp }}/valv.dump
+          DUMP_FIL: ${{ runner.temp }}/styrsam.dump
 
       - name: Städa
         if: always() && steps.koll.outputs.klar == 'ja'
-        run: rm -f "$RUNNER_TEMP/valv.dump" "$RUNNER_TEMP/innehall.txt"
+        run: rm -f "$RUNNER_TEMP/styrsam.dump" "$RUNNER_TEMP/innehall.txt"

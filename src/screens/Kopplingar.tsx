@@ -10,14 +10,14 @@ const statusText: Record<Koppling['status'], { text: string; ton: 'klar' | 'neut
   snart: { text: 'Kommer 2027', ton: 'mässing' },
 }
 
-// Var Valv hämtar uppgifter ifrån. Valv läser, men flyttar aldrig pengar och ändrar inget hos någon annan.
+// Var Styrsam hämtar uppgifter ifrån. Styrsam läser, men flyttar aldrig pengar och ändrar inget hos någon annan.
 export function Kopplingar() {
   const { ga, meddela } = useApp()
   const [pa, setPa] = useState<string[]>([])
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Kopplingar"
-        ingress="Det Valv hämtar från andra, så att ni slipper skriva in det. Valv läser uppgifter men flyttar aldrig pengar och ändrar inget hos banken eller förvaltaren." />
+        ingress="Det Styrsam hämtar från andra, så att ni slipper skriva in det. Styrsam läser uppgifter men flyttar aldrig pengar och ändrar inget hos banken eller förvaltaren." />
       <motion.ul variants={lista} initial="dold" animate="synlig" className="border-t border-line">
         {kopplingar.map((k) => {
           const status = pa.includes(k.id) ? statusText.pa : statusText[k.status]

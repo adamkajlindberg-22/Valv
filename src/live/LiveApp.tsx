@@ -222,7 +222,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
       <div className="mt-8"><Etikett>BankID kommer när avtalet med en BankID-leverantör är klart. Till dess loggar du in med en kod.</Etikett></div>
       <p className="mt-8 border-t border-line pt-6">
-        <a href="./prototyp/" className="inline-flex min-h-12 items-center font-bold underline decoration-1 underline-offset-4">Se hela Valv med påhittad data</a>
+        <a href="./prototyp/" className="inline-flex min-h-12 items-center font-bold underline decoration-1 underline-offset-4">Se hela Styrsam med påhittad data</a>
         <span className="block text-help text-muted">Prototypen visar allt som är planerat. Inget du gör där sparas.</span>
       </p>
     </div>
@@ -243,7 +243,7 @@ function Inloggad({ userId }: { userId: string }) {
     hamtaMig(userId).then(setMig, (e) => setFel(felText(e)))
   }, [userId])
   const foreningId = mig?.forening?.id
-  // Abonnemanget avgör om Valv är i läsläge. Besöket räknas en gång per dag, bara för pilotens skull.
+  // Abonnemanget avgör om Styrsam är i läsläge. Besöket räknas en gång per dag, bara för pilotens skull.
   useEffect(() => {
     if (!foreningId) return
     let borta = false
@@ -265,7 +265,7 @@ function Inloggad({ userId }: { userId: string }) {
     return (
       <Ram hoger={loggaUt}>
         <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening ännu." />
-        <Kort><p>Be ordföranden bjuda in dig till styrelsen i Valv. När du har tackat ja syns föreningen här.</p></Kort>
+        <Kort><p>Be ordföranden bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
       </Ram>
     )
   }
@@ -317,13 +317,13 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera 
     if (sparrade.length > 0) uppgifter.push({
       id: 'sparrad', varning: true, sida: 'ekonomi', knapp: 'Gå till attest',
       titel: sparrade.length === 1 ? `Fakturan från ${sparrade[0].leverantor} är spärrad` : `${sparrade.length} fakturor är spärrade`,
-      text: 'Bankgirot är nytt för Valv. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.',
+      text: 'Bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.',
     })
     if (attVanta.length > 0) uppgifter.push({
       id: 'attest', sida: 'ekonomi', knapp: 'Gå till attest',
       titel: !farAttestera ? (attVanta.length === 1 ? 'En faktura väntar på attest' : `${attVanta.length} fakturor väntar på attest`)
         : attVanta.length === 1 ? 'En faktura väntar på din attest' : `${attVanta.length} fakturor väntar på din attest`,
-      text: `Den första förfaller ${dag(attVanta[0].forfaller)}. Förvaltaren betalar en faktura först när den är attesterad. Valv flyttar aldrig pengar.`,
+      text: `Den första förfaller ${dag(attVanta[0].forfaller)}. Förvaltaren betalar en faktura först när den är attesterad. Styrsam flyttar aldrig pengar.`,
     })
     if (obesvarade.length > 0) uppgifter.push({
       id: 'arenden', sida: 'arenden', knapp: 'Gå till ärenden',
@@ -355,14 +355,14 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera 
     if (gallra.length > 0) uppgifter.push({
       id: 'gallra', sida: 'dokument', knapp: 'Gå till dokumenten',
       titel: gallra.length === 1 ? 'En gammal ansökan kan gallras' : `${gallra.length} gamla ansökningar kan gallras`,
-      text: 'De är äldre än två år och innehåller personuppgifter. Valv föreslår att de läggs i papperskorgen om ni inte behöver dem.',
+      text: 'De är äldre än två år och innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem.',
     })
   }
 
   return (
     <div>
       <Sidhuvud titel={`Hej ${mig.namn.split(' ')[0]}`}
-        ingress={las ? `Det här väntar i ${foreningNamn}. Valv är i läsläge, så du kan läsa men inte attestera eller svara.` : `Det här behöver dig i ${foreningNamn} i dag.`} />
+        ingress={las ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Det här behöver dig i ${foreningNamn} i dag.`} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!data && !fel && <Skelett rader={2} />}
       {data && uppgifter.length === 0 && (
@@ -521,7 +521,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera }: { mig: Mig; foreni
   )
 }
 
-// Bankgirot skrivs med bindestreck. Bara siffror går också bra, Valv sätter in strecket.
+// Bankgirot skrivs med bindestreck. Bara siffror går också bra, Styrsam sätter in strecket.
 const bankgiroForm = (v: string) => {
   const d = v.replace(/\D/g, '')
   if (d.length === 7) return `${d.slice(0, 3)}-${d.slice(3)}`
@@ -556,7 +556,7 @@ function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: stri
       vag = ''
       const status = await fakturaStatus(id).catch(() => null)
       klar(status === 'sparrad'
-        ? `Fakturan från ${f.leverantor.trim()} är sparad men spärrad, eftersom bankgirot är nytt för Valv. Ring leverantören på numret i avtalet. Sedan behövs två attester.`
+        ? `Fakturan från ${f.leverantor.trim()} är sparad men spärrad, eftersom bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet. Sedan behövs två attester.`
         : `Fakturan från ${f.leverantor.trim()} är sparad. En annan ledamot än du attesterar den.`)
     } catch (err) {
       if (vag) await taBortFil(vag)
@@ -567,7 +567,7 @@ function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: stri
   return (
     <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
       <h2 className="text-h3">Lägg in en faktura</h2>
-      <p className="text-muted">Skriv av det som står på fakturan. Valv jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
+      <p className="text-muted">Skriv av det som står på fakturan. Styrsam jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
       <Filval etikett="Foto eller pdf av fakturan" val={val} satt={setVal}
         hjalp="På telefonen kan du fotografera direkt. Har fakturan flera sidor, ta ett foto av varje. De blir en pdf. Högst 20 MB." />
       <Falt etikett="Leverantör"><input value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
@@ -701,7 +701,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   )
 }
 
-// Svaret går med ledamotens egen e-post, i telefon eller som ett utskrivet brev. Valv sparar vad som svarades.
+// Svaret går med ledamotens egen e-post, i telefon eller som ett utskrivet brev. Styrsam sparar vad som svarades.
 function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; foreningNamn: string; klar: (text: string) => void }) {
   const epost = somEpost(a.kontakt)
   const telefon = epost ? null : somTelefon(a.kontakt)
@@ -761,7 +761,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
           ))}
         </div>
       </fieldset>
-      <Falt etikett={via === 'telefon' ? 'Vad ni kom överens om' : 'Svaret'} hjalp={via === 'telefon' ? 'Ring först, skriv sedan några ord. Det syns för resten av styrelsen.' : 'Valv skickar inte svaret själv. Det sparas här så att resten av styrelsen ser det.'}>
+      <Falt etikett={via === 'telefon' ? 'Vad ni kom överens om' : 'Svaret'} hjalp={via === 'telefon' ? 'Ring först, skriv sedan några ord. Det syns för resten av styrelsen.' : 'Styrsam skickar inte svaret själv. Det sparas här så att resten av styrelsen ser det.'}>
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} rows={via === 'telefon' ? 3 : 8} className={inmatning} />
       </Falt>
       <FelRad text={fel} />
@@ -777,7 +777,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
 
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
-const POPUP_STOPP = 'Webbläsaren stoppade fönstret med brevet. Tillåt fönster från Valv och tryck Skriv ut brevet igen vid ärendet.'
+const POPUP_STOPP = 'Webbläsaren stoppade fönstret med brevet. Tillåt fönster från Styrsam och tryck Skriv ut brevet igen vid ärendet.'
 
 // Ett enkelt brev i en egen flik, som skrivs ut direkt. Svarar false om webbläsaren inte öppnade fliken.
 function skrivUtBrev(flik: Window | null, foreningNamn: string, a: LiveArende, text: string) {
@@ -886,7 +886,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
 
   const lank = ny ? inbjudanLank(ny.nyckel) : ''
   const mejl = ny ? `mailto:?subject=${encodeURIComponent(`Inbjudan till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(
-    `Hej\n\nDu är inbjuden som ${rollnamn(ny.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Valv. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar för en person.\n\n${lank}\n\nHälsningar\n${mig.namn}`)}` : ''
+    `Hej\n\nDu är inbjuden som ${rollnamn(ny.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Styrsam. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar för en person.\n\n${lank}\n\nHälsningar\n${mig.namn}`)}` : ''
   const synliga = inbjudningar.filter((i) => !borttagna.has(i.id))
 
   return (
@@ -941,7 +941,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
                 </div>
               </fieldset>
               <Knapp variant="primar" type="submit" disabled={skapar}>{skapar ? 'Skapar inbjudan' : 'Skapa inbjudan'}</Knapp>
-              <Etikett>Du får en länk att skicka. Den som öppnar den skriver sitt namn och sin e-post och loggar in med en kod. Vilka som är firmatecknare ändras inte här. När Bolagsverket har registrerat den nya styrelsen hör ni av er till Valv, så ändrar vi det.</Etikett>
+              <Etikett>Du får en länk att skicka. Den som öppnar den skriver sitt namn och sin e-post och loggar in med en kod. Vilka som är firmatecknare ändras inte här. När Bolagsverket har registrerat den nya styrelsen hör ni av er till Styrsam, så ändrar vi det.</Etikett>
             </form>
           )}
 
@@ -1025,7 +1025,7 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
       await forberedKonto(nyckel, epost.trim())
       try { localStorage.setItem(NAMN_NYCKEL, namn.trim()) } catch { /* namnet frågas igen om länken i mejlet används */ }
       const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: tillbaka } })
-      if (error) throw new Fel('Valv kunde inte skicka en kod till den adressen just nu. Vänta en stund och försök igen.')
+      if (error) throw new Fel('Styrsam kunde inte skicka en kod till den adressen just nu. Vänta en stund och försök igen.')
       setSteg('kod')
     } catch (err) { setFel(felText(err)) }
     setArbetar(false)
@@ -1040,7 +1040,7 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
   const nyKod = async () => {
     setFel(''); setKod('')
     const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: tillbaka } })
-    setFel(error ? 'Valv kunde inte skicka ett nytt mejl just nu. Vänta en minut och försök igen.' : '')
+    setFel(error ? 'Styrsam kunde inte skicka ett nytt mejl just nu. Vänta en minut och försök igen.' : '')
     if (!error) setSkickadIgen(true)
   }
   const tackaJaInloggad = async (e: React.FormEvent) => {

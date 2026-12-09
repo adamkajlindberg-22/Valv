@@ -27,7 +27,7 @@ export function Meny() {
         <Lankkort ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." onClick={() => ga('foreningen')} />
       </div>
       <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
-        <h2 id="visning" className="text-h3">Så visas Valv för dig</h2>
+        <h2 id="visning" className="text-h3">Så visas Styrsam för dig</h2>
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
         <Installningar />
       </section>
@@ -43,7 +43,7 @@ export function Foreningen({ foreningId, foreningNamn }: { foreningId: string; f
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel={foreningNamn} ingress="Abonnemanget, överlämningen vid styrelsebyte och föreningens uppgifter." />
       <div className="space-y-4">
-        <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Valv." onClick={() => ga('abonnemang')} />
+        <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Styrsam." onClick={() => ga('abonnemang')} />
         <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
       </div>
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
@@ -111,21 +111,21 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
       setSteg('Packar ihop filen')
       const kod = new TextEncoder()
       const lasmig = [
-        `Allt om ${foreningNamn}, hämtat ur Valv ${dag(lokalIdag())} ${lokalIdag().slice(0, 4)}.`,
+        `Allt om ${foreningNamn}, hämtat ur Styrsam ${dag(lokalIdag())} ${lokalIdag().slice(0, 4)}.`,
         '',
         'Dokument: alla dokument, i en mapp för varje sort. Det som låg i papperskorgen ligger i en egen mapp.',
         'Fakturor: bilderna och pdf:erna av fakturorna som styrelsen lade in.',
         'attestlista.csv: varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram.',
-        'valv-uppgifter.json: allt annat, som styrelsen, leverantörerna, ärendena, avtalen, besluten och loggen, så att ett annat system kan läsa in det.',
+        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, ärendena, avtalen, besluten och loggen, så att ett annat system kan läsa in det.',
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',
-        ...(saknas.length ? ['', 'Dessa filer gick inte att hämta. Försök igen, eller öppna dem en och en i Valv:', ...saknas.map((s) => `- ${s}`)] : []),
+        ...(saknas.length ? ['', 'Dessa filer gick inte att hämta. Försök igen, eller öppna dem en och en i Styrsam:', ...saknas.map((s) => `- ${s}`)] : []),
       ].join('\r\n')
       const zipfil = zip([
         { namn: 'LÄS MIG.txt', data: kod.encode(lasmig) },
         { namn: 'attestlista.csv', data: kod.encode(attestlista(u)) },
-        { namn: 'valv-uppgifter.json', data: kod.encode(JSON.stringify(u, null, 2)) },
+        { namn: 'styrsam-uppgifter.json', data: kod.encode(JSON.stringify(u, null, 2)) },
         ...filer,
       ])
       laddaNer(filnamn('.zip'), zipfil, 'application/zip')
@@ -237,7 +237,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       {dok && farSkriva && attGallra.length > 0 && (
         <Kort className="mb-10">
           <p className="font-bold">{attGallra.length === 1 ? 'En ansökan är äldre än två år' : `${attGallra.length} ansökningar är äldre än två år`}</p>
-          <p className="mt-1 max-w-prose text-muted">Ansökningar om andrahand och medlemskap innehåller personuppgifter. Valv föreslår att de läggs i papperskorgen om ni inte behöver dem längre. Beslutet står kvar i protokollet. Valv tar aldrig bort något själv.</p>
+          <p className="mt-1 max-w-prose text-muted">Ansökningar om andrahand och medlemskap innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem längre. Beslutet står kvar i protokollet. Styrsam tar aldrig bort något själv.</p>
           <div className="mt-4"><Knapp onClick={() => setBaraGallra((b) => !b)}>{baraGallra ? 'Visa alla dokument' : 'Visa bara dem'}</Knapp></div>
         </Kort>
       )}
@@ -372,7 +372,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
     if (valFel(val)) { setFel(valFel(val)); return }
     if (!titel.trim()) { setFel('Skriv vad dokumentet heter.'); return }
     const arAvtal = typ === 'avtal'
-    if (arAvtal && (!motpart.trim() || !slut)) { setFel('Skriv vem avtalet är med och när det löper ut, så att Valv kan påminna om uppsägningen.'); return }
+    if (arAvtal && (!motpart.trim() || !slut)) { setFel('Skriv vem avtalet är med och när det löper ut, så att Styrsam kan påminna om uppsägningen.'); return }
     setFel(''); setSparar(val.sidor.length > 0 ? 'Gör om fotona till en pdf' : 'Sparar dokumentet')
     let vag = ''
     try {
@@ -386,7 +386,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
       klar(arAvtal
         ? `”${titel.trim()}” är sparat. Avtalet med ${motpart.trim()} syns överst, och på Idag när det är dags att säga upp det.`
         : typ === 'protokoll'
-          ? `”${titel.trim()}” är sparat. Tryck Skriv in besluten vid protokollet, så påminner Valv om det som ska göras.`
+          ? `”${titel.trim()}” är sparat. Tryck Skriv in besluten vid protokollet, så påminner Styrsam om det som ska göras.`
           : `”${titel.trim()}” är sparat. Alla i styrelsen och revisorn kan läsa det.`)
     } catch (err) {
       if (vag) await taBortFil(vag)
@@ -408,7 +408,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
       <Falt etikett="Vad dokumentet heter" hjalp="Till exempel Protokoll styrelsemöte 12 november.">
         <input value={titel} onChange={(e) => setTitel(e.target.value)} maxLength={200} className={inmatning} />
       </Falt>
-      <Falt etikett="Datum på dokumentet" hjalp={['stadgar', 'forsakring', 'energideklaration'].includes(typ) ? 'Med datum visar Valv vilket som gäller.' : typ === 'ansokan' ? 'Med datum påminner Valv när den kan gallras.' : 'Frivilligt.'}>
+      <Falt etikett="Datum på dokumentet" hjalp={['stadgar', 'forsakring', 'energideklaration'].includes(typ) ? 'Med datum visar Styrsam vilket som gäller.' : typ === 'ansokan' ? 'Med datum påminner Styrsam när den kan gallras.' : 'Frivilligt.'}>
         <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} />
       </Falt>
       {typ === 'avtal' && (
@@ -420,7 +420,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
           <Falt etikett="När avtalet löper ut" hjalp="Står ofta under avtalstid eller giltighet.">
             <input type="date" value={slut} onChange={(e) => setSlut(e.target.value)} className={inmatning} />
           </Falt>
-          <Falt etikett="Uppsägningstid i månader" hjalp="Valv räknar ut sista dagen att säga upp och visar den på Idag i god tid.">
+          <Falt etikett="Uppsägningstid i månader" hjalp="Styrsam räknar ut sista dagen att säga upp och visar den på Idag i god tid.">
             <input inputMode="numeric" value={tid} onChange={(e) => setTid(e.target.value.replace(/\D/g, '').slice(0, 3))} className={inmatning} />
           </Falt>
         </fieldset>

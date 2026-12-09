@@ -42,10 +42,10 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
 
   return (
     <div>
-      <Sidhuvud titel="Föreningens minne" ingress="Allt föreningen har bestämt, skrivit under och fått, samlat och sökbart. Fråga Valv svarar bara utifrån föreningens egna dokument och visar alltid var svaret kommer ifrån." />
+      <Sidhuvud titel="Föreningens minne" ingress="Allt föreningen har bestämt, skrivit under och fått, samlat och sökbart. Fråga Styrsam svarar bara utifrån föreningens egna dokument och visar alltid var svaret kommer ifrån." />
 
       <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-[12px] border border-line bg-card p-6">
-        <label htmlFor="fraga" className="font-serif text-h3 font-semibold">Fråga Valv</label>
+        <label htmlFor="fraga" className="font-serif text-h3 font-semibold">Fråga Styrsam</label>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <input id="fraga" ref={falt} value={fraga} onChange={(e) => setFraga(e.target.value)} className={inmatning} placeholder="Skriv din fråga, till exempel om stadgarna" autoComplete="off" />
           <Knapp type="submit" variant="primar" ikon="fraga">Fråga</Knapp>
@@ -70,7 +70,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
                   <div className="mt-5 border-t border-line pt-4">
                     <Kallor kallor={svar.kallor} />
                   </div>
-                  <p className="mt-4 text-help text-muted">Svaret är skrivet av AI utifrån föreningens egna dokument. Valv ger information, inte juridisk rådgivning. Kontrollera alltid källan innan ni beslutar.</p>
+                  <p className="mt-4 text-help text-muted">Svaret är skrivet av AI utifrån föreningens egna dokument. Styrsam ger information, inte juridisk rådgivning. Kontrollera alltid källan innan ni beslutar.</p>
                 </>
               ) : (
                 <>
@@ -104,7 +104,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
         </motion.ul>
         <div className="mt-6 rounded-[12px] border border-dashed border-line p-6">
           <p className="font-bold">Har ni gamla pärmar?</p>
-          <p className="mt-1 text-muted">Fotografera, ladda upp eller vidarebefordra mejl till föreningens Valv-adress. Importhjälpen sorterar allt och gör en gratis Föreningsrapport.</p>
+          <p className="mt-1 text-muted">Fotografera, ladda upp eller vidarebefordra mejl till föreningens Styrsam-adress. Importhjälpen sorterar allt och gör en gratis Föreningsrapport.</p>
         </div>
       </section>
     </div>

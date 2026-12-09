@@ -1,7 +1,7 @@
-# Valv på GitHub Pages: testar databasen och texterna, bygger den riktiga appen och prototypen,
+# Styrsam på GitHub Pages: testar databasen och texterna, bygger den riktiga appen och prototypen,
 # och lägger upp dem. Den riktiga appen hamnar överst, prototypen med påhittad data under /prototyp/.
 # Körs vid varje push till main och kan startas för hand under Actions.
-name: Testa och lägg upp Valv
+name: Testa och lägg upp Styrsam
 
 on:
   push:

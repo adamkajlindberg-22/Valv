@@ -28,7 +28,7 @@ export function Ekonomi() {
 
   return (
     <div>
-      <Sidhuvud titel="Ekonomi" ingress="Budget mot utfall från förvaltarens rapport 30 november, fakturor att attestera och larm från Bedrägerivakten. Valv flyttar aldrig pengar." />
+      <Sidhuvud titel="Ekonomi" ingress="Budget mot utfall från förvaltarens rapport 30 november, fakturor att attestera och larm från Bedrägerivakten. Styrsam flyttar aldrig pengar." />
 
       <AnimatePresence mode="wait">
         {larm === 'oppet' && (
@@ -41,7 +41,7 @@ export function Ekonomi() {
               <dt className="text-muted">Historik</dt><dd>{bankgiroLarm.sedan}</dd>
             </dl>
             <div className="mt-5 border-t border-line pt-4">
-              <p className="font-bold">Det här har Valv kontrollerat</p>
+              <p className="font-bold">Det här har Styrsam kontrollerat</p>
               <ul className="mt-2 space-y-2">
                 {bankgiroKontroller.map((k) => (
                   <li key={k.kalla} className="flex items-start gap-2">
@@ -54,7 +54,7 @@ export function Ekonomi() {
             <p className="mt-4">Ring {bankgiroLarm.leverantor} på telefonnumret i avtalet, inte numret på fakturan, och fråga om de bytt bankgiro. Fakturan kan inte attesteras förrän det är kontrollerat.</p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Knapp variant="primar" onClick={() => { setLarm('kontrollerat'); meddela('Bankgirot är markerat som kontrollerat av dig. Det sparas i loggen.', () => setLarm('oppet')) }}>Jag har ringt och det stämmer</Knapp>
-              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Om tio sekunder meddelar Valv förvaltaren och gör ett utkast till polisanmälan.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
+              <Knapp variant="fara" onClick={() => { setLarm('misstankt'); meddela('Fakturan är stoppad. Om tio sekunder meddelar Styrsam förvaltaren och gör ett utkast till polisanmälan.', () => setLarm('oppet')) }}>Det stämmer inte</Knapp>
             </div>
           </motion.section>
         )}
@@ -101,7 +101,7 @@ export function Ekonomi() {
             )
           })}
         </ul>
-        <Etikett>I den riktiga appen öppnar knappen förvaltarens attestsystem. Valv har aldrig behörighet till föreningens konto.</Etikett>
+        <Etikett>I den riktiga appen öppnar knappen förvaltarens attestsystem. Styrsam har aldrig behörighet till föreningens konto.</Etikett>
       </section>
 
       <section className="mt-12" aria-labelledby="budget">

@@ -29,7 +29,7 @@ test('spärren mot att allt försvinner slår till bara när mycket försvinner'
   assert.equal(forMangaBorta(500, 500), true)
 })
 
-test('en fil som finns i Valv tas aldrig bort ur kopian', () => {
+test('en fil som finns i Styrsam tas aldrig bort ur kopian', () => {
   const r = attRensa([v('filer/d/ny', 400, { IsLatest: true })], nu, 90)
   assert.deepEqual(r.versioner, [])
 })

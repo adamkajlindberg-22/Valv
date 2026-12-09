@@ -1454,7 +1454,7 @@ begin
   x := public.lagg_in_faktura(f, 'Takfirman Nord AB', '556677-1234', 'T-55', 18400, '5050-1234', current_date + 20, f || '/fakturor/t55.jpg');
   insert into hand values ('ny leverantör', x);
   if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: en faktura från en ny leverantör spärrades inte'; end if;
-  if (select inlagd_av from public.fakturor where id = x) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Valv sparade inte vem som lade in fakturan'; end if;
+  if (select inlagd_av from public.fakturor where id = x) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Styrsam sparade inte vem som lade in fakturan'; end if;
   x := public.lagg_in_faktura(f, 'hissbolaget', null, '2001', 3200, '5512-0937', current_date + 20, null);
   insert into hand values ('känd leverantör', x);
   if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: en faktura till ett känt bankgiro gick inte till attest'; end if;
@@ -1564,7 +1564,7 @@ begin
   insert into public.dokument (forening_id, filvag, typ, titel, datum)
     values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a/forsakring-2027.pdf', 'forsakring', 'Försäkringsbrev 2027', current_date) returning id into d;
   insert into hand values ('dokument', d);
-  if (select uppladdad_av from public.dokument where id = d) <> '10000000-0000-0000-0000-0000000000a9' then raise exception 'FEL: Valv sparade inte vem som laddade upp'; end if;
+  if (select uppladdad_av from public.dokument where id = d) <> '10000000-0000-0000-0000-0000000000a9' then raise exception 'FEL: Styrsam sparade inte vem som laddade upp'; end if;
   begin
     insert into public.dokument (forening_id, filvag, typ, titel) values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000c/stadgar.pdf', 'stadgar', 'Andras stadgar');
     raise exception 'FEL: ett dokument kunde peka på en annan förenings fil';
@@ -1704,7 +1704,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   perform public.kasta_dokument(nytt);
-  if (select borttagen_av from public.dokument where id = nytt) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Valv sparade inte vem som kastade'; end if;
+  if (select borttagen_av from public.dokument where id = nytt) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Styrsam sparade inte vem som kastade'; end if;
   begin
     update public.dokument set borttagen = null where id = nytt;
     raise exception 'FEL: papperskorgen kunde ändras direkt';

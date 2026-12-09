@@ -1,4 +1,4 @@
-// Foton av papper blir en pdf i webbläsaren, innan något skickas till Valv. Varje foto granskas först,
+// Foton av papper blir en pdf i webbläsaren, innan något skickas till Styrsam. Varje foto granskas först,
 // så att styrelsen får veta om en sida är för mörk eller suddig medan papperet fortfarande ligger framme.
 
 import { pdfAvSidor, type JpegSida } from './pdf'
@@ -86,7 +86,7 @@ async function tillJpeg(fil: File): Promise<JpegSida> {
   return { jpeg: new Uint8Array(await blob.arrayBuffer()), bredd, hojd }
 }
 
-// Fotona blir en pdf i den ordning de står. Namnet på filen spelar ingen roll, Valv byter det ändå.
+// Fotona blir en pdf i den ordning de står. Namnet på filen spelar ingen roll, Styrsam byter det ändå.
 export async function sidorTillPdf(sidor: Sida[]): Promise<File> {
   const jpeg: JpegSida[] = []
   for (const s of sidor) jpeg.push(await tillJpeg(s.fil))

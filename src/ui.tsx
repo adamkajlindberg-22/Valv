@@ -39,33 +39,34 @@ export function Ikon({ namn, className = 'size-6' }: { namn: string; className?:
   )
 }
 
-/* ---------- Logotyp: två tunna mässingsbågar, en valvport ---------- */
-export function Bagar({ className = 'size-10', rita = false, oppna = false }: { className?: string; rita?: boolean; oppna?: boolean }) {
+/* ---------- Logotyp: två mässingsbågar som möts i mitten och bildar ett S.
+   En kurs som styrs, och två halvor som hör ihop: styr + sam. ---------- */
+export function Bagar({ className = 'size-10', rita = false, oppna = false, linje = 1.6 }: { className?: string; rita?: boolean; oppna?: boolean; linje?: number }) {
   const lugn = useReducedMotion()
   const bage = (d: string, fordrojning: number, riktning: number) => (
     <motion.path
       d={d}
       fill="none"
       stroke="var(--c-brass)"
-      strokeWidth={1.6}
+      strokeWidth={linje}
       strokeLinecap="round"
       initial={rita && !lugn ? { pathLength: 0 } : false}
-      animate={{ pathLength: 1, x: oppna && !lugn ? riktning * 14 : 0, opacity: oppna ? 0 : 1 }}
+      animate={{ pathLength: 1, y: oppna && !lugn ? riktning * 10 : 0, opacity: oppna ? 0 : 1 }}
       transition={oppna ? t('lugn') : { duration: tempo.lugn, ease, delay: fordrojning }}
     />
   )
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      {bage('M8 44V22a16 16 0 0 1 32 0v22', 0, -1)}
-      {bage('M15 44V23a9 9 0 0 1 18 0v21', 0.35, 1)}
+    <svg viewBox="6 6 36 36" className={className} aria-hidden="true">
+      {bage('M30.13 10.86A8 8 0 1 0 24 24', 0, -1)}
+      {bage('M24 24A8 8 0 1 1 17.87 37.14', 0.35, 1)}
     </svg>
   )
 }
 export function Logo() {
   return (
     <span className="flex items-center gap-2">
-      <Bagar className="size-9" />
-      <span className="font-serif text-h3 font-semibold tracking-tight">Valv</span>
+      <Bagar className="size-9" linje={2.6} />
+      <span className="font-serif text-h3 font-semibold tracking-tight">Styrsam</span>
     </span>
   )
 }
@@ -441,7 +442,7 @@ function RingOss({ oppen, stang }: { oppen: boolean; stang: () => void }) {
   return (
     <Dialog oppen={oppen} stang={stang} titelId="ring-titel">
       <h2 id="ring-titel" className="text-h3">Ring oss</h2>
-      <p className="mt-3">En människa på Valv svarar vardagar 8–18. Vi hjälper dig med allt i appen och med frågor om styrelsearbetet.</p>
+      <p className="mt-3">En människa på Styrsam svarar vardagar 8–18. Vi hjälper dig med allt i appen och med frågor om styrelsearbetet.</p>
       <p className="mt-6 font-serif text-h3 tabular-nums">Numret läggs in före lansering</p>
       <p className="mt-2 text-help text-muted">I prototypen finns inget riktigt nummer. Du kan också be oss ringa upp dig.</p>
       <div className="mt-8 flex flex-col gap-3">

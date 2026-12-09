@@ -13,7 +13,7 @@ const kanalText: Record<Arende['kanal'], string> = {
 
 const kanalMening = (a: Arende) => `Kom ${kanalText[a.kanal].slice(4)} ${a.mottaget}.`
 
-// Allt som medlemmarna skickar hamnar på ett ställe. Valv sorterar och föreslår, styrelsen bestämmer.
+// Allt som medlemmarna skickar hamnar på ett ställe. Styrsam sorterar och föreslår, styrelsen bestämmer.
 export function Arenden() {
   const { ga, meddela } = useApp()
   const [vald, setVald] = useState<string | null>(null)
@@ -35,7 +35,7 @@ export function Arenden() {
 
         <section aria-labelledby="forslag" data-ai-genererat="true" className="mt-4 rounded-[12px] border border-brass/50 bg-brass-soft p-6">
           <Markning ton="mässing">Förslag skrivet av AI. Granska innan du skickar</Markning>
-          <h2 id="forslag" className="sr-only">Valvs förslag</h2>
+          <h2 id="forslag" className="sr-only">Styrsams förslag</h2>
           <p className="mt-3">{arende.bedomning}</p>
           <div className="mt-5 border-t border-brass/30 pt-4">
             <Kallor kallor={arende.kallor} rubrik="Det här bygger förslaget på" />
@@ -46,7 +46,7 @@ export function Arenden() {
           {arende.hanterat ? (
             <Kort ton="klar">
               <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{arende.hanterat}</p>
-              <p className="mt-1 text-muted">Valv sköter enkla felanmälningar själv när avtalet säger vem som ska göra vad. Allt syns här och i loggen.</p>
+              <p className="mt-1 text-muted">Styrsam sköter enkla felanmälningar själv när avtalet säger vem som ska göra vad. Allt syns här och i loggen.</p>
             </Kort>
           ) : klar ? (
             <Kort ton="klar">
@@ -70,7 +70,7 @@ export function Arenden() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Ärenden"
-        ingress="Allt medlemmarna skickar hamnar här, oavsett om det kommer som mejl, sms, brev eller via formuläret. Valv läser stadgarna och avtalen och skriver ett förslag. Styrelsen bestämmer." />
+        ingress="Allt medlemmarna skickar hamnar här, oavsett om det kommer som mejl, sms, brev eller via formuläret. Styrsam läser stadgarna och avtalen och skriver ett förslag. Styrelsen bestämmer." />
 
       <p className="mb-4 font-bold" aria-live="polite">
         {vantar.length === 0 ? 'Inget väntar på styrelsen just nu.' : `${vantar.length} ${vantar.length === 1 ? 'ärende väntar' : 'ärenden väntar'} på styrelsen.`}
@@ -88,7 +88,7 @@ export function Arenden() {
                     <span className="font-serif text-h4 font-semibold">{a.typ}</span>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span key={klar ? 'klar' : 'vantar'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('snabb')}>
-                        {a.hanterat ? <Markning ton="klar">Skött av Valv</Markning>
+                        {a.hanterat ? <Markning ton="klar">Skött av Styrsam</Markning>
                           : klar ? <Markning ton="klar">{a.atgard?.sedan}</Markning>
                           : <Markning ton="mässing">Förslag klart</Markning>}
                       </motion.span>
@@ -106,7 +106,7 @@ export function Arenden() {
 
       <div className="mt-8 rounded-[12px] border border-dashed border-line p-6">
         <p className="font-bold">Så kommer ärendena in</p>
-        <p className="mt-1 text-muted">Medlemmarna mejlar eller sms:ar till föreningens Valv-nummer, fyller i formuläret på föreningens sida eller lägger ett brev i styrelsens brevlåda. Brev skannas av den som tömmer lådan, med telefonen.</p>
+        <p className="mt-1 text-muted">Medlemmarna mejlar eller sms:ar till föreningens Styrsam-nummer, fyller i formuläret på föreningens sida eller lägger ett brev i styrelsens brevlåda. Brev skannas av den som tömmer lådan, med telefonen.</p>
         <div className="mt-4"><Knapp ikon="pil" onClick={() => ga('lamna')}>Se formuläret som medlemmarna ser</Knapp></div>
       </div>
     </div>

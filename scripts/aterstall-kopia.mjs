@@ -1,9 +1,9 @@
-// Hämtar tillbaka Valvs säkerhetskopia till en mapp på datorn, som den såg ut en viss dag.
+// Hämtar tillbaka Styrsams säkerhetskopia till en mapp på datorn, som den såg ut en viss dag.
 //
 //   node scripts/aterstall-kopia.mjs <mapp> [åååå-mm-dd]
 //
 // Utan datum hämtas det senaste. Med datum hämtas varje fil som den var vid slutet av den dagen,
-// även filer som har raderats i Valv efteråt, och databaskopian från den dagen eller närmast före.
+// även filer som har raderats i Styrsam efteråt, och databaskopian från den dagen eller närmast före.
 // Läser KOPIA_ENDPOINT, KOPIA_REGION, KOPIA_BUCKET, KOPIA_KEY_ID och KOPIA_SECRET ur miljön.
 // Hur filerna och databasen läggs tillbaka i Supabase står i docs/drift/sakerhetskopia.md.
 

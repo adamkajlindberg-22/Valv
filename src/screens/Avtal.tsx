@@ -54,7 +54,7 @@ export function AvtalSida() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('huset')} titel="Avtalen"
-        ingress="Alla föreningens avtal, när de senast måste sägas upp och vad de kostar jämfört med liknande föreningar. Valv säger till i god tid." />
+        ingress="Alla föreningens avtal, när de senast måste sägas upp och vad de kostar jämfört med liknande föreningar. Styrsam säger till i god tid." />
 
       <section aria-labelledby="stad" className="rounded-[12px] border border-brass/60 bg-card p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Sista dag om {dagar} dagar</Markning>
@@ -83,7 +83,7 @@ export function AvtalSida() {
                   {uppsagningsbrev.text.map((s) => <p key={s} className="mt-3">{s}</p>)}
                   <p className="mt-4 text-muted">{uppsagningsbrev.undertecknas}</p>
                 </div>
-                <p className="mt-4">Brevet går till Anna och dig för underskrift med BankID. Sedan skickar Valv det med e-post och rekommenderat brev, och sparar kvittot.</p>
+                <p className="mt-4">Brevet går till Anna och dig för underskrift med BankID. Sedan skickar Styrsam det med e-post och rekommenderat brev, och sparar kvittot.</p>
                 <div className="mt-4">
                   <Knapp variant="primar" onClick={() => { setLageBrev('skickat'); meddela(`Uppsägningen går till Anna och dig för underskrift om ${angraTid()}. Till dess kan du ångra.`, () => setLageBrev('utkast')) }}>Skicka för underskrift</Knapp>
                 </div>
@@ -93,7 +93,7 @@ export function AvtalSida() {
               <motion.div key="skickat" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <Kort ton="klar">
                   <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Skickad för underskrift</p>
-                  <p className="mt-1">När Anna och du har skrivit under skickas uppsägningen. Valv ber sedan tre städbolag om offert till 1 april och visar dem bredvid varandra.</p>
+                  <p className="mt-1">När Anna och du har skrivit under skickas uppsägningen. Styrsam ber sedan tre städbolag om offert till 1 april och visar dem bredvid varandra.</p>
                 </Kort>
               </motion.div>
             )}
@@ -131,7 +131,7 @@ export function AvtalSida() {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 id="dela" className="text-h4">Jämför med andra föreningar</h2>
-            <p className="mt-2">Föreningen delar sina priser anonymt med andra föreningar i Valv och får se deras i gengäld. Ni ser aldrig en enskild förening, bara spridningen, och bara när minst fem föreningar finns med.</p>
+            <p className="mt-2">Föreningen delar sina priser anonymt med andra föreningar i Styrsam och får se deras i gengäld. Ni ser aldrig en enskild förening, bara spridningen, och bara när minst fem föreningar finns med.</p>
             <Senare>Jämförelsen byggs när tillräckligt många föreningar är med för att den ska stämma.</Senare>
           </div>
           <button role="switch" aria-checked={delar} aria-labelledby="dela" onClick={vaxlaDelning}

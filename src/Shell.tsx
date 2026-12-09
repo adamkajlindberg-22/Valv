@@ -10,7 +10,7 @@ export { Installningar }
 export const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag', text: 'Det viktigaste just nu' },
   { id: 'moten', namn: 'Möten', ikon: 'moten', text: 'Kallelser, protokoll och beslut' },
-  { id: 'minne', namn: 'Föreningens minne', ikon: 'minne', text: 'Arkivet och Fråga Valv' },
+  { id: 'minne', namn: 'Föreningens minne', ikon: 'minne', text: 'Arkivet och Fråga Styrsam' },
   { id: 'huset', namn: 'Huset', ikon: 'huset', text: 'Underhållsplanen år för år' },
   { id: 'ekonomi', namn: 'Ekonomi', ikon: 'ekonomi', text: 'Budget, attest, räntor och larm' },
   { id: 'medlemmar', namn: 'Medlemmar', ikon: 'medlemmar', text: 'Ärenden, register och utskick' },
@@ -83,7 +83,7 @@ function Bottenmeny() {
   const { sida, ga } = useApp()
   const val = [
     { id: 'idag', namn: 'Idag', ikon: 'idag' },
-    { id: 'fraga', namn: 'Fråga Valv', ikon: 'fraga' },
+    { id: 'fraga', namn: 'Fråga Styrsam', ikon: 'fraga' },
     { id: 'meny', namn: 'Meny', ikon: 'meny' },
   ]
   const aktiv = sida === 'idag' || sida === 'arshjulet' ? 'idag' : sida === 'fraga' ? 'fraga' : 'meny'
@@ -122,7 +122,7 @@ export function Skal({ children }: { children: ReactNode }) {
   )
 }
 
-// Valv som en ikon bland de andra på telefonen, utan någon appbutik.
+// Styrsam som en ikon bland de andra på telefonen, utan någon appbutik.
 function Hemskarm() {
   const [oppen, setOppen] = useState(false)
   return (
@@ -130,8 +130,8 @@ function Hemskarm() {
       <button onClick={() => setOppen(!oppen)} aria-expanded={oppen} className="flex min-h-16 w-full items-center gap-4 p-5 text-left">
         <Ikon namn="idag" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
-          <span className="block font-serif text-h4 font-semibold">Lägg Valv på hemskärmen</span>
-          <span className="block text-help text-muted">Då öppnar du Valv som vilken app som helst.</span>
+          <span className="block font-serif text-h4 font-semibold">Lägg Styrsam på hemskärmen</span>
+          <span className="block text-help text-muted">Då öppnar du Styrsam som vilken app som helst.</span>
         </span>
         <Ikon namn="pil" className={`size-5 shrink-0 text-muted transition-transform duration-[220ms] ${oppen ? 'rotate-90' : ''}`} />
       </button>
@@ -140,7 +140,7 @@ function Hemskarm() {
           <div>
             <p className="font-bold">På iPhone</p>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
-              <li>Öppna Valv i Safari.</li>
+              <li>Öppna Styrsam i Safari.</li>
               <li>Tryck på dela-knappen, rutan med en pil uppåt.</li>
               <li>Välj Lägg till på hemskärmen.</li>
             </ol>
@@ -148,7 +148,7 @@ function Hemskarm() {
           <div>
             <p className="font-bold">På Android</p>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
-              <li>Öppna Valv i Chrome.</li>
+              <li>Öppna Styrsam i Chrome.</li>
               <li>Tryck på de tre prickarna uppe till höger.</li>
               <li>Välj Lägg till på startskärmen.</li>
             </ol>
@@ -181,7 +181,7 @@ export function Meny() {
       </ul>
       <div className="mt-8 space-y-3">
         <Lankkort ikon="brev" titel="Måndagsbrevet" text="Veckan på en sida, med e-post eller på papper." onClick={() => ga('brevet')} />
-        <Lankkort ikon="dokument" titel="Kom igång på en kväll" text="Så flyttar en ny förening in i Valv." onClick={() => ga('kom-igang')} />
+        <Lankkort ikon="dokument" titel="Kom igång på en kväll" text="Så flyttar en ny förening in i Styrsam." onClick={() => ga('kom-igang')} />
       </div>
       <Hemskarm />
       <div className="mt-10 space-y-4 border-t border-line pt-8">

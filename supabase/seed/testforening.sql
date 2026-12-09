@@ -1,4 +1,4 @@
--- Testförening för att prova Valv på riktigt, med påhittade leverantörer och fakturor.
+-- Testförening för att prova Styrsam på riktigt, med påhittade leverantörer och fakturor.
 -- 1. Skapa din användare i Supabase: Authentication, Users, Add user.
 -- 2. Kör filen i SQL-redigeraren i Supabase. Finns bara en användare väljs den. Finns flera,
 --    kör först: set valv.epost = 'din@adress.se';
@@ -69,5 +69,5 @@ begin
     (f, 'Felanmälan från lägenhet 1101', 'felanmalan', 'formular', 'formulär', 'Porten går inte i lås.', 'Test Berg', 'nytt', now() - interval '9 days');
   update public.arenden set status = 'klart' where forening_id = f and rubrik = 'Felanmälan från lägenhet 1101';
 
-  raise notice 'Klart. Logga in i Valv med din e-post och öppna Attest eller Ärenden.';
+  raise notice 'Klart. Logga in i Styrsam med din e-post och öppna Attest eller Ärenden.';
 end $$;

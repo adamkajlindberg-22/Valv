@@ -1,7 +1,7 @@
-// Valvs pris per år, efter föreningens storlek. Det enda stället i appen där priset står.
+// Styrsams pris per år, efter föreningens storlek. Det enda stället i appen där priset står.
 // Samma tabell finns i databasen (public.pris_per_ar), som räknar priset vid beställningen.
 // Testet i supabase/tests/rls_test.sql jämför dem. Ändras priset ändras båda.
-// Priset anges exklusive moms, eftersom Valv säljs till föreningar. Momsen läggs till på fakturan,
+// Priset anges exklusive moms, eftersom Styrsam säljs till föreningar. Momsen läggs till på fakturan,
 // och appen visar alltid vad fakturan blir med moms.
 
 export const MOMS = 0.25

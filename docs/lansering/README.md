@@ -1,6 +1,6 @@
 # Lanseringsmaterialet
 
-Det här är materialet för planen till lansering: samtalen i december och januari, piloten i februari och mars, och de första fakturorna i mars. Planen med grindar och veckolistor finns i dokumentet ”Valv: plan till lansering”.
+Det här är materialet för planen till lansering: samtalen i december och januari, piloten i februari och mars, och de första fakturorna i mars. Planen med grindar och veckolistor finns i dokumentet ”Styrsam: plan till lansering”.
 
 **Allt är utkast.** Villkor, pilotavtal och brev ska granskas av en jurist innan de används. Där det står [inom hakparentes] saknas uppgifter som bestäms senare, till exempel bolagets namn och telefonnummer.
 
@@ -13,4 +13,4 @@ Det här är materialet för planen till lansering: samtalen i december och janu
 | [Allmänna villkor](allmanna-villkor.md) | Vid beställningen i appen |
 | [Fakturarutin](fakturarutin.md) | Från mars: upplägg, fakturor, påminnelser och pilotens måndagslista |
 
-Villkoren och biträdesavtalet visas också i appen vid beställningen, som `public/villkor.txt` och `public/bitradesavtal.txt`. När ett av dem ändras: kör `scripts/villkor-txt.sh` och byt `VILLKOR_VERSION` i `src/pris.ts`, så att Valv sparar vilken version varje förening godkände.
+Villkoren och biträdesavtalet visas också i appen vid beställningen, som `public/villkor.txt` och `public/bitradesavtal.txt`. När ett av dem ändras: kör `scripts/villkor-txt.sh` och byt `VILLKOR_VERSION` i `src/pris.ts`, så att Styrsam sparar vilken version varje förening godkände.

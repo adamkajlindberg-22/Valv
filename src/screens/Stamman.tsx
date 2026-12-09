@@ -45,7 +45,7 @@ export function Stamman() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('moten')} titel="Stämman 2027"
-        ingress={`${stor(veckodag(stamma.datum))} ${datumText(stamma.datum)} kl. ${tid(stamma.datum)}. ${stamma.plats}. Valv håller ordning på datumen, motionerna och rösterna.`} />
+        ingress={`${stor(veckodag(stamma.datum))} ${datumText(stamma.datum)} kl. ${tid(stamma.datum)}. ${stamma.plats}. Styrsam håller ordning på datumen, motionerna och rösterna.`} />
 
       <Kort>
         <Markning ton="klar">{stamma.form}stämma</Markning>
@@ -54,7 +54,7 @@ export function Stamman() {
 
       <section aria-labelledby="tidsplan" className="mt-10">
         <h2 id="tidsplan" className="text-h3">Tidsplanen</h2>
-        <p className="mt-1 text-muted">Räknad ur stadgarna och lagen. Valv gör det som står och säger till innan.</p>
+        <p className="mt-1 text-muted">Räknad ur stadgarna och lagen. Styrsam gör det som står och säger till innan.</p>
         <ol className="mt-4 border-t border-line">
           {stamma.steg.map((s, i) => {
             const nu = i === 0
@@ -132,7 +132,7 @@ export function Stamman() {
         <ul className="mt-6 space-y-2">
           <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Röstlängden görs ur medlemsregistret dagen före stämman, med en röst per medlem oavsett hur många lägenheter medlemmen har. I dag är det {stamma.rostlangd.medlemmar} medlemmar.</li>
           <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Fullmakter lämnas skriftligt och gäller högst ett år. Ett ombud kan företräda en medlem, om inte stadgarna säger annat.</li>
-          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />En helt digital stämma erbjuds bara om stadgarna tillåter det. Valv läser stadgarna och säger till.</li>
+          <li className="flex items-start gap-2"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />En helt digital stämma erbjuds bara om stadgarna tillåter det. Styrsam läser stadgarna och säger till.</li>
         </ul>
         <div className="mt-4"><Etikett>Röstning med BankID och hemlig omröstning kommer i en senare version. I prototypen räknas inga röster.</Etikett></div>
       </section>

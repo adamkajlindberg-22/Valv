@@ -4,7 +4,7 @@ import { arsredovisning, dagarTill, datumText, kr } from '../data'
 import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp, angraTid } from '../ui'
 import { kort, lista, t } from '../motion'
 
-// Första året med K3. Valv räknar baklänges från sista dagen hos Bolagsverket.
+// Första året med K3. Styrsam räknar baklänges från sista dagen hos Bolagsverket.
 export function Arsredovisning() {
   const { ga, meddela } = useApp()
   const [skickad, setSkickad] = useState(false)
@@ -16,7 +16,7 @@ export function Arsredovisning() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('ekonomi')} titel="Årsredovisningen 2026"
-        ingress="Det första året med K3, de regler som alla bostadsrättsföreningar ska följa från räkenskapsåret 2026. Valv har förberett det som går och påminner om resten i tid." />
+        ingress="Det första året med K3, de regler som alla bostadsrättsföreningar ska följa från räkenskapsåret 2026. Styrsam har förberett det som går och påminner om resten i tid." />
 
       <Kort>
         <p className="font-serif text-h2 font-semibold tabular-nums">{kvar} dagar kvar</p>
@@ -46,7 +46,7 @@ export function Arsredovisning() {
 
       <section aria-labelledby="k3" className="mt-12" data-ai-genererat="true">
         <h2 id="k3" className="text-h3">Huset i komponenter</h2>
-        <p className="mt-1 text-muted">K3 kräver att varje del av huset skrivs av efter sin egen livslängd. Valv har tagit fram delarna ur underhållsplanen som underlag. Avskrivningarna bestäms av förvaltaren och revisorn, inte av Valv.</p>
+        <p className="mt-1 text-muted">K3 kräver att varje del av huset skrivs av efter sin egen livslängd. Styrsam har tagit fram delarna ur underhållsplanen som underlag. Avskrivningarna bestäms av förvaltaren och revisorn, inte av Styrsam.</p>
         <div className="mt-3"><Markning ton="mässing">Underlag skrivet av AI. Förvaltaren och revisorn bestämmer</Markning></div>
         <div className="mt-4 overflow-x-auto rounded-[12px] border border-line bg-card">
           <table className="w-full min-w-[34rem] text-left">
@@ -86,7 +86,7 @@ export function Arsredovisning() {
               <motion.div key="klar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <Kort ton="klar">
                   <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Skickad till förvaltaren</p>
-                  <p className="mt-1">Förvaltaren lägger in komponenterna i bokföringen. Valv säger till när de har svarat.</p>
+                  <p className="mt-1">Förvaltaren lägger in komponenterna i bokföringen. Styrsam säger till när de har svarat.</p>
                 </Kort>
               </motion.div>
             ) : (
@@ -96,7 +96,7 @@ export function Arsredovisning() {
             )}
           </AnimatePresence>
         </div>
-        <div className="mt-4"><Etikett>Valv lämnar aldrig in något till Bolagsverket utan styrelsens underskrifter.</Etikett></div>
+        <div className="mt-4"><Etikett>Styrsam lämnar aldrig in något till Bolagsverket utan styrelsens underskrifter.</Etikett></div>
       </section>
     </div>
   )

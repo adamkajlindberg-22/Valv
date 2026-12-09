@@ -1,7 +1,7 @@
 {
-  "name": "Valv",
-  "short_name": "Valv",
-  "description": "Föreningens kansli. Det som behöver styrelsen, och det Valv har skött.",
+  "name": "Styrsam",
+  "short_name": "Styrsam",
+  "description": "Föreningens kansli. Det som behöver styrelsen, och det Styrsam har skött.",
   "lang": "sv",
   "start_url": "./#idag",
   "scope": "./",

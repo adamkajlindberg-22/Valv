@@ -24,14 +24,14 @@ export function Forsaljning() {
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('medlemmar')} titel="Köp och försäljning"
-        ingress="När en lägenhet säljs prövar styrelsen köparna som medlemmar. Valv kontrollerar underlaget, skriver beskedet och håller ordning på avgifterna." />
+        ingress="När en lägenhet säljs prövar styrelsen köparna som medlemmar. Styrsam kontrollerar underlaget, skriver beskedet och håller ordning på avgifterna." />
 
       <section aria-labelledby="salt" className="rounded-[12px] border border-brass/60 bg-card p-5 sm:p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Besked senast {datumText(f.beskedSenast)}, om {dagar} dagar</Markning>
         <h2 id="salt" className="mt-3 text-h3">Lägenhet {f.lgh} är såld</h2>
         <p className="mt-2">{f.saljare} säljer till {kopareText} för {kr(f.pris)}. Tillträdet är {datumText(f.tilltrade)}. Mäklaren, {f.maklare}, vill ha styrelsens besked senast {datumText(f.beskedSenast)}.</p>
 
-        <h3 className="mt-6 font-bold">Det här har Valv kontrollerat</h3>
+        <h3 className="mt-6 font-bold">Det här har Styrsam kontrollerat</h3>
         <ul className="mt-3 space-y-3">
           {f.kontroller.map((k) => (
             <li key={k.text} className="flex items-start gap-3">
@@ -47,20 +47,20 @@ export function Forsaljning() {
           <div className="mt-4 border-t border-brass/30 pt-4"><Kallor kallor={f.kallor} rubrik="Det här bygger bedömningen på" /></div>
         </div>
 
-        <p className="mt-5 text-muted">Från 1 januari 2027 får föreningen också säga nej om köparen, eller någon som ska bo i lägenheten, har begått brott som skulle göra boendet sämre för grannarna på ett sätt som de inte ska behöva tåla (2 kap. 3 §). Valv söker inte i några register. Vet styrelsen något sådant tas frågan upp på ett möte.</p>
+        <p className="mt-5 text-muted">Från 1 januari 2027 får föreningen också säga nej om köparen, eller någon som ska bo i lägenheten, har begått brott som skulle göra boendet sämre för grannarna på ett sätt som de inte ska behöva tåla (2 kap. 3 §). Styrsam söker inte i några register. Vet styrelsen något sådant tas frågan upp på ett möte.</p>
 
         <div className="mt-6">
           <AnimatePresence mode="wait" initial={false}>
             {beslut === 'inget' ? (
               <motion.div key="val" exit={{ opacity: 0 }} transition={t('snabb')} className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <Knapp variant="primar" onClick={bevilja}>Bevilja medlemskap</Knapp>
-                <Knapp variant="lank" onClick={() => meddela(`Valv ber ${f.maklare.split(',')[0]} om mer underlag. Svaret hamnar här.`)}>Be mäklaren om mer underlag</Knapp>
+                <Knapp variant="lank" onClick={() => meddela(`Styrsam ber ${f.maklare.split(',')[0]} om mer underlag. Svaret hamnar här.`)}>Be mäklaren om mer underlag</Knapp>
               </motion.div>
             ) : (
               <motion.div key="klar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
                 <Kort ton="klar">
                   <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Du har skrivit under. Väntar på Erik</p>
-                  <p className="mt-1">När Erik har skrivit under med BankID får mäklaren och köparna beskedet. Den {datumText(f.tilltrade)} för Valv in {kopareText} i medlemsförteckningen, sparar köpekontraktet med lägenheten och aviserar överlåtelseavgiften på {kr(overlatelseavgift)}.</p>
+                  <p className="mt-1">När Erik har skrivit under med BankID får mäklaren och köparna beskedet. Den {datumText(f.tilltrade)} för Styrsam in {kopareText} i medlemsförteckningen, sparar köpekontraktet med lägenheten och aviserar överlåtelseavgiften på {kr(overlatelseavgift)}.</p>
                 </Kort>
               </motion.div>
             )}
@@ -72,7 +72,7 @@ export function Forsaljning() {
       <section aria-labelledby="pant" className="mt-12">
         <h2 id="pant" className="text-h3">Pantsättningar</h2>
         <p className="mt-1 text-muted">{pantsattaLagenheter} av {medlemmar.length} lägenheter är pantsatta. När en bank skickar en underrättelse antecknas den i lägenhetsförteckningen, som förvaltaren för.</p>
-        <Senare>Valv visar pantsättningarna men för inte lägenhetsförteckningen. Ett fel i den kan föreningen bli skadeståndsskyldig för, så den byggs först med full spårbarhet.</Senare>
+        <Senare>Styrsam visar pantsättningarna men för inte lägenhetsförteckningen. Ett fel i den kan föreningen bli skadeståndsskyldig för, så den byggs först med full spårbarhet.</Senare>
         <motion.ul variants={lista} initial="dold" animate="synlig" className="mt-4 border-t border-line">
           {pantsattningar.map((p) => (
             <motion.li key={p.lgh + p.panthavare} variants={kort} className="flex flex-col gap-1 border-b border-line py-4 sm:flex-row sm:items-baseline sm:gap-4">
@@ -88,7 +88,7 @@ export function Forsaljning() {
         <p className="mt-3 text-help text-muted">Pantsättningsavgiften, {kr(pantsattningsavgift)}, kommer med nästa avi.</p>
         <Kort className="mt-5">
           <p className="font-bold">Bostadsrättsregistret tar över</p>
-          <p className="mt-1">När Lantmäteriets register öppnar registrerar bankerna pantsättningarna där i stället. Valv lämnar över föreningens anteckningar, så att inget faller bort på vägen.</p>
+          <p className="mt-1">När Lantmäteriets register öppnar registrerar bankerna pantsättningarna där i stället. Styrsam lämnar över föreningens anteckningar, så att inget faller bort på vägen.</p>
           <div className="mt-3"><Knapp variant="lank" onClick={() => ga('registret')}>Se hur registret förbereds</Knapp></div>
         </Kort>
       </section>
@@ -97,7 +97,7 @@ export function Forsaljning() {
         <h2 id="bevakning" className="text-h3">Bevakning av avgifter</h2>
         <Kort ton="klar" className="mt-4">
           <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Ingen bank behöver varnas i dag</p>
-          <p className="mt-1">Har en pantsatt lägenhet mer än en månads avgift obetald i över två veckor ska föreningen säga till banken. Annars kan föreningen förlora rätten att få betalt före banken om lägenheten måste säljas. Valv kontrollerar det varje morgon och skickar varningen åt er.</p>
+          <p className="mt-1">Har en pantsatt lägenhet mer än en månads avgift obetald i över två veckor ska föreningen säga till banken. Annars kan föreningen förlora rätten att få betalt före banken om lägenheten måste säljas. Styrsam kontrollerar det varje morgon och skickar varningen åt er.</p>
           <div className="mt-4 border-t border-line pt-4">
             <Kallor rubrik="Det här säger lagen" kallor={[{ namn: 'Bostadsrättslagen 7 kap. 31 §', utdrag: 'Har föreningen underrättats om att en bostadsrätt är pantsatt, skall föreningen utan dröjsmål underrätta panthavaren om bostadsrättshavaren har obetalda avgifter till föreningen till ett belopp som överstiger vad som av årsavgiften belöper på en månad och bostadsrättshavaren dröjer med betalningen mer än två veckor från förfallodagen.' }]} />
           </div>
@@ -116,7 +116,7 @@ export function Forsaljning() {
             <dd className="font-serif text-h4 font-semibold tabular-nums">{kr(pantsattningsavgift)}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-help text-muted">2,5 och 1 procent av prisbasbeloppet 2027, {kr(prisbasbelopp)}, enligt stadgarna § 9. Valv räknar om när prisbasbeloppet ändras.</p>
+        <p className="mt-3 text-help text-muted">2,5 och 1 procent av prisbasbeloppet 2027, {kr(prisbasbelopp)}, enligt stadgarna § 9. Styrsam räknar om när prisbasbeloppet ändras.</p>
       </section>
 
       <div className="mt-8"><Etikett>Köpare, mäklare och banker i prototypen är påhittade.</Etikett></div>

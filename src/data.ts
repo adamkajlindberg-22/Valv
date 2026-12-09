@@ -132,7 +132,7 @@ export const dokTyper = ['Protokoll', 'Avtal', 'Stadgar', 'Årsredovisning', 'Un
 
 export type Kalla = { namn: string; utdrag?: string }
 export type Svar = { fragor: string[]; svar: string; kallor: Kalla[] }
-// Fråga Valv svarar bara med det som står i föreningens dokument, alltid med källa.
+// Fråga Styrsam svarar bara med det som står i föreningens dokument, alltid med källa.
 export const kunskap: Svar[] = [
   {
     fragor: ['städ', 'städavtal', 'uppsägning', 'lindgren'],
@@ -217,7 +217,7 @@ export const andelAvAret = 11 / 12
 
 export type Faktura = {
   id: string; leverantor: string; belopp: number; forfaller: string; larm?: boolean
-  kontroll: string            // vad Valv har jämfört fakturan med
+  kontroll: string            // vad Styrsam har jämfört fakturan med
   attesterat?: string         // den som redan har attesterat, när två krävs
 }
 // Upp till gränsen räcker en attest. Över den, och första gången till ett nytt bankgiro, krävs två.
@@ -312,27 +312,27 @@ export const arenden: Arende[] = [
   {
     id: 'r2', typ: 'Renovering', fran: 'Eva Carlsson', lgh: '1305', kanal: 'E-post', mottaget: '6 december',
     meddelande: 'Vi vill byta golv och kakel i badrummet i mars. Behöver vi fråga er om det?',
-    bedomning: 'Ja. Ingrepp i våtrum kräver styrelsens tillstånd. Valv har skrivit ett svar med föreningens villkor: behörig våtrumsfirma, plan för arbetet innan start och intyg när det är klart.',
+    bedomning: 'Ja. Ingrepp i våtrum kräver styrelsens tillstånd. Styrsam har skrivit ett svar med föreningens villkor: behörig våtrumsfirma, plan för arbetet innan start och intyg när det är klart.',
     kallor: [
       { namn: 'Bostadsrättslagen 7 kap. 7 §', utdrag: 'Bostadsrättshavaren får inte utan styrelsens tillstånd utföra åtgärder i lägenheten som innefattar ingrepp i en bärande konstruktion, ändring av befintliga ledningar för avlopp, värme, gas eller vatten, eller annan väsentlig förändring av lägenheten.' },
       { namn: 'Stadgar, registrerade 2019, § 34', utdrag: 'Arbeten i våtrum ska utföras fackmässigt enligt gällande branschregler.' },
     ],
-    atgard: { knapp: 'Skicka svaret till Eva', klart: 'Svaret är skickat till Eva med e-post. Valv påminner om intyget när arbetet ska vara klart i april.', sedan: 'Besvarat' },
+    atgard: { knapp: 'Skicka svaret till Eva', klart: 'Svaret är skickat till Eva med e-post. Styrsam påminner om intyget när arbetet ska vara klart i april.', sedan: 'Besvarat' },
   },
   {
     id: 'r3', typ: 'Fråga', fran: 'Margareta Dahl', lgh: '1402', kanal: 'Brev', mottaget: '5 december',
     meddelande: 'När ska stammarna bytas, och vad kommer det att kosta mig?',
-    bedomning: 'Valv har skrivit ett svar utifrån underhållsplanen. Det säger att stambytet är planerat till 2029, att styrelsen inte har beslutat än och att alla bjuds in till ett informationsmöte före beslut. Svaret lovar inget belopp.',
+    bedomning: 'Styrsam har skrivit ett svar utifrån underhållsplanen. Det säger att stambytet är planerat till 2029, att styrelsen inte har beslutat än och att alla bjuds in till ett informationsmöte före beslut. Svaret lovar inget belopp.',
     kallor: [{ namn: 'Underhållsplan 2024–2073, komponent 3.1', utdrag: 'Stambyte inklusive badrum och kök. Planerat år 2029. Bedömd kostnad 14 200 000 kr.' }],
     atgard: { knapp: 'Skicka svaret som brev', klart: 'Svaret skrivs ut och skickas som brev till Margareta i morgon. En kopia sparas i föreningens minne.', sedan: 'Besvarat' },
   },
   {
     id: 'r4', typ: 'Felanmälan', fran: 'Lars Berg', lgh: '1101', kanal: 'SMS', mottaget: '8 december',
     meddelande: 'Kranen i tvättstugan droppar hela tiden.',
-    bedomning: 'Det ingår i fastighetsskötseln. Valv skickade felanmälan till Lindgrens Fastighetsservice och svarade Lars att de kommer inom tre arbetsdagar.',
+    bedomning: 'Det ingår i fastighetsskötseln. Styrsam skickade felanmälan till Lindgrens Fastighetsservice och svarade Lars att de kommer inom tre arbetsdagar.',
     kallor: [{ namn: 'Avtal: Städning och fastighetsskötsel, Lindgrens, bilaga 2', utdrag: 'Enklare reparationer i gemensamma utrymmen åtgärdas inom tre arbetsdagar från felanmälan.' }],
     atgard: null,
-    hanterat: 'Skötts av Valv kl. 07.12',
+    hanterat: 'Skötts av Styrsam kl. 07.12',
   },
 ]
 
@@ -357,16 +357,16 @@ export const profil = {
 export type Registerkontroll = { id: string; namn: string; klara: number; av: number; avvikelse: string; atgard: string }
 export const registerkontroller: Registerkontroll[] = [
   { id: 'k1', namn: 'Lägenhetsnummer stämmer med kommunens lägenhetsregister', klara: 40, av: 42,
-    avvikelse: 'Lägenhet 1306 och 1405 har andra nummer hos kommunen.', atgard: 'Valv har skrivit ett mejl till kommunen som ber dem rätta numren.' },
+    avvikelse: 'Lägenhet 1306 och 1405 har andra nummer hos kommunen.', atgard: 'Styrsam har skrivit ett mejl till kommunen som ber dem rätta numren.' },
   { id: 'k2', namn: 'Ägarandelarna blir tillsammans en hel lägenhet', klara: 41, av: 42,
-    avvikelse: 'Lägenhet 1203 har ägarna 1/2 och 1/3. En sjättedel saknas.', atgard: 'Valv har skrivit ett brev till ägarna som ber dem visa köpehandlingarna.' },
+    avvikelse: 'Lägenhet 1203 har ägarna 1/2 och 1/3. En sjättedel saknas.', atgard: 'Styrsam har skrivit ett brev till ägarna som ber dem visa köpehandlingarna.' },
   { id: 'k3', namn: 'Pantnoteringarna är aktuella', klara: 14, av: 17,
-    avvikelse: 'Tre panter gäller lån som bankerna har bekräftat är betalda.', atgard: 'Valv har förberett avregistreringen. Kassören godkänner med BankID.' },
+    avvikelse: 'Tre panter gäller lån som bankerna har bekräftat är betalda.', atgard: 'Styrsam har förberett avregistreringen. Kassören godkänner med BankID.' },
   { id: 'k4', namn: 'Ägarna är identifierade', klara: 39, av: 42,
     avvikelse: 'Tre ägare har aldrig loggat in med BankID, så personnumret är inte kontrollerat.', atgard: 'De får en inbjudan att bekräfta sina uppgifter, med brev till den som vill.' },
 ]
 
-/* ---------- Bedrägerivakten: vad Valv har kontrollerat ---------- */
+/* ---------- Bedrägerivakten: vad Styrsam har kontrollerat ---------- */
 export const bankgiroKontroller = [
   { kalla: 'Bankgirots sökning', resultat: 'avviker' as const, text: 'Bankgiro 5512-0937 tillhör ett annat företag, inte Lyftkraft Hiss AB.' },
   { kalla: 'Bolagsverket', resultat: 'stammer' as const, text: 'Lyftkraft Hiss AB är aktivt. Ingen ny styrelse eller adress det senaste året.' },
@@ -376,13 +376,13 @@ export const bankgiroKontroller = [
 /* ---------- Kopplingar till andra system ---------- */
 export type Koppling = { id: string; namn: string; ger: string; status: 'pa' | 'kan' | 'snart'; detalj: string }
 export const kopplingar: Koppling[] = [
-  { id: 'bolagsverket', namn: 'Bolagsverket', ger: 'Styrelse och firmatecknare fylls i själva. Valv larmar om någon registrerar en ändring ni inte känner till.', status: 'pa', detalj: 'Hämtat 1 december. Bevakas varje natt.' },
+  { id: 'bolagsverket', namn: 'Bolagsverket', ger: 'Styrelse och firmatecknare fylls i själva. Styrsam larmar om någon registrerar en ändring ni inte känner till.', status: 'pa', detalj: 'Hämtat 1 december. Bevakas varje natt.' },
   { id: 'bankid', namn: 'BankID', ger: 'Inloggning, justering av protokoll och underskrifter.', status: 'pa', detalj: 'Via en svensk signeringstjänst.' },
   { id: 'forvaltare', namn: 'Förvaltarens rapporter', ger: 'Budget mot utfall och fakturor att attestera.', status: 'pa', detalj: 'Månadsrapporten läses in som fil. Senast 30 november.' },
   { id: 'kontroll', namn: 'Kontroll av leverantörer', ger: 'Bedrägerivakten kontrollerar F-skatt, bolagets status och vem ett bankgiro tillhör.', status: 'pa', detalj: 'Varje gång ett nytt bankgiro dyker upp.' },
   { id: 'boverket', namn: 'Boverket', ger: 'Energideklarationen: energiklass och när den måste förnyas.', status: 'pa', detalj: 'Energiklass D. Ny deklaration behövs 2029.' },
   { id: 'kivra', namn: 'Digital brevlåda', ger: 'Brev till medlemmar kommer i deras digitala brevlåda i stället för på papper.', status: 'kan', detalj: 'Fem hushåll får brev i dag. Kallelser kan nå dem digitalt.' },
-  { id: 'lantmateriet', namn: 'Lantmäteriets bostadsrättsregister', ger: 'Valv lämnar föreningens uppgifter åt er, som ombud.', status: 'snart', detalj: 'Öppnar under 2027. Ni kan förbereda redan nu.' },
+  { id: 'lantmateriet', namn: 'Lantmäteriets bostadsrättsregister', ger: 'Styrsam lämnar föreningens uppgifter åt er, som ombud.', status: 'snart', detalj: 'Öppnar under 2027. Ni kan förbereda redan nu.' },
   { id: 'bokforing', namn: 'Fortnox eller Spiris', ger: 'För föreningar som bokför själva: fakturor och utfall direkt från bokföringen.', status: 'kan', detalj: 'Inte aktuellt för er, förvaltaren bokför.' },
 ]
 
@@ -396,13 +396,13 @@ export const stamma = {
   form: 'Hybrid',
   formText: 'Medlemmarna väljer själva om de kommer till lokalen eller är med hemifrån. Hybridstämma kräver ingen ändring av stadgarna. En helt digital stämma gör det.',
   steg: [
-    { datum: new Date(2026, 11, 8), namn: 'Tidsplanen för stämman', text: 'Valv har räknat fram datumen ur stadgarna. Styrelsen godkänner dem en gång.' },
+    { datum: new Date(2026, 11, 8), namn: 'Tidsplanen för stämman', text: 'Styrsam har räknat fram datumen ur stadgarna. Styrelsen godkänner dem en gång.' },
     { datum: new Date(2027, 0, 10), namn: 'Påminnelse om motioner', text: 'Alla hushåll får veta hur de lämnar en motion och att sista dagen är 31 januari.' },
     { datum: new Date(2027, 0, 31), namn: 'Sista dag för motioner', text: 'Enligt stadgarna § 15.' },
-    { datum: new Date(2027, 2, 15), namn: 'Styrelsens svar på motionerna', text: 'Valv skriver förslag till svar. Styrelsen bestämmer på mötet i mars.' },
-    { datum: new Date(2027, 3, 29), namn: 'Kallelse till alla medlemmar', text: 'Tidigast sex och senast två veckor före stämman, enligt stadgarna § 17. Valv skickar med e-post, sms eller brev, som var och en vill.' },
+    { datum: new Date(2027, 2, 15), namn: 'Styrelsens svar på motionerna', text: 'Styrsam skriver förslag till svar. Styrelsen bestämmer på mötet i mars.' },
+    { datum: new Date(2027, 3, 29), namn: 'Kallelse till alla medlemmar', text: 'Tidigast sex och senast två veckor före stämman, enligt stadgarna § 17. Styrsam skickar med e-post, sms eller brev, som var och en vill.' },
     { datum: new Date(2027, 4, 6), namn: 'Årsredovisningen finns för medlemmarna', text: 'Minst två veckor före stämman, tillsammans med revisionsberättelsen.' },
-    { datum: new Date(2027, 4, 20), namn: 'Stämman', text: 'Röstlängd, fullmakter och omröstningar sköts i Valv. Protokollet skrivs från inspelningen.' },
+    { datum: new Date(2027, 4, 20), namn: 'Stämman', text: 'Röstlängd, fullmakter och omröstningar sköts i Styrsam. Protokollet skrivs från inspelningen.' },
     { datum: new Date(2027, 5, 10), namn: 'Protokollet finns för medlemmarna', text: 'Senast tre veckor efter stämman.' },
   ] as Steg[],
   motioner: [
@@ -439,15 +439,15 @@ export const stamma = {
 export const arsredovisning = {
   sistaDag: new Date(2027, 7, 2),   // sju månader efter räkenskapsårets slut, 31 juli är en lördag
   steg: [
-    { datum: new Date(2026, 11, 8), namn: 'Huset uppdelat i komponenter för K3', text: 'Valv har delat upp byggnaden ur underhållsplanen. Förvaltaren och revisorn bekräftar.', klart: true },
+    { datum: new Date(2026, 11, 8), namn: 'Huset uppdelat i komponenter för K3', text: 'Styrsam har delat upp byggnaden ur underhållsplanen. Förvaltaren och revisorn bekräftar.', klart: true },
     { datum: new Date(2026, 11, 8), namn: 'Nyckeltalen räknas löpande', text: 'De fem nyckeltal som lagen kräver hämtas ur bokföringen.', klart: true },
     { datum: new Date(2027, 1, 15), namn: 'Bokslut per 31 december', text: 'Förvaltaren gör bokslutet.' },
-    { datum: new Date(2027, 2, 1), namn: 'Förvaltningsberättelsen', text: 'Valv skriver ett utkast ur årets protokoll och beslut. Styrelsen granskar.' },
+    { datum: new Date(2027, 2, 1), namn: 'Förvaltningsberättelsen', text: 'Styrsam skriver ett utkast ur årets protokoll och beslut. Styrelsen granskar.' },
     { datum: new Date(2027, 2, 15), namn: 'Till revisorn', text: 'Bokslut och förvaltningsberättelse skickas till revisorn.' },
-    { datum: new Date(2027, 3, 15), namn: 'Styrelsen skriver under', text: 'Valv skriver ut årsredovisningen med en rad för varje underskrift, så att den kan skickas runt.' },
+    { datum: new Date(2027, 3, 15), namn: 'Styrelsen skriver under', text: 'Styrsam skriver ut årsredovisningen med en rad för varje underskrift, så att den kan skickas runt.' },
     { datum: new Date(2027, 4, 6), namn: 'Till medlemmarna', text: 'Två veckor före stämman.' },
     { datum: new Date(2027, 4, 20), namn: 'Stämman fastställer', text: 'Resultat- och balansräkningen.' },
-    { datum: new Date(2027, 4, 21), namn: 'Till Bolagsverket', text: 'På papper till Bolagsverket i Sundsvall, med revisionsberättelsen och fastställelseintyget. Ekonomiska föreningar kan ännu inte lämna in digitalt. Valv skriver ut och påminner tills det är gjort.' },
+    { datum: new Date(2027, 4, 21), namn: 'Till Bolagsverket', text: 'På papper till Bolagsverket i Sundsvall, med revisionsberättelsen och fastställelseintyget. Ekonomiska föreningar kan ännu inte lämna in digitalt. Styrsam skriver ut och påminner tills det är gjort.' },
   ] as Steg[],
   komponenter: [
     { namn: 'Stomme och grund', ar: 1962, varde: 14200000, period: 100 },
@@ -539,7 +539,7 @@ export const pantsattaLagenheter = 31
 
 // ---------------------------------------------------------------- offerter
 
-// Valv skickar samma underlag till flera leverantörer. Offerterna öppnas samtidigt efter sista svarsdagen,
+// Styrsam skickar samma underlag till flera leverantörer. Offerterna öppnas samtidigt efter sista svarsdagen,
 // så att ingen i styrelsen kan se eller berätta om priserna i förtid.
 export const offertforfragan = {
   rubrik: 'Snöröjning och halkbekämpning',

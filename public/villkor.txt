@@ -1,58 +1,58 @@
-# Allmänna villkor för Valv
+# Allmänna villkor för Styrsam
 
 **Utkast, version 2027-01-utkast. Ska granskas av jurist innan det används.**
 
-Villkoren gäller mellan föreningen som beställer Valv (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Valv”).
+Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Styrsam”).
 
-## 1. Vad Valv är
+## 1. Vad Styrsam är
 
-Valv är ett digitalt kansli för styrelsen i en bostadsrättsförening eller samfällighet. Valv samlar styrelsens handlingar, fakturor att attestera, medlemmarnas ärenden och överlämningen mellan styrelser.
+Styrsam är ett digitalt kansli för styrelsen i en bostadsrättsförening eller samfällighet. Styrsam samlar styrelsens handlingar, fakturor att attestera, medlemmarnas ärenden och överlämningen mellan styrelser.
 
-Valv är inte en bank. Valv flyttar inga pengar, tar inte emot betalningar för föreningens räkning och ersätter varken förvaltare, revisor eller jurist. Styrelsen ansvarar själv för sina beslut och för föreningens ekonomi.
+Styrsam är inte en bank. Styrsam flyttar inga pengar, tar inte emot betalningar för föreningens räkning och ersätter varken förvaltare, revisor eller jurist. Styrelsen ansvarar själv för sina beslut och för föreningens ekonomi.
 
 ## 2. Hur avtalet ingås
 
-Ordföranden eller en firmatecknare beställer Valv i appen för styrelsens räkning och godkänner då dessa villkor och personuppgiftsbiträdesavtalet. Valv sparar vem som godkände, när och vilken version av villkoren. Avtalet gäller från beställningen.
+Ordföranden eller en firmatecknare beställer Styrsam i appen för styrelsens räkning och godkänner då dessa villkor och personuppgiftsbiträdesavtalet. Styrsam sparar vem som godkände, när och vilken version av villkoren. Avtalet gäller från beställningen.
 
 ## 3. Avtalstid och uppsägning
 
-Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga upp det senast en månad innan ett nytt år börjar, genom att ringa eller mejla Valv. Valv bekräftar uppsägningen skriftligt.
+Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga upp det senast en månad innan ett nytt år börjar, genom att ringa eller mejla Styrsam. Styrsam bekräftar uppsägningen skriftligt.
 
 ## 4. Pris och betalning
 
 - Priset står i appen under Abonnemang och beror på antalet hushåll. Priset anges exklusive moms. Moms läggs till på fakturan.
 - Föreningen får en faktura per år, i förskott, som e-faktura eller PDF. Betalningstiden är 30 dagar.
 - Antalet hushåll kontrolleras bara när året förnyas, aldrig mitt i året.
-- Valv meddelar prisändringar minst tre månader innan de gäller. Föreningen kan då säga upp avtalet till det nya årets början.
+- Styrsam meddelar prisändringar minst tre månader innan de gäller. Föreningen kan då säga upp avtalet till det nya årets början.
 
 ## 5. Om fakturan inte betalas
 
-- 10 dagar efter förfallodagen skickar Valv en påminnelse, utan avgift.
-- 30 dagar efter förfallodagen mejlar Valv till ordföranden.
-- 60 dagar efter förfallodagen blir Valv läsläge. Styrelsen kan läsa och ta ut allt, men inte lägga till något nytt. Ingenting raderas.
-- När betalningen kommit fram öppnas Valv igen, oftast inom två arbetsdagar.
+- 10 dagar efter förfallodagen skickar Styrsam en påminnelse, utan avgift.
+- 30 dagar efter förfallodagen mejlar Styrsam till ordföranden.
+- 60 dagar efter förfallodagen blir Styrsam läsläge. Styrelsen kan läsa och ta ut allt, men inte lägga till något nytt. Ingenting raderas.
+- När betalningen kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.
 
 ## 6. Föreningens uppgifter
 
-- Uppgifterna tillhör föreningen. Valv behandlar dem bara för föreningens räkning, enligt personuppgiftsbiträdesavtalet.
+- Uppgifterna tillhör föreningen. Styrsam behandlar dem bara för föreningens räkning, enligt personuppgiftsbiträdesavtalet.
 - Föreningen kan när som helst ta ut alla sina uppgifter, utan kostnad.
 - När avtalet slutar kan styrelsen läsa och ta ut uppgifterna i tolv månader. Därefter raderas de, och föreningen får besked en månad innan.
 
-## 7. Om Valv slutar
+## 7. Om Styrsam slutar
 
-Om Valv lägger ner tjänsten får föreningen besked minst sex månader i förväg och kan läsa sina uppgifter i minst tolv månader efter beskedet. Se Export och kontinuitet.
+Om Styrsam lägger ner tjänsten får föreningen besked minst sex månader i förväg och kan läsa sina uppgifter i minst tolv månader efter beskedet. Se Export och kontinuitet.
 
 ## 8. Tillgänglighet och fel
 
-Valv arbetar för att tjänsten ska fungera dygnet runt, men lovar inte att den aldrig är nere. Planerade avbrott meddelas i förväg. Fel som hindrar styrelsen rättas så snart det går. Valv ansvarar inte för indirekta skador, och Valvs ansvar är begränsat till det föreningen betalat det senaste året, utom vid grov vårdslöshet eller uppsåt.
+Styrsam arbetar för att tjänsten ska fungera dygnet runt, men lovar inte att den aldrig är nere. Planerade avbrott meddelas i förväg. Fel som hindrar styrelsen rättas så snart det går. Styrsam ansvarar inte för indirekta skador, och Styrsams ansvar är begränsat till det föreningen betalat det senaste året, utom vid grov vårdslöshet eller uppsåt.
 
 ## 9. AI
 
-Där Valv använder AI är det tydligt märkt. AI föreslår, styrelsen bestämmer. Föreningens uppgifter används aldrig för att träna AI.
+Där Styrsam använder AI är det tydligt märkt. AI föreslår, styrelsen bestämmer. Föreningens uppgifter används aldrig för att träna AI.
 
 ## 10. Ändringar i villkoren
 
-Valv meddelar ändringar minst en månad innan de gäller. Ändringar till föreningens nackdel gäller först från nästa avtalsår, om föreningen inte godkänner dem tidigare.
+Styrsam meddelar ändringar minst en månad innan de gäller. Ändringar till föreningens nackdel gäller först från nästa avtalsår, om föreningen inte godkänner dem tidigare.
 
 ## 11. Tvist
 

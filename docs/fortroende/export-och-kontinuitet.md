@@ -16,7 +16,7 @@ Under Meny och Föreningen i den riktiga appen finns två knappar:
   - en fil som ett annat system kan läsa in, med styrelsen, attestordningen, leverantörerna med bankgirohistorik, fakturorna, attesterna, ärendena, avtalen, besluten och loggen;
   - LÄS MIG, som förklarar filerna. Om en fil inte gick att hämta står den där, och beskedet i appen säger det också.
 
-Attesterna och loggen är räkenskapsinformation när de är föreningens attestunderlag. De ska sparas i sju år, även om föreningen slutar använda Valv. Spara därför filerna på ett säkert ställe.
+Attesterna och loggen är räkenskapsinformation när de är föreningens attestunderlag. De ska sparas i sju år, även om föreningen slutar använda Styrsam. Spara därför filerna på ett säkert ställe.
 
 ## Inget försvinner av misstag
 
@@ -31,13 +31,13 @@ Skyddet sitter i databasen, så det gäller även om någon försöker gå runt 
 
 - Protokoll och beslut som PDF/A, ett format som är gjort för att sparas länge.
 - Ett paket per räkenskapsår till revisorn, med attestlogg, spärrar, protokoll och beslut.
-- En kopia av databasen och filerna varje natt hos Hetzner i Helsingfors, låst i 90 dagar. Den är byggd och börjar när kontot finns, se [Säkerhetskopian](../drift/sakerhetskopia.md). Den är Valvs kopia, för att kunna återställa efter en olycka. Föreningens egen kopia är zip-filen, som bör laddas ner minst en gång om året och sparas utanför Valv.
+- En kopia av databasen och filerna varje natt hos Hetzner i Helsingfors, låst i 90 dagar. Den är byggd och börjar när kontot finns, se [Säkerhetskopian](../drift/sakerhetskopia.md). Den är Styrsams kopia, för att kunna återställa efter en olycka. Föreningens egen kopia är zip-filen, som bör laddas ner minst en gång om året och sparas utanför Styrsam.
 
-## Om Valv upphör
+## Om Styrsam upphör
 
 - Föreningen får besked minst sex månader i förväg.
 - Varje förening får automatiskt en fullständig export.
-- Föreningen kan läsa sina uppgifter i Valv i minst tolv månader efter beskedet.
-- Valv använder vanlig Postgres, så uppgifterna kan läsas av vilket system som helst.
+- Föreningen kan läsa sina uppgifter i Styrsam i minst tolv månader efter beskedet.
+- Styrsam använder vanlig Postgres, så uppgifterna kan läsas av vilket system som helst.
 
 [Hur detta säkras avtalsmässigt, till exempel med en deponerad kopia, bestäms med jurist.]

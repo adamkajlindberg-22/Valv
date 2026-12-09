@@ -44,3 +44,15 @@ Kontrollerat 9 december 2026. Domäner och varumärken i EU, internationellt, No
 | Styrbord, Styrfart, Ledstång, Beslutsam, Rorsman, Styrbo | | .se är tagen | Avråds |
 
 Alla namn som börjar på styr- delar ordet med EU-varumärket STYR. Ordet är också ett vanligt svenskt ord, så skyddet för STYR är troligen svagt i Sverige. Det är ändå den fråga en varumärkesjurist bör titta på först.
+
+## Beslut, 9 december 2026
+
+Namnet blev **Styrsam**, och domänen styrsam.se är köpt. Appen, texterna, mejlmallarna, avtalen och felmeddelandena i databasen heter nu Styrsam.
+
+Loggan är två mässingsbågar som möts i mitten och bildar ett S: en kurs som styrs, och två halvor som hör ihop, styr och sam. Den har ersatt valvbågarna.
+
+Kvar att göra:
+- Sök på Styrsam i PRV:s varumärkesdatabas och hos Bolagsverket. Den svenska kontrollen blev aldrig klar här.
+- Ansök om varumärket hos PRV i klass 9, 35, 36 och 42.
+- Peka styrsam.se mot appen och sätt upp e-post på domänen, med SPF, DKIM och DMARC.
+- Tills dess ligger appen kvar på adamkajlindberg-22.github.io/Valv/. Adressen byts när domänen pekar rätt.

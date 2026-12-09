@@ -27,7 +27,7 @@ function Utkast({ klart }: { klart: () => void }) {
       <Markning ton="mässing">Skrivet av AI. Granska innan du godkänner</Markning>
       <h3 className="mt-4 text-h3">Protokoll, styrelsemöte {datumText(nastaMote.datum)}</h3>
       <p className="mt-1 text-help text-muted">Brf Linden, {nastaMote.plats}. Skrivet från ljudinspelningen.</p>
-      <p className="sr-only" role="status">{stycke >= protokollUtkast.length ? 'Utkastet till protokoll är klart att läsa.' : 'Valv skriver utkastet till protokoll.'}</p>
+      <p className="sr-only" role="status">{stycke >= protokollUtkast.length ? 'Utkastet till protokoll är klart att läsa.' : 'Styrsam skriver utkastet till protokoll.'}</p>
       <div className="mt-6 space-y-5">
         {protokollUtkast.slice(0, Math.min(stycke + 1, protokollUtkast.length)).map((s, i) => {
           const pagar = i === stycke
@@ -102,7 +102,7 @@ export function Moten() {
           {lage === 'fore' && (
             <motion.div key="fore" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
               className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
-              <p className="flex-1 text-muted">Lägg telefonen på bordet och tryck. Valv skriver ett utkast till protokoll när mötet är slut.</p>
+              <p className="flex-1 text-muted">Lägg telefonen på bordet och tryck. Styrsam skriver ett utkast till protokoll när mötet är slut.</p>
               <Knapp variant="primar" ikon="mic" onClick={() => { setSek(0); setLage('spelar') }}>Spela in mötet</Knapp>
             </motion.div>
           )}
@@ -126,7 +126,7 @@ export function Moten() {
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={t('normal')}
                 className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-6 sm:flex-row sm:items-center">
                 <p className="flex-1 text-muted">Läs igenom och ändra det som inte stämmer. När du skickar går det till Anna Ek och dig för justering med BankID.</p>
-                <Knapp variant="primar" onClick={() => { setLage('skickat'); meddela('Protokollet är skickat till Anna och dig för justering. Valv påminner Anna om två dagar.', () => setLage('utkast')) }}>Skicka för justering</Knapp>
+                <Knapp variant="primar" onClick={() => { setLage('skickat'); meddela('Protokollet är skickat till Anna och dig för justering. Styrsam påminner Anna om två dagar.', () => setLage('utkast')) }}>Skicka för justering</Knapp>
               </motion.div>
             )}
             {lage === 'skickat' && (

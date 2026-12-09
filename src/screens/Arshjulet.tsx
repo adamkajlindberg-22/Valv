@@ -60,7 +60,7 @@ export function Arshjulet() {
   return (
     <div>
       <Sidhuvud titel="Årshjulet" tillbaka={() => ga('idag')}
-        ingress="Styrelsens år, räknat från föreningens räkenskapsår och stadgar. Valv påminner i god tid före varje händelse." />
+        ingress="Styrelsens år, räknat från föreningens räkenskapsår och stadgar. Styrsam påminner i god tid före varje händelse." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 justify-center">{visa && <Hjul storlek={340} />}</div>
         <ol className="space-y-0 border-t border-line">
@@ -80,7 +80,7 @@ export function Arshjulet() {
       <section aria-labelledby="overlamning" className="mt-12 rounded-[12px] border border-line bg-card p-6 md:p-8">
         <Markning ton="mässing">Efter stämman 20 maj</Markning>
         <h2 id="overlamning" className="mt-3 text-h3">Överlämningen</h2>
-        <p className="mt-2 text-muted">När stämman har valt styrelse brukar kunskap och behörigheter försvinna på vägen. Valv gör överlämningen åt er, steg för steg.</p>
+        <p className="mt-2 text-muted">När stämman har valt styrelse brukar kunskap och behörigheter försvinna på vägen. Styrsam gör överlämningen åt er, steg för steg.</p>
         <ol className="mt-5 space-y-3">
           {[
             'Nya ledamöter bjuds in och loggar in med BankID samma kväll.',
@@ -95,7 +95,7 @@ export function Arshjulet() {
             </li>
           ))}
         </ol>
-        <p className="mt-5 text-help text-muted">Klart senast 3 juni. Valv påminner den som har något kvar att göra.</p>
+        <p className="mt-5 text-help text-muted">Klart senast 3 juni. Styrsam påminner den som har något kvar att göra.</p>
       </section>
     </div>
   )
