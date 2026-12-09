@@ -1,0 +1,89 @@
+# Valvs säkerhetskopia, varje natt: databasen och alla uppladdade filer kopieras från Supabase
+# till en lagringsplats hos en annan leverantör (Hetzner i Helsingfors), där kopiorna är låsta i 90 dagar.
+# Supabases egna säkerhetskopior tar inte med filerna, och gratisabonnemanget ger ingen kopia att hämta.
+#
+# Så länge nycklarna inte är inlagda gör körningen ingenting och säger vad som saknas.
+# Vad som ska läggas in och var står i docs/drift/sakerhetskopia.md.
+name: Säkerhetskopia
+
+on:
+  schedule:
+    - cron: '17 1 * * *' # 02.17 svensk vintertid, 03.17 sommartid
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sakerhetskopia
+  cancel-in-progress: false
+
+jobs:
+  kopia:
+    name: Kopiera databasen och filerna
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KALLA_ENDPOINT: https://fjqwtrqaftunbqzinhss.storage.supabase.co/storage/v1/s3
+      KALLA_REGION: eu-north-1
+      KALLA_BUCKETS: dokument
+      KALLA_KEY_ID: ${{ secrets.SUPABASE_S3_KEY_ID }}
+      KALLA_SECRET: ${{ secrets.SUPABASE_S3_SECRET }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      KOPIA_ENDPOINT: ${{ vars.KOPIA_ENDPOINT }}
+      KOPIA_REGION: ${{ vars.KOPIA_REGION }}
+      KOPIA_BUCKET: ${{ vars.KOPIA_BUCKET }}
+      KOPIA_KEY_ID: ${{ secrets.KOPIA_S3_KEY_ID }}
+      KOPIA_SECRET: ${{ secrets.KOPIA_S3_SECRET }}
+      SPARA_DAGAR: '90'
+    steps:
+      - name: Är kopian inställd?
+        id: koll
+        run: |
+          saknas=""
+          for n in KALLA_KEY_ID KALLA_SECRET SUPABASE_DB_URL KOPIA_ENDPOINT KOPIA_REGION KOPIA_BUCKET KOPIA_KEY_ID KOPIA_SECRET; do
+            if [ -z "${!n}" ]; then saknas="$saknas $n"; fi
+          done
+          if [ -n "$saknas" ]; then
+            echo "Kopian är inte inställd ännu, så ingenting kopierades. Det här saknas:$saknas. Se docs/drift/sakerhetskopia.md." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "klar=nej" >> "$GITHUB_OUTPUT"
+          else
+            echo "klar=ja" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.koll.outputs.klar == 'ja'
+      - uses: actions/setup-node@v5
+        if: steps.koll.outputs.klar == 'ja'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installera
+        if: steps.koll.outputs.klar == 'ja'
+        run: |
+          npm ci --ignore-scripts
+          # pg_dump måste vara minst lika ny som databasen, som är Postgres 17.
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+
+      - name: Kopiera databasen
+        if: steps.koll.outputs.klar == 'ja'
+        run: |
+          umask 077
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --schema=public --schema=auth --schema=storage -f "$RUNNER_TEMP/valv.dump"
+          # Kontrollera att filen går att läsa och att det viktigaste finns med.
+          /usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/valv.dump" > "$RUNNER_TEMP/innehall.txt"
+          for t in "public dokument" "public fakturor" "public personer" "auth users" "storage objects"; do
+            grep -q "TABLE DATA $t " "$RUNNER_TEMP/innehall.txt" || { echo "Kopian av databasen saknar $t."; exit 1; }
+          done
+
+      - name: Kopiera filerna och spara databasen
+        if: steps.koll.outputs.klar == 'ja'
+        run: node scripts/sakerhetskopia.mjs
+        env:
+          DUMP_FIL: ${{ runner.temp }}/valv.dump
+
+      - name: Städa
+        if: always() && steps.koll.outputs.klar == 'ja'
+        run: rm -f "$RUNNER_TEMP/valv.dump" "$RUNNER_TEMP/innehall.txt"

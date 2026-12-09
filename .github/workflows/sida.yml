@@ -47,6 +47,8 @@ jobs:
       - run: npm ci
       - name: Prototypen
         run: npm run build
+      - name: Säkerhetskopians regler
+        run: npm run test:kopia
       - name: Språkvakten
         run: |
           npm i --no-save playwright

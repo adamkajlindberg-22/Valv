@@ -31,7 +31,7 @@ Skyddet sitter i databasen, så det gäller även om någon försöker gå runt 
 
 - Protokoll och beslut som PDF/A, ett format som är gjort för att sparas länge.
 - Ett paket per räkenskapsår till revisorn, med attestlogg, spärrar, protokoll och beslut.
-- En kopia av filerna hos en annan leverantör än Supabase. Supabases säkerhetskopior av databasen tar inte med filerna, så i dag är zip-filen föreningens egen kopia. Den bör laddas ner minst en gång om året och sparas utanför Valv.
+- En kopia av databasen och filerna varje natt hos Hetzner i Helsingfors, låst i 90 dagar. Den är byggd och börjar när kontot finns, se [Säkerhetskopian](../drift/sakerhetskopia.md). Den är Valvs kopia, för att kunna återställa efter en olycka. Föreningens egen kopia är zip-filen, som bör laddas ner minst en gång om året och sparas utanför Valv.
 
 ## Om Valv upphör
 

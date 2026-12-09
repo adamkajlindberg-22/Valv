@@ -47,7 +47,7 @@ Uppgifterna lagras i Stockholm. Vissa underbiträden är amerikanska bolag eller
 
 ## 6. När avtalet upphör
 
-Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior skrivs över inom [35] dagar.
+Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Valv dem, utom det som lag kräver att Valv sparar. Säkerhetskopior hos Hetzner i Helsingfors raderas inom 90 dagar. Det gäller också uppgifter som föreningen själv har raderat.
 
 ## 7. Ansvar
 

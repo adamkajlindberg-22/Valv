@@ -11,4 +11,4 @@
 - **Kryptering.** All trafik går över HTTPS. Databasen är krypterad där den lagras.
 - **Uppgifterna finns i Stockholm.** Se [Underbiträden](underbitraden.md) för vad som behandlas var.
 - **Testat vid varje ändring.** Databasens skydd, flödet från faktura till attest och språket på varje sida testas automatiskt innan något läggs upp.
-- **Ärlig om det som återstår.** Egen domän med SPF, DKIM och DMARC, BankID, och en extern säkerhetsgranskning före lansering. Supabases säkerhetskopior av databasen tar inte med de uppladdade filerna. En kopia av filerna hos en annan leverantör i EU ska ordnas före lansering. Till dess är föreningens zip-fil den enda kopian utanför Supabase.
+- **Ärlig om det som återstår.** Egen domän med SPF, DKIM och DMARC, BankID, och en extern säkerhetsgranskning före lansering. Supabases säkerhetskopior av databasen tar inte med de uppladdade filerna. Därför kopieras databasen och filerna varje natt till Hetzner i Helsingfors, låsta i 90 dagar så att ingen kan radera dem. Kopian är byggd och testad, men börjar först när kontot hos Hetzner finns, se [Säkerhetskopian](../drift/sakerhetskopia.md).

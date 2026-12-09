@@ -11,7 +11,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:db": "scripts/testa-databas.sh",
-    "test:text": "node scripts/sprakvakt.mjs"
+    "test:text": "node scripts/sprakvakt.mjs",
+    "test:kopia": "node --test scripts/sakerhetskopia.test.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
@@ -22,6 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
