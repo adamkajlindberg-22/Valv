@@ -29,7 +29,8 @@ Valv är styrelsens digitala kansli: attest av fakturor med skydd mot falska ban
 | En förening ser en annan förenings uppgifter | Låg | Hög | Radnivåskydd i databasen på varje tabell, med automatiska tester vid varje ändring |
 | Någon som har lämnat styrelsen kommer åt uppgifter | Låg | Medel | Behörigheten upphör när uppdraget slutar, kontrolleras av databasen |
 | Känsliga uppgifter i ärenden från boende | Medel | Hög | Formuläret ber om så lite som möjligt, bara styrelsen läser, radering efter två år |
-| Känsliga uppgifter i uppladdade dokument | Medel | Medel | Filerna ligger i ett privat lagringsutrymme per förening, öppnas bara genom länkar som gäller i fem minuter, bara styrelse och revisor kan läsa dem |
+| Känsliga uppgifter i uppladdade dokument | Medel | Medel | Filerna ligger i ett privat lagringsutrymme per förening, öppnas bara genom länkar som gäller i fem minuter, bara styrelse och revisor kan läsa dem. Ansökningar om andrahand och medlemskap märks när de är äldre än två år, och Idag föreslår att de gallras. Beslutet står kvar i protokollet |
+| Ett dokument raderas av misstag eller av någon som vill dölja något | Låg | Medel | Papperskorg i stället för radering, två i styrelsen måste säga ja för att radera för gott, protokoll, stadgar och årsredovisningar kan inte raderas alls efter det första dygnet |
 | Nätfiske i Valvs namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
 | AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |

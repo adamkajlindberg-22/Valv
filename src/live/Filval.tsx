@@ -1,13 +1,91 @@
-// Filväljare med svensk text oavsett webbläsarens språk. Används inuti Falt, vars label öppnar väljaren.
+import { useEffect, useRef, useState } from 'react'
+import { Ikon, Knapp } from '../ui'
+import { FLEST_SIDOR, nySida, sidorTillPdf, type Sida } from './sidor'
+
+// Det som ska sparas: antingen en färdig pdf eller ett eller flera foton som blir en pdf.
+export type Val = { pdf: File | null; sidor: Sida[] }
+export const tomtVal: Val = { pdf: null, sidor: [] }
+export const harVal = (v: Val) => !!v.pdf || v.sidor.length > 0
+
+// Vad som går att spara, eller varför det inte går.
+export function valFel(v: Val): string {
+  if (!harVal(v)) return ''
+  if (v.sidor.some((s) => s.trasig)) return 'En av bilderna går inte att läsa. Ta bort den och ta fotot igen.'
+  return ''
+}
+
+export async function valTillFil(v: Val): Promise<File> {
+  if (v.pdf) return v.pdf
+  return sidorTillPdf(v.sidor)
+}
+
+// Filväljare med svensk text oavsett webbläsarens språk. Flera foton läggs i ordning och blir en pdf.
 // Själva fältet är osynligt men nåbart med tangentbordet, och ringen syns runt knappen när det har fokus.
-export function Filval({ fil, valj }: { fil: File | null; valj: (f: File | null) => void }) {
+export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: string; val: Val; satt: (v: Val) => void }) {
+  const [fel, setFel] = useState('')
+  const [laser, setLaser] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const senaste = useRef(val)
+  senaste.current = val
+
+  // Förhandsbilderna frigörs när formuläret stängs.
+  useEffect(() => () => senaste.current.sidor.forEach((s) => URL.revokeObjectURL(s.url)), [])
+
+  const valj = async (lista: FileList | null) => {
+    const filer = [...(lista ?? [])]
+    if (input.current) input.current.value = ''
+    if (filer.length === 0) return
+    setFel('')
+    const pdfer = filer.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+    if (pdfer.length > 0) {
+      if (filer.length > 1) { setFel('Välj en pdf, eller ett eller flera foton. Inte båda på en gång.'); return }
+      val.sidor.forEach((s) => URL.revokeObjectURL(s.url))
+      satt({ pdf: pdfer[0], sidor: [] })
+      return
+    }
+    const plats = FLEST_SIDOR - val.sidor.length
+    if (plats <= 0) { setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. Spara resten som ett dokument till.`); return }
+    if (filer.length > plats) setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. De första ${plats} är tillagda.`)
+    setLaser(true)
+    const nya = await Promise.all(filer.slice(0, plats).map(nySida))
+    setLaser(false)
+    satt({ pdf: null, sidor: [...senaste.current.sidor, ...nya] })
+  }
+  const taBort = (id: string) => {
+    const s = val.sidor.find((x) => x.id === id)
+    if (s) URL.revokeObjectURL(s.url)
+    satt({ pdf: null, sidor: val.sidor.filter((x) => x.id !== id) })
+  }
+  const knapptext = laser ? 'Läser bilderna' : val.sidor.length > 0 ? 'Lägg till en sida' : val.pdf ? 'Välj en annan fil' : 'Välj foto eller fil'
+
   return (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <input type="file" accept="application/pdf,image/*" onChange={(e) => valj(e.target.files?.[0] ?? null)} className="peer sr-only" />
-      <span className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
-        {fil ? 'Välj en annan fil' : 'Välj foto eller fil'}
-      </span>
-      <span className="min-w-0 break-all text-muted">{fil ? fil.name : 'Ingen fil vald ännu'}</span>
-    </span>
+    <fieldset>
+      <legend className="mb-2 block font-bold">{etikett}</legend>
+      {val.sidor.length > 0 && (
+        <ol className="mb-4 space-y-3">
+          {val.sidor.map((s, i) => (
+            <li key={s.id} className="flex items-start gap-4 rounded-[12px] border border-line p-3">
+              <img src={s.url} alt="" className="h-20 w-16 shrink-0 rounded-[6px] border border-line bg-bg object-cover" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">Sida {i + 1}</span>
+                {s.varning && <span className={`mt-1 flex items-start gap-2 text-help ${s.trasig ? 'font-bold text-err' : ''}`}><Ikon namn="varning" className="mt-0.5 size-4 shrink-0" />{s.varning}</span>}
+                <span className="mt-1 block"><Knapp variant="lank" onClick={() => taBort(s.id)}>Ta bort sidan</Knapp></span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <input ref={input} type="file" multiple accept="application/pdf,image/*" disabled={laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
+        <span className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+          {knapptext}
+        </span>
+        <span className="min-w-0 break-all text-muted">
+          {val.pdf ? val.pdf.name : val.sidor.length === 1 ? 'Ett foto blir en pdf.' : val.sidor.length > 1 ? `${val.sidor.length} foton blir en pdf, i den ordningen.` : 'Ingen fil vald ännu'}
+        </span>
+      </label>
+      <span className="mt-2 block text-help text-muted">{hjalp}</span>
+      {fel && <p role="alert" className="mt-2 font-bold text-err">{fel}</p>}
+    </fieldset>
   )
 }

@@ -1669,5 +1669,101 @@ begin
 end $$;
 reset role;
 
+-- 47. Papperskorgen: inget raderas direkt, protokoll sparas för gott efter första dygnet, att radera för gott
+-- kräver två personer, revisorn kan inte kasta något, och ett beslut kan peka på sitt protokoll.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; gammal uuid; nytt uuid; annat uuid; b uuid; svar text;
+begin
+  insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/dokument/prot-gammalt.pdf', 'protokoll', 'Protokoll mars') returning id into gammal;
+  insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/dokument/prot-nytt.pdf', 'protokoll', 'Protokoll fel fil') returning id into nytt;
+  insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/dokument/broschyr.pdf', 'ovrigt', 'Broschyr') returning id into annat;
+  insert into hand values ('protokoll gammalt', gammal), ('protokoll nytt', nytt), ('annat dokument', annat);
+  reset role;
+  update public.dokument set uppladdad = now() - interval '3 days' where id = gammal;
+  insert into public.dokument (forening_id, filvag, typ, titel)
+    values ('20000000-0000-0000-0000-00000000000c', '20000000-0000-0000-0000-00000000000c/prot.pdf', 'protokoll', 'Annans protokoll') returning id into b;
+  insert into hand values ('annans protokoll', b);
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true);
+
+  begin
+    delete from public.dokument where id = annat;
+    raise exception 'FEL: ett dokument kunde raderas direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.kasta_dokument(gammal);
+    raise exception 'FEL: ett protokoll äldre än ett dygn kunde läggas i papperskorgen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.dokument set typ = 'ovrigt' where id = gammal;
+    raise exception 'FEL: ett gammalt protokoll kunde byta typ';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.kasta_dokument(nytt);
+  if (select borttagen_av from public.dokument where id = nytt) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Valv sparade inte vem som kastade'; end if;
+  begin
+    update public.dokument set borttagen = null where id = nytt;
+    raise exception 'FEL: papperskorgen kunde ändras direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.radera_dokument(annat);
+    raise exception 'FEL: ett dokument utanför papperskorgen kunde raderas';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.kasta_dokument(annat);
+  svar := public.radera_dokument(annat);
+  if svar <> 'begard' then raise exception 'FEL: första personen raderade direkt'; end if;
+  begin
+    perform public.radera_dokument(annat);
+    raise exception 'FEL: samma person kunde säga ja två gånger';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.beslut (forening_id, beslutstext, dokument_id, paragraf) values (f, 'Måla trapphuset', gammal, '§ 7') returning id into b;
+  insert into hand values ('beslut med protokoll', b);
+  begin
+    insert into public.beslut (forening_id, beslutstext, dokument_id) values (f, 'Smyg', (select id from hand where namn = 'annans protokoll'));
+    raise exception 'FEL: ett beslut kunde peka på en annan förenings protokoll';
+  exception when foreign_key_violation then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
+do $$
+begin
+  if (select count(*) from public.dokument where borttagen is not null and forening_id = '20000000-0000-0000-0000-00000000000a') < 2 then
+    raise exception 'FEL: revisorn ser inte papperskorgen';
+  end if;
+  begin
+    perform public.aterstall_dokument((select id from hand where namn = 'annat dokument'));
+    raise exception 'FEL: revisorn kunde lägga tillbaka ett dokument';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.radera_dokument((select id from hand where namn = 'annat dokument'));
+    raise exception 'FEL: revisorn kunde säga ja till att radera';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a9"}', true) \g /dev/null
+do $$
+declare annat uuid := (select id from hand where namn = 'annat dokument'); nytt uuid := (select id from hand where namn = 'protokoll nytt'); svar text;
+begin
+  perform public.aterstall_dokument(nytt);
+  if (select borttagen from public.dokument where id = nytt) is not null then raise exception 'FEL: dokumentet lades inte tillbaka'; end if;
+  insert into public.avtal (forening_id, motpart, dokument_id) values ('20000000-0000-0000-0000-00000000000a', 'Broschyrtryck AB', annat);
+  svar := public.radera_dokument(annat);
+  if svar <> '20000000-0000-0000-0000-00000000000a/dokument/broschyr.pdf' then raise exception 'FEL: den andra personens ja raderade inte, svar %', svar; end if;
+  if exists (select 1 from public.dokument where id = annat) then raise exception 'FEL: dokumentet finns kvar'; end if;
+  if exists (select 1 from public.avtal where motpart = 'Broschyrtryck AB') then raise exception 'FEL: avtalet till dokumentet blev kvar'; end if;
+  if not exists (select 1 from public.logg where rad_id = annat and handling = 'delete') then raise exception 'FEL: raderingen syns inte i loggen'; end if;
+  if (select dokument_id from public.beslut where id = (select id from hand where namn = 'beslut med protokoll')) is null then raise exception 'FEL: beslutet tappade sitt protokoll'; end if;
+  raise notice 'ok 47: inget raderas direkt, protokoll sparas för gott, radering kräver två, revisorn kastar inget, beslut pekar på protokoll';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

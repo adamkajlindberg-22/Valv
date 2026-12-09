@@ -8,14 +8,14 @@ import { Lamna } from '../screens/Lamna'
 import {
   arLasLage, attestera, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
-  inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
+  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
 } from './data'
-import { Filval } from './Filval'
+import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
 import { dag, dagarTill, felText, kr } from './text'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Meny } from './Sidor'
-import { oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
+import { kanGallras, oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
@@ -278,27 +278,28 @@ function Inloggad({ userId }: { userId: string }) {
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las} farSkriva={farSkriva} />
         : sida === 'meny' ? <Meny />
-        : sida === 'dokument' ? <DokumentSida foreningId={forening.id} farSkriva={farSkriva} />
+        : sida === 'dokument' ? <DokumentSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'beslut' ? <BeslutSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'styrelsen' ? <StyrelseSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'foreningen' ? <Foreningen foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'abonnemang' ? <AbonnemangSida ab={ab} farBestalla={farBestalla} foreningNamn={forening.namn} uppdatera={() => setAbVersion((v) => v + 1)} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
-        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farAttestera={farAttestera} />}
+        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} />}
       <Huvudmeny plats="nere" />
     </Ram>
   )
 }
 
 // Det som behöver någon i styrelsen, i den ordning det brådskar. Bara en knapp är primär.
-function Idag({ mig, foreningId, foreningNamn, ab, las, farAttestera }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null; las: boolean; farAttestera: boolean }) {
+function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null; las: boolean; farSkriva: boolean; farAttestera: boolean }) {
   const { ga } = useApp()
-  const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[] } | null>(null)
+  const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => [])])
-      .then(([f, a, b, av]) => { if (!borta) setData({ f, a, b, av }) }, (e) => { if (!borta) setFel(felText(e)) })
+    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
+      hamtaDokument(foreningId).catch(() => [])])
+      .then(([f, a, b, av, d]) => { if (!borta) setData({ f, a, b, av, d }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -338,6 +339,20 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farAttestera }: { mig: M
     for (const a of avtal.slice(0, 2)) uppgifter.push({
       id: 'avtal-' + a.id, sida: 'dokument', knapp: 'Gå till avtalen', varning: dagarTill(a.sagUppSenast!) <= 30,
       titel: `Avtalet med ${a.motpart}`, text: `${uppsagningText(a)} Bestäm om ni vill säga upp det eller låta det löpa vidare.`,
+    })
+    // Att radera ett dokument för gott kräver två. Den andra får veta det här.
+    const vantarJa = farSkriva ? data.d.filter((d) => d.borttagen && d.raderingBegardAv && d.raderingBegardAv !== mig.personId
+      && d.raderingBegard && Date.now() - new Date(d.raderingBegard).getTime() < 30 * 24 * 3600 * 1000) : []
+    if (vantarJa.length > 0) uppgifter.push({
+      id: 'radera', sida: 'dokument', knapp: 'Gå till papperskorgen',
+      titel: vantarJa.length === 1 ? `Ska ”${vantarJa[0].titel}” raderas för gott?` : `${vantarJa.length} dokument väntar på ditt ja eller nej`,
+      text: 'En annan i styrelsen har bett om att radera ur papperskorgen. Det raderas bara om två säger ja. Lägg tillbaka det om det ska sparas.',
+    })
+    const gallra = farSkriva ? data.d.filter(kanGallras) : []
+    if (gallra.length > 0) uppgifter.push({
+      id: 'gallra', sida: 'dokument', knapp: 'Gå till dokumenten',
+      titel: gallra.length === 1 ? 'En gammal ansökan kan gallras' : `${gallra.length} gamla ansökningar kan gallras`,
+      text: 'De är äldre än två år och innehåller personuppgifter. Valv föreslår att de läggs i papperskorgen om ni inte behöver dem.',
     })
   }
 
@@ -518,7 +533,7 @@ const beloppTal = (v: string) => {
 
 // För föreningar där fakturorna inte kommer från förvaltaren. Bilden sparas så att den som attesterar ser fakturan.
 function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: string) => void }) {
-  const [fil, setFil] = useState<File | null>(null)
+  const [val, setVal] = useState<Val>(tomtVal)
   const [f, setF] = useState({ leverantor: '', orgnr: '', fakturanummer: '', belopp: '', bankgiro: '', forfaller: '' })
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
@@ -526,13 +541,14 @@ function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: stri
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     const belopp = beloppTal(f.belopp)
-    if (!fil) { setFel('Ta ett foto av fakturan eller välj pdf:en, så att den som attesterar ser den.'); return }
+    if (!harVal(val)) { setFel('Ta ett foto av fakturan eller välj pdf:en, så att den som attesterar ser den.'); return }
+    if (valFel(val)) { setFel(valFel(val)); return }
     if (!f.leverantor.trim() || !f.fakturanummer.trim() || !f.forfaller) { setFel('Skriv leverantören, fakturanumret och förfallodagen.'); return }
     if (!(belopp > 0)) { setFel('Skriv beloppet att betala, till exempel 12 450,00.'); return }
     setFel(''); setSparar(true)
     let vag = ''
     try {
-      vag = await laddaUpp(foreningId, 'fakturor', fil)
+      vag = await laddaUpp(foreningId, 'fakturor', await valTillFil(val))
       const id = await laggInFaktura(foreningId, { ...f, belopp, bankgiro: bankgiroForm(f.bankgiro), underlag: vag })
       vag = ''
       const status = await fakturaStatus(id).catch(() => null)
@@ -549,9 +565,8 @@ function NyFaktura({ foreningId, klar }: { foreningId: string; klar: (text: stri
     <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
       <h2 className="text-h3">Lägg in en faktura</h2>
       <p className="text-muted">Skriv av det som står på fakturan. Valv jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
-      <Falt etikett="Foto eller pdf av fakturan" hjalp="På telefonen kan du ta ett foto direkt. Högst 20 MB.">
-        <Filval fil={fil} valj={setFil} />
-      </Falt>
+      <Filval etikett="Foto eller pdf av fakturan" val={val} satt={setVal}
+        hjalp="På telefonen kan du fotografera direkt. Har fakturan flera sidor, ta ett foto av varje. De blir en pdf. Högst 20 MB." />
       <Falt etikett="Leverantör"><input value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
       <Falt etikett="Leverantörens organisationsnummer" hjalp="Frivilligt. Står ofta längst ner på fakturan.">
         <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />

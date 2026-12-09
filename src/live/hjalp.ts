@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { filLank, type LiveAvtal, type LiveBeslut } from './data'
+import { filLank, type Dok, type LiveAvtal, type LiveBeslut } from './data'
 import { dag, dagarText, dagarTill, felText } from './text'
 
 // Filen öppnas i en ny flik med en länk som gäller i fem minuter. Fliken öppnas direkt vid klicket,
@@ -18,9 +18,50 @@ export async function oppnaFil(vag: string, meddela: (t: string) => void) {
 
 export const DOKTYPER: [string, string][] = [
   ['protokoll', 'Protokoll'], ['avtal', 'Avtal'], ['stadgar', 'Stadgar'], ['forsakring', 'Försäkring'],
-  ['arsredovisning', 'Årsredovisning'], ['energideklaration', 'Energideklaration'], ['ovrigt', 'Annat'],
+  ['arsredovisning', 'Årsredovisning'], ['energideklaration', 'Energideklaration'],
+  ['ritning', 'Ritning, besiktning eller ombyggnad'], ['ansokan', 'Ansökan om andrahand eller medlemskap'], ['ovrigt', 'Annat'],
 ]
 export const typnamn = (t: string) => DOKTYPER.find(([id]) => id === t.toLowerCase())?.[1] ?? t
+
+// Hur länge varje sorts dokument sparas. Det är Valvs förslag. Styrelsen bestämmer, och Valv raderar aldrig något själv.
+export const SPARREGLER: Record<string, string> = {
+  protokoll: 'Sparas så länge föreningen finns. Efter det första dygnet kan protokollet inte tas bort.',
+  stadgar: 'Sparas så länge föreningen finns. De senaste stadgarna visas som gällande, och de gamla finns kvar.',
+  arsredovisning: 'Sparas så länge föreningen finns. Efter det första dygnet kan den inte tas bort.',
+  avtal: 'Spara avtalet i minst sju år efter att det har gått ut. Fakturor och betalningar enligt avtalet ska sparas så länge.',
+  forsakring: 'Det senaste försäkringsbrevet visas som gällande. Spara gärna de gamla, eftersom en skada kan upptäckas långt senare.',
+  energideklaration: 'En energideklaration gäller i tio år. Den senaste visas som gällande.',
+  ritning: 'Ritningar, besiktningar och beslut om ombyggnad hör till huset och sparas så länge föreningen finns.',
+  ansokan: 'Innehåller personuppgifter. Valv föreslår att den gallras två år efter datumet. Beslutet står kvar i protokollet.',
+  ovrigt: 'Bestäm själva hur länge. Det som innehåller personuppgifter tas bort när det inte längre behövs.',
+}
+export const sparregel = (t: string) => SPARREGLER[t.toLowerCase()] ?? SPARREGLER.ovrigt
+
+// Samma regel som i databasen: protokoll, stadgar och årsredovisningar kan bara kastas det första dygnet.
+export const skyddadTyp = (t: string) => ['protokoll', 'stadgar', 'arsredovisning'].includes(t.toLowerCase())
+export const farKastas = (d: Dok) => !skyddadTyp(d.typ) || Date.now() - new Date(d.uppladdad).getTime() < 24 * 3600 * 1000
+
+// Ansökningar om andrahand och medlemskap föreslås för gallring två år efter datumet.
+export const GALLRA_AR = 2
+export const kanGallras = (d: Dok) => {
+  if (d.borttagen || d.typ.toLowerCase() !== 'ansokan') return false
+  const fran = new Date((d.datum ?? d.uppladdad.slice(0, 10)) + 'T12:00:00')
+  fran.setFullYear(fran.getFullYear() + GALLRA_AR)
+  return fran.getTime() <= Date.now()
+}
+
+// Av stadgar, försäkringsbrev och energideklarationer gäller det senaste. Det avgörs av datumet på dokumentet,
+// annars av när det lades in.
+const ETT_GALLER = ['stadgar', 'forsakring', 'energideklaration']
+export function gallande(dok: Dok[]): Map<string, boolean> {
+  const svar = new Map<string, boolean>()
+  for (const typ of ETT_GALLER) {
+    const av = dok.filter((d) => !d.borttagen && d.typ.toLowerCase() === typ)
+      .sort((a, b) => (b.datum ?? b.uppladdad).localeCompare(a.datum ?? a.uppladdad))
+    av.forEach((d, i) => svar.set(d.id, i === 0))
+  }
+  return svar
+}
 
 // Hur det ser ut med uppsägningen, så som man säger det.
 export const uppsagningText = (a: LiveAvtal) => {
