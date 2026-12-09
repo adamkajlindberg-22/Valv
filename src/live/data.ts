@@ -1,4 +1,4 @@
-import { supabase } from './klient'
+import { arVisning, supabase } from './klient'
 
 // Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
 export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
@@ -156,6 +156,9 @@ export async function laddaUpp(foreningId: string, mapp: string, fil: File): Pro
 
 // En länk som gäller i fem minuter. Den skapas bara för den som har en roll i föreningen.
 export async function filLank(vag: string): Promise<string> {
+  if (arVisning) {
+    try { return (await import('./visning/server')).filUrl(vag) } catch { throw new Fel('Filen kunde inte öppnas. Den kan vara borttagen.') }
+  }
   const { data, error } = await supabase.storage.from('dokument').createSignedUrl(vag, 300)
   if (error || !data) throw new Fel('Filen kunde inte öppnas. Den kan vara borttagen.')
   return data.signedUrl

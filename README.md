@@ -102,6 +102,7 @@ Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det
 
 - `https://adamkajlindberg-22.github.io/Valv/` är den riktiga appen. Inloggningssidan har en länk till prototypen.
 - `https://adamkajlindberg-22.github.io/Valv/prototyp/` är prototypen med påhittad data.
+- `https://adamkajlindberg-22.github.io/Valv/?visning` är den riktiga appen i visningsläge, med en påhittad förening, Brf Linden. Överst väljer man vem man är: ordföranden, sekreteraren, kassören, en ledamot, en suppleant, revisorn, en medlem som skickar ett ärende eller en ny ledamot som har fått en inbjudan. Man kan också välja provperiod, läsläge eller låst abonnemang. Det som visas är samma sidor och regler som i den riktiga appen, men inga frågor går till Supabase: de besvaras av en databas i webbläsaren (`src/live/visning/server.ts`), som följer databasens regler för attest, bankgiro, papperskorg, inbjudan och läsläge. Inget sparas, och allt börjar om när sidan laddas om.
 - Medlemmarnas formulär ligger på den riktiga adressen med `?formular=` och föreningens nyckel.
 
 Går ett test sönder läggs inget upp. Första gången måste Pages slås på i GitHub: Settings, Pages, Source: GitHub Actions. Kör sedan arbetsflödet igen under Actions.

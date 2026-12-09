@@ -1,10 +1,11 @@
 import { startKlar } from '../start'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Logo, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { t } from '../motion'
-import { supabase } from './klient'
+import { arVisning, supabase } from './klient'
+const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
 import { Lamna } from '../screens/Lamna'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
@@ -74,6 +75,11 @@ async function lasLankFranMejl(): Promise<string> {
 // Med ?formular=<nyckel> i adressen visas medlemmarnas formulär, utan inloggning.
 // Med ?inbjudan=<nyckel> tackar en ny ledamot ja till styrelsen.
 export function LiveApp() {
+  if (arVisning) return <Suspense fallback={null}><Visning /></Suspense>
+  return <RiktigApp />
+}
+
+function RiktigApp() {
   const q = new URLSearchParams(location.search)
   const formular = q.get('formular')
   const inbjudan = q.get('inbjudan')
@@ -83,7 +89,7 @@ export function LiveApp() {
   return <Styrelsen />
 }
 
-function Styrelsen() {
+export function Styrelsen() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [lankfel, setLankfel] = useState('')
   useEffect(() => {
@@ -148,7 +154,7 @@ function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
 
 /* ---------------------------------------------------------------- medlemmarnas formulär */
 
-function LiveFormular({ nyckel }: { nyckel: string }) {
+export function LiveFormular({ nyckel }: { nyckel: string }) {
   const [info, setInfo] = useState<{ namn: string; samfallighet: boolean; jour: string | null } | null | undefined>(undefined)
   const [fel, setFel] = useState('')
   useEffect(() => { formularForening(nyckel).then(setInfo, (e) => setFel(felText(e))) }, [nyckel])
@@ -1139,7 +1145,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
 /* ---------------------------------------------------------------- att tacka ja */
 
 // Den inbjudna skriver namn och e-post, får en kod och tackar ja. Kontot skapas bara för en giltig inbjudan.
-function LiveInbjudan({ nyckel }: { nyckel: string }) {
+export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: () => void }) {
   const giltigForm = /^[0-9a-f]{64}$/.test(nyckel)
   const [info, setInfo] = useState<{ forening: string; roll: string; giltigTill: string; inbjudenAv: string | null } | null | undefined>(giltigForm ? undefined : null)
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -1168,6 +1174,7 @@ function LiveInbjudan({ nyckel }: { nyckel: string }) {
   const tillbaka = location.origin + location.pathname + location.search
   const klar = () => {
     try { localStorage.removeItem(NAMN_NYCKEL) } catch { /* inget att städa */ }
+    if (efterJa) { efterJa(); return }
     location.replace(location.pathname + '#idag')
   }
   const fortsatt = async (namnet: string | null) => {

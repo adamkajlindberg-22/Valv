@@ -25,7 +25,7 @@ for (const m of data.matchAll(/'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
 }
 
 // 2. Förbjudna ord någonstans i källkoden för skärmarna.
-const filer = ['src/ui.tsx', 'src/Shell.tsx', 'src/App.tsx', ...readdirSync(join(ROT, 'src/screens')).map((f) => 'src/screens/' + f), ...readdirSync(join(ROT, 'src/live')).map((f) => 'src/live/' + f)]
+const filer = ['src/ui.tsx', 'src/Shell.tsx', 'src/App.tsx', ...readdirSync(join(ROT, 'src/screens')).map((f) => 'src/screens/' + f), ...readdirSync(join(ROT, 'src/live'), { recursive: true }).map((f) => 'src/live/' + f).filter((f) => /\.tsx?$/.test(f))]
 for (const f of filer) {
   readFileSync(join(ROT, f), 'utf8').split('\n').forEach((rad, i) => {
     if (FORBJUDNA.test(rad)) fel.push(`${f}:${i + 1}: förbjudet ord`)
