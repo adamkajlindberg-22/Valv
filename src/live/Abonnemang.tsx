@@ -4,6 +4,7 @@ import { inklMoms, momsPa, PRISER, prisniva, VILLKOR_VERSION } from '../pris'
 import {
   arLasLage, bestall, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
+  hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut,
 } from './data'
 import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
 
@@ -29,7 +30,7 @@ export function LasRuta({ ab, farBestalla }: { ab: Abonnemang; farBestalla: bool
       <p className="mt-2 text-muted">
         {fakturan
           ? 'När betalningen har kommit fram öppnas Valv igen, oftast inom två arbetsdagar.'
-          : farBestalla ? 'När föreningen har beställt öppnas Valv igen direkt.' : 'Ordföranden eller en firmatecknare beställer Valv under Styrelsen.'}
+          : farBestalla ? 'När föreningen har beställt öppnas Valv igen direkt.' : 'Ordföranden eller en firmatecknare beställer Valv under Meny, Föreningen.'}
         {' '}Medlemmarnas formulär fungerar som vanligt.
       </p>
       {sida !== 'abonnemang' && (fakturan || farBestalla) && (
@@ -95,7 +96,9 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
   const [fel, setFel] = useState('')
   const [skickar, setSkickar] = useState(false)
   const timer = useRef<number | null>(null)
-  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current) }, [])
+  // Beställningen skickas även om man lämnar sidan under ångra-tiden, som allt annat i Valv.
+  const kvar = useRef(true)
+  useEffect(() => { kvar.current = true; return () => { kvar.current = false } }, [])
 
   if (!ab) return <Skelett rader={3} />
   const hushall = Number(u.hushall)
@@ -118,12 +121,13 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
         meddela(`Beställningen är gjord. Fakturan på ${kr(inklMoms(pris))} med moms kommer till ${u.mottagare.trim()} inom en vecka. Valv fungerar som vanligt under tiden.`)
         uppdatera()
       } catch (err) {
-        setFel(`Beställningen kunde inte sparas. ${felText(err)}`)
+        if (kvar.current) setFel(`Beställningen kunde inte sparas. ${felText(err)}`)
+        else meddela(`Beställningen kunde inte sparas. ${felText(err)}`)
       }
-      setSkickar(false)
+      if (kvar.current) setSkickar(false)
     }, angraMs())
     meddela(`Beställningen av Valv för ${foreningNamn} skickas om ${angraTid()}.`, () => {
-      if (timer.current === null) { meddela('Beställningen är redan skickad. Ring oss om det blev fel.'); return }
+      if (timer.current === null) { meddela('Beställningen är redan skickad. Ring oss om det blev fel.'); return false }
       clearTimeout(timer.current); timer.current = null; setSkickar(false)
     })
   }
@@ -238,14 +242,19 @@ export function AbonnemangSida({ ab, farBestalla, foreningNamn, uppdatera }: { a
 // En sida att skriva ut när styrelsen byts: vilka som sitter, det som väntar och hur den nya styrelsen tar över.
 export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: string; foreningNamn: string; ab: Abonnemang | null }) {
   const { ga } = useApp()
-  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number } | null>(null)
+  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number; beslut: LiveBeslut[]; avtal: LiveAvtal[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
-    Promise.all([hamtaStyrelsen(foreningId), hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaAttestgrans(foreningId)])
-      .then(([styrelsen, fakturor, arenden, grans]) => setD({ styrelsen, fakturor, arenden, grans }), (e) => setFel(felText(e)))
+    Promise.all([hamtaStyrelsen(foreningId), hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaAttestgrans(foreningId),
+      hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => [])])
+      .then(([styrelsen, fakturor, arenden, grans, beslut, avtal]) => setD({ styrelsen, fakturor, arenden, grans, beslut, avtal }), (e) => setFel(felText(e)))
   }, [foreningId])
-  const idag = new Date().toISOString().slice(0, 10)
+  const idag = lokalIdag()
   const vantar = d?.fakturor.filter((f) => f.status !== 'attesterad') ?? []
+  const obesvarade = d?.arenden.filter((a) => !a.besvarad) ?? []
+  const besvarade = d?.arenden.filter((a) => a.besvarad) ?? []
+  // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
+  const avtal = d?.avtal.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) >= 0 && dagarTill(a.sagUppSenast) <= 365) ?? []
 
   return (
     <div>
@@ -275,11 +284,35 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
                 {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad tills bankgirot är kontrollerat' : ''}</li>)}
               </ul>
             )}
-            <p className="mt-4">{d.arenden.length === 0 ? 'Inga ärenden från medlemmarna väntar.' : `${d.arenden.length === 1 ? 'Ett ärende' : `${d.arenden.length} ärenden`} från medlemmarna väntar på svar:`}</p>
-            {d.arenden.length > 0 && (
+            <p className="mt-4">{obesvarade.length === 0 ? 'Inga medlemmar väntar på svar.' : `${obesvarade.length === 1 ? 'Ett ärende' : `${obesvarade.length} ärenden`} från medlemmarna väntar på svar:`}</p>
+            {obesvarade.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-6">
-                {d.arenden.map((a) => <li key={a.id}>{a.rubrik}, kom in {dag(a.skapad)}</li>)}
+                {obesvarade.map((a) => <li key={a.id}>{a.rubrik}, kom in {dag(a.skapad)}</li>)}
               </ul>
+            )}
+            {besvarade.length > 0 && (
+              <>
+                <p className="mt-4">{besvarade.length === 1 ? 'Ett ärende är besvarat men inte avslutat:' : `${besvarade.length} ärenden är besvarade men inte avslutade:`}</p>
+                <ul className="mt-2 list-disc space-y-1 pl-6">
+                  {besvarade.map((a) => <li key={a.id}>{a.rubrik}, besvarat {dag(a.besvarad!)}</li>)}
+                </ul>
+              </>
+            )}
+            {d.beslut.length > 0 && (
+              <>
+                <p className="mt-4">{d.beslut.length === 1 ? 'Ett beslut ska följas upp:' : `${d.beslut.length} beslut ska följas upp:`}</p>
+                <ul className="mt-2 list-disc space-y-1 pl-6">
+                  {d.beslut.map((b) => <li key={b.id}>{b.text}{b.uppfoljning ? `, följs upp ${dag(b.uppfoljning)}` : ''}</li>)}
+                </ul>
+              </>
+            )}
+            {avtal.length > 0 && (
+              <>
+                <p className="mt-4">{avtal.length === 1 ? 'Ett avtal ska sägas upp eller förlängas inom ett år:' : `${avtal.length} avtal ska sägas upp eller förlängas inom ett år:`}</p>
+                <ul className="mt-2 list-disc space-y-1 pl-6">
+                  {avtal.map((a) => <li key={a.id}>{a.motpart}, säg upp senast {dag(a.sagUppSenast!)}</li>)}
+                </ul>
+              </>
             )}
           </section>
 
@@ -290,7 +323,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               <li>Ordföranden avslutar de avgående ledamöternas uppdrag under Styrelsen. Då upphör deras behörighet direkt. Det de har gjort finns kvar i loggen.</li>
               <li>Attestgränsen är {kr(d.grans)}. Den gäller tills styrelsen beslutar en ny.</li>
               <li>Anmäl den nya styrelsen till Bolagsverket, så att firmatecknarna stämmer där också.</li>
-              <li>Allt om föreningen kan laddas ner under Styrelsen, i Ta ut föreningens uppgifter. Spara en kopia vid varje styrelsebyte.</li>
+              <li>Allt om föreningen kan laddas ner under Meny, Föreningen, i Ta ut föreningens uppgifter. Spara en kopia vid varje styrelsebyte.</li>
             </ol>
           </section>
 

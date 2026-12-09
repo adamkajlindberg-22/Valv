@@ -38,7 +38,7 @@ Valv behandlar personuppgifter för föreningens räkning enligt [personuppgifts
 - **Föreningen beställer inte:** Valv blir läsläge. Styrelsen kan fortfarande läsa och ta ut allt, men inte lägga till något nytt. Föreningen kan när som helst begära att uppgifterna raderas. Annars raderas de tolv månader efter provperiodens slut, och föreningen får besked en månad innan.
 - **Föreningen vill sluta tidigare:** säg till, så avslutas piloten samma dag på samma sätt.
 
-Föreningen kan alltid ta ut sina uppgifter under Styrelsen i Valv, utan kostnad.
+Föreningen kan alltid ta ut sina uppgifter under Meny, Föreningen i Valv, utan kostnad.
 
 ## 8. Underskrifter
 

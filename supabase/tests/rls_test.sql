@@ -1617,5 +1617,57 @@ begin
 end $$;
 reset role;
 
+-- 46. Efter granskningen: den som lade in en faktura häver inte heller spärren, ett känt bankgiro som ändrats spärras,
+-- svaret till medlemmen skrivs inte över, uppladdaren kan inte fejkas, ".." stoppas och dokument och avtal sparas tillsammans.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; x uuid; lev uuid;
+begin
+  x := (select id from hand where namn = 'ny leverantör');
+  lev := (select leverantor_id from public.fakturor where id = x);
+  insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, kalla) values (f, lev, 'ringd_pa_avtalets_nummer', 'stammer', 'ledamot');
+  begin
+    perform public.bekrafta_bankgiro(x);
+    raise exception 'FEL: den som lade in fakturan kunde själv häva spärren';
+  exception when insufficient_privilege then null;
+  end;
+  x := public.lagg_in_faktura(f, 'Hissbolaget', null, '2010', 4100, '1234-5678', current_date + 20, null);
+  if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: ett ändrat bankgiro hos en känd leverantör spärrades inte'; end if;
+  begin
+    insert into public.dokument (forening_id, filvag, typ, titel, uppladdad_av)
+      values (f, f || '/fejk.pdf', 'ovrigt', 'Fejk', '10000000-0000-0000-0000-0000000000a9');
+    raise exception 'FEL: någon annan kunde anges som uppladdare';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/../20000000-0000-0000-0000-00000000000c/stadgar.pdf', 'stadgar', 'Smyg');
+    raise exception 'FEL: en sökväg med .. gick igenom';
+  exception when check_violation then null;
+  end;
+  x := public.spara_dokument(f, f || '/dokument/stad.pdf', 'avtal', 'Avtal städning', current_date, 'Städbolaget Syd AB', current_date + 400, 3);
+  if not exists (select 1 from public.avtal where dokument_id = x and motpart = 'Städbolaget Syd AB') then raise exception 'FEL: avtalet sparades inte med dokumentet'; end if;
+  begin
+    perform public.spara_dokument(f, f || '/dokument/trasig.pdf', 'avtal', 'Trasigt avtal', null, '', current_date + 400, 3);
+    raise exception 'FEL: ett avtal utan motpart gick igenom';
+  exception when check_violation then null;
+  end;
+  if exists (select 1 from public.dokument where filvag = f || '/dokument/trasig.pdf') then raise exception 'FEL: dokumentet blev kvar fast avtalet inte sparades'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a9"}', true) \g /dev/null
+do $$
+declare x uuid := (select id from hand where namn = 'ny leverantör');
+begin
+  perform public.bekrafta_bankgiro(x);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: en annan ledamot kunde inte häva spärren'; end if;
+  begin
+    perform public.svara_arende((select id from hand where namn = 'ärende'), 'Ett nytt svar ovanpå', 'brev');
+    raise exception 'FEL: svaret till medlemmen kunde skrivas över';
+  exception when unique_violation then null;
+  end;
+  raise notice 'ok 46: spärren hävs av någon annan, ändrat bankgiro spärras, svaret står kvar, uppladdaren och sökvägen kan inte fejkas, dokument och avtal sparas tillsammans';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

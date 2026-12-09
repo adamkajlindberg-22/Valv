@@ -1,5 +1,8 @@
 import { supabase } from './klient'
 
+// Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
+export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+
 export type Mig = { personId: string; namn: string; forening: { id: string; namn: string } | null; roll: string | null }
 export type LiveFaktura = {
   id: string
@@ -42,7 +45,7 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   const { data: p, error } = await supabase.from('personer').select('id, namn').eq('auth_user_id', userId).maybeSingle()
   kasta(error)
   if (!p) return null
-  const idag = new Date().toISOString().slice(0, 10)
+  const idag = lokalIdag()
   const { data: r, error: e2 } = await supabase.from('roller')
     .select('roll, mandat_fran, mandat_till, foreningar(id, namn)')
     .eq('person_id', p.id)
@@ -180,16 +183,13 @@ export async function hamtaAvtal(foreningId: string): Promise<LiveAvtal[]> {
   }))
 }
 
+// Dokumentet och dess avtal sparas i ett steg i databasen, så att det aldrig blir ett utan det andra.
 export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: { motpart: string; slut: string; uppsagningstid: number } }) {
-  const { data, error } = await supabase.from('dokument')
-    .insert({ forening_id: foreningId, filvag: d.filvag, typ: d.typ, titel: d.titel.trim(), datum: d.datum || null }).select('id').single()
+  const { error } = await supabase.rpc('spara_dokument', {
+    p_forening: foreningId, p_filvag: d.filvag, p_typ: d.typ, p_titel: d.titel.trim(), p_datum: d.datum || null,
+    p_motpart: d.avtal ? d.avtal.motpart.trim() : null, p_slut: d.avtal?.slut ?? null, p_uppsagningstid: d.avtal?.uppsagningstid ?? null,
+  })
   kasta(error)
-  if (d.avtal && data) {
-    const { error: e2 } = await supabase.from('avtal').insert({
-      forening_id: foreningId, motpart: d.avtal.motpart.trim(), dokument_id: data.id, slut: d.avtal.slut, uppsagningstid_manader: d.avtal.uppsagningstid,
-    })
-    kasta(e2)
-  }
 }
 
 export async function taBortDokument(d: Dok) {
@@ -200,7 +200,7 @@ export async function taBortDokument(d: Dok) {
 
 // Dagen uppsägningen skickades. Avtalet försvinner då ur listan över det som ska sägas upp.
 export async function avtalUppsagt(id: string) {
-  const { error } = await supabase.from('avtal').update({ uppsagd: new Date().toISOString().slice(0, 10) }).eq('id', id)
+  const { error } = await supabase.from('avtal').update({ uppsagd: lokalIdag() }).eq('id', id)
   kasta(error)
 }
 
@@ -305,7 +305,7 @@ export async function hamtaStyrelsen(foreningId: string): Promise<Ledamot[]> {
     .select('id, person_id, roll, firmatecknare, mandat_fran, mandat_till, personer(namn)')
     .eq('forening_id', foreningId)
   kasta(error)
-  const idag = new Date().toISOString().slice(0, 10)
+  const idag = lokalIdag()
   return (data ?? [])
     .filter((r) => r.roll !== 'boende' && r.mandat_fran <= idag && (!r.mandat_till || r.mandat_till >= idag))
     .map((r) => ({

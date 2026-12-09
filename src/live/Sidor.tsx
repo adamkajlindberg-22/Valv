@@ -3,7 +3,9 @@ import { angraMs, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, L
 import {
   attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaStyrelsen, laddaUpp,
   sparaBeslut, sparaDokument, taBortDokument, taBortFil, type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
+  lokalIdag,
 } from './data'
+import { Filval } from './Filval'
 import { dag, dagarTill, felText } from './text'
 import { DOKTYPER, oppnaFil, typnamn, uppfoljText, uppsagningText } from './hjalp'
 
@@ -53,7 +55,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
   const { meddela } = useApp()
   const [hamtar, setHamtar] = useState<'' | 'lista' | 'allt'>('')
   const [fel, setFel] = useState('')
-  const filnamn = (slut: string) => `${foreningNamn.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-')}-${new Date().toISOString().slice(0, 10)}${slut}`
+  const filnamn = (slut: string) => `${foreningNamn.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-')}-${lokalIdag()}${slut}`
   const laddaNer = (namn: string, innehall: string, typ: string) => {
     const url = URL.createObjectURL(new Blob([innehall], { type: typ }))
     const a = document.createElement('a')
@@ -123,7 +125,7 @@ export function DokumentSida({ foreningId, farSkriva }: { foreningId: string; fa
     timers.current.set(id, timer)
     meddela(text, () => {
       const t = timers.current.get(id)
-      if (t === undefined) { meddela(angrat); return }
+      if (t === undefined) { meddela(angrat); return false }
       clearTimeout(t); timers.current.delete(id); ta()
     })
   }
@@ -242,7 +244,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
     <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-6">
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Falt etikett="Filen" hjalp="En pdf eller ett foto, högst 20 MB. På telefonen kan du ta ett foto direkt.">
-        <input type="file" accept="application/pdf,image/*" onChange={(e) => valjFil(e.target.files?.[0] ?? null)} className="block w-full text-body file:mr-4 file:min-h-12 file:rounded-full file:border file:border-kontroll file:bg-card file:px-5 file:font-bold" />
+        <Filval fil={fil} valj={valjFil} />
       </Falt>
       <Falt etikett="Vad är det">
         <select value={typ} onChange={(e) => setTyp(e.target.value)} className={inmatning}>
@@ -310,7 +312,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
     timers.current.set(b.id, timer)
     meddela(`Beslutet är genomfört och sparas om ${angraTid()}. Det försvinner ur listan men finns kvar när ni tar ut föreningens uppgifter.`, () => {
       const t = timers.current.get(b.id)
-      if (t === undefined) { meddela('Det är redan sparat som genomfört.'); return }
+      if (t === undefined) { meddela('Det är redan sparat som genomfört.'); return false }
       clearTimeout(t); timers.current.delete(b.id); ta()
     })
   }

@@ -319,7 +319,8 @@ function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => voi
 }
 
 /* ---------- Appens tillstånd: sida, textstorlek, kvällsläge, ångra, Ring oss ---------- */
-type Angra = { id: number; text: string; angra?: () => void }
+// angra svarar false när det redan var för sent att ångra, och har då själv sagt vad som gäller.
+type Angra = { id: number; text: string; angra?: () => boolean | void }
 type App = {
   sida: string
   ga: (s: string) => void
@@ -329,7 +330,7 @@ type App = {
   setKvall: (b: boolean) => void
   merTid: boolean
   setMerTid: (b: boolean) => void
-  meddela: (text: string, angra?: () => void) => void
+  meddela: (text: string, angra?: () => boolean | void) => void
   ringOss: () => void
 }
 const AppCtx = createContext<App>(null as unknown as App)
@@ -394,17 +395,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }
 
 /* Ångra i tio sekunder, eller trettio för den som valt mer tid, i stället för "är du säker?". Säger vad som hände.
-   Tiden står still medan pekaren eller fokus är i rutan. Försvann knappen man tryckte på flyttas fokus till Ångra. */
+   Rutan försvinner när tiden att ångra är slut, så den lovar aldrig mer än handlingen väntar.
+   Försvann knappen man tryckte på flyttas fokus till Ångra. */
 function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: () => void; angrat: () => void; ms: number }) {
-  const [pausad, setPausad] = useState(false)
   const knapp = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (!angra || pausad) return
-    const id = setTimeout(stang, angra.angra ? ms : 6000)
+    if (!angra) return
+    const id = setTimeout(stang, angra.angra ? Math.max(0, angra.id + ms - Date.now()) : 6000)
     return () => clearTimeout(id)
-  }, [angra, pausad, stang, ms])
+  }, [angra, stang, ms])
   useEffect(() => {
-    setPausad(false)
     if (!angra?.angra) return
     const id = requestAnimationFrame(() => {
       const aktiv = document.activeElement
@@ -417,19 +417,17 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
       <AnimatePresence>
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}
-            onPointerEnter={() => setPausad(true)} onPointerLeave={() => setPausad(false)}
-            onFocus={() => setPausad(true)} onBlur={() => setPausad(false)}
             className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-[12px] bg-primary p-4 pl-6 text-on-primary">
             <div className="flex items-center gap-4">
               <Ikon namn="klar" className="size-6 shrink-0 text-brass" />
               <p className="flex-1">{angra.text}</p>
               {angra.angra && (
-                <button ref={knapp} onClick={() => { angra.angra?.(); angrat() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
+                <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
               )}
             </div>
             {angra.angra && (
-              <motion.div key={pausad ? 'paus' : 'gar'} className="absolute bottom-0 left-0 h-0.5 bg-brass" initial={{ width: '100%' }}
-                animate={{ width: pausad ? '100%' : 0 }} transition={pausad ? { duration: 0 } : { duration: ms / 1000, ease: 'linear' }} />
+              <motion.div className="absolute bottom-0 left-0 h-0.5 bg-brass" initial={{ width: '100%' }}
+                animate={{ width: 0 }} transition={{ duration: ms / 1000, ease: 'linear' }} />
             )}
           </motion.div>
         )}
