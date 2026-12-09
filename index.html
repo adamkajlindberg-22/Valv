@@ -8,12 +8,49 @@
     <script src="./tema.js"></script>
     <meta name="claude:search" content="Valv är en klickbar prototyp av ett digitalt kansli för styrelser i bostadsrättsföreningar och samfälligheter. Man loggar in med en simulerad BankID-legitimering och går igenom möten, protokoll med justering, föreningens arkiv med Fråga Valv, underhållsplan, ekonomi, medlemmar och årshjul. Lugnt, papperslikt utseende i kalksten, granit och mässing, liknar en styrelseportal eller föreningsapp." />
     <meta name="theme-color" content="#F6F2EA" />
+    <style>
+      /* Startbilden: syns bara om appen tar mer än ett ögonblick att öppna, se src/start.ts. */
+      #start { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: #F6F2EA; color: #1F2A2E; opacity: 0; animation: start-in .25s ease-out .15s forwards; transition: opacity .3s ease-out; }
+      [data-theme="kvall"] #start { background: #1F2A2E; color: #F6F2EA; }
+      #start svg { width: 96px; height: 96px; }
+      #start path { fill: none; stroke: #A8863F; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+      #start .yttre { animation: start-rita .7s ease-in-out .15s forwards; }
+      #start .inre { animation: start-rita .65s ease-in-out .3s forwards, start-andas 1.6s ease-in-out 1.3s infinite alternate; }
+      #start .namn { font-family: "Source Serif 4", Georgia, serif; font-weight: 600; font-size: 40px; line-height: 1; letter-spacing: .01em;
+        opacity: 0; animation: start-in .5s ease-out .5s forwards; }
+      #start .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      #start.ut { opacity: 0 !important; pointer-events: none; }
+      @keyframes start-in { to { opacity: 1; } }
+      @keyframes start-rita { to { stroke-dashoffset: 0; } }
+      @keyframes start-andas { from { opacity: 1; } to { opacity: .35; } }
+      @media (prefers-reduced-motion: reduce) {
+        #start, #start .namn { animation: start-in 0s .15s forwards; }
+        #start path, #start .yttre, #start .inre { animation: none; stroke-dashoffset: 0; }
+      }
+    </style>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Valv" />
     <meta name="mobile-web-app-capable" content="yes" />
   </head>
   <body>
+    <div id="start" role="status">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path class="yttre" pathLength="1" d="M8 26V15a8 8 0 0 1 16 0v11" />
+        <path class="inre" pathLength="1" d="M11.5 26V15.5a4.5 4.5 0 0 1 9 0V26" />
+      </svg>
+      <div class="namn" aria-hidden="true">Valv</div>
+      <span class="sr">Valv öppnas</span>
+    </div>
+    <script>
+      // Kom ihåg när startbilden syntes, och ta bort den om appen inte har gjort det inom åtta sekunder.
+      (function () {
+        var e = document.getElementById('start')
+        e.addEventListener('animationstart', function (h) { if (h.target === e && !window.valvStartSyns) window.valvStartSyns = performance.now() })
+        setTimeout(function () { if (e.parentNode) e.remove() }, 8000)
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

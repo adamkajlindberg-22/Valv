@@ -9,6 +9,7 @@ import { Idag } from './screens/Idag'
 import { Arshjulet } from './screens/Arshjulet' // hjulet visas redan på Idag
 import { arLive } from './live/lage'
 import { forening } from './data'
+import { startKlar } from './start'
 const LiveApp = lazy(() => import('./live/LiveApp').then((m) => ({ default: m.LiveApp })))
 const Moten = lazy(() => import('./screens/Moten').then((m) => ({ default: m.Moten })))
 const Justering = lazy(() => import('./screens/Justering').then((m) => ({ default: m.Justering })))
@@ -94,6 +95,8 @@ function Innehall() {
 }
 
 export default function App() {
+  // Den riktiga appen tar bort startbilden själv, när den vet om någon är inloggad.
+  useEffect(() => { if (!arLive) startKlar() }, [])
   return (
     <MotionConfig reducedMotion="user">
       <AppProvider>

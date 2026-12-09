@@ -1,3 +1,4 @@
+import { startKlar } from '../start'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
@@ -74,8 +75,9 @@ async function lasLankFranMejl(): Promise<string> {
 export function LiveApp() {
   const q = new URLSearchParams(location.search)
   const formular = q.get('formular')
-  if (formular) return <LiveFormular nyckel={formular} />
   const inbjudan = q.get('inbjudan')
+  useEffect(() => { if (formular || inbjudan) startKlar() }, [formular, inbjudan])
+  if (formular) return <LiveFormular nyckel={formular} />
   if (inbjudan) return <LiveInbjudan nyckel={inbjudan} />
   return <Styrelsen />
 }
@@ -92,6 +94,7 @@ function Styrelsen() {
     const { data } = supabase.auth.onAuthStateChange((_h, s) => { if (!borta) setSession(s) })
     return () => { borta = true; data.subscription.unsubscribe() }
   }, [])
+  useEffect(() => { if (session !== undefined) startKlar() }, [session])
   if (session === undefined) return <Ram><Skelett rader={3} /></Ram>
   if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} /></Ram>
   return <Inloggad userId={session.user.id} />
