@@ -28,3 +28,19 @@ Kontrollerat 9 december 2026. Det här är en första sållning och ingen juridi
 2. Sök själva namnet på PRV:s söktjänst för varumärken och hos Bolagsverket (företagsnamn).
 3. Ansök om varumärke hos PRV i klass 9, 35, 36 och 42. Ansökan i PRV:s e-tjänst kostar 2 700 kronor för en klass, och varje klass till kostar extra. Se PRV:s sida om avgifter för varumärke.
 4. Säg till mig, så byter jag namn i appen, texterna, mejlen och avtalen, och sätter upp e-post med SPF, DKIM och DMARC på domänen.
+
+## Omgång 2: namn med styre och styrelse
+
+Kontrollerat 9 december 2026. Domäner och varumärken i EU, internationellt, Norge och Danmark är kontrollerade. Det svenska registret hos PRV gick inte att söka i den här omgången och måste kontrolleras separat.
+
+| Namn | Tanken | Domäner | Varumärken |
+|---|---|---|---|
+| **Styrsam** | Som beslutsam och arbetsam: en styrelse som styr tillsammans | .se och .nu verkar lediga, .com är ledig | Inga träffar på namnet. EU-varumärket STYR finns (klass 9, 35, 41, 42). |
+| **Styrby** | Styre och by, som ett svenskt ortnamn. Byn är föreningen | .se och .nu verkar lediga, .com är ledig | Som Styrsam |
+| **Styrna** | Låter som stjärna: den som visar vägen | .se och .nu verkar lediga, .app och .io är lediga, .com är tagen | Som Styrsam. STYRKA finns för elektronik. |
+| **Lotsbo** | Lotsen som tar föreningen säkert i hamn | .se verkar ledig, .com är ledig | EU-varumärket LOTS (LOTS AB, klass 9, 16, 35, 41) |
+| Styrgård | Styre och gården | .se verkar ledig | Som Styrsam |
+| Styrely | | .se och .com är lediga | Avråds. STURELY finns i klass 9, 35 och 42. |
+| Styrbord, Styrfart, Ledstång, Beslutsam, Rorsman, Styrbo | | .se är tagen | Avråds |
+
+Alla namn som börjar på styr- delar ordet med EU-varumärket STYR. Ordet är också ett vanligt svenskt ord, så skyddet för STYR är troligen svagt i Sverige. Det är ändå den fråga en varumärkesjurist bör titta på först.
