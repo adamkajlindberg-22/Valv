@@ -1,10 +1,10 @@
 # styrsam.se: domänen och e-posten
 
-**Senast ändrad 9 december 2026.**
+**Senast ändrad 10 december 2026.**
 
 Domänen är köpt hos Loopia. Den här guiden kopplar den till två saker:
 
-1. **Appen.** Den ska öppnas på styrsam.se. Tills vidare ligger den kvar hos GitHub Pages. Den flyttas till en värd inom EU före den första pilotföreningen, se [Underbiträden](../fortroende/underbitraden.md).
+1. **Hemsidan och appen.** Hemsidan ska öppnas på styrsam.se och appen på styrsam.se/app/. Tills vidare ligger den kvar hos GitHub Pages. Den flyttas till en värd inom EU före den första pilotföreningen, se [Underbiträden](../fortroende/underbitraden.md).
 2. **Inloggningskoderna.** De ska skickas från inloggning@styrsam.se via Brevo, en e-posttjänst i Frankrike. Utan en egen e-posttjänst får bara du själv koden. De du bjuder in får den inte, eftersom Supabases inbyggda e-post bara skickar till projektets eget team.
 
 Någon egen brevlåda på domänen finns inte än. Den kan läggas till senare, till exempel hos Loopia.
@@ -93,8 +93,9 @@ Därefter leder den gamla adressen adamkajlindberg-22.github.io/Valv/ automatisk
 När appen fungerar på styrsam.se:
 
 1. Öppna projektet i Supabase och välj **Authentication** och sedan **URL Configuration**.
-2. Ändra **Site URL** till `https://styrsam.se`.
+2. Ändra **Site URL** till `https://styrsam.se/app/`.
 3. Lägg till `https://styrsam.se/**` under **Redirect URLs**. Den gamla adressen kan stå kvar tills vidare.
+4. Ändra adressen i påminnelserna, se Del 4, steg 3.
 
 ### Det här märker användarna
 
@@ -189,8 +190,62 @@ Gör sedan två saker till i Supabase:
 
 ---
 
+## Del 4. Påminnelserna
+
+Styrsam kan mejla en ledamot på måndagar när något väntar, och samma dag som en faktura spärras. Mejlen innehåller bara hur mycket som väntar och en länk till appen. De skickas av databasen genom Brevo.
+
+Påminnelserna är avstängda tills nyckeln i steg 2 finns. Gör Del 3 först, så att domänen och avsändaren är godkända hos Brevo.
+
+### 1. Skapa en API-nyckel hos Brevo
+
+1. Gå till **SMTP & API** hos Brevo och fliken **API Keys**.
+2. Klicka på **Generate a new API key** och ge den namnet `Styrsam påminnelser`.
+3. Kopiera nyckeln. Den visas bara en gång. Det är en annan nyckel än SMTP-nyckeln i Del 3.
+
+### 2. Lägg nyckeln i Supabase Vault
+
+1. Öppna projektet i Supabase och välj **SQL Editor**.
+2. Kör raden nedan, med nyckeln från Brevo i stället för texten inom citattecknen:
+
+```sql
+select vault.create_secret('NYCKELN FRÅN BREVO', 'brevo_api_key');
+```
+
+Nyckeln sparas krypterad. Den ska aldrig stå i koden, i GitHub eller i chatten.
+
+### 3. Kontrollera adressen i mejlen
+
+Länken i mejlen ska gå till appen. Från början står adressen hos GitHub. När styrsam.se är kopplad kör du:
+
+```sql
+update public.brev_installningar set varde = 'https://styrsam.se/app/' where nyckel = 'app_adress';
+```
+
+### 4. Prova
+
+Kör i SQL Editor:
+
+```sql
+select public.skicka_veckobrev(true);  -- räknar bara hur många som skulle få ett mejl
+select public.skicka_veckobrev();      -- skickar
+```
+
+Titta sedan efter fel:
+
+```sql
+select status_code, error_msg, content, created from net._http_response order by created desc limit 5;
+```
+
+Status 201 betyder att Brevo tog emot mejlet. Svaren sparas bara i sex timmar.
+
+- **Schemat.** Veckobrevet går på måndagar klockan sex UTC, alltså sju på morgonen svensk vintertid och åtta på sommaren.
+- **Stänga av allt.** Ta bort nyckeln ur Vault, så skickas ingenting.
+- **Var och en väljer själv.** En ledamot stänger av sina mejl under Meny i appen.
+
+---
+
 ## Senare
 
 - **Skärp DMARC.** När inloggningsmejlen har fungerat i några veckor, ändra `p=none` till `p=quarantine` och längre fram till `p=reject`. Då stoppas förfalskade mejl i Styrsams namn. Det är ett av skydden i konsekvensbedömningen.
 - **Egen brevlåda.** Till exempel hej@styrsam.se hos Loopia, för 79 kronor i månaden exklusive moms. Då kan DMARC-rapporterna också skickas dit.
-- **Flytta appen till en värd inom EU** före den första pilotföreningen, till exempel statichost.eu. Det kräver bara att posterna under @ och www byts.
+- **Flytta hemsidan och appen till en värd inom EU** före den första pilotföreningen, till exempel statichost.eu. Det kräver bara att posterna under @ och www byts.

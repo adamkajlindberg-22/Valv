@@ -13,7 +13,7 @@ Funktionerna nedan körs i Supabase med servernyckeln, i SQL-redigeraren i Supab
    select * from public.admin_ny_forening('Brf Exempel', '769600-0000', 'brf', 90, 'ordforande@exempel.se');
    ```
 
-3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/?inbjudan=<inbjudan>`. Den gäller i 7 dagar, fungerar för en person och bara med den e-postadressen.
+3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/app/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/app/?inbjudan=<inbjudan>`. Den gäller i 7 dagar, fungerar för en person och bara med den e-postadressen.
 4. När ordföranden har tackat ja bjuder ordföranden in resten av styrelsen under Styrelsen.
 
 Ska provet gälla till dagen efter nästa styrelsemöte:

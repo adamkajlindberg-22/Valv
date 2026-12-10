@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
   aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
-  hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter,
+  hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaAttestregler, hamtaPaminnelser, sattPaminnelser,
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
-import { dag, dagarTill, felText } from './text'
+import { dag, dagarTill, felText, kr } from './text'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
@@ -17,7 +17,7 @@ export const FelRad = ({ text }: { text: string }) =>
 
 /* ---------------------------------------------------------------- meny */
 
-export function Meny() {
+export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
   const { ga } = useApp()
   return (
     <div>
@@ -25,6 +25,8 @@ export function Meny() {
       <div className="space-y-4">
         <Lankkort ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." onClick={() => ga('dokument')} />
         <Lankkort ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." onClick={() => ga('beslut')} />
+        <Lankkort ikon="moten" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." onClick={() => ga('aret')} />
+        <Lankkort ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." onClick={() => ga('leverantorer')} />
         <Lankkort ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." onClick={() => ga('styrelsen')} />
         <Lankkort ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." onClick={() => ga('foreningen')} />
       </div>
@@ -33,13 +35,47 @@ export function Meny() {
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
         <Installningar />
       </section>
+      {mejl && <Paminnelser />}
       {harKontakt() && (
         <section aria-labelledby="hjalp" className="mt-12 max-w-md border-t border-line pt-6">
           <h2 id="hjalp" className="text-h3">Hjälp</h2>
           <Kontakt rubrik="Fastnar ni, eller fungerar något inte som det ska?" />
         </section>
       )}
+      <section aria-labelledby="konto" className="mt-12 max-w-md border-t border-line pt-6">
+        <h2 id="konto" className="text-h3">Inloggad som {namn}</h2>
+        <p className="mt-1 mb-4 text-help text-muted">När du loggar ut behöver du en ny kod från e-posten för att komma in igen.</p>
+        <Knapp onClick={loggaUt}>Logga ut</Knapp>
+      </section>
     </div>
+  )
+}
+
+// Mejlen går till adressen man loggar in med. Valet sparas på kontot och gäller på alla enheter.
+function Paminnelser() {
+  const { meddela, meddelaFel } = useApp()
+  const [pa, setPa] = useState<boolean | null>(null)
+  const [sparar, setSparar] = useState(false)
+  useEffect(() => { hamtaPaminnelser().then(setPa, () => {}) }, [])
+  if (pa === null) return null
+  const vaxla = async () => {
+    if (sparar) return
+    setSparar(true)
+    try {
+      const ny = await sattPaminnelser(!pa)
+      setPa(ny)
+      meddela(ny ? 'Påminnelserna är på.' : 'Påminnelserna är av.')
+    } catch (e) { meddelaFel(felText(e)) } finally { setSparar(false) }
+  }
+  return (
+    <section aria-labelledby="paminnelser" className="mt-12 max-w-md border-t border-line pt-6">
+      <h2 id="paminnelser" className="text-h3">Påminnelser med e-post</h2>
+      <p className="mt-1 mb-4 text-help text-muted">
+        Med påminnelserna på mejlar Styrsam dig på måndagar när något väntar på dig, och samma dag som en faktura spärras.
+        Mejlet säger bara hur mycket som väntar. Det går till adressen du loggar in med.
+      </p>
+      <Vaxel pa={pa} vaxla={vaxla} ikon="brev" namn="Mejla mig när något väntar" />
+    </section>
   )
 }
 
@@ -55,8 +91,29 @@ export function Foreningen({ foreningId, foreningNamn, farSkriva }: { foreningId
         <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
       </div>
       <Uppgifter foreningId={foreningId} farSkriva={farSkriva} />
+      <Attestregler foreningId={foreningId} />
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
+  )
+}
+
+const BETALAR = (b: boolean | null) => (b === true ? 'Styrelsen betalar själv i banken' : b === false ? 'Förvaltaren betalar' : 'Inte besvarat')
+
+// Attestreglerna är styrelsens beslut. De visas här men ändras inte av en enskild ledamot.
+function Attestregler({ foreningId }: { foreningId: string }) {
+  const [r, setR] = useState<{ grans: number; suppleanter: boolean } | null>(null)
+  useEffect(() => { hamtaAttestregler(foreningId).then(setR, () => {}) }, [foreningId])
+  if (!r) return null
+  return (
+    <section aria-labelledby="attestregler" className="mt-12">
+      <h2 id="attestregler" className="text-h3">Attestregler</h2>
+      <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted">En attest räcker upp till</dt><dd className="font-bold">{kr(r.grans)}</dd>
+        <dt className="text-muted">Två attester krävs</dt><dd className="font-bold">Över {kr(r.grans)}, och första gången till ett nytt bankgiro</dd>
+        <dt className="text-muted">Suppleanter</dt><dd className="font-bold">{r.suppleanter ? 'Får attestera' : 'Attesterar inte'}</dd>
+      </dl>
+      <p className="mt-3 max-w-prose text-help text-muted">Reglerna är styrelsens beslut och kan inte ändras av en enskild ledamot. Vill styrelsen ändra dem skickar ni beslutet till Styrsam, som lägger in det.</p>
+    </section>
   )
 }
 
@@ -76,19 +133,20 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
     try {
       await sparaForeningsuppgifter(foreningId, utkast)
       setU(utkast); setUtkast(null)
-      meddela('Uppgifterna är sparade. Jourens nummer står nu i medlemmarnas formulär och på nästa anslag du skriver ut.')
+      meddela('Uppgifterna är sparade. Jourens nummer står i medlemmarnas formulär och på nästa anslag du skriver ut.')
     } catch (err) { setFel(`Uppgifterna sparades inte. ${felText(err)}`) }
     setSparar(false)
   }
   return (
     <section aria-labelledby="uppgifter" className="mt-12">
-      <h2 id="uppgifter" className="text-h3">Jour och förvaltare</h2>
+      <h2 id="uppgifter" className="text-h3">Jour, förvaltare och betalning</h2>
       {!u && !fel && <Skelett rader={2} />}
       {u && !utkast && (
         <>
           <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr]">
             <dt className="text-muted">Jourens nummer</dt><dd className="font-bold">{u.jourTelefon || 'Inte inlagt'}</dd>
             <dt className="text-muted">Förvaltare</dt><dd className="font-bold">{u.forvaltare || 'Inte inlagd'}</dd>
+            <dt className="text-muted">Fakturorna betalas av</dt><dd className="font-bold">{BETALAR(u.betalarSjalv)}</dd>
           </dl>
           {farSkriva && <div className="mt-4"><Knapp onClick={() => setUtkast(u)}>Ändra</Knapp></div>}
         </>
@@ -100,6 +158,14 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
           </Falt>
           <Falt etikett="Förvaltare" hjalp="Företaget som sköter ekonomin eller fastigheten, om ni har ett.">
             <input value={utkast.forvaltare} onChange={(e) => setUtkast({ ...utkast, forvaltare: e.target.value })} maxLength={200} className={inmatning} />
+          </Falt>
+          <Falt etikett="Vem betalar fakturorna" hjalp="Betalar styrelsen själv visar Styrsam attesterade fakturor som en lista att betala, med bankgiro och OCR-nummer.">
+            <select value={utkast.betalarSjalv === null ? '' : utkast.betalarSjalv ? 'ja' : 'nej'}
+              onChange={(e) => setUtkast({ ...utkast, betalarSjalv: e.target.value === '' ? null : e.target.value === 'ja' })} className={inmatning}>
+              <option value="">Inte besvarat</option>
+              <option value="ja">Styrelsen betalar själv i banken</option>
+              <option value="nej">Förvaltaren betalar</option>
+            </select>
           </Falt>
           <FelRad text={fel} />
           <div className="flex flex-wrap items-center gap-4">
@@ -178,7 +244,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
         'Dokument: alla dokument, i en mapp för varje sort. Det som låg i papperskorgen ligger i en egen mapp.',
         'Fakturor: bilderna och pdf:erna av fakturorna som styrelsen lade in.',
         'attestlista.csv: varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram.',
-        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, ärendena, avtalen, besluten och loggen, så att ett annat system kan läsa in det.',
+        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, ärendena, avtalen, besluten, årets uppgifter och loggen, så att ett annat system kan läsa in det.',
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',

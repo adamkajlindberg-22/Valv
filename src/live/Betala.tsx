@@ -1,0 +1,137 @@
+import { useState } from 'react'
+import { Ikon, Knapp, Kort, Markning, useApp } from '../ui'
+import { ANGRA_BETALD_DAGAR, fakturaInteBetald, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
+import { dag, dagarTill, felText, kr } from './text'
+import { oppnaFil } from './hjalp'
+
+// Beloppet så som det skrivs i banken: utan mellanslag, med komma och två decimaler.
+const bankbelopp = (n: number) => n.toFixed(2).replace('.', ',')
+const fornamn = (namn: Record<string, string>, id: string | null) => (id ? namn[id]?.split(' ')[0] ?? 'en ledamot' : 'en ledamot')
+
+// Frågan ställs en gång. Svaret avgör om attesterade fakturor visas som en lista att betala.
+export function VemBetalar({ foreningId, klar }: { foreningId: string; klar: (sjalv: boolean) => void }) {
+  const { meddela, meddelaFel } = useApp()
+  const [sparar, setSparar] = useState(false)
+  const svara = async (sjalv: boolean) => {
+    setSparar(true)
+    try {
+      await sparaVemBetalar(foreningId, sjalv)
+      meddela(sjalv ? 'Sparat. Attesterade fakturor står nu under Att betala tills någon har betalat dem.' : 'Sparat. Styrsam visar vilka fakturor som är attesterade, och förvaltaren betalar dem.')
+      klar(sjalv)
+    } catch (e) { meddelaFel(`Svaret sparades inte. ${felText(e)}`) }
+    setSparar(false)
+  }
+  return (
+    <Kort>
+      <p className="font-bold">Vem betalar föreningens fakturor?</p>
+      <p className="mt-1 text-muted">Betalar styrelsen själv i banken visar Styrsam vad som ska betalas, med bankgiro och OCR-nummer att kopiera. Det går att ändra under Meny, Föreningen.</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Knapp disabled={sparar} onClick={() => svara(true)}>Vi betalar själva</Knapp>
+        <Knapp disabled={sparar} onClick={() => svara(false)}>Förvaltaren betalar</Knapp>
+      </div>
+    </Kort>
+  )
+}
+
+// Det som är attesterat och inte betalt. Styrsam flyttar aldrig pengar: den som har betalat i banken säger till här.
+export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, farBetala, farSkriva, vantar, markera, ladda }: {
+  fakturor: LiveFaktura[]; betalda: LiveFaktura[]; sjalv: boolean | null; satSjalv: (s: boolean) => void
+  namn: Record<string, string>; mig: Mig; foreningId: string; farBetala: boolean; farSkriva: boolean
+  vantar: Record<string, string>; markera: (f: LiveFaktura) => void; ladda: () => void
+}) {
+  const { meddela, meddelaFel } = useApp()
+  const [visarBetalda, setVisarBetalda] = useState(false)
+  const [angrar, setAngrar] = useState('')
+  const kopiera = async (text: string, vad: string) => {
+    try { await navigator.clipboard.writeText(text); meddela(`${vad} är kopierat.`) }
+    catch { meddela('Det gick inte att kopiera. Markera texten och kopiera den själv.') }
+  }
+  const inteBetald = async (f: LiveFaktura) => {
+    setAngrar(f.id)
+    try {
+      await fakturaInteBetald(f.id)
+      meddela(`Fakturan från ${f.leverantor} står under Att betala igen.`)
+      ladda()
+    } catch (e) { meddelaFel(`Det gick inte att ändra. ${felText(e)}`) }
+    setAngrar('')
+  }
+  const farAngra = (f: LiveFaktura) => farBetala && f.betaldAv === mig.personId && !!f.betaldMarkerad
+    && Date.now() - new Date(f.betaldMarkerad).getTime() < ANGRA_BETALD_DAGAR * 864e5
+  if (fakturor.length === 0 && betalda.length === 0) return null
+
+  return (
+    <>
+      {fakturor.length > 0 && (
+        <section aria-labelledby="att-betala" className="mt-12">
+          <h2 id="att-betala" className="text-h3">{sjalv === false ? 'Attesterade' : 'Att betala'}</h2>
+          {sjalv === false && <p className="mt-1 text-muted">Förvaltaren betalar dem. Styrsam flyttar aldrig pengar. Attestlistan till förvaltaren tar ni ut under Meny, Föreningen.</p>}
+          {sjalv === true && <p className="mt-1 text-muted">Betala i banken och markera fakturan här, så ser alla att det är gjort. Styrsam flyttar aldrig pengar.</p>}
+          {sjalv === null && farSkriva && <div className="mt-4"><VemBetalar foreningId={foreningId} klar={satSjalv} /></div>}
+          <ul className="mt-4 border-t border-line">
+            {fakturor.map((f) => {
+              const sen = dagarTill(f.forfaller) < 0
+              return (
+                <li key={f.id} className="border-b border-line py-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <span className="font-bold">{f.leverantor}</span>
+                    <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
+                  </div>
+                  <p className={sen && sjalv !== false ? 'font-bold text-err' : 'text-muted'}>
+                    Faktura {f.fakturanummer}. <span className="whitespace-nowrap">{sen ? 'Förföll' : 'Förfaller'} {dag(f.forfaller)}.</span>
+                    {' '}<span className="font-normal text-muted">Attesterad av {f.attesterare.map((p) => (p === mig.personId ? 'dig' : fornamn(namn, p))).join(' och ') || 'styrelsen'}.</span>
+                  </p>
+                  {sjalv !== false && (
+                    <dl className="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-x-4">
+                      <dt className="text-muted">Bankgiro</dt>
+                      <dd className="font-bold tabular-nums">{f.bankgiro}</dd>
+                      <dd><Knapp variant="lank" onClick={() => kopiera(f.bankgiro, 'Bankgirot')}>Kopiera<span className="sr-only"> bankgirot till {f.leverantor}</span></Knapp></dd>
+                      {f.ocr && (
+                        <>
+                          <dt className="text-muted">OCR</dt>
+                          <dd className="min-w-0 break-all font-bold tabular-nums">{f.ocr}</dd>
+                          <dd><Knapp variant="lank" onClick={() => kopiera(f.ocr!, 'OCR-numret')}>Kopiera<span className="sr-only"> OCR-numret till {f.leverantor}</span></Knapp></dd>
+                        </>
+                      )}
+                      <dt className="text-muted">Belopp</dt>
+                      <dd className="font-bold tabular-nums">{bankbelopp(f.belopp)}</dd>
+                      <dd><Knapp variant="lank" onClick={() => kopiera(bankbelopp(f.belopp), 'Beloppet')}>Kopiera<span className="sr-only"> beloppet till {f.leverantor}</span></Knapp></dd>
+                    </dl>
+                  )}
+                  {sjalv !== false && !f.ocr && <p className="mt-1 text-help text-muted">Inget OCR-nummer är inlagt. Skriv fakturanumret som meddelande på betalningen.</p>}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+                    {sjalv !== false && (vantar[f.id] === 'betald'
+                      ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Markerad som betald av dig</Markning>
+                      : farBetala ? <Knapp onClick={() => markera(f)}>Markera som betald</Knapp> : null)}
+                    {f.underlag && <Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+      {betalda.length > 0 && (
+        <section aria-labelledby="betalda" className="mt-12">
+          <h2 id="betalda" className="text-h3">Betalda</h2>
+          <p className="mt-1 text-muted">Fakturor som någon i styrelsen har markerat som betalda de senaste tre månaderna. Äldre står i attestlistan under Meny, Föreningen.</p>
+          {!visarBetalda
+            ? <div className="mt-2"><Knapp variant="lank" onClick={() => setVisarBetalda(true)}>{betalda.length === 1 ? 'Visa den betalda fakturan' : `Visa ${betalda.length} betalda fakturor`}</Knapp></div>
+            : (
+              <ul className="mt-4 border-t border-line">
+                {betalda.map((f) => (
+                  <li key={f.id} className="border-b border-line py-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <span className="font-bold">{f.leverantor}</span>
+                      <span className="font-semibold tabular-nums">{kr(f.belopp)}</span>
+                    </div>
+                    <p className="text-muted">Faktura {f.fakturanummer}. Markerad som betald {dag(f.betald!)} av {f.betaldAv === mig.personId ? 'dig' : fornamn(namn, f.betaldAv)}.</p>
+                    {farAngra(f) && <Knapp variant="lank" disabled={angrar === f.id} onClick={() => inteBetald(f)}>Den är inte betald<span className="sr-only">, fakturan från {f.leverantor}</span></Knapp>}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
+    </>
+  )
+}

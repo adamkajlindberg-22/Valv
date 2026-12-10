@@ -8,12 +8,12 @@ Föreningens uppgifter tillhör föreningen. Det ska alltid gå att ta ut dem, g
 
 Under Meny och Föreningen i den riktiga appen finns två knappar:
 
-- **Ladda ner attestlistan.** Varje faktura med leverantör, belopp, bankgiro, status, vem som attesterade och när, och vem som bekräftade ett nytt bankgiro. Filen öppnas direkt i ett kalkylprogram och kan skickas till revisorn.
+- **Ladda ner attestlistan.** Varje faktura med leverantör, belopp, bankgiro, OCR-nummer, status, vem som attesterade och när, vem som bekräftade ett nytt bankgiro, och vem som markerade fakturan som betald och när. Filen öppnas direkt i ett kalkylprogram och kan skickas till revisorn.
 - **Ladda ner allt om föreningen.** En zip-fil, som öppnas med ett dubbelklick på både Windows och Mac. I den finns:
   - alla dokument som filer, i en mapp per sort (protokoll, stadgar, avtal och så vidare), och det som ligger i papperskorgen i en egen mapp;
   - bilden eller pdf:en av varje faktura som styrelsen har lagt in;
   - attestlistan;
-  - en fil som ett annat system kan läsa in, med styrelsen, attestordningen, leverantörerna med bankgirohistorik, fakturorna, attesterna, ärendena, avtalen, besluten och loggen;
+  - en fil som ett annat system kan läsa in, med styrelsen, attestordningen, leverantörerna med bankgirohistorik, fakturorna, attesterna, ärendena, avtalen, besluten, årets uppgifter och loggen;
   - LÄS MIG, som förklarar filerna. Om en fil inte gick att hämta står den där, och beskedet i appen säger det också.
 
 Attesterna och loggen är räkenskapsinformation när de är föreningens attestunderlag. De ska sparas i sju år, även om föreningen slutar använda Styrsam. Spara därför filerna på ett säkert ställe.

@@ -30,6 +30,20 @@ Inget ändrades i koden under granskningen. Skärmbilderna ligger i sessionens a
 
 **Kvar, och kräver ägaren:** 10 (Supabase Pro och nycklarna till kopian), 11 (Brevo, stängda konton och kodens giltighetstid i Supabase), 14 (lämna förvaltarnyckeln oinlagd), 16 (värd inom EU), 20–22 (jurist och samfälligheternas röstregler).
 
+## Byggt den 10 december 2026
+
+Efter en ny genomgång av den riktiga appen som alla åtta personer i visningsläget byggdes fem delar. Efter dem byggs inget nytt förrän tre till fem föreningar har använt appen i några veckor.
+
+1. **Betalningen.** En faktura får OCR-nummer eller meddelande. Föreningen svarar på om styrelsen betalar själv eller om förvaltaren gör det. Betalar styrelsen själv visar Attest listan Att betala, med bankgiro, OCR-nummer och belopp att kopiera, och knappen Markera som betald. Appen säger "Markerad som betald", aldrig att något är betalt.
+2. **Påminnelser med e-post.** Ett mejl på måndagar till den som har något som väntar, och ett samma dag som en faktura spärras. Bara antal och en länk. Avstängt tills Brevo-nyckeln ligger i Vault, se `docs/drift/doman-och-epost.md`, Del 4.
+3. **Hemsidan.** Ligger på roten, med vad Styrsam är, pris, säkerhet, kontakt och Prova utan konto. Appen ligger under `app/`. Gamla länkar skickas vidare.
+4. **Kom igång och leverantörer.** Ett kort på Idag med sex steg för den första veckan. Under Meny lägger styrelsen in de leverantörer den redan litar på, och en annan ledamot godkänner bankgirot.
+5. **Årets uppgifter.** Återkommande påminnelser på Idag, med en färdig lista för bostadsrättsföreningar att välja ur.
+
+Dessutom: Logga ut ligger under Meny på telefonen, föreningens namn står i sidhuvudet, attestreglerna visas på sidan Föreningen, och överlämningen tar med obetalda fakturor och årets uppgifter.
+
+**Beslut:** prototypen visas inte för föreningar. Vid samtal används visningsläget. Styrsam säljs bara till bostadsrättsföreningar tills delen för samfälligheter finns.
+
 ## Sammanfattning
 
 Grunden är stark:

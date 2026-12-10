@@ -8,6 +8,7 @@
     "dev:live": "vite --mode live",
     "build": "tsc -b && vite build",
     "build:live": "tsc -b && vite build --mode live --outDir dist-live",
+    "build:hemsida": "vite build --config vite.hemsida.config.ts",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:db": "scripts/testa-databas.sh",

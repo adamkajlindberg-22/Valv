@@ -306,7 +306,7 @@ export function Installningar({ stor = false }: { stor?: boolean }) {
 }
 
 
-function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => void; ikon: string; namn: string; hjalp?: string }) {
+export function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => void; ikon: string; namn: string; hjalp?: string }) {
   return (
     <button role="switch" aria-checked={pa} onClick={vaxla}
       className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 py-2 text-left">
@@ -339,7 +339,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

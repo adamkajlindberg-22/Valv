@@ -1,0 +1,167 @@
+import { useEffect, useState } from 'react'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { avvisaLeverantor, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, type Leverantor, type Mig } from './data'
+import { dag, felText } from './text'
+import { bankgiroForm } from './hjalp'
+import { FelRad } from './Sidor'
+
+// De leverantörer styrelsen litar på. En faktura till ett känt bankgiro spärras inte.
+// Ett bankgiro som en ledamot lägger in gäller först när en annan har godkänt det, så att ingen ensam kan lägga in ett konto.
+export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mig: Mig; foreningId: string; farSkriva: boolean; farGodkanna: boolean }) {
+  const { ga, meddela, meddelaFel } = useApp()
+  const [lista, setLista] = useState<Leverantor[] | null>(null)
+  const [namn, setNamn] = useState<Record<string, string>>({})
+  const [fel, setFel] = useState('')
+  const [ny, setNy] = useState(false)
+  const [jamfor, setJamfor] = useState('')
+  const [arbetar, setArbetar] = useState('')
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => {
+    let borta = false
+    hamtaLeverantorer(foreningId).then(async (l) => {
+      const n = await hamtaNamn([...new Set(l.map((x) => x.foreslagetAv).filter((x): x is string => !!x))]).catch(() => ({}))
+      if (!borta) { setLista(l); setNamn(n); setFel('') }
+    }, (e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
+  }, [foreningId, version])
+
+  const godkann = async (l: Leverantor) => {
+    setArbetar(l.id)
+    try {
+      await godkannLeverantor(l.id)
+      meddela(`Bankgirot ${l.foreslagetBankgiro} gäller nu för ${l.namn}. Fakturor dit spärras inte längre.`)
+      setJamfor(''); setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Bankgirot godkändes inte. ${felText(e)}`) }
+    setArbetar('')
+  }
+  const avvisa = async (l: Leverantor) => {
+    setArbetar(l.id)
+    try {
+      await avvisaLeverantor(l.id)
+      meddela(`Förslaget på bankgiro för ${l.namn} är borttaget.`)
+      setJamfor(''); setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Förslaget togs inte bort. ${felText(e)}`) }
+    setArbetar('')
+  }
+
+  const vantar = lista?.filter((l) => l.foreslagetBankgiro) ?? []
+  const kanda = lista?.filter((l) => l.bankgiro) ?? []
+  const utan = lista?.filter((l) => !l.bankgiro && !l.foreslagetBankgiro) ?? []
+  const vem = (id: string | null) => (id === mig.personId ? 'Du' : id ? namn[id] ?? 'En ledamot' : 'En ledamot')
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Leverantörer"
+        ingress="De leverantörer styrelsen litar på och deras bankgiron. En faktura till ett känt bankgiro spärras inte. Alla andra spärras tills någon har ringt leverantören." />
+      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
+      {!lista && !fel && <Skelett rader={3} />}
+      {lista && farSkriva && (ny
+        ? <NyLeverantor foreningId={foreningId} klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+        : <div className="mb-10"><Knapp variant="primar" onClick={() => setNy(true)}>Lägg in en leverantör</Knapp></div>)}
+
+      {vantar.length > 0 && (
+        <section aria-labelledby="vantar" className="mb-12">
+          <h2 id="vantar" className="text-h3">Väntar på godkännande</h2>
+          <p className="mt-1 text-muted">Bankgirot gäller först när en annan ledamot än den som lade in det har godkänt det.</p>
+          <ul className="mt-4 border-t border-line">
+            {vantar.map((l) => {
+              const min = l.foreslagetAv === mig.personId
+              return (
+                <li key={l.id} className="border-b border-line py-5">
+                  <p className="font-bold">{l.namn}</p>
+                  <p className="text-muted">Bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span>.{l.orgnr ? ` Organisationsnummer ${l.orgnr}.` : ''} {vem(l.foreslagetAv)} lade in det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}.</p>
+                  {jamfor === l.id ? (
+                    <div className="mt-3 rounded-[12px] border border-ink bg-card p-4">
+                      <p>Jämför <span className="whitespace-nowrap font-bold tabular-nums">{l.foreslagetBankgiro}</span> med avtalet eller med en faktura från {l.namn} som redan är betald. Är du osäker, ring leverantören på numret i avtalet.</p>
+                      <div className="mt-4 flex flex-wrap items-center gap-4">
+                        <Knapp disabled={arbetar === l.id} onClick={() => godkann(l)}>Bankgirot stämmer</Knapp>
+                        <Knapp variant="lank" onClick={() => setJamfor('')}>Avbryt</Knapp>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+                      {min ? <Markning>Du lade in den, en annan ledamot godkänner</Markning>
+                        : farGodkanna ? <Knapp onClick={() => setJamfor(l.id)}>Godkänn bankgirot</Knapp>
+                        : <Markning>Väntar på en ledamot</Markning>}
+                      {farSkriva && <Knapp variant="lank" disabled={arbetar === l.id} onClick={() => avvisa(l)}>Ta bort förslaget<span className="sr-only"> för {l.namn}</span></Knapp>}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {lista && (
+        <section aria-labelledby="kanda">
+          <h2 id="kanda" className="text-h3">Kända bankgiron</h2>
+          {kanda.length === 0
+            ? <p className="mt-2 text-muted">Inga än. Den första fakturan från varje leverantör spärras tills någon har ringt och kontrollerat bankgirot, eller tills två ledamöter har lagt in och godkänt det här.</p>
+            : (
+              <ul className="mt-4 border-t border-line">
+                {kanda.map((l) => (
+                  <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-4">
+                    <span className="min-w-0">
+                      <span className="block font-bold">{l.namn}</span>
+                      {l.orgnr && <span className="block text-help text-muted">Organisationsnummer {l.orgnr}</span>}
+                    </span>
+                    <span className="whitespace-nowrap tabular-nums">Bankgiro <span className="font-bold">{l.bankgiro}</span></span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          {kanda.length > 0 && <p className="mt-4 max-w-prose text-help text-muted">Ett känt bankgiro ändras aldrig här. Byter leverantören bankgiro spärras nästa faktura, och någon ringer leverantören på numret i avtalet innan det nya gäller.</p>}
+        </section>
+      )}
+      {utan.length > 0 && (
+        <section aria-labelledby="utan" className="mt-12">
+          <h2 id="utan" className="text-h3">Utan bekräftat bankgiro</h2>
+          <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Attest när någon har ringt.</p>
+          <ul className="mt-4 border-t border-line">
+            {utan.map((l) => <li key={l.id} className="border-b border-line py-4 font-bold">{l.namn}</li>)}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: string) => void }) {
+  const [f, setF] = useState({ namn: '', orgnr: '', bankgiro: '' })
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const satt = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (f.namn.trim().length < 2) { setFel('Skriv leverantörens namn.'); return }
+    const bg = bankgiroForm(f.bankgiro)
+    if (!/^\d{3,4}-\d{4}$/.test(bg)) { setFel('Skriv bankgirot med sju eller åtta siffror, till exempel 5512-0937.'); return }
+    setFel(''); setSparar(true)
+    try {
+      await foreslaLeverantor(foreningId, { ...f, bankgiro: bg })
+      klar(`${f.namn.trim()} är inlagd med bankgiro ${bg}. Det gäller när en annan ledamot har godkänt det. Den ledamoten ser det på Idag.`)
+    } catch (err) {
+      setFel(`Leverantören sparades inte. ${felText(err)}`)
+      setSparar(false)
+    }
+  }
+  return (
+    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
+      <h2 className="text-h3">Lägg in en leverantör</h2>
+      <p className="text-muted">Lägg in de leverantörer ni redan betalar till, som el, städning och försäkring. Skriv av bankgirot från avtalet eller från en faktura som redan är betald, inte från en ny faktura.</p>
+      <Falt etikett="Leverantör"><input value={f.namn} onChange={satt('namn')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Organisationsnummer" hjalp="Frivilligt. Då känner Styrsam igen leverantören även om namnet skrivs lite olika.">
+        <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />
+      </Falt>
+      <Falt etikett="Bankgiro"><input value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} /></Falt>
+      <p className="flex items-start gap-2 text-muted"><Ikon namn="profil" className="mt-0.5 size-5 shrink-0" />En annan ledamot godkänner bankgirot innan det gäller.</p>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar leverantören' : 'Spara leverantören'}</Knapp>
+        <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+}

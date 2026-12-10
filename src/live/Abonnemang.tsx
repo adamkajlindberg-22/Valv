@@ -4,7 +4,7 @@ import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from
 import {
   arLasLage, bestall, iRespit, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
-  hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut,
+  hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut, hamtaAret, hamtaVemBetalar, type Arsuppgift,
 } from './data'
 import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
 
@@ -263,15 +263,20 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
 // En sida att skriva ut när styrelsen byts: vilka som sitter, det som väntar och hur den nya styrelsen tar över.
 export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: string; foreningNamn: string; ab: Abonnemang | null }) {
   const { ga } = useApp()
-  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number; beslut: LiveBeslut[]; avtal: LiveAvtal[] } | null>(null)
+  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number; beslut: LiveBeslut[]; avtal: LiveAvtal[]; aret: Arsuppgift[]; sjalv: boolean | null } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     Promise.all([hamtaStyrelsen(foreningId), hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaAttestgrans(foreningId),
-      hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => [])])
-      .then(([styrelsen, fakturor, arenden, grans, beslut, avtal]) => setD({ styrelsen, fakturor, arenden, grans, beslut, avtal }), (e) => setFel(felText(e)))
+      hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
+      hamtaAret(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null)])
+      .then(([styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv]) => setD({ styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv }), (e) => setFel(felText(e)))
   }, [foreningId])
   const idag = lokalIdag()
   const vantar = d?.fakturor.filter((f) => f.status !== 'attesterad') ?? []
+  // Attesterade fakturor som ingen har markerat som betalda. Visas bara när styrelsen betalar själv.
+  const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald) : []
+  // Det som kommer tillbaka varje år och infaller inom ett år, så att den nya styrelsen ser hela året.
+  const aret = d?.aret.filter((u) => dagarTill(u.datum) <= 365) ?? []
   const obesvarade = d?.arenden.filter((a) => !a.besvarad) ?? []
   const besvarade = d?.arenden.filter((a) => a.besvarad) ?? []
   // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
@@ -305,6 +310,14 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
                 {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad tills bankgirot är kontrollerat' : ''}</li>)}
               </ul>
             )}
+            {obetalda.length > 0 && (
+              <>
+                <p className="mt-4">{obetalda.length === 1 ? 'En attesterad faktura är inte markerad som betald:' : `${obetalda.length} attesterade fakturor är inte markerade som betalda:`}</p>
+                <ul className="mt-2 list-disc space-y-1 pl-6">
+                  {obetalda.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}</li>)}
+                </ul>
+              </>
+            )}
             <p className="mt-4">{obesvarade.length === 0 ? 'Inga medlemmar väntar på svar.' : `${obesvarade.length === 1 ? 'Ett ärende' : `${obesvarade.length} ärenden`} från medlemmarna väntar på svar:`}</p>
             {obesvarade.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-6">
@@ -336,6 +349,21 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               </>
             )}
           </section>
+
+          {aret.length > 0 && (
+            <section aria-labelledby="o-aret">
+              <h2 id="o-aret" className="text-h3">Årets uppgifter</h2>
+              <p className="mt-2">Det här har styrelsen lagt in som återkommande uppgifter. Listan finns under Meny, Årets uppgifter.</p>
+              <ul className="mt-3 border-t border-line">
+                {aret.map((u) => (
+                  <li key={u.id} className="flex flex-wrap gap-x-3 border-b border-line py-3">
+                    <span className="min-w-40 flex-1">{u.text}</span>
+                    <span className="text-muted">{dagarTill(u.datum) < 0 ? `skulle ha gjorts ${dag(u.datum)}` : dag(u.datum)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section aria-labelledby="o-sa">
             <h2 id="o-sa" className="text-h3">Så tar den nya styrelsen över</h2>

@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import { Ikon, Knapp, useApp } from '../ui'
+import { hamtaKomIgang, type KomIgang } from './data'
+
+// Listan döljs per enhet. Nyckeln behåller det gamla namnet, så att ingen tappar sitt val.
+const nyckel = (foreningId: string) => `valv-komigang-dold-${foreningId}`
+const arDold = (foreningId: string) => { try { return localStorage.getItem(nyckel(foreningId)) === '1' } catch { return false } }
+
+// Det en ny styrelse gör den första veckan. Varje steg bockas av när det faktiskt är gjort, och kortet
+// försvinner av sig självt när allt är klart.
+export function KomIgangKort({ foreningId }: { foreningId: string }) {
+  const { ga } = useApp()
+  const [k, setK] = useState<KomIgang | null>(null)
+  const [dold, setDold] = useState(() => arDold(foreningId))
+  useEffect(() => {
+    if (dold) return
+    let borta = false
+    // Går det inte att hämta visas inget kort. Det är bara en hjälp.
+    hamtaKomIgang(foreningId).then((x) => { if (!borta) setK(x) }, () => {})
+    return () => { borta = true }
+  }, [foreningId, dold])
+  if (dold || !k) return null
+
+  const steg = [
+    { klar: k.styrelse >= 3, sida: 'styrelsen', titel: 'Bjud in resten av styrelsen', text: 'Attest över beloppsgränsen kräver två ledamöter, så ni behöver vara fler än en.' },
+    { klar: k.vemBetalar, sida: 'foreningen', titel: 'Säg vem som betalar fakturorna', text: 'Styrelsen själv i banken, eller förvaltaren.' },
+    { klar: k.leverantorer, sida: 'leverantorer', titel: 'Lägg in era vanliga leverantörer', text: 'Då spärras inte den första fakturan från el, städning och försäkring.' },
+    { klar: k.dokument, sida: 'dokument', titel: 'Lägg in stadgarna och det senaste protokollet', text: 'Fotografera med telefonen eller välj en pdf.' },
+    { klar: k.aret, sida: 'aret', titel: 'Lägg in årets uppgifter', text: 'Stämman, budgeten och besiktningarna, med ett förslag att börja från.' },
+    { klar: k.arenden, sida: 'arenden', titel: 'Sätt upp anslaget med QR-koden', text: 'Skriv ut det under Ärenden. Steget bockas av när det första ärendet kommer in.' },
+  ]
+  const kvar = steg.filter((s) => !s.klar).length
+  if (kvar === 0) return null
+  const dolj = () => { try { localStorage.setItem(nyckel(foreningId), '1') } catch { /* gäller bara tills sidan laddas om */ } setDold(true) }
+
+  return (
+    <section aria-labelledby="kom-igang" className="mt-10 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+      <h2 id="kom-igang" className="text-h3">Kom igång</h2>
+      <p className="mt-1 text-muted">{kvar === 1 ? 'Ett steg kvar' : `${kvar} steg kvar`} av {steg.length}. Ta dem i den ordning som passar.</p>
+      <ol className="mt-4 border-t border-line">
+        {steg.map((s, i) => (
+          <li key={s.sida} className="flex gap-3 border-b border-line py-3">
+            {s.klar
+              ? <Ikon namn="klar" className="mt-1 size-6 shrink-0 text-ok" />
+              : <span aria-hidden="true" className="w-6 shrink-0 text-center font-serif font-semibold text-muted tabular-nums">{i + 1}</span>}
+            <span className="min-w-0 flex-1">
+              {s.klar
+                ? <span className="block text-muted">{s.titel}<span className="sr-only">, klart</span></span>
+                : <><Knapp variant="lank" onClick={() => ga(s.sida)}>{s.titel}</Knapp><span className="block text-help text-muted">{s.text}</span></>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3"><Knapp variant="lank" onClick={dolj}>Dölj listan</Knapp></div>
+    </section>
+  )
+}

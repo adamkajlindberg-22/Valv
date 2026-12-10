@@ -1,0 +1,15 @@
+@import "../src/index.css";
+@source "./index.html";
+@source "../vite.hemsida.config.ts";
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.hs-knapp { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; padding: 0 1.5rem; font-weight: 700; text-decoration: none; transition: opacity .12s, border-color .12s; }
+.hs-primar { background: var(--c-primary); color: var(--c-on-primary); }
+.hs-primar:hover { opacity: .9; }
+.hs-sekundar { border: 1px solid var(--c-kontroll); background: var(--c-card); color: var(--c-ink); }
+.hs-sekundar:hover { border-color: var(--c-ink); }
+.hs-lank { color: var(--c-ink); text-decoration: underline; text-decoration-color: var(--c-brass); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.hs-lank:hover { text-decoration-thickness: 2px; }
+.hs-nav a { display: inline-flex; min-height: 3rem; align-items: center; }
+.hs-rad { display: inline-flex; min-height: 3rem; align-items: center; }

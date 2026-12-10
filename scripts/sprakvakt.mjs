@@ -32,6 +32,14 @@ for (const f of filer) {
   })
 }
 
+// 2b. Hemsidan: samma regler för texten som i appen.
+{
+  const hemsida = readFileSync(join(ROT, 'hemsida/index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ')
+  if (hemsida.includes('!')) fel.push('hemsida/index.html: utropstecken')
+  if (FORBJUDNA.test(hemsida)) fel.push('hemsida/index.html: förbjudet ord')
+  if (/\bbank(en)?\b/i.test(hemsida.replace(/i banken|till banken|bankgiro\w*/gi, ''))) fel.push('hemsida/index.html: Styrsam får inte kallas bank')
+}
+
 // 3. Det som faktiskt visas, sida för sida, på dator och mobil.
 let chromium
 try {

@@ -21,6 +21,10 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Loggen | Spårbarhet och revision | Lika länge som det loggade |
 | Besöksdagar (vilken dag en ledamot använt Styrsam) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
 | Vem som beställde och vilken version av villkoren | Visa vem som ingick avtalet | Så länge avtalet gäller och sju år därefter, som räkenskapsinformation |
+| Vem som markerade en faktura som betald, och när | Kassören och revisorn ser vad som är betalt och av vem | Sju år efter räkenskapsårets slut, som fakturan |
+| Vem som föreslog och vem som godkände ett bankgiro för en leverantör | Skydd mot att en ensam person lägger in ett bankgiro | Så länge leverantören finns kvar |
+| Om ledamoten vill ha påminnelser med e-post | Ledamoten väljer själv | Så länge kontot finns |
+| Logg över skickade påminnelser (person, förening, sort och tid) | Ingen ska få samma mejl två gånger | 90 dagar, sedan raderas raden |
 
 ## Risker och åtgärder
 
@@ -33,6 +37,8 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Ett dokument raderas av misstag eller av någon som vill dölja något | Låg | Medel | Papperskorg i stället för radering, två i styrelsen måste säga ja för att radera för gott, protokoll, stadgar och årsredovisningar kan inte raderas alls efter det första dygnet |
 | Uppgifter i säkerhetskopian finns kvar efter att de har raderats i Styrsam | Hög | Låg | Kopian låses i 90 dagar och raderas sedan för gott, automatiskt. Den ligger hos ett europeiskt bolag inom EU och kan inte läsas av någon annan än Styrsam |
 | Nätfiske i Styrsams namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
+| Påminnelser med e-post röjer uppgifter för någon som läser ledamotens inkorg | Låg | Låg | Mejlen innehåller bara föreningens namn och hur många saker som väntar. Inga belopp, inga leverantörer och inga uppgifter om medlemmar. Ledamoten stänger av dem själv. |
+| Påminnelser vänjer ledamöter vid att klicka på länkar i mejl | Medel | Medel | Varje mejl säger att Styrsam aldrig ber om koder, lösenord eller betalningar, och att appen kan öppnas som vanligt i stället. Länken går bara till appens startsida. |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
 | AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
 | Ljudinspelning av styrelsemöten (senare) | Medel | Medel | Information i förväg, möjlighet att säga nej, ljudet raderas när protokollet är justerat |

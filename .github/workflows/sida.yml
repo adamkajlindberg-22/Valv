@@ -54,7 +54,7 @@ jobs:
           npm i --no-save playwright
           npx playwright install --with-deps chromium
           npm run test:text
-      - name: Den riktiga appen, med prototypen under /prototyp/
+      - name: Hemsidan på roten, den riktiga appen under /app/ och prototypen under /prototyp/
         env:
           # Kontaktuppgifterna som visas under Ring oss. Läggs in under Settings, Secrets and variables, Actions, Variables.
           VITE_KONTAKT_TELEFON: ${{ vars.KONTAKT_TELEFON }}
@@ -62,13 +62,18 @@ jobs:
           VITE_KONTAKT_TIDER: ${{ vars.KONTAKT_TIDER }}
         run: |
           npm run build:live
-          cp -r dist dist-live/prototyp
-      - name: Prototypen får inte innehålla projektets adress
+          npm run build:hemsida
+          mkdir sajt
+          cp -r dist-hemsida/. sajt/
+          cp -r dist-live sajt/app
+          cp -r dist sajt/prototyp
+      - name: Hemsidan och prototypen får inte innehålla projektets adress
         run: |
-          if grep -rq "fjqwtrqaftunbqzinhss" dist-live/prototyp; then echo "Prototypen pekar på databasen"; exit 1; fi
+          if grep -rq "fjqwtrqaftunbqzinhss" sajt/prototyp sajt/index.html sajt/assets; then echo "Hemsidan eller prototypen pekar på databasen"; exit 1; fi
+          test -f sajt/index.html && test -f sajt/app/index.html && test -f sajt/prototyp/index.html && test -f sajt/vidare.js
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist-live
+          path: sajt
 
   publicera:
     name: Lägg upp på GitHub Pages

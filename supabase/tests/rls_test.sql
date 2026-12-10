@@ -1914,5 +1914,458 @@ begin
 end $$;
 reset role;
 
+-- 49. Betalningen och leverantörerna: en egen förening med ordförande, kassör, ledamot, suppleant och revisor.
+reset role;
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-000000000091'), ('00000000-0000-0000-0000-000000000092'), ('00000000-0000-0000-0000-000000000093'),
+  ('00000000-0000-0000-0000-000000000094'), ('00000000-0000-0000-0000-000000000095');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-000000000091', '00000000-0000-0000-0000-000000000091', 'Olle Ordförande', 'hmac-91'),
+  ('10000000-0000-0000-0000-000000000092', '00000000-0000-0000-0000-000000000092', 'Karin Kassör', 'hmac-92'),
+  ('10000000-0000-0000-0000-000000000093', '00000000-0000-0000-0000-000000000093', 'Lena Ledamot', 'hmac-93'),
+  ('10000000-0000-0000-0000-000000000094', '00000000-0000-0000-0000-000000000094', 'Sven Suppleant', 'hmac-94'),
+  ('10000000-0000-0000-0000-000000000095', '00000000-0000-0000-0000-000000000095', 'Rolf Revisor', 'hmac-95');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
+  ('20000000-0000-0000-0000-00000000000d', 'Brf Dungen', '769600-2002', 'brf', now());
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000093', 'ledamot', false, current_date - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000094', 'suppleant', false, current_date - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000095', 'revisor', false, current_date - 50);
+create temp table bet (namn text primary key, id uuid);
+grant select, insert, update on bet to authenticated;
+
+-- Kassören lägger in en faktura från en ny leverantör och lägger in leverantören som känd.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d'; x uuid; lev uuid;
+begin
+  x := public.lagg_in_faktura(d, 'Städ AB', null, 'S-1', 5000, '123-4567', current_date + 10, null, '  12345 67890 ');
+  insert into bet values ('faktura', x);
+  if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: första fakturan från en ny leverantör spärrades inte'; end if;
+  if (select ocr from public.fakturor where id = x) <> '12345 67890' then raise exception 'FEL: OCR-numret sparades inte rensat'; end if;
+  begin
+    perform public.faktura_betald(x);
+    raise exception 'FEL: en spärrad faktura kunde markeras som betald';
+  exception when invalid_parameter_value then null;
+  end;
+  lev := public.foresla_leverantor(d, 'städ ab', null, '123-4567');
+  insert into bet values ('leverantör', lev);
+  if lev <> (select leverantor_id from public.fakturor where id = x) then raise exception 'FEL: leverantören kändes inte igen på namnet'; end if;
+  if (select bankgiro from public.leverantorer where id = lev) is not null then raise exception 'FEL: bankgirot gällde utan att någon annan godkänt det'; end if;
+  begin
+    perform public.godkann_leverantor(lev);
+    raise exception 'FEL: den som lade in leverantören godkände själv bankgirot';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.leverantorer set bankgiro = '123-4567' where id = lev;
+    raise exception 'FEL: bankgirot kunde skrivas direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.leverantorer set foreslaget_av = '10000000-0000-0000-0000-000000000093' where id = lev;
+    raise exception 'FEL: avsändaren av förslaget kunde bytas';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.fakturor set betald = current_date where id = x;
+    raise exception 'FEL: betald kunde skrivas direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.foresla_leverantor(d, 'X', null, '123-4567');
+    raise exception 'FEL: ett namn med en bokstav godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.foresla_leverantor(d, 'Måleri AB', null, '12345678');
+    raise exception 'FEL: ett bankgiro utan bindestreck godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+-- Suppleanten utan beslut, revisorn och en ordförande i en annan förening godkänner inte.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000094"}', true) \g /dev/null
+do $$ begin
+  perform public.godkann_leverantor((select id from bet where namn = 'leverantör'));
+  raise exception 'FEL: en suppleant utan beslut godkände ett bankgiro';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ begin
+  begin
+    perform public.godkann_leverantor((select id from bet where namn = 'leverantör'));
+    raise exception 'FEL: revisorn godkände ett bankgiro';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.foresla_leverantor('20000000-0000-0000-0000-00000000000d', 'Revisorns firma', null, '999-0000');
+    raise exception 'FEL: revisorn lade in en leverantör';
+  exception when insufficient_privilege then null;
+  end;
+  if (select foreslaget_bankgiro from public.leverantorer where id = (select id from bet where namn = 'leverantör')) <> '123-4567' then
+    raise exception 'FEL: revisorn ser inte förslaget';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$ begin
+  begin
+    perform public.godkann_leverantor((select id from bet where namn = 'leverantör'));
+    raise exception 'FEL: en annan förenings ordförande godkände bankgirot';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.faktura_betald((select id from bet where namn = 'faktura'));
+    raise exception 'FEL: en annan förening kunde markera fakturan som betald';
+  exception when insufficient_privilege then null;
+  end;
+  update public.foreningar set betalar_sjalv = false where id = '20000000-0000-0000-0000-00000000000d';
+  if found then raise exception 'FEL: en annan förening ändrade vem som betalar'; end if;
+end $$;
+-- Ordföranden godkänner. Fakturan släpps och kräver två attester, och kassören som lade in den attesterar inte.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d'; x uuid := (select id from bet where namn = 'faktura'); lev uuid := (select id from bet where namn = 'leverantör');
+begin
+  perform public.godkann_leverantor(lev);
+  if (select bankgiro from public.leverantorer where id = lev) <> '123-4567' then raise exception 'FEL: bankgirot gäller inte efter godkännandet'; end if;
+  if (select foreslaget_bankgiro from public.leverantorer where id = lev) is not null then raise exception 'FEL: förslaget ligger kvar'; end if;
+  if (select jsonb_array_length(bankgiro_historik) from public.leverantorer where id = lev) <> 1
+     or (select bankgiro_historik -> 0 ->> 'inlagt_av' from public.leverantorer where id = lev) <> '10000000-0000-0000-0000-000000000092' then
+    raise exception 'FEL: historiken visar inte vem som lade in och vem som godkände';
+  end if;
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: fakturan släpptes inte när bankgirot godkändes'; end if;
+  insert into public.attester (forening_id, faktura_id) values (d, x);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: en attest räckte fast bankgirot var nytt'; end if;
+  begin
+    perform public.foresla_leverantor(d, 'Städ AB', null, '999-0000');
+    raise exception 'FEL: ett bankgiro som redan gäller kunde bytas med ett förslag';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.foresla_leverantor(d, 'Städ AB', null, '123-4567');
+    raise exception 'FEL: samma bankgiro kunde föreslås igen';
+  exception when unique_violation then null;
+  end;
+  update public.foreningar set betalar_sjalv = true where id = d;
+  if not found then raise exception 'FEL: ordföranden kunde inte säga vem som betalar'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000093"}', true) \g /dev/null
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d'; x uuid := (select id from bet where namn = 'faktura'); y uuid; lev2 uuid;
+begin
+  insert into public.attester (forening_id, faktura_id) values (d, x);
+  if (select status from public.fakturor where id = x) <> 'attesterad' then raise exception 'FEL: två attester räckte inte'; end if;
+  -- Nästa faktura från samma leverantör med samma bankgiro spärras inte. Det gamla anropet utan OCR fungerar.
+  y := public.lagg_in_faktura(d, 'Städ AB', null, 'S-2', 100, '123-4567', current_date + 5, null);
+  insert into bet values ('faktura2', y);
+  if (select status from public.fakturor where id = y) <> 'att_attestera' then raise exception 'FEL: en känd leverantör spärrades'; end if;
+  -- Ett förslag som tas bort försvinner helt när leverantören inte har några fakturor.
+  lev2 := public.foresla_leverantor(d, 'Hiss AB', '556600-0001', '222-3333');
+  perform public.avvisa_leverantor(lev2);
+  if exists (select 1 from public.leverantorer where id = lev2) then raise exception 'FEL: en avvisad leverantör utan fakturor låg kvar'; end if;
+end $$;
+-- Betalningen: revisorn läser men markerar inte, kassören markerar och kan ta tillbaka det, ingen annan.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ begin
+  perform public.faktura_betald((select id from bet where namn = 'faktura'));
+  raise exception 'FEL: revisorn markerade en faktura som betald';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare x uuid := (select id from bet where namn = 'faktura');
+begin
+  perform public.faktura_betald(x);
+  if (select betald from public.fakturor where id = x) is null
+     or (select betald_av from public.fakturor where id = x) <> '10000000-0000-0000-0000-000000000092' then
+    raise exception 'FEL: betalningen sparades inte med vem och när';
+  end if;
+  begin
+    perform public.faktura_betald(x);
+    raise exception 'FEL: samma faktura markerades som betald två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d';
+begin
+  begin
+    perform public.faktura_inte_betald((select id from bet where namn = 'faktura'));
+    raise exception 'FEL: någon annan tog tillbaka betalningen';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.attester (forening_id, faktura_id) values (d, (select id from bet where namn = 'faktura2'));
+  if (select status from public.fakturor where id = (select id from bet where namn = 'faktura2')) <> 'attesterad' then
+    raise exception 'FEL: en liten faktura till ett känt bankgiro behövde mer än en attest';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ begin
+  if (select betald_av from public.fakturor where id = (select id from bet where namn = 'faktura')) is null then
+    raise exception 'FEL: revisorn ser inte vem som markerade fakturan som betald';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare x uuid := (select id from bet where namn = 'faktura');
+begin
+  perform public.faktura_inte_betald(x);
+  if (select betald from public.fakturor where id = x) is not null then raise exception 'FEL: betalningen gick inte att ta tillbaka'; end if;
+  perform public.faktura_betald(x);
+end $$;
+reset role;
+update public.fakturor set betald_markerad = now() - interval '8 days' where id = (select id from bet where namn = 'faktura');
+do $$ begin
+  update public.fakturor set ocr = '999' where id = (select id from bet where namn = 'faktura');
+  raise exception 'FEL: OCR-numret kunde ändras efter attesten';
+exception when insufficient_privilege then null;
+end $$;
+-- I läsläget, under respiten, går det att markera som betald men inte att lägga in leverantörer.
+update public.abonnemang set prov_till = current_date - 10 where forening_id = '20000000-0000-0000-0000-00000000000d';
+set local role authenticated;
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d';
+begin
+  begin
+    perform public.faktura_inte_betald((select id from bet where namn = 'faktura'));
+    raise exception 'FEL: betalningen togs tillbaka efter sju dagar';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.faktura_betald((select id from bet where namn = 'faktura2'));
+  begin
+    perform public.foresla_leverantor(d, 'Måleri AB', null, '444-5555');
+    raise exception 'FEL: en leverantör lades in i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 49: OCR sparas, en känd leverantör kräver två i styrelsen, fakturan släpps med två attester, och betalningen markeras av styrelsen, också under respiten';
+end $$;
+reset role;
+update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-00000000000d';
+
+-- 50. Årets uppgifter: styrelsen lägger in, bara databasen bockar av och flyttar fram dagen.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare d uuid := '20000000-0000-0000-0000-00000000000d'; u uuid;
+begin
+  insert into public.arshjul (forening_id, handelse, datum, upprepning, ansvarig_person_id)
+    values (d, 'Årsstämma', current_date - 5, 'arligen', '10000000-0000-0000-0000-000000000093') returning id into u;
+  insert into bet values ('stämma', u);
+  if (select typ from public.arshjul where id = u) <> 'ovrigt' then raise exception 'FEL: en ny uppgift märks som lag'; end if;
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Byta lås i källaren', current_date + 20, 'ingen') returning id into u;
+  insert into bet values ('lås', u);
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Ventilationskontroll', (current_date - interval '4 years')::date, 'vart_tredje_ar') returning id into u;
+  insert into bet values ('ovk', u);
+  begin
+    insert into public.arshjul (forening_id, handelse, datum, ansvarig_person_id) values (d, 'Smyg', current_date, '10000000-0000-0000-0000-0000000000a1');
+    raise exception 'FEL: en person utan uppdrag i föreningen blev ansvarig';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.arshjul set avslutad = true where id = u;
+    raise exception 'FEL: en uppgift kunde avslutas direkt';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.arshjul (forening_id, handelse, datum) values (d, '', current_date);
+    raise exception 'FEL: en uppgift utan text godtogs';
+  exception when check_violation then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ begin
+  if not exists (select 1 from public.arshjul where id = (select id from bet where namn = 'stämma')) then raise exception 'FEL: revisorn ser inte årets uppgifter'; end if;
+  perform public.arshjul_klart((select id from bet where namn = 'stämma'));
+  raise exception 'FEL: revisorn bockade av en uppgift';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$ begin
+  if exists (select 1 from public.arshjul where forening_id = '20000000-0000-0000-0000-00000000000d') then raise exception 'FEL: en annan förening ser årets uppgifter'; end if;
+  perform public.arshjul_klart((select id from bet where namn = 'stämma'));
+  raise exception 'FEL: en annan förening bockade av en uppgift';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000093"}', true) \g /dev/null
+do $$
+declare n date; gammal date;
+begin
+  gammal := (select datum from public.arshjul where id = (select id from bet where namn = 'stämma'));
+  n := public.arshjul_klart((select id from bet where namn = 'stämma'));
+  if n <> (gammal + interval '1 year')::date or (select datum from public.arshjul where id = (select id from bet where namn = 'stämma')) <> n then
+    raise exception 'FEL: årsstämman flyttades inte ett år fram: %', n;
+  end if;
+  if (select klar_av from public.arshjul where id = (select id from bet where namn = 'stämma')) <> '10000000-0000-0000-0000-000000000093' then
+    raise exception 'FEL: det syns inte vem som bockade av';
+  end if;
+  gammal := (select datum from public.arshjul where id = (select id from bet where namn = 'ovk'));
+  n := public.arshjul_klart((select id from bet where namn = 'ovk'));
+  if n <> (gammal + interval '6 years')::date or n <= current_date then raise exception 'FEL: en försenad uppgift vart tredje år hamnade på fel dag: %', n; end if;
+  n := public.arshjul_klart((select id from bet where namn = 'lås'));
+  if n is not null or not (select avslutad from public.arshjul where id = (select id from bet where namn = 'lås')) then
+    raise exception 'FEL: en uppgift som inte kommer tillbaka avslutades inte';
+  end if;
+  begin
+    perform public.arshjul_klart((select id from bet where namn = 'lås'));
+    raise exception 'FEL: en avslutad uppgift bockades av igen';
+  exception when invalid_parameter_value then null;
+  end;
+  raise notice 'ok 50: årets uppgifter läggs in av styrelsen, bockas av genom databasen, kommer tillbaka rätt år och syns inte för andra';
+end $$;
+reset role;
+
+-- 51. Påminnelser: veckobrevet räknar rätt per person, och ingenting går sönder utan nyckel eller pg_net.
+reset role;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000071', 'ordf@exempel.test'), ('00000000-0000-0000-0000-000000000072', 'kassor@exempel.test'),
+  ('00000000-0000-0000-0000-000000000073', 'ledamot@exempel.test'), ('00000000-0000-0000-0000-000000000074', 'suppleant@exempel.test'),
+  ('00000000-0000-0000-0000-000000000075', 'revisor@exempel.test'), ('00000000-0000-0000-0000-000000000076', null);
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000071', 'Ove Ordförande', 'hmac-71'),
+  ('10000000-0000-0000-0000-000000000072', '00000000-0000-0000-0000-000000000072', 'Kim Kassör', 'hmac-72'),
+  ('10000000-0000-0000-0000-000000000073', '00000000-0000-0000-0000-000000000073', 'Lo <b>Ledamot</b>', 'hmac-73'),
+  ('10000000-0000-0000-0000-000000000074', '00000000-0000-0000-0000-000000000074', 'Siv Suppleant', 'hmac-74'),
+  ('10000000-0000-0000-0000-000000000075', '00000000-0000-0000-0000-000000000075', 'Rut Revisor', 'hmac-75'),
+  ('10000000-0000-0000-0000-000000000076', '00000000-0000-0000-0000-000000000076', 'Utan Adress', 'hmac-76');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) values
+  ('20000000-0000-0000-0000-0000000000f0', 'Brf Gläntan', '769600-2003', 'brf', now(), true);
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000071', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000072', 'kassor', true, current_date - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000073', 'ledamot', false, current_date - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000074', 'suppleant', false, current_date - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000075', 'revisor', false, current_date - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000076', 'ledamot', false, current_date - 50);
+
+do $$
+begin
+  if exists (select 1 from public.veckobrev_rader() where forening_id = '20000000-0000-0000-0000-0000000000f0') then
+    raise exception 'FEL: någon skulle få ett mejl fast ingenting väntar';
+  end if;
+end $$;
+
+-- Kassören lägger in en faktura från en ny leverantör. Den spärras, och mejlet får inte stoppa den.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; x uuid;
+begin
+  x := public.lagg_in_faktura(g, 'Tak och Plåt AB', null, 'T-1', 8000, '555-1234', current_date + 10, null, null);
+  if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: fakturan spärrades inte'; end if;
+  if not public.mina_paminnelser() then raise exception 'FEL: påminnelserna är inte på från början'; end if;
+  begin
+    perform public.skicka_veckobrev(true);
+    raise exception 'FEL: en inloggad kunde köra veckobrevet';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.veckobrev_rader();
+    raise exception 'FEL: en inloggad kunde läsa vad som väntar på andra';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.brev_logg;
+    raise exception 'FEL: en inloggad kunde läsa loggen över mejl';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.brev_installningar;
+    raise exception 'FEL: en inloggad kunde läsa inställningarna för mejl';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.personer set paminnelser = false where auth_user_id = auth.uid();
+    raise exception 'FEL: påminnelserna kunde ändras förbi funktionen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- En medlem väntar på svar, ett beslut ska följas upp av ledamoten, och en av årets uppgifter är nära.
+insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-0000000000f0', 'Trasig lampa i trapphuset');
+insert into public.beslut (forening_id, beslutstext, ansvarig_person_id, uppfoljning)
+  values ('20000000-0000-0000-0000-0000000000f0', 'Ta in offert på taket', '10000000-0000-0000-0000-000000000073', current_date + 7);
+insert into public.arshjul (forening_id, handelse, datum, upprepning)
+  values ('20000000-0000-0000-0000-0000000000f0', 'Årsstämma', current_date + 20, 'arligen');
+
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; r record; n int;
+begin
+  if (select count(*) from public.brev_logg where forening_id = g) <> 0 then raise exception 'FEL: ett mejl loggades som skickat utan nyckel'; end if;
+
+  -- Ordföranden: kan kontrollera den spärrade fakturan, ser ärendet och årets uppgift, men inte ledamotens beslut.
+  select * into r from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000071' and forening_id = g;
+  if not found or (r.attestera, r.sparrade, r.betala, r.arenden, r.leverantorer, r.beslut, r.aret) is distinct from (0, 1, 0, 1, 0, 0, 1) then
+    raise exception 'FEL: ordförandens rad blev %', r;
+  end if;
+  if r.epost <> 'ordf@exempel.test' then raise exception 'FEL: fel adress för ordföranden'; end if;
+  -- Kassören lade in fakturan själv och kan inte kontrollera den.
+  select * into r from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000072' and forening_id = g;
+  if (r.sparrade, r.arenden, r.aret) is distinct from (0, 1, 1) then raise exception 'FEL: kassörens rad blev %', r; end if;
+  -- Ledamoten har dessutom beslutet.
+  select * into r from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000073' and forening_id = g;
+  if (r.sparrade, r.beslut) is distinct from (1, 1) then raise exception 'FEL: ledamotens rad blev %', r; end if;
+  -- Suppleanten attesterar inte och får därför inte veta om spärren, men ser ärendet.
+  select * into r from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000074' and forening_id = g;
+  if (r.sparrade, r.attestera, r.arenden) is distinct from (0, 0, 1) then raise exception 'FEL: suppleantens rad blev %', r; end if;
+  -- Revisorn och den utan adress får inget.
+  if exists (select 1 from public.veckobrev_rader() where person_id in ('10000000-0000-0000-0000-000000000075', '10000000-0000-0000-0000-000000000076')) then
+    raise exception 'FEL: revisorn eller någon utan adress skulle få ett mejl';
+  end if;
+
+  -- Torrkörning räknar fyra. Den riktiga körningen skickar ingenting här, för nyckeln och pg_net saknas.
+  select count(*) into n from public.veckobrev_rader() where forening_id = g;
+  if n <> 4 then raise exception 'FEL: % personer skulle få veckobrevet, inte fyra', n; end if;
+  if public.skicka_veckobrev(true) < 4 then raise exception 'FEL: torrkörningen räknade för få'; end if;
+  if public.skicka_veckobrev() <> 0 then raise exception 'FEL: veckobrevet påstod sig ha skickat något utan nyckel'; end if;
+  if public.skicka_sparrbrev((select id from public.fakturor where forening_id = g limit 1)) <> 0 then
+    raise exception 'FEL: mejlet om spärren påstod sig ha skickat något utan nyckel';
+  end if;
+  if (select count(*) from public.brev_logg where forening_id = g) <> 0 then raise exception 'FEL: loggen fylldes utan att något skickades'; end if;
+
+  -- Den som redan har fått veckans mejl får inget till.
+  insert into public.brev_logg (person_id, forening_id, typ) values ('10000000-0000-0000-0000-000000000071', g, 'vecka');
+  if public.skicka_veckobrev(true) <> (select count(*) from public.veckobrev_rader()) - 1 then
+    raise exception 'FEL: den som redan fått veckans mejl räknades igen';
+  end if;
+  -- Text från användare görs ofarlig.
+  if public.brev_ren('Lo <b>Ledamot</b> & "Co"') <> 'Lo &lt;b&gt;Ledamot&lt;/b&gt; &amp; &quot;Co&quot;' then
+    raise exception 'FEL: text i mejlet rensades inte';
+  end if;
+  if public.brev_rad(1, 'En sak', 'saker') <> '<li>En sak</li>' or public.brev_rad(3, 'En sak', 'saker') <> '<li>3 saker</li>' or public.brev_rad(0, 'En sak', 'saker') <> '' then
+    raise exception 'FEL: raderna i mejlet blev fel';
+  end if;
+end $$;
+
+-- Ledamoten stänger av sina mejl, och föreningen hamnar sedan i läsläge.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+begin
+  if public.satt_paminnelser(false) then raise exception 'FEL: påminnelserna stängdes inte av'; end if;
+  if public.mina_paminnelser() then raise exception 'FEL: avstängda påminnelser lästes som på'; end if;
+end $$;
+reset role;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  if exists (select 1 from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000073') then
+    raise exception 'FEL: den som stängt av mejlen står kvar på listan';
+  end if;
+  update public.abonnemang set prov_till = current_date - 10, bestalld = null, betald_till = null where forening_id = g;
+  if not exists (select 1 from public.veckobrev_rader() where forening_id = g) then
+    raise exception 'FEL: under respiten ska mejlen fortsätta';
+  end if;
+  update public.abonnemang set prov_till = current_date - 40 where forening_id = g;
+  if exists (select 1 from public.veckobrev_rader() where forening_id = g) then
+    raise exception 'FEL: en låst förening fick fortfarande mejl';
+  end if;
+  raise notice 'ok 51: veckobrevet räknar rätt per person, hoppar över den som stängt av, revisorn och låsta föreningar, och ingenting skickas eller går sönder utan nyckel';
+end $$;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

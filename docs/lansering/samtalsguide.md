@@ -22,7 +22,9 @@ Fråga om hur de gör i dag. Låt bli att beskriva Styrsam förrän i slutet. De
 
 ## I slutet, bara om problemet fanns
 
-Visa Styrsam i tio minuter på din telefon eller dator: Idag, attest, ärenden och överlämningen. Fråga sedan:
+Visa Styrsam i tio minuter på din telefon eller dator. Använd visningsläget, inte prototypen: öppna hemsidan och tryck på Prova utan konto. Där är det den riktiga appen med en påhittad förening, och allt som syns går att göra i dag.
+
+Visa i den här ordningen: Idag, attest som ordförande, Att betala som kassör, ett ärende från en medlem och överlämningen. Fråga sedan:
 
 - ”Skulle det här hjälpa er? Vad saknas?”
 - ”Vill ni prova gratis till efter ert nästa styrelsemöte? Vi lägger in era uppgifter åt er.”
@@ -49,6 +51,7 @@ Räkna ja i de två fetstilta raderna i vecka 5. Det är siffrorna för G1.
 
 ## Det vi inte gör
 
-- Vi lovar inget som Styrsam inte gör i dag. Det som ligger i prototypen men inte i den riktiga appen beskrivs som planerat.
+- Vi lovar inget som Styrsam inte gör i dag. Prototypen är vår egen plan och visas inte för föreningar. Det som finns där men inte i den riktiga appen beskrivs som planerat.
+- Vi säljer bara till bostadsrättsföreningar tills delen för samfälligheter finns. En samfällighet som hör av sig får veta det, och vi skriver upp den till senare.
 - Vi säger aldrig att Styrsam skyddar föreningens pengar. Styrsam hjälper styrelsen att attestera rätt, men flyttar inga pengar.
 - Vi sparar inga personuppgifter från samtalen utöver namn och telefonnummer till den vi pratade med.
