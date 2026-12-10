@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
   aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
@@ -25,7 +25,8 @@ export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: strin
       <div className="space-y-4">
         <Lankkort ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." onClick={() => ga('dokument')} />
         <Lankkort ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." onClick={() => ga('beslut')} />
-        <Lankkort ikon="moten" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." onClick={() => ga('aret')} />
+        <Lankkort ikon="moten" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." onClick={() => ga('underlag')} />
+        <Lankkort ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." onClick={() => ga('aret')} />
         <Lankkort ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." onClick={() => ga('leverantorer')} />
         <Lankkort ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." onClick={() => ga('styrelsen')} />
         <Lankkort ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." onClick={() => ga('foreningen')} />
@@ -352,7 +353,11 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Dokument och avtal"
-        ingress="Det föreningen behöver spara: protokoll, stadgar, försäkring och avtal. Alla i styrelsen och revisorn kan läsa dem." />
+        ingress="Protokoll, stadgar, försäkring och avtal."
+        forklaring={<>
+          <p>Alla i styrelsen och revisorn kan läsa dokumenten. Protokoll, stadgar och årsredovisningar sparas för gott.</p>
+          <p>Annat kan läggas i papperskorgen. Att radera något för gott ur papperskorgen kräver att två i styrelsen säger ja.</p>
+        </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!dok && !fel && <Skelett rader={3} />}
 
@@ -373,11 +378,11 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       {dok && attSaga.length > 0 && !baraGallra && (
         <section aria-labelledby="avtal-rubrik" className="mb-10">
           <h2 id="avtal-rubrik" className="text-h3">Avtal och när de ska sägas upp</h2>
-          <ul className="mt-3 border-t border-line">
+          <ul className="mt-3 ark">
             {attSaga.map((a) => {
               const d = a.sagUppSenast ? dagarTill(a.sagUppSenast) : null
               return (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
+                <li key={a.id} className="flex flex-wrap items-center gap-3">
                   <span className="min-w-48 flex-1">
                     <span className="block font-bold">{a.motpart}</span>
                     <span className={`text-help ${d !== null && d <= 30 ? 'font-bold text-err' : 'text-muted'}`}>{uppsagningText(a)}</span>
@@ -403,11 +408,11 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
           {synliga.length === 0
             ? <p className="mt-4 text-muted">{baraGallra ? 'Inget kvar att gallra.' : 'Inget dokument heter så. Pröva ett annat ord.'}</p>
             : (
-              <ul className="mt-4 border-t border-line">
+              <ul className="mt-4 ark">
                 {synliga.map((d) => {
                   const g = galler.get(d.id)
                   return (
-                    <li key={d.id} className="flex flex-wrap items-center gap-3 border-b border-line py-4">
+                    <li key={d.id} className="flex flex-wrap items-center gap-3">
                       <span className="min-w-48 flex-1">
                         <span className="block font-bold">{d.titel}</span>
                         <span className="text-help text-muted">
@@ -424,8 +429,12 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                       </span>
                       <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna</Knapp>
                       {farSkriva && d.typ === 'protokoll' && <Knapp onClick={() => beslutFran(d)}>Skriv in besluten</Knapp>}
-                      {farSkriva && farKastas(d) && <Knapp variant="lank" onClick={() => senare(d.id, `”${d.titel}” läggs i papperskorgen om ${angraTid()}. Där kan det läggas tillbaka.`,
-                        () => kastaDokument(d.id), 'Det ligger redan i papperskorgen.')}>Lägg i papperskorgen</Knapp>}
+                      {farSkriva && farKastas(d) && (
+                        <Mer om={d.titel}>
+                          <Knapp variant="lank" onClick={() => senare(d.id, `”${d.titel}” läggs i papperskorgen om ${angraTid()}. Där kan det läggas tillbaka.`,
+                            () => kastaDokument(d.id), 'Det ligger redan i papperskorgen.')}>Lägg i papperskorgen</Knapp>
+                        </Mer>
+                      )}
                     </li>
                   )
                 })}
@@ -443,12 +452,12 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
           <p className="mt-2 max-w-prose text-muted">Det som ligger här syns inte bland dokumenten och påminner inte. Det kan läggas tillbaka när som helst. Att radera för gott kräver att två i styrelsen säger ja.</p>
           <div className="mt-4"><Knapp onClick={() => setVisaKorg((v) => !v)}>{visaKorg ? 'Dölj papperskorgen' : `Visa papperskorgen (${korg.length})`}</Knapp></div>
           {visaKorg && (
-            <ul className="mt-4 border-t border-line">
+            <ul className="mt-4 ark">
               {korg.map((d) => {
                 const begard = giltigBegaran(d)
                 const avMig = begard && d.raderingBegardAv === mig.personId
                 return (
-                  <li key={d.id} className="border-b border-line py-4">
+                  <li key={d.id}>
                     <p className="font-bold">{d.titel}</p>
                     <p className="text-help text-muted">{typnamn(d.typ)}. Lades i papperskorgen {dag(d.borttagen!)} av {namn(d.borttagenAv)}.</p>
                     {begard && (
@@ -524,7 +533,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
   }
 
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Filval etikett="Filen" val={val} satt={valj}
         hjalp="En pdf, eller ett foto av varje sida. Flera foton blir en pdf. På telefonen kan du fotografera direkt. Högst 20 MB." />
@@ -607,7 +616,8 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Beslut att följa upp"
-        ingress="Det styrelsen har bestämt och som någon ska göra. Det du är ansvarig för syns på Idag två veckor innan det ska följas upp." />
+        ingress="Det styrelsen har bestämt och som någon ska göra."
+        forklaring={<p>Skriv in beslutet med vem som är ansvarig och när det ska följas upp. Det du är ansvarig för syns på Idag två veckor innan.</p>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!beslut && !fel && <Skelett rader={3} />}
       {beslut && farSkriva && (
@@ -620,12 +630,12 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
         <Kort ton="klar"><p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inga beslut väntar på uppföljning</p></Kort>
       )}
       {beslut && beslut.length > 0 && (
-        <ul className="border-t border-line">
+        <ul className="ark">
           {beslut.map((b) => {
             const d = b.uppfoljning ? dagarTill(b.uppfoljning) : null
             const prot = b.dokumentId ? dok.find((x) => x.id === b.dokumentId && !x.borttagen) : undefined
             return (
-              <li key={b.id} className="border-b border-line py-5">
+              <li key={b.id}>
                 <p className="max-w-prose font-bold">{b.text}</p>
                 <p className={`mt-1 text-help ${d !== null && d < 0 ? 'font-bold text-err' : 'text-muted'}`}>
                   {namn(b.ansvarigId) ? `${namn(b.ansvarigId)}${b.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig. ` : 'Ingen är ansvarig. '}{uppfoljText(b)}
@@ -678,7 +688,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Skriv in ett beslut</h2>
       {antal > 0 && <p role="status" className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{antal === 1 ? 'Ett beslut sparat' : `${antal} beslut sparade`}</p>}
       {protokoll.length > 0 && (

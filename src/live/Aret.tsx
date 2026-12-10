@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, inmatning, Knapp, Kort, Markning, Mer, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   andraArsuppgift, arsuppgiftKlar, hamtaAret, hamtaStyrelsen, lokalIdag, sparaArsuppgifter, taBortArsuppgift,
   type Arsuppgift, type Ledamot, type Mig, type NyArsuppgift,
@@ -91,7 +91,8 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Årets uppgifter"
-        ingress="Det som kommer tillbaka varje år eller med några års mellanrum, som stämman, budgeten och besiktningarna. Den som är ansvarig ser det på Idag en månad innan." />
+        ingress="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna."
+        forklaring={<p>Här står också det som kommer tillbaka med några års mellanrum. Den som är ansvarig ser uppgiften på Idag en månad innan. Är ingen ansvarig ser alla den.</p>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!lista && !fel && <Skelett rader={3} />}
       {lista && farSkriva && form !== 'ny' && !(tom && forslag.length > 0) && (
@@ -112,12 +113,12 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
       )}
       {tom && !farSkriva && <Kort><p>Styrelsen har inte lagt in några uppgifter för året än.</p></Kort>}
       {lista && lista.length > 0 && (
-        <ul className="border-t border-line">
+        <ul className="ark">
           {lista.map((u) => {
             const d = dagarTill(u.datum)
             if (form === u.id) {
               return (
-                <li key={u.id} className="border-b border-line py-5">
+                <li key={u.id}>
                   <UppgiftForm mig={mig} personer={personer} rubrik="Ändra uppgiften" start={u}
                     spara={async (ny) => { await andraArsuppgift(u.id, ny); meddela('Uppgiften är ändrad.'); setForm(''); setVersion((v) => v + 1) }}
                     avbryt={() => setForm('')} />
@@ -125,7 +126,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
               )
             }
             return (
-              <li key={u.id} className="border-b border-line py-5">
+              <li key={u.id}>
                 <p className="max-w-prose font-bold">{u.text}</p>
                 <p className={`mt-1 ${d < 0 ? 'font-bold text-err' : 'text-muted'}`}>{narText(u.datum)}.</p>
                 <p className="text-help text-muted">
@@ -138,8 +139,10 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
                     : farSkriva ? (
                       <>
                         <Knapp onClick={() => klart(u)}>Det är klart<span className="sr-only">: {u.text}</span></Knapp>
-                        <Knapp variant="lank" onClick={() => setForm(u.id)}>Ändra<span className="sr-only"> {u.text}</span></Knapp>
-                        <Knapp variant="lank" onClick={() => taBort(u)}>Ta bort<span className="sr-only"> {u.text}</span></Knapp>
+                        <Mer om={u.text}>
+                          <Knapp variant="lank" onClick={() => setForm(u.id)}>Ändra<span className="sr-only"> {u.text}</span></Knapp>
+                          <Knapp variant="lank" onClick={() => taBort(u)}>Ta bort<span className="sr-only"> {u.text}</span></Knapp>
+                        </Mer>
                       </>
                     ) : null}
                 </div>
@@ -173,12 +176,12 @@ function Forslag({ forslag, primar, spara, annat, stang }: {
     try { await spara(ut) } catch (err) { setFel(`Uppgifterna sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form onSubmit={skicka} className="mb-10 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={skicka} className="mb-10 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Ett förslag att börja med</h2>
       <p className="mt-1 text-muted">Det här gör de flesta bostadsrättsföreningar varje år. Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
-      <ul className="mt-4 border-t border-line">
+      <ul className="mt-4 ark">
         {forslag.map((f) => (
-          <li key={f.text} className="border-b border-line">
+          <li key={f.text}>
             <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2">
               <input type="checkbox" checked={valda.has(f.text)} onChange={() => vaxla(f.text)} className="size-6 shrink-0 accent-ink" />
               <span className="min-w-0"><span className="block font-bold">{f.text}</span><span className="block text-help text-muted">{datumMedAr(nastaDag(f.manad, f.dag))}, sedan varje år</span></span>
@@ -216,7 +219,7 @@ function UppgiftForm({ mig, personer, rubrik, start, spara, avbryt }: {
     catch (err) { setFel(`Uppgiften sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form onSubmit={skicka} className={`space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6 ${start ? '' : 'mb-10'}`}>
+    <form onSubmit={skicka} className={`space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6 ${start ? '' : 'mb-10'}`}>
       <h2 className="text-h3">{rubrik}</h2>
       <Falt etikett="Vad som ska göras" hjalp="Till exempel Hissbesiktning eller Gå igenom försäkringen.">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" className={inmatning} />

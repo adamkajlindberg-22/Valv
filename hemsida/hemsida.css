@@ -13,3 +13,18 @@ html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 .hs-lank:hover { text-decoration-thickness: 2px; }
 .hs-nav a { display: inline-flex; min-height: 3rem; align-items: center; }
 .hs-rad { display: inline-flex; min-height: 3rem; align-items: center; }
+
+/* Skärmbilderna visas i en ram som en telefon, i den storlek de togs. */
+.hs-telefon { width: min(100%, 19.5rem); }
+.hs-telefon img { display: block; width: 100%; height: auto; border: 1px solid var(--c-line); border-radius: 28px; outline: 6px solid var(--c-card); outline-offset: -1px; box-shadow: 0 0 0 7px var(--c-line), 0 24px 48px -24px color-mix(in srgb, var(--c-ink) 35%, transparent); }
+/* Stegen är en ordning, så de är numrerade. Siffran står i rubriktypsnittet med ett streck i mässing under. */
+.hs-steg { list-style: none; counter-reset: steg; padding: 0; }
+.hs-steg > li { counter-increment: steg; }
+.hs-steg > li::before { content: counter(steg); display: block; width: 2.5rem; margin-bottom: 0.75rem; padding-bottom: 0.25rem; border-bottom: 2px solid var(--c-brass); font-family: var(--font-serif); font-size: var(--text-h3); font-weight: 600; line-height: 1.2; }
+/* Ett vitt ark med en rad per del. */
+.hs-ark { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 14px; }
+.hs-ark > div { display: grid; gap: 0.25rem 2rem; padding: 1.125rem 1.25rem; border-bottom: 1px solid var(--c-line); }
+.hs-ark > div:last-child { border-bottom: 0; }
+.hs-ark dt { font-weight: 700; }
+.hs-ark dd { margin: 0; color: var(--c-muted); }
+@media (min-width: 768px) { .hs-ark > div { grid-template-columns: 16rem 1fr; padding: 1.25rem 1.5rem; } }

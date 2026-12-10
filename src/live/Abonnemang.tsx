@@ -164,9 +164,9 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
       <section aria-labelledby="priser">
         <h2 id="priser" className="text-h3">Pris per år</h2>
         <p className="mt-1 text-help text-muted">Det fakturan blir, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
-        <ul className="mt-4 border-t border-line">
+        <ul className="mt-4 ark">
           {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
-            <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 border-b border-line py-3 ${niva === p ? 'font-bold' : ''}`}>
+            <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 ${niva === p ? 'font-bold' : ''}`}>
               <span>{p.text}{niva === p ? ' (er förening)' : ''}</span>
               <span className="text-right tabular-nums">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
             </li>
@@ -221,7 +221,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
                 <span className="mt-2 block text-help text-muted">Till exempel: Styrelsemöte 12 januari 2027, paragraf 5. Ordföranden eller en firmatecknare kan beställa utan att skriva det här.</span>
               </label>
             )}
-            <div className="rounded-[12px] border border-line bg-card p-5">
+            <div className="kort rounded-[14px] border border-line bg-card p-5">
               <p className="font-bold">Det viktigaste i villkoren</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>Ett år i taget, med en faktura i förskott. 30 dagar att betala.</li>
@@ -292,9 +292,9 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
         <div className="space-y-10">
           <section aria-labelledby="o-styrelsen">
             <h2 id="o-styrelsen" className="text-h3">Styrelsen i dag</h2>
-            <ul className="mt-3 border-t border-line">
+            <ul className="mt-3 ark">
               {d.styrelsen.map((l) => (
-                <li key={l.rollId} className="flex flex-wrap gap-x-3 border-b border-line py-3">
+                <li key={l.rollId} className="flex flex-wrap gap-x-3">
                   <span className="min-w-40 flex-1 font-bold">{l.namn}</span>
                   <span className="text-muted">{({ ordforande: 'Ordförande', sekreterare: 'Sekreterare', kassor: 'Kassör', suppleant: 'Suppleant', revisor: 'Revisor', forvaltare: 'Förvaltare', valberedning: 'Valberedning' } as Record<string, string>)[l.roll] ?? 'Ledamot'}{l.firmatecknare ? ', firmatecknare' : ''}{l.mandatTill ? `, till ${dag(l.mandatTill)}` : ''}</span>
                 </li>
@@ -354,9 +354,9 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
             <section aria-labelledby="o-aret">
               <h2 id="o-aret" className="text-h3">Årets uppgifter</h2>
               <p className="mt-2">Det här har styrelsen lagt in som återkommande uppgifter. Listan finns under Meny, Årets uppgifter.</p>
-              <ul className="mt-3 border-t border-line">
+              <ul className="mt-3 ark">
                 {aret.map((u) => (
-                  <li key={u.id} className="flex flex-wrap gap-x-3 border-b border-line py-3">
+                  <li key={u.id} className="flex flex-wrap gap-x-3">
                     <span className="min-w-40 flex-1">{u.text}</span>
                     <span className="text-muted">{dagarTill(u.datum) < 0 ? `skulle ha gjorts ${dag(u.datum)}` : dag(u.datum)}</span>
                   </li>

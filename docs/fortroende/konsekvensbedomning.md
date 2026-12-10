@@ -6,7 +6,7 @@ En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Styrsam 
 
 ## Behandlingen
 
-Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende och svar till dem, föreningens dokument och avtal, uppföljning av beslut, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna.
+Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska bankgiron, ärenden från boende och svar till dem, föreningens dokument och avtal, uppföljning av beslut, styrelsens sammansättning och en logg över allt som görs. Uppgifterna finns i en databas i Stockholm, och varje förening ser bara sina egna. När en faktura läggs in läser appen av bankgiro, belopp och andra uppgifter ur bilden eller pdf:en. Avläsningen görs i ledamotens egen webbläsare, och fakturan skickas inte till någon annan tjänst för det.
 
 ## Nödvändighet och proportionalitet
 

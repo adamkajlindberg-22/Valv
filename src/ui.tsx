@@ -92,7 +92,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
 /* ---------- Kort: vita kort på kalksten, tunna linjer, inga skuggor ---------- */
 export function Kort({ children, className = '', ton }: { children: ReactNode; className?: string; ton?: 'varning' | 'klar' }) {
   const kant = ton === 'varning' ? 'border-err/60' : ton === 'klar' ? 'border-ok/60' : 'border-line'
-  return <div className={`rounded-[12px] border ${kant} bg-card p-5 sm:p-6 ${className}`}>{children}</div>
+  return <div className={`kort rounded-[14px] border ${kant} bg-card p-5 sm:p-6 ${className}`}>{children}</div>
 }
 
 export function Markning({ children, ton = 'neutral' }: { children: ReactNode; ton?: 'neutral' | 'klar' | 'varning' | 'mässing' }) {
@@ -103,6 +103,33 @@ export function Markning({ children, ton = 'neutral' }: { children: ReactNode; t
     mässing: 'bg-brass-soft text-ink border-brass/40',
   }[ton]
   return <span className={`inline-flex max-w-full items-center gap-1.5 rounded-[14px] border px-3 py-0.5 text-help font-bold ${stil}`}>{children}</span>
+}
+
+/* Stämpeln används bara för det som är avgjort: attesterat, betalt eller spärrat. `ny` låter den slå ner
+   när man själv just har gjort det. */
+export function Stampel({ children, ton, ny }: { children: ReactNode; ton?: 'varning'; ny?: boolean }) {
+  return <span className={`stampel ${ton === 'varning' ? 'stampel-varning' : ''} ${ny ? 'stampel-ny' : ''}`}>{children}</span>
+}
+
+// Sigillet visas när inget väntar: en ring i mässing kring en bock.
+export function Sigill({ className = 'size-16' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <circle cx="32" cy="32" r="29.5" fill="none" stroke="var(--c-brass)" strokeWidth="1.5" />
+      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--c-brass)" strokeWidth="1.2" strokeDasharray="0.1 3.6" strokeLinecap="round" />
+      <path d="M22.5 33.5l6.5 6.5 13-15" fill="none" stroke="var(--c-ink)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+// Det som sällan behövs på en rad ligger bakom "Mer", så att raden har en enda tydlig knapp.
+export function Mer({ om, children }: { om?: string; children: ReactNode }) {
+  return (
+    <details className="mer utskrift-dold">
+      <summary className="inline-flex min-h-12 cursor-pointer items-center rounded-full font-bold text-muted underline decoration-line decoration-2 underline-offset-4">Mer{om && <span className="sr-only">, {om}</span>}</summary>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">{children}</div>
+    </details>
+  )
 }
 
 // Ett helt kort som leder vidare till en annan sida.
@@ -133,17 +160,25 @@ export function Etikett({ children }: { children: ReactNode }) {
   return <p className="text-help text-muted">{children}</p>
 }
 
-export function Sidhuvud({ titel, ingress, tillbaka }: { titel: string; ingress?: ReactNode; tillbaka?: () => void }) {
+/* Sidans rubrik. En kort ingress syns direkt. Längre förklaringar läggs i `forklaring` och visas först
+   när man trycker på "Så fungerar det", så att sidan börjar med det man ska göra. */
+export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: string; ingress?: ReactNode; tillbaka?: () => void; forklaring?: ReactNode }) {
   return (
-    <header className="mb-8">
+    <header className="mb-8 pt-1 md:pt-4">
       {tillbaka && (
         <button onClick={tillbaka} className="utskrift-dold -ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-full px-2 text-body font-bold">
           <Ikon namn="tillbaka" className="size-5" />
           Tillbaka
         </button>
       )}
-      <h1 className="text-h2 md:text-h1">{titel}</h1>
+      <h1 className="text-[2.125rem] leading-[1.15] md:text-h1">{titel}</h1>
       {ingress && <p className="mt-3 max-w-[60ch] text-body text-muted">{ingress}</p>}
+      {forklaring && (
+        <details className="utskrift-dold mt-2 max-w-[60ch]">
+          <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Så fungerar det</summary>
+          <div className="space-y-3 pb-2 text-body text-muted">{forklaring}</div>
+        </details>
+      )}
     </header>
   )
 }
@@ -339,7 +374,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
+const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande
@@ -384,7 +419,12 @@ const lasTid = (text: string) => Math.min(20000, Math.max(6000, text.split(/\s+/
 export function AppProvider({ children }: { children: ReactNode }) {
   const [sida, setSida] = useState(lasHash)
   const [storlek, setStorlekState] = useState(() => Number(hamta('valv-storlek')) || 1)
-  const [kvall, setKvallState] = useState(() => hamta('valv-kvall') === '1')
+  // Kvällsläget följer telefonens eller datorns inställning tills man har valt själv.
+  const [kvall, setKvallState] = useState(() => {
+    const val = hamta('valv-kvall')
+    if (val === '1' || val === '0') return val === '1'
+    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+  })
   const [merTid, setMerTidState] = useState(() => hamta('valv-angra') === '30')
   const [angra, setAngra] = useState<Angra | null>(null)
   const [ring, setRing] = useState(false)

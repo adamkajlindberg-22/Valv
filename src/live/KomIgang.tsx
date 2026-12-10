@@ -34,12 +34,12 @@ export function KomIgangKort({ foreningId }: { foreningId: string }) {
   const dolj = () => { try { localStorage.setItem(nyckel(foreningId), '1') } catch { /* gäller bara tills sidan laddas om */ } setDold(true) }
 
   return (
-    <section aria-labelledby="kom-igang" className="mt-10 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+    <section aria-labelledby="kom-igang" className="mt-10 kort rounded-[14px] border border-line bg-card p-5 sm:p-6">
       <h2 id="kom-igang" className="text-h3">Kom igång</h2>
       <p className="mt-1 text-muted">{kvar === 1 ? 'Ett steg kvar' : `${kvar} steg kvar`} av {steg.length}. Ta dem i den ordning som passar.</p>
-      <ol className="mt-4 border-t border-line">
+      <ol className="mt-4 ark">
         {steg.map((s, i) => (
-          <li key={s.sida} className="flex gap-3 border-b border-line py-3">
+          <li key={s.sida} className="flex gap-3">
             {s.klar
               ? <Ikon namn="klar" className="mt-1 size-6 shrink-0 text-ok" />
               : <span aria-hidden="true" className="w-6 shrink-0 text-center font-serif font-semibold text-muted tabular-nums">{i + 1}</span>}

@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { copyFileSync, createReadStream, existsSync, mkdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
 // Säkerhetspolicy för sidan (CSP). Skript får bara komma från Styrsams egen adress, och appen får bara
 // prata med den egna databasen. Stilar tillåts inline eftersom animationerna sätter dem direkt på elementen.
@@ -12,7 +14,9 @@ function sakerhetspolicy(mode: string): Plugin {
   const ws = databas.replace(/^https:/, 'wss:')
   const regler = [
     "default-src 'self'",
-    "script-src 'self'",
+    // 'wasm-unsafe-eval' behövs för att läsa av fakturor i webbläsaren (Tesseract är WebAssembly). Det tillåter
+    // inte eval eller skript från andra adresser.
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${databas ? ' ' + databas : ''}`,
     "font-src 'self'",
@@ -30,8 +34,43 @@ function sakerhetspolicy(mode: string): Plugin {
   }
 }
 
+// Filerna som läser text ur foton (Tesseract) ligger under avlas/ på Styrsams egen adress, så att inget hämtas
+// från någon annan. De kopieras ur node_modules vid bygget och hämtas av webbläsaren först när en faktura läses av.
+const AVLAS_FILER: [string, string][] = [
+  ['worker.min.js', 'tesseract.js/dist/worker.min.js'],
+  ['karna/tesseract-core-lstm.wasm.js', 'tesseract.js-core/tesseract-core-lstm.wasm.js'],
+  ['karna/tesseract-core-simd-lstm.wasm.js', 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js'],
+  ['karna/tesseract-core-relaxedsimd-lstm.wasm.js', 'tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js'],
+  ['sprak/swe.traineddata.gz', '@tesseract.js-data/swe/4.0.0_best_int/swe.traineddata.gz'],
+]
+function avlasFiler(mode: string): Plugin {
+  const kalla = (vag: string) => resolve('node_modules', vag)
+  let ut = ''
+  return {
+    name: 'styrsam-avlas-filer',
+    configResolved(c) { ut = resolve(c.root, c.build.outDir) },
+    // I utvecklingsservern lämnas filerna direkt ur node_modules.
+    configureServer(server) {
+      server.middlewares.use((req, res, nasta) => {
+        const traff = AVLAS_FILER.find(([namn]) => req.url?.split('?')[0].endsWith('/avlas/' + namn))
+        if (!traff || !existsSync(kalla(traff[1]))) return nasta()
+        res.setHeader('Content-Type', traff[0].endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+        createReadStream(kalla(traff[1])).pipe(res)
+      })
+    },
+    writeBundle() {
+      if (mode !== 'live') return
+      for (const [namn, vag] of AVLAS_FILER) {
+        const mal = join(ut, 'avlas', namn)
+        mkdirSync(dirname(mal), { recursive: true })
+        copyFileSync(kalla(vag), mal)
+      }
+    },
+  }
+}
+
 // base './' så att bygget fungerar från vilken sökväg som helst (även som artifact)
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), tailwindcss(), sakerhetspolicy(mode)],
+  plugins: [react(), tailwindcss(), sakerhetspolicy(mode), avlasFiler(mode)],
 }))

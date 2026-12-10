@@ -1,0 +1,162 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import {
+  hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
+  type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
+} from './data'
+import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
+import { uppsagningText } from './hjalp'
+
+// Hur långt fram underlaget ser: det som ska vara gjort före mötet efter nästa.
+const FRAMAT_DAGAR = 60
+
+type Data = {
+  f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]
+  lev: Leverantor[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
+}
+
+function Punkt({ rubrik, antal, tomt, children }: { rubrik: string; antal: number; tomt: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="flex items-baseline gap-3 text-h3">{rubrik}<span className="font-serif text-h4 font-semibold text-muted">{antal}</span></h2>
+      {antal === 0 ? <p className="mt-2 text-muted">{tomt}</p> : <ul className="ark mt-3">{children}</ul>}
+    </section>
+  )
+}
+
+/* Underlag till nästa styrelsemöte: allt som väntar på ett beslut eller en uppföljning, samlat på en sida att
+   skriva ut eller visa på mötet. Sidan säger bara det som står i Styrsam i dag och föreslår inga beslut. */
+export function Underlag({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
+  const { ga } = useApp()
+  const [d, setD] = useState<Data | null>(null)
+  const [fel, setFel] = useState('')
+  useEffect(() => {
+    let borta = false
+    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId),
+      hamtaLeverantorer(foreningId).catch(() => []), hamtaDokument(foreningId).catch(() => []), hamtaStyrelsen(foreningId).catch(() => []),
+      hamtaAttestgrans(foreningId), hamtaVemBetalar(foreningId).catch(() => null)])
+      .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv]) => { if (!borta) setD({ f, a, b, av, ar, lev, d: dok, styrelsen, grans, sjalv }) },
+        (e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
+  }, [foreningId])
+
+  const namn = (id: string | null) => d?.styrelsen.find((l) => l.personId === id)?.namn ?? null
+  const sparrade = d?.f.filter((f) => f.status === 'sparrad') ?? []
+  const attAttestera = d?.f.filter((f) => f.status === 'att_attestera') ?? []
+  const attBetala = d?.sjalv === true ? d.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
+  const fakturor = [...sparrade, ...attAttestera, ...attBetala]
+  const summa = (l: LiveFaktura[]) => kr(l.reduce((s, f) => s + f.belopp, 0))
+  const arenden = [...(d?.a ?? [])].sort((x, y) => x.skapad.localeCompare(y.skapad))
+  const beslut = d?.b ?? []
+  const avtal = d?.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= FRAMAT_DAGAR + 30) ?? []
+  const aret = d?.ar.filter((u) => dagarTill(u.datum) <= FRAMAT_DAGAR) ?? []
+  const bankgiron = d?.lev.filter((l) => l.foreslagetBankgiro) ?? []
+  const radering = d?.d.filter((x) => x.borttagen && x.raderingBegardAv) ?? []
+  const ovrigt = bankgiron.length + radering.length
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Underlag till nästa möte"
+        ingress={`${foreningNamn}, ${datumMedAr(lokalIdag())}. Det som väntar på styrelsen just nu.`}
+        forklaring={<p>Sidan samlar det som står i Styrsam i dag: fakturor, ärenden, beslut, avtal och årets uppgifter. Den föreslår inga beslut. Skriv ut den eller visa den på mötet, och skriv in besluten under Beslut efteråt.</p>} />
+      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
+      {!d && !fel && <Skelett rader={4} />}
+      {d && (
+        <>
+          <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut underlaget</Knapp></div>
+          <div className="space-y-10">
+            <Punkt rubrik="Fakturor" antal={fakturor.length} tomt="Inga fakturor väntar på attest eller betalning.">
+              {sparrade.map((f) => (
+                <li key={f.id}>
+                  <p className="font-bold text-err">{f.leverantor}, {kr(f.belopp)}. Spärrad.</p>
+                  <p className="text-muted">{f.sparrSkal} Förfaller {dag(f.forfaller)}.</p>
+                </li>
+              ))}
+              {attAttestera.length > 0 && (
+                <li>
+                  <p className="font-bold">{attAttestera.length === 1 ? 'En faktura väntar på attest' : `${attAttestera.length} fakturor väntar på attest`}, {summa(attAttestera)}</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-6 text-muted">
+                    {attAttestera.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.belopp > d.grans ? '. Över attestgränsen, kräver två ledamöter' : ''}</li>)}
+                  </ul>
+                </li>
+              )}
+              {attBetala.length > 0 && (
+                <li>
+                  <p className="font-bold">{attBetala.length === 1 ? 'En attesterad faktura är inte markerad som betald' : `${attBetala.length} attesterade fakturor är inte markerade som betalda`}, {summa(attBetala)}</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-6 text-muted">
+                    {attBetala.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, {dagarTill(f.forfaller) < 0 ? 'förföll' : 'förfaller'} {dag(f.forfaller)}</li>)}
+                  </ul>
+                </li>
+              )}
+            </Punkt>
+
+            <Punkt rubrik="Ärenden från medlemmarna" antal={arenden.length} tomt="Inga ärenden väntar.">
+              {arenden.map((a) => (
+                <li key={a.id}>
+                  <p className="font-bold">{a.rubrik}</p>
+                  <p className="text-muted">
+                    Kom in {dag(a.skapad)}{a.avsandare ? `, från ${a.avsandare}` : ''}.{' '}
+                    {a.besvarad ? `Besvarat ${dag(a.besvarad)}, inte avslutat.` : `Har väntat i ${dagarText(Math.max(0, -dagarTill(a.skapad.slice(0, 10))))} utan svar.`}
+                  </p>
+                </li>
+              ))}
+            </Punkt>
+
+            <Punkt rubrik="Beslut att följa upp" antal={beslut.length} tomt="Inga beslut väntar på uppföljning.">
+              {beslut.map((b) => {
+                const sen = b.uppfoljning ? dagarTill(b.uppfoljning) < 0 : false
+                return (
+                  <li key={b.id}>
+                    <p className="max-w-prose font-bold">{b.text}</p>
+                    <p className={sen ? 'font-bold text-err' : 'text-muted'}>
+                      {namn(b.ansvarigId) ? `${namn(b.ansvarigId)} är ansvarig.` : 'Ingen är ansvarig.'}{' '}
+                      {b.uppfoljning ? (sen ? `Skulle ha följts upp ${dag(b.uppfoljning)}.` : `Följs upp ${dag(b.uppfoljning)}.`) : 'Ingen dag för uppföljning.'}
+                    </p>
+                  </li>
+                )
+              })}
+            </Punkt>
+
+            <Punkt rubrik="Avtal att ta ställning till" antal={avtal.length} tomt="Inget avtal behöver sägas upp de närmaste tre månaderna.">
+              {avtal.map((a) => (
+                <li key={a.id}>
+                  <p className="font-bold">{a.motpart}</p>
+                  <p className={dagarTill(a.sagUppSenast!) <= 30 ? 'font-bold text-err' : 'text-muted'}>{uppsagningText(a)}</p>
+                </li>
+              ))}
+            </Punkt>
+
+            <Punkt rubrik="Årets uppgifter de närmaste två månaderna" antal={aret.length} tomt="Inget ska göras de närmaste två månaderna.">
+              {aret.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-baseline gap-x-4">
+                  <span className="min-w-48 flex-1 font-bold">{u.text}</span>
+                  <span className={dagarTill(u.datum) < 0 ? 'font-bold text-err' : 'text-muted'}>
+                    {dagarTill(u.datum) < 0 ? `Skulle ha varit klart ${dag(u.datum)}` : dag(u.datum)}{namn(u.ansvarigId) ? `, ${namn(u.ansvarigId)}` : ', ingen ansvarig'}
+                  </span>
+                </li>
+              ))}
+            </Punkt>
+
+            {ovrigt > 0 && (
+              <Punkt rubrik="Väntar på en ledamot till" antal={ovrigt} tomt="">
+                {bankgiron.map((l) => (
+                  <li key={l.id}>
+                    <p className="font-bold">Bankgirot till {l.namn}</p>
+                    <p className="text-muted">{namn(l.foreslagetAv) ?? 'En ledamot'} har lagt in {l.foreslagetBankgiro}. En annan ledamot behöver godkänna det under Leverantörer.</p>
+                  </li>
+                ))}
+                {radering.map((x) => (
+                  <li key={x.id}>
+                    <p className="font-bold">Radera ”{x.titel}” för gott</p>
+                    <p className="text-muted">{namn(x.raderingBegardAv) ?? 'En ledamot'} har bett om det. Det raderas bara om en ledamot till säger ja under Dokument.</p>
+                  </li>
+                ))}
+              </Punkt>
+            )}
+          </div>
+          <p className="mt-10 max-w-prose text-help text-muted">Underlaget visar läget {datumMedAr(lokalIdag())}. Det som ändras efter det syns i Styrsam.</p>
+        </>
+      )}
+    </div>
+  )
+}

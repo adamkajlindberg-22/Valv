@@ -53,7 +53,8 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Leverantörer"
-        ingress="De leverantörer styrelsen litar på och deras bankgiron. En faktura till ett känt bankgiro spärras inte. Alla andra spärras tills någon har ringt leverantören." />
+        ingress="De leverantörer styrelsen litar på och deras bankgiron."
+        forklaring={<p>En faktura till ett känt bankgiro spärras inte. Alla andra spärras tills någon har ringt leverantören. Ett bankgiro som en ledamot lägger in gäller först när en annan har godkänt det.</p>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!lista && !fel && <Skelett rader={3} />}
       {lista && farSkriva && (ny
@@ -64,15 +65,15 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
         <section aria-labelledby="vantar" className="mb-12">
           <h2 id="vantar" className="text-h3">Väntar på godkännande</h2>
           <p className="mt-1 text-muted">Bankgirot gäller först när en annan ledamot än den som lade in det har godkänt det.</p>
-          <ul className="mt-4 border-t border-line">
+          <ul className="mt-4 ark">
             {vantar.map((l) => {
               const min = l.foreslagetAv === mig.personId
               return (
-                <li key={l.id} className="border-b border-line py-5">
+                <li key={l.id}>
                   <p className="font-bold">{l.namn}</p>
                   <p className="text-muted">Bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span>.{l.orgnr ? ` Organisationsnummer ${l.orgnr}.` : ''} {vem(l.foreslagetAv)} lade in det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}.</p>
                   {jamfor === l.id ? (
-                    <div className="mt-3 rounded-[12px] border border-ink bg-card p-4">
+                    <div className="mt-3 kort rounded-[14px] border border-ink bg-card p-4">
                       <p>Jämför <span className="whitespace-nowrap font-bold tabular-nums">{l.foreslagetBankgiro}</span> med avtalet eller med en faktura från {l.namn} som redan är betald. Är du osäker, ring leverantören på numret i avtalet.</p>
                       <div className="mt-4 flex flex-wrap items-center gap-4">
                         <Knapp disabled={arbetar === l.id} onClick={() => godkann(l)}>Bankgirot stämmer</Knapp>
@@ -100,9 +101,9 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
           {kanda.length === 0
             ? <p className="mt-2 text-muted">Inga än. Den första fakturan från varje leverantör spärras tills någon har ringt och kontrollerat bankgirot, eller tills två ledamöter har lagt in och godkänt det här.</p>
             : (
-              <ul className="mt-4 border-t border-line">
+              <ul className="mt-4 ark">
                 {kanda.map((l) => (
-                  <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-4">
+                  <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <span className="min-w-0">
                       <span className="block font-bold">{l.namn}</span>
                       {l.orgnr && <span className="block text-help text-muted">Organisationsnummer {l.orgnr}</span>}
@@ -119,8 +120,8 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
         <section aria-labelledby="utan" className="mt-12">
           <h2 id="utan" className="text-h3">Utan bekräftat bankgiro</h2>
           <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Attest när någon har ringt.</p>
-          <ul className="mt-4 border-t border-line">
-            {utan.map((l) => <li key={l.id} className="border-b border-line py-4 font-bold">{l.namn}</li>)}
+          <ul className="mt-4 ark">
+            {utan.map((l) => <li key={l.id} className="font-bold">{l.namn}</li>)}
           </ul>
         </section>
       )}
@@ -148,7 +149,7 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
     }
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 rounded-[12px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en leverantör</h2>
       <p className="text-muted">Lägg in de leverantörer ni redan betalar till, som el, städning och försäkring. Skriv av bankgirot från avtalet eller från en faktura som redan är betald, inte från en ny faktura.</p>
       <Falt etikett="Leverantör"><input value={f.namn} onChange={satt('namn')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>

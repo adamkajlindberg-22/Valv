@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Styrsam: styrelsens kansli för bostadsrättsföreningen</title>
-    <meta name="description" content="Styrsam hjälper styrelsen i en bostadsrättsförening att attestera fakturor tryggt, svara medlemmar och hålla ordning på protokoll, avtal och beslut, också när styrelsen byts." />
+    <meta name="description" content="Styrsam spärrar fakturor med nytt eller ändrat bankgiro innan någon attesterar dem, och hjälper styrelsen i en bostadsrättsförening att svara medlemmar och hålla ordning på protokoll, avtal och beslut." />
     <meta name="theme-color" content="#F6F2EA" />
     <script src="./vidare.js"></script>
     <script src="./tema.js"></script>
@@ -24,7 +24,7 @@
           <span class="font-serif text-h3 font-semibold">Styrsam</span>
         </a>
         <nav aria-label="På sidan" class="hs-nav flex flex-wrap items-center gap-x-6 gap-y-0">
-          <a class="hs-lank" href="#sa-fungerar-det">Så fungerar det</a>
+          <a class="hs-lank" href="#sa-fungerar-det">Så går det till</a>
           <a class="hs-lank" href="#pris">Pris</a>
           <a class="hs-lank" href="#sakerhet">Säkerhet</a>
           <a class="hs-lank" href="#kontakt">Kontakt</a>
@@ -34,81 +34,84 @@
     </header>
 
     <main id="innehall">
-      <section class="mx-auto max-w-5xl px-5 pb-16 pt-14 md:pt-20">
-        <p class="text-help text-muted">För styrelsen i en bostadsrättsförening</p>
-        <h1 class="mt-3 max-w-3xl text-h2 md:text-h1">Ordning i styrelsen, också när styrelsen byts</h1>
-        <p class="mt-5 max-w-2xl">
-          Styrsam är styrelsens kansli. Fakturor attesteras av rätt personer, medlemmar får svar,
-          och protokoll, avtal och beslut finns kvar när nya ledamöter tar över.
-        </p>
-        <p class="mt-3 max-w-2xl">Styrsam förbereder. Ni beslutar. Styrsam flyttar aldrig pengar.</p>
-        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <a class="hs-knapp hs-primar" href="./app/?visning">Prova utan konto</a>
-          <a class="hs-lank hs-rad" href="#sa-fungerar-det">Se vad Styrsam gör</a>
+      <section class="mx-auto grid max-w-5xl items-center gap-x-12 gap-y-10 px-5 pb-16 pt-12 md:grid-cols-[minmax(0,1fr)_19.5rem] md:pt-16">
+        <div>
+          <h1 class="max-w-xl hyphens-none text-[2.125rem] leading-[1.15] md:text-h1">Ett nytt bankgiro spärras innan någon attesterar fakturan</h1>
+          <p class="mt-5 max-w-xl">
+            Styrsam är styrelsens kansli i bostadsrättsföreningen. Fakturor attesteras av rätt personer, medlemmar får svar,
+            och protokoll, avtal och beslut finns kvar när styrelsen byts.
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a class="hs-knapp hs-primar" href="./app/?visning">Prova utan konto</a>
+            <a class="hs-lank hs-rad" href="#pris">Se priset</a>
+          </div>
+          <p class="mt-4 max-w-xl text-help text-muted">Ni går runt i appen som ordförande, kassör eller revisor i en påhittad förening. Inget sparas.</p>
         </div>
-        <p class="mt-4 max-w-2xl text-help text-muted">
-          Ni går runt i appen som ordförande, kassör, ledamot, revisor eller medlem i en påhittad förening.
-          Inget sparas, och ni behöver inte lämna några uppgifter.
-        </p>
+        <figure class="hs-telefon mx-auto">
+          <img src="./bilder/sparrad.webp" width="390" height="780" alt="Styrsam på en telefon. Fakturan från Lyftkraft Hiss AB på 9 400 kr är stämplad Spärrad. Under står att bankgirot 274-8819 skiljer sig från det kända 5512-0937, och att styrelsen ska ringa numret i avtalet, inte numret på fakturan." />
+        </figure>
       </section>
 
       <section id="sa-fungerar-det" aria-labelledby="r-gor" class="border-t border-line">
         <div class="mx-auto max-w-5xl px-5 py-16">
-          <h2 id="r-gor" class="text-h2">Det här hjälper Styrsam styrelsen med</h2>
-          <p class="mt-3 max-w-2xl">Allt nedan finns i appen i dag.</p>
-          <div class="mt-8 grid gap-5 md:grid-cols-2">
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">Fakturor som attesteras tryggt</h3>
-              <p class="mt-2">Den som lägger in en faktura kan inte attestera den själv. Över en gräns som styrelsen bestämmer krävs två ledamöter.</p>
-              <p class="mt-2">Den första fakturan från en ny leverantör spärras, och likaså en faktura med ett annat bankgiro än förut. Spärren släpper när en annan ledamot har kontrollerat bankgirot.</p>
-            </article>
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">En lista över det som ska betalas</h3>
-              <p class="mt-2">Betalar ni själva i banken visar Styrsam bankgiro, OCR-nummer och belopp för varje attesterad faktura, färdiga att kopiera. När fakturan är betald markerar kassören det.</p>
-              <p class="mt-2">Betalar förvaltaren ser ni i stället vad som är attesterat och klart att skicka vidare.</p>
-            </article>
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">Medlemmar som får svar</h3>
-              <p class="mt-2">Medlemmarna skickar ärenden genom ett enkelt formulär, som nås med en länk eller en QR-kod i trapphuset. Styrelsen ser vad som väntar och hur länge.</p>
-              <p class="mt-2">Ni svarar med e-post, brev eller telefon. Styrsam sparar vad ni svarade, när och vem som gjorde det.</p>
-            </article>
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">Dokument och avtal på ett ställe</h3>
-              <p class="mt-2">Protokoll, stadgar, årsredovisningar, försäkring och avtal. Flera foton från telefonen blir en pdf. Protokoll och stadgar går inte att radera av misstag.</p>
-              <p class="mt-2">Ett avtal får slutdatum och uppsägningstid, och Styrsam säger till när det är dags att säga upp det.</p>
-            </article>
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">Beslut och årets uppgifter</h3>
-              <p class="mt-2">Ett beslut får en ansvarig och en dag för uppföljning. Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna, ligger som påminnelser.</p>
-              <p class="mt-2">Sidan Idag visar det som väntar på just dig, i den ordning det behöver göras.</p>
-            </article>
-            <article class="rounded-card border border-line bg-card p-6">
-              <h3 class="text-h4">Överlämning vid styrelsebyte</h3>
-              <p class="mt-2">En sida att skriva ut till den nya styrelsen: vilka som sitter, vad som väntar, vilka avtal som går ut och hur de tar över.</p>
-              <p class="mt-2">Nya ledamöter bjuds in av styrelsen, och den som slutar förlorar sin behörighet den dag uppdraget tar slut.</p>
-            </article>
+          <h2 id="r-gor" class="text-h2">Så går det till</h2>
+          <ol class="hs-steg mt-8 grid gap-8 md:grid-cols-3">
+            <li>
+              <h3 class="text-h4">Fakturan läggs in</h3>
+              <p class="mt-2">Ta ett foto eller välj pdf:en. Styrsam läser av det den kan, och ni kontrollerar uppgifterna mot pappret.</p>
+            </li>
+            <li>
+              <h3 class="text-h4">Bankgirot jämförs</h3>
+              <p class="mt-2">Är bankgirot nytt eller ändrat spärras fakturan tills en annan ledamot har ringt leverantören. Den som lade in fakturan kan inte attestera den själv.</p>
+            </li>
+            <li>
+              <h3 class="text-h4">Ni betalar i banken</h3>
+              <p class="mt-2">Styrsam visar bankgiro, OCR-nummer och belopp att kopiera. Styrsam flyttar aldrig pengar.</p>
+            </li>
+          </ol>
+          <div class="mt-12 grid items-start gap-x-12 gap-y-10 md:grid-cols-2">
+            <figure class="hs-telefon mx-auto">
+              <img src="./bilder/idag.webp" width="390" height="780" loading="lazy" alt="Sidan Idag i Styrsam. Överst står Hej Birgitta. Under finns en numrerad lista där den första uppgiften är att fakturan från Lyftkraft Hiss AB är spärrad, med knappen Gå till fakturorna." />
+              <figcaption class="mt-4 text-center text-help text-muted">Idag visar det som väntar på just dig, det viktigaste först.</figcaption>
+            </figure>
+            <figure class="hs-telefon mx-auto">
+              <img src="./bilder/betala.webp" width="390" height="780" loading="lazy" alt="Fliken Att betala i Styrsam. Fakturan från Norrström Energi på 12 480 kr visas med bankgiro och OCR-nummer, vart och ett med en länk för att kopiera." />
+              <figcaption class="mt-4 text-center text-help text-muted">Attesterade fakturor står kvar tills någon har markerat dem som betalda.</figcaption>
+            </figure>
           </div>
-          <p class="mt-8 max-w-2xl">Styrsam är gjort för att vara lätt att läsa. Texten går att göra större, det finns ett kvällsläge, och den som vill får längre tid på sig att ångra.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="r-ocksa" class="border-t border-line">
+        <div class="mx-auto max-w-5xl px-5 py-16">
+          <h2 id="r-ocksa" class="text-h2">Också i Styrsam</h2>
+          <dl class="hs-ark mt-8">
+            <div><dt>Ärenden från medlemmarna</dt><dd>Ett formulär med QR-kod i trapphuset. Ni ser vad som väntar och sparar vad ni svarade.</dd></div>
+            <div><dt>Dokument och avtal</dt><dd>Protokoll, stadgar och avtal på ett ställe. Styrsam säger till när ett avtal ska sägas upp.</dd></div>
+            <div><dt>Beslut och årets uppgifter</dt><dd>Varje beslut får en ansvarig och en dag för uppföljning. Stämman och besiktningarna kommer tillbaka varje år.</dd></div>
+            <div><dt>Underlag till nästa möte</dt><dd>Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet.</dd></div>
+            <div><dt>Överlämning vid styrelsebyte</dt><dd>En sida till den nya styrelsen. Den som slutar förlorar sin behörighet samma dag.</dd></div>
+          </dl>
+          <p class="mt-6 max-w-2xl text-muted">Texten går att göra större, det finns ett kvällsläge, och den som vill får längre tid på sig att ångra.</p>
         </div>
       </section>
 
       <section id="inte" aria-labelledby="r-inte" class="border-t border-line">
         <div class="mx-auto grid max-w-5xl gap-10 px-5 py-16 md:grid-cols-2">
           <div>
-            <h2 id="r-inte" class="text-h2">Det Styrsam inte gör</h2>
-            <ul class="mt-5 list-disc space-y-3 pl-6 marker:text-muted">
-              <li>Styrsam betalar inga fakturor och har ingen koppling till banken. Betalningen gör ni eller förvaltaren som vanligt.</li>
-              <li>Styrsam ersätter inte förvaltaren, bokföringen eller revisorn.</li>
-              <li>Styrsam är inte en app för de boende. Medlemmarna når styrelsen genom formuläret och behöver inget konto.</li>
-              <li>Styrsam skickar inga brev eller mejl till medlemmar i styrelsens namn. Ni skickar själva, och Styrsam håller reda på vad som är gjort.</li>
+            <h2 id="r-inte" class="text-h3">Det Styrsam inte gör</h2>
+            <ul class="mt-4 list-disc space-y-2 pl-6 marker:text-muted">
+              <li>Betalar inga fakturor och har ingen koppling till banken.</li>
+              <li>Ersätter inte förvaltaren, bokföringen eller revisorn.</li>
+              <li>Är inte en app för de boende. Medlemmarna behöver inget konto.</li>
+              <li>Skickar inga brev eller mejl till medlemmar i styrelsens namn.</li>
             </ul>
           </div>
           <div>
-            <h2 class="text-h2">Det som är på väg</h2>
-            <ul class="mt-5 list-disc space-y-3 pl-6 marker:text-muted">
+            <h2 class="text-h3">Det som är på väg</h2>
+            <ul class="mt-4 list-disc space-y-2 pl-6 marker:text-muted">
               <li>Inloggning med BankID. I dag loggar ni in med en kod som kommer med e-post.</li>
-              <li>Påminnelser med e-post när något väntar på en ledamot.</li>
-              <li>Fakturor som kommer in av sig själva från leverantören. I dag lägger ni in dem för hand, gärna med ett foto.</li>
+              <li>Fakturor som kommer in av sig själva från leverantören.</li>
               <li>En del för samfälligheter. Tills den finns är Styrsam gjort för bostadsrättsföreningar.</li>
             </ul>
           </div>
@@ -118,22 +121,22 @@
       <section id="pris" aria-labelledby="r-pris" class="border-t border-line">
         <div class="mx-auto max-w-5xl px-5 py-16">
           <h2 id="r-pris" class="text-h2">Vad det kostar</h2>
-          <p class="mt-3 max-w-2xl">Priset gäller per år och beror på hur många hushåll föreningen har. Vi visar priset med moms först, eftersom de flesta föreningar inte kan dra av momsen.</p>
+          <p class="mt-3 max-w-2xl">Per år, efter hur många hushåll föreningen har. Priset med moms står först, eftersom de flesta föreningar inte kan dra av momsen.</p>
           <dl class="mt-6 max-w-2xl border-t border-line"><!--PRISER-->
           </dl>
-          <p class="mt-6 max-w-2xl">Ni provar gratis till efter ert nästa styrelsemöte, högst 90 dagar. Det behövs inget kort, och provperioden går inte över i ett abonnemang av sig själv. Styrelsen beställer när den har bestämt sig.</p>
-          <p class="mt-3 max-w-2xl">Säger ni upp kan ni fortfarande logga in, läsa och ladda ner allt. Inget raderas förrän ni ber om det.</p>
+          <p class="mt-6 max-w-2xl">Ni provar gratis till efter ert nästa styrelsemöte, högst 90 dagar, utan kort. Provperioden går inte över i ett abonnemang av sig själv.</p>
+          <p class="mt-3 max-w-2xl">Säger ni upp kan ni fortfarande logga in, läsa och ladda ner allt.</p>
         </div>
       </section>
 
       <section id="sakerhet" aria-labelledby="r-sak" class="border-t border-line">
         <div class="mx-auto max-w-5xl px-5 py-16">
           <h2 id="r-sak" class="text-h2">Säkerhet och era uppgifter</h2>
-          <ul class="mt-5 max-w-2xl list-disc space-y-3 pl-6 marker:text-muted">
+          <ul class="mt-5 max-w-2xl list-disc space-y-2 pl-6 marker:text-muted">
             <li>Föreningen äger sina uppgifter. De sparas i en datahall i Stockholm.</li>
-            <li>Bara den som sitter i styrelsen, och revisorn i läsläge, kommer åt föreningens uppgifter. Reglerna ligger i databasen och går inte att kringgå från appen.</li>
+            <li>Bara styrelsen, och revisorn i läsläge, kommer åt dem. Reglerna ligger i databasen och går inte att kringgå från appen.</li>
             <li>Varje attest, ändring och radering loggas med vem som gjorde den och när.</li>
-            <li>Ni kan när som helst ladda ner allt som en zip-fil, med dokument, fakturabilder och en lista över attesterna.</li>
+            <li>Ni kan när som helst ladda ner allt som en zip-fil.</li>
             <li>Styrsam ber aldrig om lösenord, koder eller betalningar i ett mejl eller ett samtal.</li>
           </ul>
           <p class="mt-6 flex flex-wrap gap-x-6 gap-y-2">
@@ -146,8 +149,8 @@
 
       <section id="kontakt" aria-labelledby="r-kontakt" class="border-t border-line">
         <div class="mx-auto max-w-5xl px-5 py-16">
-          <h2 id="r-kontakt" class="text-h2">Kom igång och kontakt</h2>
-          <ol class="mt-5 max-w-2xl list-decimal space-y-3 pl-6">
+          <h2 id="r-kontakt" class="text-h2">Kom igång</h2>
+          <ol class="mt-5 max-w-2xl list-decimal space-y-2 pl-6">
             <li>Prova appen utan konto, så ser ni om den passar er styrelse.</li>
             <li>Hör av er. Vi lägger upp föreningen när vi har kontrollerat att ni sitter i styrelsen.</li>
             <li>Ordföranden bjuder in resten av styrelsen, och ni lägger in era första fakturor och dokument.</li>
