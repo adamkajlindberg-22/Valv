@@ -10,12 +10,12 @@ import { Lamna } from '../screens/Lamna'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
-  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig,
+  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
-import { dag, dagarTill, felText, kr } from './text'
+import { dag, dagarTill, felText, kr, datumMedAr } from './text'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Meny } from './Sidor'
 import { AttBetala } from './Betala'
@@ -23,6 +23,7 @@ import { LeverantorSida } from './Leverantorer'
 import { AretSida } from './Aret'
 import { KomIgangKort } from './KomIgang'
 import { Underlag } from './Underlag'
+import { Kontrollrapport } from './Kontroll'
 import { bankgiroForm, kanGallras, oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
@@ -50,7 +51,7 @@ const ROLL: Record<string, string> = {
 }
 const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -115,13 +116,18 @@ export function Styrelsen() {
   return <Inloggad userId={session.user.id} />
 }
 
-function Ram({ children, hoger, meny }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode }) {
+function Ram({ children, hoger, meny, brevhuvud }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode; brevhuvud?: string }) {
   return (
     <div className="min-h-dvh">
       <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line px-5 py-3 md:px-10">
         <Logo />
         {meny}
         {hoger}
+      </div>
+      {/* Brevhuvudet syns bara på papper: vem utskriften kommer från och vilken dag den togs ut. */}
+      <div className="bara-utskrift brevhuvud">
+        <Logo />
+        <span>{brevhuvud ? `${brevhuvud}, ` : ''}{datumMedAr(lokalIdag())}</span>
       </div>
       <main id="innehall" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-5 pt-8 focus:outline-none md:px-10 md:pb-24 md:pt-14 ${meny ? 'pb-64' : 'pb-24'}`}>{children}</main>
     </div>
@@ -230,7 +236,8 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
   }
 
   return (
-    <div className="max-w-md">
+    <div className="mx-auto max-w-md">
+      <div className="rounded-[14px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
         : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
@@ -260,7 +267,8 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
         </form>
       )}
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
-      <div className="mt-10 border-t border-line pt-6 text-muted">
+      </div>
+      <div className="mt-8 px-1 text-muted sm:px-8">
         <p>Inget mejl? Titta i skräpposten. Ordföranden bjuder in nya ledamöter i Styrsam, under Styrelsen.</p>
         <Kontakt />
         <p className="mt-5">
@@ -341,7 +349,7 @@ function Inloggad({ userId }: { userId: string }) {
   const ordinarie = !!mig.roll && ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(mig.roll)
   const bestallRatt: BestallRatt = farHantera ? 'fri' : ordinarie ? 'beslut' : 'nej'
   return (
-    <Ram meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>{loggaUtBred}</span>}>
+    <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>{loggaUtBred}</span>}>
       {ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
@@ -354,6 +362,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'foreningen' ? <Foreningen foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'abonnemang' ? <AbonnemangSida ab={ab} bestallRatt={bestallRatt} foreningNamn={forening.namn} uppdatera={() => setAbVersion((v) => v + 1)} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
         : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />}
       <Huvudmeny plats="nere" />
@@ -384,12 +393,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     const beslut = data.b.filter((b) => (b.ansvarigId === mig.personId || !b.ansvarigId) && b.uppfoljning && dagarTill(b.uppfoljning) <= 14)
     const avtal = data.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= 90 && dagarTill(a.sagUppSenast) >= -30)
     if (sparrade.length > 0) uppgifter.push({
-      id: 'sparrad', varning: true, sida: 'ekonomi', knapp: 'Gå till fakturorna',
+      id: 'sparrad', varning: true, sida: 'ekonomi', knapp: sparrade.length === 1 ? 'Se varför den är spärrad' : 'Se de spärrade fakturorna',
       titel: sparrade.length === 1 ? `Fakturan från ${sparrade[0].leverantor} är spärrad` : `${sparrade.length} fakturor är spärrade`,
       text: 'Bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.',
     })
     if (attVanta.length > 0) uppgifter.push({
-      id: 'attest', sida: 'ekonomi', knapp: 'Gå till fakturorna',
+      id: 'attest', sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
       titel: !farAttestera ? (attVanta.length === 1 ? 'En faktura väntar på attest' : `${attVanta.length} fakturor väntar på attest`)
         : attVanta.length === 1 ? 'En faktura väntar på din attest' : `${attVanta.length} fakturor väntar på din attest`,
       text: `Den första förfaller ${dag(attVanta[0].forfaller)}. ${data.sjalv === false ? 'Förvaltaren betalar en faktura först när den är attesterad.' : 'En faktura ska inte betalas förrän den är attesterad.'} Styrsam flyttar aldrig pengar.`,
@@ -400,9 +409,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (attBetala.length > 0) {
       const sen = dagarTill(attBetala[0].forfaller) < 0
       uppgifter.push({
-        id: 'betala', sida: 'ekonomi', flik: 'betala', knapp: 'Gå till fakturorna', varning: sen,
+        id: 'betala', sida: 'ekonomi', flik: 'betala', knapp: 'Se vad som ska betalas', varning: sen,
         titel: attBetala.length === 1 ? `Fakturan från ${attBetala[0].leverantor} ska betalas` : `${attBetala.length} attesterade fakturor ska betalas`,
-        text: `${sen ? `Den första förföll ${dag(attBetala[0].forfaller)}` : `Den första förfaller ${dag(attBetala[0].forfaller)}`}. Betala i banken och markera fakturan som betald här. Styrsam flyttar aldrig pengar.`,
+        text: `${sen ? `Den första förföll ${dag(attBetala[0].forfaller)}` : `Den första förfaller ${dag(attBetala[0].forfaller)}`}. Betala i banken och markera fakturan som betald här.`,
       })
     }
     if (obesvarade.length > 0) uppgifter.push({

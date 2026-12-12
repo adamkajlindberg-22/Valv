@@ -600,6 +600,8 @@ export type Uttag = {
   styrelsen: Rad[]
   attestordning: Rad[]
   leverantorer: Rad[]
+  // Kontrollerna av leverantörernas bankgiron, till exempel samtalet när ett nytt bankgiro bekräftades.
+  kontroller: Rad[]
   fakturor: Rad[]
   attester: Rad[]
   arenden: Rad[]
@@ -613,7 +615,7 @@ export type Uttag = {
 
 // Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
 export async function hamtaAllt(foreningId: string): Promise<Uttag> {
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, beslutad', foreningId, 'grans'),
@@ -626,6 +628,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     allaRader('beslut', 'id, mote_id, dokument_id, paragraf, beslutstext, ansvarig_person_id, uppfoljning, status', foreningId, 'id'),
     allaRader('arshjul', 'id, handelse, datum, upprepning, typ, ansvarig_person_id, senast_klar, klar_av, avslutad', foreningId, 'datum'),
     allaRader('logg', 'tid, tabell, rad_id, handling, andrade_falt, person_id', foreningId, 'tid'),
+    allaRader('leverantorskontroller', 'leverantor_id, typ, resultat, detalj, kalla, kontrollerad', foreningId, 'kontrollerad'),
   ])
   kasta(f.error)
   const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }]),
@@ -633,7 +636,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
   const personer = await hamtaNamn([...new Set(ids)])
-  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad, nytt bankgiro', attesterad: 'Attesterad' }

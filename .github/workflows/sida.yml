@@ -51,6 +51,8 @@ jobs:
         run: npm run test:kopia
       - name: Reglerna för avläsning av fakturor
         run: npm run test:avlas
+      - name: Reglerna för kontrollrapporten
+        run: npm run test:kontroll
       - name: Språkvakten
         run: |
           npm i --no-save playwright

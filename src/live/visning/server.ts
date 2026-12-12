@@ -103,6 +103,20 @@ export function borjaOm() {
     { id: 'at3', forening_id: F, faktura_id: 'fa6', person_id: 'p4', attesterad: tid(-14) },
   ]
   db.leverantorskontroller = []
+  // Äldre fakturor, så att kontrollrapporten har ett år att visa. De är betalda för mer än tre månader sedan
+  // och syns därför inte under Fakturor, bara i rapporten och i det föreningen laddar ner.
+  const aldre = (id: string, lev: string, nr: string, belopp: number, bg: string, dagar: number, attester: string[], extra: Rad = {}) => {
+    db.fakturor.push({ ...faktura(id, lev, nr, belopp, bg, -dagar + 30, 'attesterad', 'p3'), inkom: tid(-dagar), betald: dag(-dagar + 8), betald_av: 'p3', betald_markerad: tid(-dagar + 8), ...extra })
+    attester.forEach((person, i) => db.attester.push({ id: `${id}-a${i}`, forening_id: F, faktura_id: id, person_id: person, attesterad: tid(-dagar + 2 + i) }))
+  }
+  aldre('fh1', 'l3', 'LH-5377', 9400, '5512-0937', 240, ['p1', 'p4'], { bankgiro_bekraftat_av: 'p5' })
+  aldre('fh2', 'l4', '2026-071', 38400, '377-2210', 205, ['p1', 'p5'])
+  aldre('fh3', 'l2', '9928114', 15890, '820-4471', 170, ['p1'])
+  aldre('fh4', 'l1', '24-0931', 18750, '5050-1234', 150, ['p4'])
+  aldre('fh5', 'l1', '24-1010', 18750, '5050-1234', 120, ['p4'])
+  aldre('fh6', 'l2', '9929260', 14310, '820-4471', 108, ['p5'])
+  db.leverantorskontroller.push({ id: 'k1', forening_id: F, leverantor_id: 'l3', typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer',
+    detalj: 'Bankgiro 5512-0937 bekräftat i telefon. Ringde numret i serviceavtalet och talade med Karin Sjöberg.', kalla: 'Styrelsen', kontrollerad: tid(-239) })
   const arende = (id: string, kat: string, rubrik: string, text: string, namn: string, kontakt: string | null, dagar: number, extra: Rad = {}) => ({
     id, forening_id: F, rubrik, kategori: kat, kanal: 'formular', meddelande: text, avsandare_namn: namn, avsandare_kontakt: kontakt,
     skapad: tid(-dagar), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null, kalla: 'formulär', ...extra,

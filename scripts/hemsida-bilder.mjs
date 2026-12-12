@@ -1,4 +1,4 @@
-// Tar hemsidans tre skärmbilder ur appens visningsläge, så att bilderna alltid visar appen som den är.
+// Tar hemsidans fyra skärmbilder ur appens visningsläge, så att bilderna alltid visar appen som den är.
 // Kör: bygg appen, starta den (npx vite preview --outDir dist-live --port 4180) och sedan
 //   node scripts/hemsida-bilder.mjs http://localhost:4180
 // Bilderna hamnar i hemsida/bilder som png. Gör dem mindre med valfritt bildprogram innan de checkas in.
@@ -27,5 +27,10 @@ await p.screenshot({ path: ut + 'sparrad.png' })
 await p.getByRole('tab', { name: /Att betala/ }).click(); await vanta(600)
 await p.evaluate(() => window.scrollTo(0, 0)); await vanta(300)
 await p.screenshot({ path: ut + 'betala.png' })
+// Kontrollrapporten: sigillet överst, med uppställningen av fakturorna under.
+await p.evaluate(() => { location.hash = 'kontroll' }); await vanta(1500)
+const utslag = p.locator('[data-test="utslag"]').first()
+await utslag.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 50)); await vanta(400)
+await p.screenshot({ path: ut + 'kontroll.png' })
 await b.close()
-console.log('Tre bilder sparade i hemsida/bilder')
+console.log('Fyra bilder sparade i hemsida/bilder')

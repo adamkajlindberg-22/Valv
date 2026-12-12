@@ -13,8 +13,10 @@ Under Meny och Föreningen i den riktiga appen finns två knappar:
   - alla dokument som filer, i en mapp per sort (protokoll, stadgar, avtal och så vidare), och det som ligger i papperskorgen i en egen mapp;
   - bilden eller pdf:en av varje faktura som styrelsen har lagt in;
   - attestlistan;
-  - en fil som ett annat system kan läsa in, med styrelsen, attestordningen, leverantörerna med bankgirohistorik, fakturorna, attesterna, ärendena, avtalen, besluten, årets uppgifter och loggen;
+  - en fil som ett annat system kan läsa in, med styrelsen, attestordningen, leverantörerna med bankgirohistorik, kontrollerna av bankgiron (vad som bekräftades i telefon och när), fakturorna, attesterna, ärendena, avtalen, besluten, årets uppgifter och loggen;
   - LÄS MIG, som förklarar filerna. Om en fil inte gick att hämta står den där, och beskedet i appen säger det också.
+
+Under Meny finns dessutom **Kontrollrapporten**, en sida att skriva ut till revisorn och stämman. Den visar hur fakturorna i Styrsam har kontrollerats under en period och om något avviker från attestreglerna. Den ersätter inte attestlistan, som har varje faktura för sig.
 
 Attesterna och loggen är räkenskapsinformation när de är föreningens attestunderlag. De ska sparas i sju år, även om föreningen slutar använda Styrsam. Spara därför filerna på ett säkert ställe.
 

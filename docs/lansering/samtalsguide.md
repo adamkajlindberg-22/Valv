@@ -24,7 +24,7 @@ Fråga om hur de gör i dag. Låt bli att beskriva Styrsam förrän i slutet. De
 
 Visa Styrsam i tio minuter på din telefon eller dator. Använd visningsläget, inte prototypen: öppna hemsidan och tryck på Prova utan konto. Där är det den riktiga appen med en påhittad förening, och allt som syns går att göra i dag.
 
-Visa i den här ordningen: Idag, attest som ordförande, Att betala som kassör, ett ärende från en medlem och överlämningen. Fråga sedan:
+Visa i den här ordningen: Idag, attest som ordförande, Att betala som kassör, kontrollrapporten som revisor, ett ärende från en medlem och överlämningen. Har föreningen redan en app för de boende eller en förvaltare: säg att Styrsam används bredvid dem, inte i stället. Fråga sedan:
 
 - ”Skulle det här hjälpa er? Vad saknas?”
 - ”Vill ni prova gratis till efter ert nästa styrelsemöte? Vi lägger in era uppgifter åt er.”

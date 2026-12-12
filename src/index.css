@@ -117,8 +117,9 @@ body {
   /* Ett långt ord som Bostadsrättsregistret får aldrig sticka ut ur sin ruta på en smal telefon. */
   overflow-wrap: break-word;
 }
-.font-serif { hyphens: auto; -webkit-hyphens: auto; }
-h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; overflow-wrap: break-word; hyphens: auto; }
+/* Rubriker avstavas bara när ett ord är för långt för raden: minst tolv bokstäver, och minst fem på var sida. */
+.font-serif, h1, h2, h3, h4 { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 12 5 5; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 5; }
+h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; margin: 0; overflow-wrap: break-word; }
 p { margin: 0; }
 *:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 6px; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -189,8 +190,11 @@ input::-webkit-datetime-edit { padding: 0; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
 /* Utskrift: bara innehållet, svart på vitt. Protokoll, profilen och årsredovisningen ska gå att sätta upp på anslagstavlan. */
+.bara-utskrift { display: none; }
 @media print {
   @page { margin: 18mm 16mm; }
+  .bara-utskrift { display: flex !important; }
+  .brevhuvud { align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 4mm; margin-bottom: 9mm; border-bottom: 1.5pt solid var(--c-brass); font-size: 10.5pt; color: #333; }
   :root { --c-bg: #fff; --c-card: #fff; --c-ink: #000; --c-muted: #333; --c-line: #bbb; }
   nav, .utskrift-dold, [data-utskrift="dold"] { display: none !important; }
   main { max-width: none !important; padding: 0 !important; }

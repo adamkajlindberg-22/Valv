@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
+import { hamtaAllt, lokalIdag, type Uttag } from './data'
+import { perioder, raknaKontroll, type Summa } from './kontroll'
+import { datumMedAr, felText, kr } from './text'
+
+const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
+
+function Del({ id, rubrik, children }: { id: string; rubrik: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="text-h3">{rubrik}</h2>
+      <div className="mt-3 space-y-3">{children}</div>
+    </section>
+  )
+}
+
+// En rad i en uppställning: vad det gäller till vänster, antal och summa till höger.
+function Rad({ namn, s, stark }: { namn: string; s: Summa; stark?: boolean }) {
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <span className={stark ? 'font-bold' : ''}>{namn}</span>
+      <span className="text-right">
+        <span className="font-serif text-h4 font-semibold tabular-nums">{s.antal}</span>
+        <span className="sr-only"> stycken, </span>
+        <span className="ml-3 inline-block min-w-[9ch] text-muted tabular-nums">{kr(s.summa)}</span>
+      </span>
+    </li>
+  )
+}
+
+/* Kontrollrapporten visar för revisorn och stämman hur fakturorna som har lagts in i Styrsam har kontrollerats:
+   hur många som attesterades, av vilka, vilka bankgiron som stoppades och vem som bekräftade dem.
+   Den räknar bara på det som är sparat och säger uttryckligen vad den inte ser. */
+export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreningId: string; foreningNamn: string; mittNamn: string }) {
+  const { ga } = useApp()
+  const [u, setU] = useState<Uttag | null>(null)
+  const [fel, setFel] = useState('')
+  const [val, setVal] = useState('tolv')
+  useEffect(() => {
+    let borta = false
+    hamtaAllt(foreningId).then((x) => { if (!borta) setU(x) }, (e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
+  }, [foreningId])
+
+  const idag = lokalIdag()
+  const alla = useMemo(() => (u ? perioder(u, idag) : []), [u, idag])
+  const vald = alla.find((p) => p.id === val) ?? alla[0]
+  const k = useMemo(() => (u && vald ? raknaKontroll(u, vald.period) : null), [u, vald])
+  const periodText = vald ? `${datumMedAr(vald.period.fran)} till ${datumMedAr(vald.period.till)}` : ''
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Kontrollrapport"
+        ingress={`${foreningNamn}. Så har fakturorna i Styrsam kontrollerats.`}
+        forklaring={<>
+          <p>Rapporten är till för revisorn och föreningsstämman. Den räknar på fakturorna som har lagts in i Styrsam: hur många som attesterades, av vilka, och vilka bankgiron som stoppades tills någon hade ringt leverantören.</p>
+          <p>Styrsam ser inte föreningens bankkonto. Jämför därför rapporten med kontoutdraget.</p>
+        </>} />
+      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
+      {!u && !fel && <Skelett rader={4} />}
+      {u && k && vald && (
+        <>
+          <div className="utskrift-dold mb-6 max-w-sm">
+            <Falt etikett="Period">
+              <select value={vald.id} onChange={(e) => setVal(e.target.value)} className={inmatning}>
+                {alla.map((p) => <option key={p.id} value={p.id}>{p.namn}</option>)}
+              </select>
+            </Falt>
+          </div>
+          <p className="mb-6 font-bold" data-test="period">Fakturor som kom in {periodText}.</p>
+          <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut rapporten</Knapp></div>
+
+          <div className="space-y-10">
+            {k.alla.antal === 0 ? (
+              <p className="max-w-prose text-muted" data-test="utslag">Ingen faktura lades in i Styrsam under perioden.</p>
+            ) : k.avvikelser.length > 0 ? (
+              <Kort ton="varning">
+                <h2 className="text-h3" data-test="utslag">{antalText(k.avvikelser.length, 'avvikelse', 'avvikelser')} mot attestreglerna</h2>
+                <ul className="mt-3 list-disc space-y-2 pl-6">{k.avvikelser.map((a) => <li key={a}>{a}</li>)}</ul>
+                <p className="mt-3">Visa rapporten för revisorn.</p>
+              </Kort>
+            ) : (
+              <div className="flex items-center gap-5 rounded-[14px] border border-line bg-card p-5 sm:p-6">
+                <Sigill className="size-16 shrink-0" />
+                <div>
+                  <h2 className="text-h3" data-test="utslag">Inga avvikelser mot attestreglerna</h2>
+                  <p className="mt-1 max-w-prose text-muted">
+                    {k.attesterade.antal === 0 ? 'Ingen faktura är attesterad än under perioden.'
+                      : `${k.attesterade.antal === 1 ? 'Den attesterade fakturan har' : `Alla ${k.attesterade.antal} attesterade fakturor har`} så många attester som reglerna kräver, och ingen har attesterat en faktura som den själv lade in.`}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <Del id="k-fakturor" rubrik="Fakturor">
+              <ul className="ark">
+                <Rad namn="Kom in" s={k.alla} stark />
+                <Rad namn="Attesterade" s={k.attesterade} />
+                <Rad namn="Väntar på attest" s={k.vantar} />
+                <Rad namn="Spärrade i dag" s={k.sparradeNu} />
+                <Rad namn="Avvisade" s={k.avvisade} />
+              </ul>
+            </Del>
+
+            <Del id="k-regler" rubrik="Attestreglerna">
+              <ul className="max-w-prose list-disc space-y-2 pl-6">
+                <li>En faktura över {kr(k.grans)} kräver två ledamöter.</li>
+                <li>En faktura till ett nytt eller ändrat bankgiro stoppas tills en ledamot har ringt leverantören, och kräver sedan två ledamöter.</li>
+                <li>Den som har lagt in en faktura kan inte attestera den.</li>
+              </ul>
+              <p className="max-w-prose text-muted">Reglerna ligger i databasen och går inte att kringgå i appen.</p>
+              <p className="max-w-prose" data-test="tva">
+                {k.tva.antal === 0 ? 'Ingen attesterad faktura krävde två ledamöter under perioden.'
+                  : `${antalText(k.tva.antal, 'attesterad faktura', 'attesterade fakturor')} krävde två ledamöter, sammanlagt ${kr(k.tva.summa)}: ${k.tva.overGrans} över gränsen och ${k.tva.nyttBankgiro} efter ett nytt eller ändrat bankgiro.`}
+              </p>
+            </Del>
+
+            <Del id="k-bankgiron" rubrik="Nya och ändrade bankgiron">
+              {k.sparrar.length === 0 ? <p className="text-muted">Ingen faktura stoppades för bankgirots skull under perioden.</p> : (
+                <ul className="ark">
+                  {k.sparrar.map((s) => (
+                    <li key={s.leverantor + s.fakturanummer}>
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-6">
+                        <span className="font-bold">{s.leverantor}, faktura {s.fakturanummer}</span>
+                        <span className="font-serif text-h4 font-semibold tabular-nums">{kr(s.belopp)}</span>
+                      </p>
+                      <p className={s.lage === 'sparrad' ? 'font-bold text-err' : 'text-muted'}>
+                        Kom in {datumMedAr(s.inkom)}.{' '}
+                        {s.lage === 'sparrad' ? 'Spärrad. Ingen har bekräftat bankgirot än.'
+                          : s.bekraftatAv ? `${s.bekraftatAv} bekräftade bankgirot${s.samtalDag ? ` ${datumMedAr(s.samtalDag)}` : ''}.` : 'Avvisad utan att bankgirot bekräftades.'}
+                        {s.lage === 'avvisad' && s.bekraftatAv ? ' Fakturan avvisades sedan.' : ''}
+                      </p>
+                      {s.samtal && <p className="text-muted">{s.samtal}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Del>
+
+            <Del id="k-vem" rubrik="Vem som har attesterat">
+              {k.attesterare.length === 0 ? <p className="text-muted">Ingen attest är gjord under perioden.</p> : (
+                <ul className="ark">
+                  {k.attesterare.map((a) => (
+                    <li key={a.namn} className="flex items-baseline justify-between gap-6">
+                      <span>{a.namn}</span>
+                      <span><span className="font-serif text-h4 font-semibold tabular-nums">{a.antal}</span> <span className="text-muted">{a.antal === 1 ? 'attest' : 'attester'}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Del>
+
+            <Del id="k-betalning" rubrik="Betalning">
+              {k.betalarSjalv === true ? (
+                <>
+                  <ul className="ark">
+                    <Rad namn="Markerade som betalda" s={k.betalda} />
+                    <Rad namn="Attesterade men inte markerade som betalda" s={k.inteBetalda} />
+                  </ul>
+                  <p className="max-w-prose text-muted">Styrelsen betalar själv i banken och markerar sedan fakturan som betald i Styrsam. Styrsam flyttar inga pengar.</p>
+                </>
+              ) : k.betalarSjalv === false
+                ? <p className="max-w-prose">Förvaltaren betalar föreningens fakturor. Betalningarna syns inte i Styrsam.</p>
+                : <p className="max-w-prose">Föreningen har inte angett i Styrsam vem som betalar fakturorna.</p>}
+            </Del>
+
+            <Del id="k-inte" rubrik="Det rapporten inte visar">
+              <p className="max-w-prose">Rapporten gäller bara fakturor som har lagts in i Styrsam. Styrsam ser inte föreningens bankkonto. En betalning på kontoutdraget som saknas här har gått förbi attesten.</p>
+            </Del>
+          </div>
+          <p className="mt-10 max-w-prose text-help text-muted">Framtagen ur Styrsam {datumMedAr(idag)} av {mittNamn}.</p>
+        </>
+      )}
+    </div>
+  )
+}

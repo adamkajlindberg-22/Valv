@@ -17,19 +17,46 @@ export const FelRad = ({ text }: { text: string }) =>
 
 /* ---------------------------------------------------------------- meny */
 
-export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
+// En rad i menyn. Raderna ligger på samma vita ark, så att menyn läses som två korta listor.
+function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; text: string; till: string }) {
   const { ga } = useApp()
+  return (
+    <li className="!p-0">
+      <button onClick={() => ga(till)} className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-bg/60 sm:px-6 sm:py-5">
+        <Ikon namn={ikon} className="size-7 shrink-0 text-brass" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-serif text-h4 font-semibold">{titel}</span>
+          <span className="block text-muted">{text}</span>
+        </span>
+        <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
+      </button>
+    </li>
+  )
+}
+
+export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
   return (
     <div>
       <Sidhuvud titel="Meny" ingress="Det som inte behövs varje dag." />
-      <div className="space-y-4">
-        <Lankkort ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." onClick={() => ga('dokument')} />
-        <Lankkort ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." onClick={() => ga('beslut')} />
-        <Lankkort ikon="moten" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." onClick={() => ga('underlag')} />
-        <Lankkort ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." onClick={() => ga('aret')} />
-        <Lankkort ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." onClick={() => ga('leverantorer')} />
-        <Lankkort ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." onClick={() => ga('styrelsen')} />
-        <Lankkort ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." onClick={() => ga('foreningen')} />
+      <div className="space-y-10">
+        <section aria-labelledby="m-arbete">
+          <h2 id="m-arbete" className="mb-3 text-h4 text-muted">Styrelsens arbete</h2>
+          <ul className="ark">
+            <Menyrad ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
+            <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
+            <Menyrad ikon="moten" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." till="underlag" />
+            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." till="aret" />
+          </ul>
+        </section>
+        <section aria-labelledby="m-kontroll">
+          <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll och förening</h2>
+          <ul className="ark">
+            <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
+            <Menyrad ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
+            <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
+            <Menyrad ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
+          </ul>
+        </section>
       </div>
       <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
         <h2 id="visning" className="text-h3">Så visas Styrsam för dig</h2>
@@ -245,7 +272,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
         'Dokument: alla dokument, i en mapp för varje sort. Det som låg i papperskorgen ligger i en egen mapp.',
         'Fakturor: bilderna och pdf:erna av fakturorna som styrelsen lade in.',
         'attestlista.csv: varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram.',
-        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, ärendena, avtalen, besluten, årets uppgifter och loggen, så att ett annat system kan läsa in det.',
+        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, kontrollerna av bankgiron, ärendena, avtalen, besluten, årets uppgifter och loggen, så att ett annat system kan läsa in det.',
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',
