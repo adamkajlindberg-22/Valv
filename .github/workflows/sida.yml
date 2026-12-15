@@ -57,6 +57,8 @@ jobs:
       - name: Språkvakten
         run: |
           npm i --no-save playwright
+          # GitHubs paketkälla från Microsoft behövs inte för webbläsaren och har ibland svarat 403, som stoppar hela installationen.
+          sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete || true
           npx playwright install --with-deps chromium
           npm run test:text
       - name: Hemsidan på roten och den riktiga appen under /app/
