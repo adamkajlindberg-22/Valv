@@ -15,6 +15,8 @@ function innehall(mode: string): Plugin {
   const tel = (env.VITE_KONTAKT_TELEFON ?? '').trim()
   const epost = (env.VITE_KONTAKT_EPOST ?? '').trim()
   const tider = (env.VITE_KONTAKT_TIDER ?? '').trim()
+  // Hemsidans fulla adress, för förhandsbilden när länken delas. Byts till styrsam.se när domänen är kopplad.
+  const adress = ((env.VITE_SIDANS_ADRESS ?? '').trim() || 'https://adamkajlindberg-22.github.io/Valv/').replace(/\/?$/, '/')
   const priser = PRISER.map((p) => `
             <div>
               <dt>${ren(p.text)}</dt>
@@ -30,7 +32,7 @@ function innehall(mode: string): Plugin {
   const kontakt = rader || '<p class="mt-3">Telefonnummer och e-postadress står här före lansering.</p>'
   return {
     name: 'styrsam-hemsida',
-    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--KONTAKT-->', kontakt)
+    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress))
       .replace('<!--HUS:topp-->', husSvg({ tanda: FONSTER - 4, klass: 'pa-vag', titel: 'Ett bostadshus i skymningen där fönstren tänds ett efter ett' }))
       .replace('<!--HUS:film-->', husSvg({ tanda: FONSTER - 4 }))
       .replace('<!--HUS:slut-->', husSvg({ tanda: FONSTER, klass: 'vid-syn', titel: 'Huset med alla fönster tända' })),

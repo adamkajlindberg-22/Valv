@@ -17,6 +17,8 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
 | Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll, styrelsens svar och vem som svarade | Handlägga felanmälningar och frågor |
 | Styrelseledamöter | Vem som lade in en faktura för hand, vem som laddade upp ett dokument | Att den som lade in en faktura inte själv kan attestera den |
+| Medlemmar som lämnar motioner till stämman | Namn och lägenhet som medlemmen skrivit, motionens text och styrelsens yttrande | Förbereda stämman och kallelsen |
+| Styrelseledamöter | Vem som avvisade en faktura och varför, vem som ringde leverantören | Spårbarhet i attesten |
 | Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Styrsam läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
 | Styrelseledamöter | Vilka dagar de använt Styrsam (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |

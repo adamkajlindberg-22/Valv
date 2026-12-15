@@ -15,7 +15,8 @@
     "test:text": "node scripts/sprakvakt.mjs",
     "test:kopia": "node --test scripts/sakerhetskopia.test.mjs",
     "test:avlas": "node --experimental-strip-types --test scripts/avlas.test.mjs",
-    "test:kontroll": "node --experimental-strip-types --test scripts/kontroll.test.mjs"
+    "test:kontroll": "node --experimental-strip-types --test scripts/kontroll.test.mjs",
+    "test:stamma": "node --experimental-strip-types --test scripts/stamma.test.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",

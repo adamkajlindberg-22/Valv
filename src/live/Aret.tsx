@@ -8,23 +8,28 @@ import { dagarText, dagarTill, datumMedAr, felText } from './text'
 import { FelRad } from './Sidor'
 
 const UPPREPNING: [string, string][] = [
-  ['arligen', 'Varje år'], ['vart_tredje_ar', 'Vart tredje år'], ['vart_sjatte_ar', 'Vart sjätte år'], ['vart_tionde_ar', 'Vart tionde år'], ['ingen', 'En gång'],
+  ['manadsvis', 'Varje månad'], ['kvartalsvis', 'Varje kvartal'], ['arligen', 'Varje år'], ['vart_tredje_ar', 'Vart tredje år'], ['vart_sjatte_ar', 'Vart sjätte år'], ['vart_tionde_ar', 'Vart tionde år'], ['ingen', 'En gång'],
 ]
 const upprepning = (u: string) => UPPREPNING.find(([id]) => id === u)?.[1] ?? 'Varje år'
 
 // Ett förslag för en bostadsrättsförening med kalenderår som räkenskapsår. Dagarna är vanliga, inte regler:
 // styrelsen ändrar dem efter stadgarna och efter hur föreningen arbetar.
-const FORSLAG: { text: string; manad: number; dag: number; typ: string }[] = [
+const FORSLAG: { text: string; manad: number; dag: number; typ: string; upprepning?: string }[] = [
+  { text: 'Stäm av föreningens konto mot attestlistan', manad: 1, dag: 10, typ: 'ekonomi', upprepning: 'manadsvis' },
   { text: 'Kontrolluppgifter om överlåtelser till Skatteverket', manad: 1, dag: 31, typ: 'lag' },
+  { text: 'Gå igenom ekonomin mot budgeten', manad: 3, dag: 31, typ: 'ekonomi', upprepning: 'kvartalsvis' },
   { text: 'Årsredovisningen klar för revisorn', manad: 3, dag: 31, typ: 'ekonomi' },
   { text: 'Kallelse till föreningsstämman', manad: 5, dag: 2, typ: 'mote' },
   { text: 'Föreningsstämma', manad: 5, dag: 31, typ: 'mote' },
   { text: 'Anmäl ändringar i styrelsen till Bolagsverket', manad: 6, dag: 15, typ: 'lag' },
+  { text: 'Skicka årsredovisningen till Bolagsverket, inom en månad efter stämman', manad: 6, dag: 30, typ: 'lag' },
   { text: 'Föreningens deklaration', manad: 7, dag: 1, typ: 'ekonomi' },
   { text: 'Gå igenom brandskyddet i trapphus, källare och vind', manad: 9, dag: 15, typ: 'hus' },
   { text: 'Gå igenom underhållsplanen', manad: 10, dag: 15, typ: 'hus' },
   { text: 'Budget och årsavgifter för nästa år', manad: 11, dag: 15, typ: 'ekonomi' },
   { text: 'Gå igenom föreningens försäkring', manad: 12, dag: 1, typ: 'avtal' },
+  { text: 'Obligatorisk ventilationskontroll, OVK. Se datumet i senaste protokollet', manad: 4, dag: 30, typ: 'hus', upprepning: 'vart_sjatte_ar' },
+  { text: 'Ny energideklaration. Se slutdatumet i den nuvarande', manad: 8, dag: 31, typ: 'hus', upprepning: 'vart_tionde_ar' },
 ]
 const tva = (n: number) => String(n).padStart(2, '0')
 // Nästa gång dagen infaller, i år eller nästa år.
@@ -33,6 +38,20 @@ const nastaDag = (manad: number, dag: number) => {
   const ar = Number(idag.slice(0, 4))
   const iAr = `${ar}-${tva(manad)}-${tva(dag)}`
   return iAr >= idag ? iAr : `${ar + 1}-${tva(manad)}-${tva(dag)}`
+}
+// För en uppgift som kommer varje månad eller kvartal: nästa sådan dag från i dag. Kvartalen slutar i mars,
+// juni, september och december. En dag som inte finns i månaden blir månadens sista dag.
+const forslagDag = (f: { manad: number; dag: number; upprepning?: string }) => {
+  if (f.upprepning !== 'manadsvis' && f.upprepning !== 'kvartalsvis') return nastaDag(f.manad, f.dag)
+  const idag = lokalIdag()
+  let ar = Number(idag.slice(0, 4)); let m = Number(idag.slice(5, 7))
+  for (let i = 0; i < 15; i++) {
+    const sista = new Date(Date.UTC(ar, m, 0)).getUTCDate()
+    const d = `${ar}-${tva(m)}-${tva(Math.min(f.dag, sista))}`
+    if (d >= idag && (f.upprepning === 'manadsvis' || m % 3 === f.manad % 3)) return d
+    m += 1; if (m > 12) { m = 1; ar += 1 }
+  }
+  return nastaDag(f.manad, f.dag)
 }
 const narText = (datum: string) => {
   const d = dagarTill(datum)
@@ -100,13 +119,17 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
       )}
       {lista && form === 'ny' && (
         <UppgiftForm mig={mig} personer={personer} rubrik="Lägg till en uppgift"
-          spara={async (d) => { await sparaArsuppgifter(foreningId, [d]); meddela(`”${d.text.trim()}” är sparad. Den syns på Idag en månad före ${datumMedAr(d.datum)}.`); setForm(''); setVersion((v) => v + 1) }}
+          spara={async (d) => { await sparaArsuppgifter(foreningId, [d]); meddela(dagarTill(d.datum) < 0
+            ? `”${d.text.trim()}” är sparad. Dagen ${datumMedAr(d.datum)} har redan varit, så den syns på Idag som försenad tills någon bockar av den.`
+            : dagarTill(d.datum) <= 30
+              ? `”${d.text.trim()}” är sparad och syns på Idag redan nu, eftersom ${datumMedAr(d.datum)} är inom en månad.`
+              : `”${d.text.trim()}” är sparad. Den syns på Idag en månad före ${datumMedAr(d.datum)}.`); setForm(''); setVersion((v) => v + 1) }}
           avbryt={() => setForm('')} />
       )}
       {lista && farSkriva && forslag.length > 0 && (tom || visaForslag) && form !== 'ny' && (
         <Forslag forslag={forslag} primar={tom} annat={tom ? () => setForm('ny') : undefined} stang={tom ? undefined : () => setVisaForslag(false)}
           spara={async (valda) => {
-            await sparaArsuppgifter(foreningId, valda.map((f) => ({ text: f.text, datum: nastaDag(f.manad, f.dag), upprepning: 'arligen', typ: f.typ, ansvarigId: null })))
+            await sparaArsuppgifter(foreningId, valda.map((f) => ({ text: f.text, datum: forslagDag(f), upprepning: f.upprepning ?? 'arligen', typ: f.typ, ansvarigId: null })))
             meddela(`${valda.length === 1 ? 'En uppgift' : `${valda.length} uppgifter`} är inlagda. Ändra dagarna så att de stämmer med era stadgar, och välj vem som är ansvarig.`)
             setVisaForslag(false); setVersion((v) => v + 1)
           }} />
@@ -164,7 +187,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
 function Forslag({ forslag, primar, spara, annat, stang }: {
   forslag: typeof FORSLAG; primar: boolean; spara: (valda: typeof FORSLAG) => Promise<void>; annat?: () => void; stang?: () => void
 }) {
-  const [valda, setValda] = useState<Set<string>>(() => new Set(forslag.map((f) => f.text)))
+  const [valda, setValda] = useState<Set<string>>(() => new Set(forslag.filter((f) => f.upprepning !== 'vart_sjatte_ar' && f.upprepning !== 'vart_tionde_ar').map((f) => f.text)))
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const vaxla = (text: string) => setValda((v) => { const n = new Set(v); if (n.has(text)) n.delete(text); else n.add(text); return n })
@@ -178,13 +201,13 @@ function Forslag({ forslag, primar, spara, annat, stang }: {
   return (
     <form onSubmit={skicka} className="mb-10 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Ett förslag att börja med</h2>
-      <p className="mt-1 text-muted">Det här gör de flesta bostadsrättsföreningar varje år. Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
+      <p className="mt-1 text-muted">Det här gör de flesta bostadsrättsföreningar, varje år eller oftare. Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
       <ul className="mt-4 ark">
         {forslag.map((f) => (
           <li key={f.text}>
             <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2">
               <input type="checkbox" checked={valda.has(f.text)} onChange={() => vaxla(f.text)} className="size-6 shrink-0 accent-ink" />
-              <span className="min-w-0"><span className="block font-bold">{f.text}</span><span className="block text-help text-muted">{datumMedAr(nastaDag(f.manad, f.dag))}, sedan varje år</span></span>
+              <span className="min-w-0"><span className="block font-bold">{f.text}</span><span className="block text-help text-muted">{datumMedAr(forslagDag(f))}, sedan {upprepning(f.upprepning ?? 'arligen').toLowerCase()}</span></span>
             </label>
           </li>
         ))}

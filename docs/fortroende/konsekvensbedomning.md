@@ -18,6 +18,8 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Fakturabilder och vem som lade in fakturan | Räkenskapsinformation och skydd mot att samma person lägger in och attesterar | Sju år efter räkenskapsårets slut |
 | Dokument som styrelsen laddar upp (protokoll, avtal, stadgar) | Föreningens arkiv | Så länge föreningen vill. Styrelsen tar bort dem själv. När avtalet med Styrsam upphört raderas de efter tolv månader |
 | Inbjudningar | Att lägga till nya ledamöter | Gäller i 14 dagar |
+| Motioner till stämman, med namn och lägenhet, och styrelsens yttrande | Förbereda stämman och kallelsen | Så länge föreningen vill. Styrelsen tar bort dem, och de följer med i nedladdningen |
+| Vem som avvisade en faktura och varför, och vem som ringde leverantören | Räkenskapsinformation och spårbarhet i attesten | Sju år efter räkenskapsårets slut, som fakturan |
 | Loggen | Spårbarhet och revision | Lika länge som det loggade |
 | Besöksdagar (vilken dag en ledamot använt Styrsam) | Följa upp att tjänsten fungerar, ringa föreningar som slutat använda den | 13 månader, sedan raderas de |
 | Vem som beställde och vilken version av villkoren | Visa vem som ingick avtalet | Så länge avtalet gäller och sju år därefter, som räkenskapsinformation |

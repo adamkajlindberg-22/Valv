@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
-  aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
+  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
@@ -46,7 +46,8 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
             <Menyrad ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
             <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
             <Menyrad ikon="moten" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." till="underlag" />
-            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje år, som stämman, budgeten och besiktningarna." till="aret" />
+            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
+            <Menyrad ikon="brev" titel="Stämman" text="Dagen, fristerna före och efter, kallelsen och motionerna." till="stamma" />
           </ul>
         </section>
         <section aria-labelledby="m-kontroll">
@@ -135,7 +136,7 @@ export function Foreningen({ foreningId, foreningNamn, farSkriva, mig }: { foren
         <Lankkort ikon="nyckel" titel="Abonnemang" text="Provperiod, beställning och faktura för Styrsam." onClick={() => ga('abonnemang')} />
         <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
       </div>
-      <Uppgifter foreningId={foreningId} farSkriva={farSkriva} />
+      <Uppgifter foreningId={foreningId} farSkriva={farSkriva && arOrdinarie(mig.roll)} />
       <Attestregler foreningId={foreningId} mig={mig} farSkriva={farSkriva} />
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
@@ -344,7 +345,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
         'Dokument: alla dokument, i en mapp för varje sort. Det som låg i papperskorgen ligger i en egen mapp.',
         'Fakturor: bilderna och pdf:erna av fakturorna som styrelsen lade in.',
         'attestlista.csv: varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram.',
-        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, kontrollerna av bankgiron, ärendena, avtalen, besluten, årets uppgifter och loggen, så att ett annat system kan läsa in det.',
+        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, kontrollerna av bankgiron, ärendena, avtalen, besluten, årets uppgifter, stämman med motionerna och loggen, så att ett annat system kan läsa in det.',
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',
@@ -569,11 +570,11 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna</Knapp>
                       {farSkriva && <Knapp disabled={arbetar === d.id} onClick={() => direkt(d.id, async () => { await aterstallDokument(d.id); return `”${d.titel}” är tillbaka bland dokumenten.` })}>Lägg tillbaka</Knapp>}
-                      {farSkriva && !begard && <Knapp variant="lank" disabled={arbetar === d.id} onClick={() => direkt(d.id, async () => {
+                      {farSkriva && arOrdinarie(mig.roll) && !begard && <Knapp variant="lank" disabled={arbetar === d.id} onClick={() => direkt(d.id, async () => {
                         await raderaDokument(d.id)
                         return `Du har bett om att radera ”${d.titel}”. En annan i styrelsen behöver också säga ja. Det står på deras Idag.`
                       })}>Radera för gott</Knapp>}
-                      {farSkriva && begard && !avMig && <Knapp variant="fara" onClick={() => senare(d.id, `”${d.titel}” raderas för gott om ${angraTid()}.`,
+                      {farSkriva && arOrdinarie(mig.roll) && begard && !avMig && <Knapp variant="fara" onClick={() => senare(d.id, `”${d.titel}” raderas för gott om ${angraTid()}.`,
                         async () => { await raderaDokument(d.id) }, 'Det är redan raderat.')}>Ja, radera för gott</Knapp>}
                     </div>
                   </li>
@@ -682,13 +683,21 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   const [fran] = useState(() => { try { const v = sessionStorage.getItem(BESLUT_FRAN); sessionStorage.removeItem(BESLUT_FRAN); return v ?? '' } catch { return '' } })
   const [ny, setNy] = useState(farSkriva && !!fran)
   const [klara, setKlara] = useState<Set<string>>(new Set())
+  const [andras, setAndras] = useState('')
+  const [gjorda, setGjorda] = useState<LiveBeslut[] | null>(null)
   const timers = useRef(new Map<string, number>())
   const [version, setVersion] = useState(0)
+  // Den ansvarige och de ordinarie ledamöterna bockar av. Suppleanter bockar av det de själva är ansvariga för.
+  const ordinarie = arOrdinarie(mig.roll)
+  const visaGjorda = async () => {
+    if (gjorda) { setGjorda(null); return }
+    try { setGjorda(await hamtaGenomfordaBeslut(foreningId)) } catch (e) { meddelaFel(`Listan kunde inte hämtas. ${felText(e)}`) }
+  }
 
   useEffect(() => {
     let slut = false
     Promise.all([hamtaBeslut(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [])])
-      .then(([b, l, d]) => { if (!slut) { setBeslut(b); setLedamoter(l); setDok(d); setFel('') } })
+      .then(([b, l, d]) => { if (!slut) { setBeslut(b); setLedamoter(l.filter((x) => STYRELSEROLLER.includes(x.roll))); setDok(d); setFel('') } })
       .catch((e) => { if (!slut) setFel(felText(e)) })
     return () => { slut = true }
   }, [foreningId, version])
@@ -740,17 +749,81 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                   {namn(b.ansvarigId) ? `${namn(b.ansvarigId)}${b.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig. ` : 'Ingen är ansvarig. '}{uppfoljText(b)}
                 </p>
                 {prot && <p className="mt-1 text-help text-muted">Står i {prot.titel}{b.paragraf ? `, ${b.paragraf}` : ''}.</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {klara.has(b.id) ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Genomfört</Markning>
-                    : farSkriva ? <Knapp onClick={() => genomfort(b)}>Det är genomfört</Knapp> : null}
-                  {prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
-                </div>
+                {andras === b.id ? (
+                  <AndraBeslut b={b} ledamoter={ledamoter} mig={mig} klar={(text) => { setAndras(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+                ) : (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    {klara.has(b.id) ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Genomfört</Markning>
+                      : farSkriva && (ordinarie || b.ansvarigId === mig.personId) ? <Knapp onClick={() => genomfort(b)}>Det är genomfört</Knapp> : null}
+                    {farSkriva && !klara.has(b.id) && <Knapp variant="lank" onClick={() => setAndras(b.id)}>Ändra<span className="sr-only"> beslutet</span></Knapp>}
+                    {prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
+                  </div>
+                )}
               </li>
             )
           })}
         </ul>
       )}
+      {beslut && (
+        <section className="mt-10">
+          <Knapp variant="lank" onClick={visaGjorda}>{gjorda ? 'Dölj genomförda beslut' : 'Visa genomförda beslut'}</Knapp>
+          {gjorda && (gjorda.length === 0
+            ? <p className="mt-3 text-muted">Inga beslut är markerade som genomförda än.</p>
+            : (
+              <ul className="mt-4 ark">
+                {gjorda.map((b) => (
+                  <li key={b.id}>
+                    <p className="max-w-prose">{b.text}</p>
+                    <p className="mt-1 text-help text-muted">{b.status === 'avbrutet' ? 'Avbrutet' : 'Genomfört'}{namn(b.ansvarigId) ? `. ${namn(b.ansvarigId)} var ansvarig` : ''}{b.uppfoljning ? `. Skulle följas upp ${dag(b.uppfoljning)} ${b.uppfoljning.slice(0, 4)}` : ''}.</p>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </section>
+      )}
     </div>
+  )
+}
+
+function AndraBeslut({ b, ledamoter, mig, klar }: { b: LiveBeslut; ledamoter: Ledamot[]; mig: Mig; klar: (text: string) => void }) {
+  const [text, setText] = useState(b.text)
+  const [ansvarig, setAnsvarig] = useState(b.ansvarigId ?? '')
+  const [datum, setDatum] = useState(b.uppfoljning ?? '')
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const personer = [...new Map(ledamoter.map((l) => [l.personId, l.namn])).entries()]
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (text.trim().length < 3) { setFel('Skriv vad styrelsen beslutade.'); return }
+    setFel(''); setSparar(true)
+    try {
+      await andraBeslut(b.id, { text, ansvarigId: ansvarig || null, uppfoljning: datum || null })
+      klar('Beslutet är ändrat.')
+    } catch (err) {
+      setFel(`Ändringen sparades inte. ${felText(err)}`); setSparar(false)
+    }
+  }
+  return (
+    <form onSubmit={spara} className="mt-3 space-y-5 kort rounded-[14px] border border-ink bg-card p-4">
+      <Falt etikett="Vad styrelsen beslutade">
+        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
+      </Falt>
+      <Falt etikett="Vem som ser till att det blir gjort">
+        <select value={ansvarig} onChange={(e) => setAnsvarig(e.target.value)} className={inmatning}>
+          {b.ansvarigId && !personer.some(([id]) => id === b.ansvarigId) && <option value={b.ansvarigId}>En tidigare ledamot</option>}
+          {personer.map(([id, n]) => <option key={id} value={id}>{n}{id === mig.personId ? ' (du)' : ''}</option>)}
+          <option value="">Ingen särskild</option>
+        </select>
+      </Falt>
+      <Falt etikett="När det ska följas upp">
+        <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} />
+      </Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Knapp type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara ändringen'}</Knapp>
+        <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
+      </div>
+    </form>
   )
 }
 

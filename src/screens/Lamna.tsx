@@ -9,7 +9,7 @@ const typer = [
   { id: 'ovrigt', namn: 'Något annat', hjalp: 'Förslag, synpunkter eller beröm.' },
 ]
 
-type Fel = Partial<Record<'typ' | 'lgh' | 'namn' | 'text' | 'server', string>>
+type Fel = Partial<Record<'typ' | 'lgh' | 'namn' | 'text' | 'kontakt' | 'server', string>>
 export type Inskick = { typ: string; lgh: string; namn: string; text: string; kontakt: string }
 type Props = {
   foreningNamn: string
@@ -19,11 +19,13 @@ type Props = {
   samfallighet?: boolean
   // Skickar till databasen och ger ärendenumret tillbaka. Utan den är det prototypen.
   skicka?: (d: Inskick) => Promise<string>
+  // Falskt när styrelsen inte kan svara via Styrsam just nu. Då lovar formuläret inget svar.
+  svarar?: boolean
 }
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen }: Props) {
+export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen, svarar = true }: Props) {
   const { ga } = useApp()
   const [typ, setTyp] = useState('')
   const [lgh, setLgh] = useState('')
@@ -48,6 +50,9 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
     if (!lgh.trim()) nya.lgh = samfallighet ? 'Skriv din adress eller fastighet.' : 'Skriv ditt lägenhetsnummer.'
     if (!namn.trim()) nya.namn = 'Skriv ditt namn.'
     if (!text.trim()) nya.text = 'Skriv vad du vill säga till styrelsen.'
+    const k = kontakt.trim()
+    if (k && (k.includes('@') ? !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(k) : !/^[\d\s+()-]{6,20}$/.test(k) || (k.match(/\d/g) ?? []).length < 6))
+      nya.kontakt = k.includes('@') ? 'Skriv hela e-postadressen, till exempel namn@exempel.se.' : 'Skriv ett telefonnummer med siffror, eller en e-postadress.'
     setFel(nya)
     if (Object.keys(nya).length) { setForsok((n) => n + 1); return }
     if (!tillDatabasen) { setRef(Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0')); return }
@@ -77,7 +82,9 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
           {ref ? (
             <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')} className="mt-10">
               <h1 ref={(el) => el?.focus()} tabIndex={-1} className="text-h2 focus:outline-none md:text-h1">Tack, {namn.trim().split(' ')[0]}</h1>
-              <p className="mt-4">Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det{kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.</p>
+              <p className="mt-4">{svarar
+                ? `Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det${kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.`
+                : 'Ditt meddelande är sparat hos styrelsen. Styrelsen kan just nu inte svara härifrån, så lägg också en lapp i styrelsens brevlåda om du behöver ett svar.'}</p>
               <div className="mt-6 rounded-[12px] border border-line bg-card p-5 sm:p-6">
                 <p className="text-help text-muted">Ditt ärendenummer</p>
                 <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
@@ -94,7 +101,9 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
           ) : (
             <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')} className="mt-10">
               <h1 className="text-h2 md:text-h1">Skriv till styrelsen</h1>
-              <p className="mt-3 text-muted">Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.</p>
+              <p className="mt-3 text-muted">{svarar
+                ? 'Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.'
+                : 'Styrelsen kan just nu inte svara via det här formuläret. Behöver du ett svar, lägg en lapp i styrelsens brevlåda.'}</p>
 
               <div className="mt-6 flex items-start gap-3 rounded-[12px] border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
@@ -148,8 +157,10 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
 
                 <div>
                   <label htmlFor="kontakt" className="mb-2 block font-bold">Telefon eller e-post <span className="font-normal text-muted">(om du vill)</span></label>
-                  <input id="kontakt" autoComplete="email" value={kontakt} onChange={(e) => setKontakt(e.target.value)} aria-describedby="kontakt-hjalp" className={inmatning} />
+                  <input id="kontakt" autoComplete="email" value={kontakt} onChange={(e) => setKontakt(e.target.value)}
+                    aria-invalid={!!fel.kontakt || undefined} aria-describedby={['kontakt-hjalp', felId('kontakt')].filter(Boolean).join(' ')} className={inmatning} />
                   <p id="kontakt-hjalp" className="mt-2 text-help text-muted">Annars får du svar med brev i brevlådan.</p>
+                  {felrad('kontakt')}
                 </div>
 
                 {fel.server && <p role="alert" className="flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel.server}</p>}

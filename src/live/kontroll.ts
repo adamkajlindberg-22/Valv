@@ -21,6 +21,8 @@ export type Kontroll = {
   // Attesterade fakturor som krävde två attester, och varför.
   tva: Summa & { overGrans: number; nyttBankgiro: number }
   sparrar: Sparr[]
+  // Avvisade fakturor med vem som avvisade dem och varför.
+  avvisadeLista: { leverantor: string; fakturanummer: string; belopp: number; av: string; orsak: string; dag: string }[]
   attesterare: { namn: string; antal: number }[]
   betalarSjalv: boolean | null
   betalda: Summa; inteBetalda: Summa
@@ -74,6 +76,11 @@ export function raknaKontroll(u: Uttag, period: Period): Kontroll {
     }
   })
 
+  const avvisadeLista = med('avvisad').map((f) => ({
+    leverantor: lev[str(f.leverantor_id)] ?? 'Okänd leverantör', fakturanummer: str(f.fakturanummer), belopp: tal(f.belopp),
+    av: f.avvisad_av != null ? namn(f.avvisad_av) : 'Okänd person', orsak: str(f.avvisad_orsak), dag: f.avvisad_nar ? sv(str(f.avvisad_nar)) : '',
+  }))
+
   const perPerson = new Map<string, number>()
   for (const f of fakturor) for (const a of attester(f)) { const n = namn(a.person_id); perPerson.set(n, (perPerson.get(n) ?? 0) + 1) }
   const tva = attesterade.filter((f) => kravs(f, grans) === 2)
@@ -82,7 +89,7 @@ export function raknaKontroll(u: Uttag, period: Period): Kontroll {
     period, grans,
     alla: summera(fakturor), attesterade: summera(attesterade), vantar: summera(med('att_attestera')), sparradeNu: summera(med('sparrad')), avvisade: summera(med('avvisad')),
     tva: { ...summera(tva), overGrans: tva.filter((f) => tal(f.belopp) > grans).length, nyttBankgiro: tva.filter((f) => f.bankgiro_bekraftat_av != null).length },
-    sparrar,
+    sparrar, avvisadeLista,
     attesterare: [...perPerson].map(([n, antal]) => ({ namn: n, antal })).sort((a, b) => b.antal - a.antal || a.namn.localeCompare(b.namn, 'sv')),
     betalarSjalv: u.forening?.betalar_sjalv == null ? null : u.forening.betalar_sjalv === true,
     betalda: summera(attesterade.filter((f) => f.betald != null)), inteBetalda: summera(attesterade.filter((f) => f.betald == null)),

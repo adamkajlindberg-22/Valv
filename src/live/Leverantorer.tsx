@@ -71,7 +71,9 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
               return (
                 <li key={l.id}>
                   <p className="font-bold">{l.namn}</p>
-                  <p className="text-muted">Bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span>.{l.orgnr ? ` Organisationsnummer ${l.orgnr}.` : ''} {vem(l.foreslagetAv)} lade in det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}.</p>
+                  {l.bankgiro
+                    ? <p className="text-muted">Nytt bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span> i stället för <span className="whitespace-nowrap tabular-nums">{l.bankgiro}</span>. {vem(l.foreslagetAv)} ringde leverantören och bekräftade det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}. Till dess spärras fakturor till det nya bankgirot.</p>
+                    : <p className="text-muted">Bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span>.{l.orgnr ? ` Organisationsnummer ${l.orgnr}.` : ''} {vem(l.foreslagetAv)} lade in det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}.</p>}
                   {jamfor === l.id ? (
                     <div className="mt-3 kort rounded-[14px] border border-ink bg-card p-4">
                       <p>Jämför <span className="whitespace-nowrap font-bold tabular-nums">{l.foreslagetBankgiro}</span> med avtalet eller med en faktura från {l.namn} som redan är betald. Är du osäker, ring leverantören på numret i avtalet.</p>
@@ -113,7 +115,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                 ))}
               </ul>
             )}
-          {kanda.length > 0 && <p className="mt-4 max-w-prose text-help text-muted">Ett känt bankgiro ändras aldrig här. Byter leverantören bankgiro spärras nästa faktura, och någon ringer leverantören på numret i avtalet innan det nya gäller.</p>}
+          {kanda.length > 0 && <p className="mt-4 max-w-prose text-help text-muted">Ett känt bankgiro ändras aldrig här. Byter leverantören bankgiro spärras nästa faktura. En ledamot ringer leverantören på numret i avtalet, och en annan godkänner det nya innan det gäller.</p>}
         </section>
       )}
       {utan.length > 0 && (

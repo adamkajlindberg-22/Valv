@@ -22,7 +22,7 @@ function Rad({ namn, s, stark }: { namn: string; s: Summa; stark?: boolean }) {
       <span className={stark ? 'font-bold' : ''}>{namn}</span>
       <span className="text-right">
         <span className="font-serif text-h4 font-semibold tabular-nums">{s.antal}</span>
-        <span className="sr-only"> stycken, </span>
+        <span className="sr-only">{s.antal === 1 ? ' faktura, ' : ' fakturor, '}</span>
         <span className="ml-3 inline-block min-w-[9ch] text-muted tabular-nums">{kr(s.summa)}</span>
       </span>
     </li>
@@ -109,10 +109,26 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               </ul>
             </Del>
 
+            {k.avvisadeLista.length > 0 && (
+              <Del id="k-avvisade" rubrik="Avvisade fakturor">
+                <ul className="ark">
+                  {k.avvisadeLista.map((a) => (
+                    <li key={a.leverantor + a.fakturanummer}>
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-6">
+                        <span className="font-bold">{a.leverantor}, faktura {a.fakturanummer}</span>
+                        <span className="font-serif text-h4 font-semibold tabular-nums">{kr(a.belopp)}</span>
+                      </p>
+                      <p className="text-muted">{a.av} avvisade den{a.dag ? ` ${datumMedAr(a.dag)}` : ''}{a.orsak ? `: ${a.orsak}` : ''}.</p>
+                    </li>
+                  ))}
+                </ul>
+              </Del>
+            )}
+
             <Del id="k-regler" rubrik="Attestreglerna">
               <ul className="max-w-prose list-disc space-y-2 pl-6">
                 <li>En faktura över {kr(k.grans)} kräver två ledamöter.</li>
-                <li>En faktura till ett nytt eller ändrat bankgiro stoppas tills en ledamot har ringt leverantören, och kräver sedan två ledamöter.</li>
+                <li>En faktura till ett nytt eller ändrat bankgiro stoppas tills en ledamot har ringt leverantören, och kräver sedan två ledamöter. Det nya bankgirot gäller för kommande fakturor först när en annan ledamot har godkänt det.</li>
                 <li>Den som har lagt in en faktura kan inte attestera den.</li>
               </ul>
               <p className="max-w-prose text-muted">Reglerna ligger i databasen och går inte att kringgå i appen.</p>

@@ -28,7 +28,7 @@ export function raderUrBitar(bitar: TextBit[]): string {
     for (const b of r.bitar.sort((x, y) => x.transform[4] - y.transform[4])) {
       const kolumn = Math.round(b.transform[4] / tecken)
       if (ut && kolumn <= ut.length) ut += ' '
-      ut = ut.padEnd(kolumn) + b.str.trim()
+      ut = ut.padEnd(kolumn) + b.str.normalize('NFC').trim()
     }
     return ut
   }).join('\n')

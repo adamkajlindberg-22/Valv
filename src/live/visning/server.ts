@@ -1,3 +1,4 @@
+import { prisniva } from '../../pris'
 // Visningsläget: en påhittad databas som bara finns i webbläsaren. Den riktiga appen pratar med den
 // precis som med Supabase, så det som syns är samma sidor, knappar och regler. Inget lämnar webbläsaren,
 // och allt börjar om när sidan laddas om. Reglerna här följer databasens egna funktioner i supabase/migrations.
@@ -23,6 +24,12 @@ const STYRELSE = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
 
 let lage: Abonnemangslage = 'aktiv'
 const db: Record<string, Rad[]> = {}
+// En tid på dagen i svensk tid som tidpunkt med rätt tidszon, som när appen sparar stämman.
+const svenskKlocka = (datum: string, klocka: string) => {
+  const g = new Date(`${datum}T${klocka}:00Z`)
+  const visad = new Date(g.toLocaleString('en-US', { timeZone: 'Europe/Stockholm' })), utc = new Date(g.toLocaleString('en-US', { timeZone: 'UTC' }))
+  return new Date(g.getTime() - (visad.getTime() - utc.getTime())).toISOString()
+}
 const filer = new Map<string, Blob>()
 const paminnelser: Record<string, boolean> = {}
 
@@ -166,6 +173,10 @@ export function borjaOm() {
     ars('ar5', 'Föreningsstämma', 170, 'arligen', 'mote', 'p1'),
     ars('ar6', 'Ventilationskontroll (OVK)', 400, 'vart_sjatte_ar', 'hus', null),
   ]
+  // Nästa stämma, samma dag som i Årets uppgifter, med en motion som väntar på styrelsens yttrande.
+  db.moten = [{ id: 'm1', forening_id: F, typ: 'stamma', datum: svenskKlocka(dag(170), '18:30'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, dagordning: [], narvaro: [] }]
+  db.stammor = [{ id: 's1', forening_id: F, mote_id: 'm1', form: 'fysisk', stadgarna_tillater_digital: false, motion_sista_dag: dag(90), kallelse_skickad: null, kallelse_veckor: 2 }]
+  db.motioner = [{ id: 'mo1', forening_id: F, stamma_id: 's1', medlem_id: null, rubrik: 'Laddplatser för elbil på gården', text: 'Jag föreslår att styrelsen tar in offerter på fyra laddplatser vid parkeringen på gården och redovisar dem på nästa stämma.', inlamnad_av: 'Lena Åberg, lägenhet 1102', inkom: dag(-3), ai_forslag: null, styrelsens_yttrande: null, beslut: null }]
   db.inbjudningar = [{ id: 'i1', forening_id: F, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null }]
   db.abonnemang = [abonnemangsrad()]
   db.logg = [
@@ -180,7 +191,7 @@ function abonnemangsrad(): Rad {
   if (lage === 'prov') return { ...bas, prov_till: dag(45) }
   if (lage === 'respit') return { ...bas, prov_till: dag(-10) }
   if (lage === 'last') return { ...bas, prov_till: dag(-40) }
-  return { ...bas, prov_till: dag(-120), hushall: 42, fakturaadress: 'Brf Linden, Lindvägen 4, 722 10 Västerås', leverans: 'pdf', mottagare: 'faktura@exempel.se', pris_per_ar: 5000, bestalld: tid(-130), bestalld_av_namn: 'Birgitta Holm', bestallt_enligt: 'Styrelsemöte 15 augusti § 4', faktura_belopp: 5000, faktura_forfaller: dag(-100), faktura_betald: dag(-105), betald_till: dag(235) }
+  return { ...bas, prov_till: dag(-120), hushall: 42, fakturaadress: 'Brf Linden, Lindvägen 4, 722 10 Västerås', leverans: 'pdf', mottagare: 'faktura@exempel.se', pris_per_ar: 4000, bestalld: tid(-130), bestalld_av_namn: 'Birgitta Holm', bestallt_enligt: 'Styrelsemöte 15 augusti § 4', faktura_belopp: 5000, faktura_forfaller: dag(-100), faktura_betald: dag(-105), betald_till: dag(235) }
 }
 
 export const formularNyckel = () => db.foreningar[0].formular_nyckel as string
@@ -234,7 +245,7 @@ const ingenRatt = (tabell: string) => fel(`new row violates row-level security p
 /* ---------------------------------------------------------------- frågor mot tabellerna */
 
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -307,6 +318,7 @@ const RELATIONER: Record<string, { tabell: string; nyckel: string; flera?: boole
   'fakturor.attester': { tabell: 'attester', nyckel: 'faktura_id', flera: true },
   'roller.foreningar': { tabell: 'foreningar', nyckel: 'forening_id' },
   'roller.personer': { tabell: 'personer', nyckel: 'person_id' },
+  'stammor.moten': { tabell: 'moten', nyckel: 'mote_id' },
 }
 function badda(namn: string, rader: Rad[], select: string | null): Rad[] {
   const inbaddat = [...(select ?? '').matchAll(/([a-z_]+)\(/g)].map((m) => m[1])
@@ -367,6 +379,7 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
     }
     if (namn === 'beslut') {
       if (!farSkriva(pid)) return ingenRatt(namn)
+      if (in_.ansvarig_person_id && !sitterIStyrelsen(in_.ansvarig_person_id as string)) return fel('Den som är ansvarig för ett beslut måste sitta i styrelsen', '22023')
       const rad = { id: nyttId(), mote_id: null, status: 'beslutat', ...in_ }
       db.beslut.push(rad); sparade.push(rad); logga('beslut', rad.id as string, 'INSERT', pid)
       continue
@@ -378,6 +391,23 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       if (in_.ansvarig_person_id && !db.roller.some((r) => r.person_id === in_.ansvarig_person_id)) return fel('Den ansvariga ska ha ett uppdrag i föreningen', '42501')
       const rad = { id: nyttId(), forening_id: FORENING, handelse: text, datum: in_.datum, upprepning: in_.upprepning ?? 'arligen', typ: in_.typ ?? 'ovrigt', ansvarig_person_id: in_.ansvarig_person_id ?? null, senast_klar: null, klar_av: null, avslutad: false }
       db.arshjul.push(rad); sparade.push(rad); logga('arshjul', rad.id, 'INSERT', pid)
+      continue
+    }
+    if (namn === 'moten' || namn === 'stammor' || namn === 'motioner') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      if (namn === 'moten' && !['styrelsemote', 'konstituerande', 'stamma', 'extrastamma'].includes(String(in_.typ))) return fel('new row for relation "moten" violates check constraint', '23514')
+      if (namn === 'stammor' && in_.mote_id && !db.moten.some((m) => m.id === in_.mote_id)) return fel('insert or update on table "stammor" violates foreign key constraint', '23503')
+      if (namn === 'motioner') {
+        if (!db.stammor.some((x) => x.id === in_.stamma_id)) return fel('insert or update on table "motioner" violates foreign key constraint', '23503')
+        if (!String(in_.rubrik ?? '').trim() || String(in_.rubrik).length > 200 || !String(in_.text ?? '').trim()) return fel('new row for relation "motioner" violates check constraint', '23514')
+      }
+      const grund: Record<string, Rad> = {
+        moten: { plats: null, kallelse: null, dagordning: [], narvaro: [] },
+        stammor: { mote_id: null, form: 'fysisk', stadgarna_tillater_digital: false, motion_sista_dag: null, kallelse_skickad: null, kallelse_veckor: 2 },
+        motioner: { medlem_id: null, inlamnad_av: null, inkom: idag(), ai_forslag: null, styrelsens_yttrande: null, beslut: null },
+      }
+      const rad = { id: nyttId(), ...grund[namn], ...in_, forening_id: FORENING }
+      db[namn].push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
       continue
     }
     return ingenRatt(namn)
@@ -394,11 +424,22 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
   }
   if (namn === 'beslut' || namn === 'avtal') {
     if (!farSkriva(pid)) return ingenRatt(namn)
+    if (namn === 'beslut') {
+      if (kropp.ansvarig_person_id && !sitterIStyrelsen(kropp.ansvarig_person_id as string)) return fel('Den som är ansvarig för ett beslut måste sitta i styrelsen', '22023')
+      if (['genomfort', 'avbrutet'].includes(kropp.status as string) && !arOrdinarieI(pid) && rader.some((r) => r.ansvarig_person_id !== pid))
+        return fel('Bara den ansvarige eller en ordinarie ledamot bockar av ett beslut', '42501')
+    }
+    for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
+    return ok(undefined, 204)
+  }
+  if (namn === 'stammor' || namn === 'motioner' || namn === 'moten') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
     for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
     return ok(undefined, 204)
   }
   if (namn === 'foreningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
+    if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter ändrar jour, förvaltare och vem som betalar', '42501')
     for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv']) if (k in kropp) r[k] = kropp[k]
     return ok(undefined, 204)
   }
@@ -427,6 +468,13 @@ function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
     return ok(undefined, 204)
   }
   return ingenRatt(namn)
+}
+
+function arOrdinarieI(pid: string | null) {
+  return aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string))
+}
+function sitterIStyrelsen(person: string) {
+  return aktivaRoller(person).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'].includes(r.roll as string))
 }
 
 function logga(tabell: string, rad_id: string, handling: string, pid: string | null) {
@@ -480,10 +528,29 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!db.leverantorskontroller.some((k) => k.leverantor_id === f.leverantor_id && k.typ === 'ringd_pa_avtalets_nummer' && k.resultat === 'stammer' && (k.kontrollerad as string) >= (f.inkom as string)))
         return fel('Ring leverantören på avtalets nummer och spara samtalet innan bankgirot bekräftas', '42501')
       const l = db.leverantorer.find((x) => x.id === f.leverantor_id)!
-      l.bankgiro_historik = [...(l.bankgiro_historik as Rad[]), { bankgiro: f.bankgiro, fran: idag(), tidigare: l.bankgiro, kontrollerad_av: pid }]
-      l.bankgiro = f.bankgiro
-      Object.assign(l, { foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
+      if (l.foreslaget_bankgiro === f.bankgiro && l.foreslaget_av && l.foreslaget_av !== pid) {
+        // Någon annan har redan föreslagit samma bankgiro. Två är överens, så det blir det kända.
+        l.bankgiro_historik = [...(l.bankgiro_historik as Rad[]), { bankgiro: f.bankgiro, fran: idag(), tidigare: l.bankgiro, inlagt_av: l.foreslaget_av, kontrollerad_av: pid, satt: 'samtal_och_godkant' }]
+        Object.assign(l, { bankgiro: f.bankgiro, foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
+      } else if (l.bankgiro !== f.bankgiro) {
+        // Det nya bankgirot väntar på en andra ledamot. Fakturan släpps redan nu, med två attester.
+        Object.assign(l, { foreslaget_bankgiro: f.bankgiro, foreslaget_av: pid, foreslaget_nar: nu() })
+      }
       Object.assign(f, { status: 'att_attestera', sparr_skal: null, bankgiro_bekraftat_av: pid })
+      logga('fakturor', f.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+
+    case 'avvisa_faktura': {
+      const f = db.fakturor.find((x) => x.id === a.p_faktura)
+      if (!f || !pid || !farSkriva(pid, true)) return fel('Fakturan finns inte', '42501')
+      if (!['sparrad', 'att_attestera'].includes(f.status as string)) return fel(`Fakturan är redan ${f.status === 'attesterad' ? 'attesterad' : 'avvisad'}`, '22023')
+      const supp = !!db.attestordning[0]?.suppleanter_attesterar
+      const farAtt = aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant'))
+      if (f.inlagd_av !== pid && !farAtt) return fel('Bara den som lade in fakturan eller en ledamot som attesterar kan avvisa den', '42501')
+      const orsak = t(a.p_orsak)
+      if (orsak.length < 3) return fel('Skriv varför fakturan avvisas', '22023')
+      Object.assign(f, { status: 'avvisad', avvisad_av: pid, avvisad_nar: nu(), avvisad_orsak: orsak.slice(0, 300) })
       logga('fakturor', f.id as string, 'UPDATE', pid)
       return ok(undefined, 204)
     }
@@ -526,14 +593,13 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
       if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
       if (!l.foreslaget_bankgiro) return fel('Det finns inget bankgiro att godkänna', '22023')
-      if (l.bankgiro) return fel('Leverantören har redan ett bankgiro', '42501')
       const supp = !!db.attestordning[0]?.suppleanter_attesterar
       if (!aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant')))
         return fel('Bara ledamöter som får attestera kan godkänna ett bankgiro', '42501')
       if (!l.foreslaget_av) return fel('Det går inte att se vem som lade in bankgirot. Lägg in leverantören igen.', '42501')
-      if (l.foreslaget_av === pid) return fel('Du lade in leverantören själv. En annan ledamot godkänner bankgirot.', '42501')
+      if (l.foreslaget_av === pid) return fel('Du lade in bankgirot själv. En annan ledamot godkänner det.', '42501')
       const bg = l.foreslaget_bankgiro as string
-      l.bankgiro_historik = [...((l.bankgiro_historik as Rad[]) ?? []), { bankgiro: bg, fran: idag(), tidigare: null, inlagt_av: l.foreslaget_av, kontrollerad_av: pid, satt: 'godkant_av_tva' }]
+      l.bankgiro_historik = [...((l.bankgiro_historik as Rad[]) ?? []), { bankgiro: bg, fran: idag(), tidigare: l.bankgiro ?? null, inlagt_av: l.foreslaget_av, kontrollerad_av: pid, satt: l.bankgiro ? 'samtal_och_godkant' : 'godkant_av_tva' }]
       Object.assign(l, { bankgiro: bg, foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
       // Fakturor som spärrades för att leverantören var ny släpps om bankgirot är det godkända. De kräver två attester.
       for (const f of db.fakturor.filter((x) => x.leverantor_id === l.id && x.status === 'sparrad')) {
@@ -585,9 +651,14 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const u = db.arshjul.find((x) => x.id === a.p_uppgift)
       if (!u || !farSkriva(pid)) return fel('Uppgiften finns inte', '42501')
       if (u.avslutad) return fel('Uppgiften är redan klar', '22023')
-      const ar = ({ arligen: 1, vart_tredje_ar: 3, vart_sjatte_ar: 6, vart_tionde_ar: 10 } as Record<string, number>)[String(u.upprepning)]
-      if (!ar) { Object.assign(u, { avslutad: true, senast_klar: idag(), klar_av: pid }); return ok(null) }
-      const fram = (d: string) => { const x = new Date(d + 'T12:00:00'); x.setFullYear(x.getFullYear() + ar); return dagStr(x) }
+      const man = ({ manadsvis: 1, kvartalsvis: 3, arligen: 12, vart_tredje_ar: 36, vart_sjatte_ar: 72, vart_tionde_ar: 120 } as Record<string, number>)[String(u.upprepning)]
+      if (!man) { Object.assign(u, { avslutad: true, senast_klar: idag(), klar_av: pid }); return ok(null) }
+      // Som i databasen: en dag som inte finns i den nya månaden blir månadens sista dag.
+      const fram = (d: string) => {
+        const [y, m, dd] = d.split('-').map(Number); const t = (m - 1) + man
+        const ny = y + Math.floor(t / 12), nm = (t % 12) + 1, sista = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
+        return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(dd, sista)).padStart(2, '0')}`
+      }
       let nasta = fram(u.datum as string)
       while (nasta <= idag()) nasta = fram(nasta)
       Object.assign(u, { datum: nasta, senast_klar: idag(), klar_av: pid })
@@ -626,6 +697,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const d = db.dokument.find((x) => x.id === a.p_dokument)
       if (!d || !farSkriva(pid)) return fel('Dokumentet finns inte', '42501')
       if (!d.borttagen) return fel('Lägg dokumentet i papperskorgen först', '22023')
+      if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter kan radera ett dokument för gott', '42501')
       if (!d.radering_begard_av) { Object.assign(d, { radering_begard: nu(), radering_begard_av: pid }); return ok('begard') }
       if (d.radering_begard_av === pid) return fel('Du har redan bett om att radera dokumentet. En annan i styrelsen måste också säga ja.', '42501')
       db.avtal = db.avtal.filter((x) => x.dokument_id !== d.id)
@@ -644,14 +716,15 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       return ok(undefined, 204)
     }
     case 'ny_formularnyckel': {
-      if (!farSkriva(pid)) return fel('Bara styrelsen kan byta formulärets länk', '42501')
+      if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter kan byta formulärets länk', '42501')
       const n = nyttId().replace(/-/g, '')
       db.foreningar[0].formular_nyckel = n
       return ok(n)
     }
     case 'formular_info': {
       const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
-      return ok(f ? [{ namn: f.namn, typ: f.typ, jour_telefon: f.jour_telefon }] : [])
+      const svarar = !['slut', 'last'].includes(String(abonnemangLage())) || (!!respitTill() && String(respitTill()) >= idag())
+      return ok(f ? [{ namn: f.namn, typ: f.typ, jour_telefon: f.jour_telefon, svarar }] : [])
     }
     case 'lamna_arende': {
       const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
@@ -667,7 +740,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'bjud_in': {
       if (!farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan bjuda in', '42501')
       const nyckel = (nyttId() + nyttId()).replace(/-/g, '')
-      db.inbjudningar.push({ id: nyttId(), forening_id: FORENING, nyckel, roll: a.p_roll, epost: t(a.p_epost).toLowerCase() || null, giltig_till: tid(7), anvand: null, inbjuden_av: pid, mandat_fran: idag(), mandat_till: null })
+      db.inbjudningar.push({ id: nyttId(), forening_id: FORENING, nyckel, roll: a.p_roll, epost: t(a.p_epost).toLowerCase() || null, giltig_till: tid(14), anvand: null, inbjuden_av: pid, mandat_fran: idag(), mandat_till: null })
       return ok(nyckel)
     }
     case 'inbjudan_info': {
@@ -704,7 +777,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (a.p_leverans === 'peppol' && m.length < 4) return fel('Skriv föreningens adress för e-faktura, som ni fått av banken eller förvaltaren', '22023')
       const ab = db.abonnemang[0]
       if (ab.bestalld) return fel('Föreningen har redan beställt Styrsam', '22023')
-      const pris = hushall <= 30 ? 4000 : hushall <= 50 ? 5000 : hushall <= 80 ? 6500 : hushall <= 120 ? 8000 : 9500
+      // Samma prisstege som databasen och prislistan.
+      const pris = prisniva(String(db.foreningar[0].typ ?? 'brf'), hushall).exklMoms
       const jag = db.personer.find((p) => p.id === pid)
       Object.assign(ab, { hushall, fakturaadress: t(a.p_fakturaadress), leverans: a.p_leverans, mottagare: m, pris_per_ar: pris, bestalld: nu(), bestalld_av_namn: jag?.namn ?? null, bestallt_enligt: t(a.p_beslut) || null })
       return ok(pris)
@@ -748,7 +822,12 @@ function inloggning(vag: string, kropp: Rad, auth: string | null): Svar {
     return p ? ok(session(p.auth_user_id as string).user) : { status: 401, kropp: { code: 401, msg: 'invalid JWT' } }
   }
   if (vag === '/auth/v1/logout') return ok(undefined, 204)
-  if (vag === '/auth/v1/token') return { status: 400, kropp: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } }
+  // En flik som står öppen längre än ett dygn förnyar inloggningen, som i den riktiga appen.
+  if (vag === '/auth/v1/token') {
+    const id = String(kropp.refresh_token ?? '').replace(/^visning-/, '')
+    if (id && db.personer.some((x) => x.auth_user_id === id)) return ok(session(id))
+    return { status: 400, kropp: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } }
+  }
   return ok({})
 }
 
@@ -757,7 +836,7 @@ function taEmotInbjudan(kropp: Rad): Svar {
   const epost = String(kropp.epost ?? '').trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost)) return { status: 400, kropp: { fel: 'Skriv en hel e-postadress, till exempel namn@exempel.se.' } }
   const i = db.inbjudningar.find((x) => x.nyckel === kropp.nyckel && !x.anvand && (x.giltig_till as string) > nu())
-  if (!i || (i.epost && i.epost !== epost)) return { status: 410, kropp: { fel: 'Inbjudan gäller inte längre, eller är redan använd med en annan e-postadress. Be den som bjöd in dig om en ny.' } }
+  if (!i || (i.epost && i.epost !== epost)) return { status: 410, kropp: { fel: 'Inbjudan går inte att använda med den här adressen. Skriv den adress som inbjudan skickades till. Har inbjudan redan använts eller gått ut, be den som bjöd in dig om en ny.' } }
   if (!db.personer.some((p) => p.epost === epost)) db.personer.push({ id: 'p-' + nyttId().slice(0, 8), namn: epost.split('@')[0], auth_user_id: 'u-' + nyttId().slice(0, 8), epost })
   return ok({ ok: true })
 }

@@ -157,3 +157,17 @@ test('en text utan fakturauppgifter ger ingenting', () => {
   assert.deepEqual(tolkaFaktura('Hej styrelsen,\nhär kommer protokollet från mötet den 17 november.'), {})
   assert.deepEqual(tolkaFaktura(''), {})
 })
+
+test('Å skrivet som A med ring hålls ihop, och högerställda belopp under rubriken hittas', () => {
+  const nfd = 'Åkerbergs Bygg AB'
+  const ut = tolkaFaktura(`
+${nfd}
+Fakturanummer        Förfallodag        Att betala
+71203                2027-01-31           12 480,00
+Bankgiro ${bg(BG)}
+`)
+  assert.equal(ut.leverantor, 'Åkerbergs Bygg AB')
+  assert.equal(ut.fakturanummer, '71203')
+  assert.equal(ut.forfaller, '2027-01-31')
+  assert.equal(ut.belopp, '12 480,00')
+})

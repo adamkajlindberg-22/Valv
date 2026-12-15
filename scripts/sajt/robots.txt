@@ -1,0 +1,6 @@
+# Sökmotorer får läsa hemsidan. Appen kräver inloggning och har inget att visa i en sökträff.
+User-agent: *
+Allow: %BAS%
+Disallow: %BAS%app/
+
+Sitemap: %ADRESS%sitemap.xml

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Ikon, Knapp, Kort, Stampel, useApp } from '../ui'
-import { ANGRA_BETALD_DAGAR, fakturaInteBetald, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
+import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
 import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
 
@@ -67,7 +67,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
         <section aria-label={sjalv === false ? 'Attesterade' : 'Att betala'}>
           {sjalv === false && <p className="text-muted">Förvaltaren betalar dem. Attestlistan till förvaltaren tar ni ut under Meny, Föreningen.</p>}
           {sjalv === true && <p className="text-muted">Betala i banken och markera fakturan här, så ser alla att det är gjort.</p>}
-          {sjalv === null && farSkriva && <VemBetalar foreningId={foreningId} klar={satSjalv} />}
+          {sjalv === null && farSkriva && arOrdinarie(mig.roll) && <VemBetalar foreningId={foreningId} klar={satSjalv} />}
           <ul className="mt-4 ark">
             {fakturor.map((f) => {
               const sen = dagarTill(f.forfaller) < 0

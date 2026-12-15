@@ -78,19 +78,21 @@ function efter<T>(rader: Rad[], nyckel: RegExp, varde: RegExp, tolka: (m: RegExp
         const svar = inre && !intillOsakert(rest, inre.index!, inre[0].length) ? tolka(inre) : undefined
         if (svar) return svar
       }
-      // Raderna under: det värde som börjar närmast under nyckelordet.
+      // Raderna under: det värde som står under nyckelordet, som i en tabell. Ett belopp står ofta högerställt
+      // och börjar då inte där rubriken börjar, så det räknas som under om det överlappar rubriken eller står nära.
+      const fran = traff.index, till = traff.index + traff[0].length
       for (let j = i + 1; j <= i + 2 && j < rader.length; j++) {
         if (!rader[j].platt.trim()) continue
-        let bast: { avstand: number; svar: T } | undefined
+        let bast: { glapp: number; skillnad: number; svar: T } | undefined
         for (const m of rader[j].platt.matchAll(v)) {
           if (intillOsakert(rader[j].platt, m.index, m[0].length)) continue
           const svar = tolka(m, true)
           if (!svar) continue
-          const avstand = Math.abs(m.index - traff.index)
-          if (!bast || avstand < bast.avstand) bast = { avstand, svar }
+          const glapp = Math.max(0, Math.max(m.index, fran) - Math.min(m.index + m[0].length, till))
+          const skillnad = Math.abs(m.index - fran)
+          if (!bast || glapp < bast.glapp || (glapp === bast.glapp && skillnad < bast.skillnad)) bast = { glapp, skillnad, svar }
         }
-        if (bast && bast.avstand <= 14) return bast.svar
-        break
+        if (bast && bast.glapp <= 6) return bast.svar
       }
     }
   }
@@ -101,7 +103,8 @@ const BOLAG = /\b(ab|aktiebolag|hb|kb|handelsbolag|ek\.? ?for\.?|ekonomisk foren
 const INTE_LEVERANTOR = /\bbrf\b|bostadsrattsforening|samfallighet|\bstyrelsen\b/
 
 export function tolkaFaktura(text: string, eget: { orgnr?: string | null } = {}): Avlast {
-  const rader: Rad[] = text.replace(/\r/g, '').split('\n').map((r) => {
+  // En pdf kan skriva Å som A följt av en ring. Då blir ord som Åkerman två delar, så allt sätts ihop först.
+  const rader: Rad[] = text.normalize('NFC').replace(/\r/g, '').split('\n').map((r) => {
     const t = r.replace(/[\t  ]/g, ' ').trimEnd()
     return { text: t, platt: platt(t) }
   })

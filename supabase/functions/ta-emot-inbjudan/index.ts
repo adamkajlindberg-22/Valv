@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   // Låser inbjudan till adressen. Är den redan låst till en annan adress, eller använd, blir svaret nej.
   const { data: ok, error } = await db.rpc('reservera_inbjudan', { p_nyckel: nyckel, p_epost: e })
   if (error) return svar(500, { fel: 'Styrsam kunde inte läsa inbjudan just nu. Försök igen om en stund.' })
-  if (!ok) return svar(410, { fel: 'Inbjudan gäller inte längre, eller är redan använd med en annan e-postadress. Be den som bjöd in dig om en ny.' })
+  if (!ok) return svar(410, { fel: 'Inbjudan går inte att använda med den här adressen. Skriv den adress som inbjudan skickades till. Har inbjudan redan använts eller gått ut, be den som bjöd in dig om en ny.' })
 
   // Kontot skapas utan lösenord. Fanns det redan går det lika bra: personen loggar in med en kod.
   const { error: e2 } = await db.auth.admin.createUser({ email: e, email_confirm: true })

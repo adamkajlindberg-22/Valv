@@ -67,6 +67,8 @@ jobs:
           VITE_KONTAKT_TELEFON: ${{ vars.KONTAKT_TELEFON }}
           VITE_KONTAKT_EPOST: ${{ vars.KONTAKT_EPOST }}
           VITE_KONTAKT_TIDER: ${{ vars.KONTAKT_TIDER }}
+          # Hemsidans fulla adress, till exempel https://styrsam.se/. Tom betyder GitHub Pages-adressen.
+          VITE_SIDANS_ADRESS: ${{ vars.SIDANS_ADRESS }}
         run: |
           npm run build:live
           npm run build:hemsida
@@ -75,10 +77,11 @@ jobs:
           cp -r dist-live sajt/app
           mkdir sajt/prototyp
           cp scripts/prototyp-flyttad.html sajt/prototyp/index.html
+          scripts/sajt/lagg-till.sh sajt
       - name: Hemsidan får inte innehålla projektets adress
         run: |
           if grep -rq "fjqwtrqaftunbqzinhss" sajt/prototyp sajt/index.html sajt/assets; then echo "Hemsidan pekar på databasen"; exit 1; fi
-          test -f sajt/index.html && test -f sajt/app/index.html && test -f sajt/prototyp/index.html && test -f sajt/vidare.js
+          test -f sajt/index.html && test -f sajt/app/index.html && test -f sajt/prototyp/index.html && test -f sajt/vidare.js && test -f sajt/404.html && test -f sajt/robots.txt && test -f sajt/sitemap.xml && test -f sajt/delning.jpg
       - uses: actions/upload-pages-artifact@v5
         with:
           path: sajt

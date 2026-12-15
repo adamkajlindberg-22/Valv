@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#15212B" />
+  <title>Sidan finns inte – Styrsam</title>
+  <link rel="icon" type="image/svg+xml" href="%BAS%favicon.svg" />
+  <!-- GitHub Pages visar den här sidan för alla adresser som inte finns, på vilken nivå som helst.
+       Därför pekar länkarna på hela sökvägen. %BAS% byts när sidan läggs upp. -->
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100svh; display: grid; place-items: center; padding: 2rem 1.25rem;
+      background: radial-gradient(120% 80% at 50% 0%, #22364A 0%, #15212B 70%);
+      color: #EDEFEC; font: 18px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 34rem; }
+    .fonster { display: grid; grid-template-columns: repeat(3, 1.4rem); gap: .55rem; margin-bottom: 2rem; }
+    .fonster span { height: 1.9rem; border-radius: 3px; background: #2C4257; }
+    .fonster span.tand { background: #F2C063; box-shadow: 0 0 12px rgb(242 192 99 / .5); }
+    h1 { font: 600 clamp(2rem, 6vw, 2.8rem)/1.15 Georgia, "Times New Roman", serif; margin: 0 0 1rem; }
+    p { margin: 0 0 1rem; color: #C9D0CD; }
+    nav { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: 2rem; align-items: center; }
+    a { color: #EDEFEC; min-height: 48px; display: inline-flex; align-items: center; text-underline-offset: 5px; text-decoration-color: #B08D45; }
+    a.knapp { background: #EDEFEC; color: #15212B; padding: 0 1.4rem; border-radius: 999px; font-weight: 700; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #F2C063; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="fonster" aria-hidden="true"><span></span><span class="tand"></span><span></span><span></span><span></span><span class="tand"></span></div>
+    <h1>Sidan finns inte</h1>
+    <p>Adressen kan vara felskriven, eller så har sidan flyttat. Inget är borta: allt som föreningen har sparat finns kvar i appen.</p>
+    <nav>
+      <a class="knapp" href="%BAS%">Till Styrsams startsida</a>
+      <a href="%BAS%app/">Logga in</a>
+    </nav>
+  </main>
+</body>
+</html>

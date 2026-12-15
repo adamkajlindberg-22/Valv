@@ -999,9 +999,10 @@ begin
   insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, detalj, kalla)
     values (f, l, 'ringd_pa_avtalets_nummer', 'stammer', 'Bytt bank i november', 'ledamot');
   perform public.bekrafta_bankgiro(x);
-  if (select bankgiro from public.leverantorer where id = l) <> '5512-0937'
-     or jsonb_array_length((select bankgiro_historik from public.leverantorer where id = l)) <> 1 then
-    raise exception 'FEL: leverantörens nya bankgiro sparades inte med historik';
+  -- Samtalet släpper fakturan, men det kända bankgirot byts först när en annan ledamot säger ja.
+  if (select bankgiro from public.leverantorer where id = l) = '5512-0937'
+     or (select foreslaget_bankgiro from public.leverantorer where id = l) <> '5512-0937' then
+    raise exception 'FEL: ett enda samtal bytte leverantörens kända bankgiro';
   end if;
   insert into public.attester (forening_id, faktura_id) values (f, x);
   if (select status from public.fakturor where id = x) <> 'att_attestera' then
@@ -1027,11 +1028,16 @@ begin
   if (select status from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')) <> 'attesterad' then
     raise exception 'FEL: fakturan blev inte attesterad efter två attester';
   end if;
+  -- En andra ledamot säger ja till det nya bankgirot. Först då blir det det kända.
+  perform public.godkann_leverantor((select leverantor_id from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')));
 end $$;
 reset role;
 do $$
 declare x uuid;
 begin
+  if (select l.bankgiro from public.leverantorer l join public.fakturor f on f.leverantor_id = l.id where f.id = (select id from attest where namn = 'nytt bankgiro')) <> '5512-0937' then
+    raise exception 'FEL: bankgirot blev inte det kända efter den andra ledamotens ja';
+  end if;
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
     select forening_id, leverantor_id, '1004', 9400, '5512-0937', current_date + 40 from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')
     returning id into x;
@@ -1894,12 +1900,28 @@ begin
   if (select status from public.fakturor where id = (select id from resp where namn = 'faktura')) <> 'attesterad' then
     raise exception 'FEL: suppleanten kunde inte attestera trots beslut';
   end if;
+  -- Formulärets länk och jouren ändras av ordinarie ledamöter, inte av suppleanten.
+  begin
+    perform public.ny_formularnyckel(c);
+    raise exception 'FEL: suppleanten bytte formulärets länk';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.foreningar set jour_telefon = '08-999 999 99' where id = c;
+    raise exception 'FEL: suppleanten ändrade jouren';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare c uuid := '20000000-0000-0000-0000-00000000000c'; gammal text; ny text;
+begin
   gammal := (select formular_nyckel from public.foreningar where id = c);
   ny := public.ny_formularnyckel(c);
   if ny = gammal or (select formular_nyckel from public.foreningar where id = c) <> ny then raise exception 'FEL: formulärets nyckel byttes inte'; end if;
   begin
     perform public.ny_formularnyckel('20000000-0000-0000-0000-00000000000a');
-    raise exception 'FEL: en annan förenings suppleant bytte formulärets nyckel';
+    raise exception 'FEL: ordföranden i en annan förening bytte formulärets nyckel';
   exception when insufficient_privilege then null;
   end;
   update public.foreningar set jour_telefon = '08-123 456 78', forvaltare = 'Exempelförvaltning' where id = c;
@@ -2461,6 +2483,172 @@ begin
   exception when insufficient_privilege then null;
   end;
   raise notice 'ok 52: attestreglerna ändras av en ordinarie ledamot och godkänns av en annan, med beslutet angivet; suppleanter, revisorn, den som föreslog och läsläget stoppas, och historiken sparas';
+end $$;
+reset role;
+
+-- 53. En faktura avvisas med skäl, ett ändrat bankgiro kräver ett samtal och en andra ledamot, och det som är svårt att ta tillbaka görs av ordinarie ledamöter.
+update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-0000000000f0', 'Städ Syd AB', '123-4567');
+insert into public.dokument (forening_id, filvag, typ, titel, borttagen)
+  values ('20000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0/dokument/gammal.pdf', 'ovrigt', 'Gammal lapp', now());
+create temp table av (namn text primary key, id uuid);
+grant all on av to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  insert into av values ('bytt', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-90', 6200, '987-6543', current_date + 10, null, null));
+  if (select status from public.fakturor where id = (select id from av where namn = 'bytt')) <> 'sparrad' then raise exception 'FEL: ett ändrat bankgiro spärrades inte'; end if;
+  insert into av values ('egen', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-91', 300, '123-4567', current_date + 10, null, null));
+  -- Kassören avvisar sin egen faktura, med skäl.
+  perform public.avvisa_faktura((select id from av where namn = 'egen'), 'Fel belopp, läggs in igen');
+  if (select status from public.fakturor where id = (select id from av where namn = 'egen')) <> 'avvisad' then raise exception 'FEL: den som lade in fakturan kunde inte avvisa den'; end if;
+end $$;
+-- Revisorn kan inte avvisa.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$ begin
+  perform public.avvisa_faktura((select id from av where namn = 'bytt'), 'Ser konstig ut');
+  raise exception 'FEL: revisorn avvisade en faktura';
+exception when insufficient_privilege then null;
+end $$;
+-- Ledamoten ringer. Samtalet sparas med ledamoten som den som ringde, vad som än skickas med.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; x uuid := (select id from av where namn = 'bytt'); lev uuid;
+begin
+  lev := (select leverantor_id from public.fakturor where id = x);
+  insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, kalla, kontrollerad_av)
+    values (g, lev, 'ringd_pa_avtalets_nummer', 'stammer', 'ledamot', '10000000-0000-0000-0000-000000000071');
+  if (select kontrollerad_av from public.leverantorskontroller where leverantor_id = lev order by kontrollerad desc limit 1) <> '10000000-0000-0000-0000-000000000073' then
+    raise exception 'FEL: samtalet sparades inte med den som ringde';
+  end if;
+  perform public.bekrafta_bankgiro(x);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: samtalet släppte inte fakturan'; end if;
+  if (select bankgiro from public.leverantorer where id = lev) <> '123-4567' then raise exception 'FEL: ett samtal bytte det kända bankgirot'; end if;
+  if (select foreslaget_bankgiro from public.leverantorer where id = lev) <> '987-6543'
+     or (select foreslaget_av from public.leverantorer where id = lev) <> '10000000-0000-0000-0000-000000000073' then
+    raise exception 'FEL: det nya bankgirot väntar inte på en andra ledamot';
+  end if;
+  begin
+    perform public.godkann_leverantor(lev);
+    raise exception 'FEL: den som ringde kunde själv godkänna bankgirot';
+  exception when insufficient_privilege then null;
+  end;
+  -- Nästa faktura till det nya bankgirot spärras tills någon annan har sagt ja.
+  insert into av values ('nasta', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-92', 6200, '987-6543', current_date + 40, null, null));
+  if (select status from public.fakturor where id = (select id from av where namn = 'nasta')) <> 'sparrad' then raise exception 'FEL: nästa faktura släpptes utan ett andra ja'; end if;
+  -- En beslutsansvarig måste sitta i styrelsen.
+  begin
+    insert into public.beslut (forening_id, beslutstext, ansvarig_person_id) values (g, 'Revisorn ska följa upp', '10000000-0000-0000-0000-000000000075');
+    raise exception 'FEL: revisorn blev ansvarig för ett beslut';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into public.beslut (forening_id, beslutstext, ansvarig_person_id) values (g, 'Byta lampor i trapphuset', '10000000-0000-0000-0000-000000000074');
+  insert into public.beslut (forening_id, beslutstext, ansvarig_person_id) values (g, 'Beställa ny hängränna', '10000000-0000-0000-0000-000000000073');
+end $$;
+-- Ordföranden säger ja. Nu är det nya bankgirot det kända, med det gamla i historiken.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare x uuid := (select id from av where namn = 'bytt'); lev uuid; h jsonb;
+begin
+  lev := (select leverantor_id from public.fakturor where id = x);
+  perform public.godkann_leverantor(lev);
+  select bankgiro_historik into h from public.leverantorer where id = lev;
+  if (select bankgiro from public.leverantorer where id = lev) <> '987-6543' or h -> -1 ->> 'tidigare' <> '123-4567'
+     or h -> -1 ->> 'satt' <> 'samtal_och_godkant' then
+    raise exception 'FEL: bankgirot byttes inte rätt efter det andra ja: %', h;
+  end if;
+  if (select status from public.fakturor where id = (select id from av where namn = 'nasta')) <> 'att_attestera' then
+    raise exception 'FEL: den spärrade fakturan till det godkända bankgirot släpptes inte';
+  end if;
+  -- Ordföranden avvisar en faktura. Utan skäl går det inte, och en avvisad faktura kan inte attesteras.
+  begin
+    perform public.avvisa_faktura(x, ' ');
+    raise exception 'FEL: en faktura avvisades utan skäl';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.avvisa_faktura(x, 'Dubbelfakturerad, samma som S-92');
+  if (select (status, avvisad_av, avvisad_orsak) from public.fakturor where id = x)
+     is distinct from ('avvisad'::text, '10000000-0000-0000-0000-000000000071'::uuid, 'Dubbelfakturerad, samma som S-92'::text) then
+    raise exception 'FEL: avvisningen sparades inte med vem och varför';
+  end if;
+  begin
+    insert into public.attester (forening_id, faktura_id) values ('20000000-0000-0000-0000-0000000000f0', x);
+    raise exception 'FEL: en avvisad faktura kunde attesteras';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.avvisa_faktura(x, 'En gång till');
+    raise exception 'FEL: en faktura kunde avvisas två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+-- Suppleanten bockar av sitt eget beslut men inte någon annans, och raderar inte dokument.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true) \g /dev/null
+do $$
+begin
+  update public.beslut set status = 'genomfort' where beslutstext = 'Byta lampor i trapphuset';
+  if (select status from public.beslut where beslutstext = 'Byta lampor i trapphuset') <> 'genomfort' then raise exception 'FEL: den ansvarige suppleanten kunde inte bocka av'; end if;
+  begin
+    update public.beslut set status = 'genomfort' where beslutstext = 'Beställa ny hängränna';
+    raise exception 'FEL: suppleanten bockade av någon annans beslut';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.radera_dokument((select id from public.dokument where titel = 'Gammal lapp'));
+    raise exception 'FEL: suppleanten bad om att radera ett dokument';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 53: fakturor avvisas med skäl av rätt personer, ett ändrat bankgiro kräver samtal och en andra ledamot, samtalet sparar vem som ringde, beslutsansvariga sitter i styrelsen och suppleanter gör inte det som är svårt att ta tillbaka';
+end $$;
+-- 54. Årets uppgifter varje månad och kvartal, och stämman med kallelsetid och motioner.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare m uuid; k uuid; mote uuid; st uuid;
+begin
+  insert into public.arshjul (forening_id, handelse, datum, upprepning, typ)
+    values ('20000000-0000-0000-0000-0000000000f0', 'Stäm av bankkontot', '2099-01-31', 'manadsvis', 'ekonomi') returning id into m;
+  insert into public.arshjul (forening_id, handelse, datum, upprepning, typ)
+    values ('20000000-0000-0000-0000-0000000000f0', 'Gå igenom budgeten', '2099-01-15', 'kvartalsvis', 'ekonomi') returning id into k;
+  if public.arshjul_klart(m) <> '2099-02-28' then raise exception 'FEL: en månadsuppgift den 31 januari flyttades inte till sista februari'; end if;
+  if public.arshjul_klart(k) <> '2099-04-15' then raise exception 'FEL: en kvartalsuppgift flyttades inte tre månader'; end if;
+  begin
+    insert into public.arshjul (forening_id, handelse, datum, upprepning, typ)
+      values ('20000000-0000-0000-0000-0000000000f0', 'Varje vecka', '2099-01-01', 'veckovis', 'ovrigt');
+    raise exception 'FEL: en okänd upprepning sparades';
+  exception when check_violation then null;
+  end;
+  insert into public.moten (forening_id, typ, datum, plats, dagordning)
+    values ('20000000-0000-0000-0000-0000000000f0', 'stamma', '2099-05-27 16:30+00', 'Föreningslokalen', '["Stämmans öppnande"]') returning id into mote;
+  insert into public.stammor (forening_id, mote_id, motion_sista_dag, kallelse_veckor)
+    values ('20000000-0000-0000-0000-0000000000f0', mote, '2099-02-28', 3) returning id into st;
+  begin
+    update public.stammor set kallelse_veckor = 8 where id = st;
+    raise exception 'FEL: en kallelsetid på åtta veckor sparades';
+  exception when check_violation then null;
+  end;
+  insert into public.motioner (forening_id, stamma_id, rubrik, text, inlamnad_av)
+    values ('20000000-0000-0000-0000-0000000000f0', st, 'Laddplatser', 'Ta in offerter på laddplatser.', 'Lena, lägenhet 1102');
+  update public.motioner set styrelsens_yttrande = 'Styrelsen föreslår bifall.' where stamma_id = st;
+  update public.stammor set kallelse_skickad = now() where id = st;
+  if (select count(*) from public.motioner where stamma_id = st and styrelsens_yttrande is not null and inlamnad_av is not null) <> 1
+     or (select kallelse_skickad from public.stammor where id = st) is null then
+    raise exception 'FEL: motionen eller kallelsen sparades inte';
+  end if;
+end $$;
+-- Revisorn läser stämman men lägger inte in motioner.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+begin
+  if (select count(*) from public.stammor where kallelse_veckor = 3) <> 1 then raise exception 'FEL: revisorn ser inte stämman'; end if;
+  begin
+    insert into public.motioner (forening_id, stamma_id, rubrik, text)
+      values ('20000000-0000-0000-0000-0000000000f0', (select id from public.stammor where kallelse_veckor = 3), 'Från revisorn', 'Text');
+    raise exception 'FEL: revisorn lade in en motion';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 54: årets uppgifter kommer tillbaka varje månad och kvartal, stämman sparar kallelsetid, motioner och yttranden, och revisorn läser men skriver inte';
 end $$;
 reset role;
 
