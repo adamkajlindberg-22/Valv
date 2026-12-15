@@ -4,14 +4,16 @@ import { Bagar, Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, S
 import { kort, lista, t, tempo } from '../motion'
 
 const farger = [
-  { namn: 'Granit', hex: '#1F2A2E', till: 'All text, primära knappar, logotyp' },
-  { namn: 'Kalksten', hex: '#F6F2EA', till: 'Bakgrund på alla sidor' },
+  { namn: 'Natt', hex: '#15212B', till: 'All text, primära knappar, logotyp och kvällsbandet' },
+  { namn: 'Skymning', hex: '#22364A', till: 'Himlen i kvällsbandet och på hemsidan' },
+  { namn: 'Kalk', hex: '#EDEFEC', till: 'Bakgrund på alla sidor' },
   { namn: 'Papper', hex: '#FFFFFF', till: 'Kort, formulär och utskrifter' },
-  { namn: 'Dimma', hex: '#E4DED2', till: 'Linjer, ramar, inaktiva fält' },
-  { namn: 'Mässing', hex: '#A8863F', till: 'Logotypens S och tunna detaljer. Aldrig text' },
-  { namn: 'Salvia', hex: '#4E6553', till: 'Klart, godkänt, signerat' },
-  { namn: 'Tegel', hex: '#9C3F33', till: 'Varningar och fel, alltid med text' },
-  { namn: 'Sekundär text', hex: '#4A5559', till: 'Hjälptexter och etiketter' },
+  { namn: 'Puts', hex: '#D8DDD8', till: 'Linjer, ramar, inaktiva fält' },
+  { namn: 'Mässing', hex: '#B08D45', till: 'Logotypens S och tunna detaljer. Aldrig text' },
+  { namn: 'Fönsterljus', hex: '#F2C063', till: 'Tända fönster i huset. Aldrig text' },
+  { namn: 'Salvia', hex: '#3E6A55', till: 'Klart, godkänt, signerat' },
+  { namn: 'Tegel', hex: '#A6402F', till: 'Varningar och fel, alltid med text' },
+  { namn: 'Sekundär text', hex: '#4B5A61', till: 'Hjälptexter och etiketter' },
 ]
 
 export function Designsystem() {

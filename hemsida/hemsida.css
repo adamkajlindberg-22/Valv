@@ -2,29 +2,227 @@
 @source "./index.html";
 @source "../vite.hemsida.config.ts";
 
-html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+/* Allt nedan ligger i ett lager under Tailwinds verktygsklasser, så att till exempel hidden alltid gäller. */
+@layer components {
+
+
+/*
+  Hemsidan: huset i skymningen. Överst en mörk himmel med huset, sedan filmen man scrollar igenom,
+  sedan ljusa avsnitt i kalk och papper. Filmen rör sig bara när skriptet har startat och ingen har bett om
+  minskade rörelser (klassen rorlig på html). Annars står stegen som en vanlig lista och telefonen visar spärren.
+*/
+
+html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-.hs-knapp { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; padding: 0 1.5rem; font-weight: 700; text-decoration: none; transition: opacity .12s, border-color .12s; }
+
+/* ---- Knappar och länkar */
+.hs-knapp { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; padding: 0 1.75rem; font-weight: 700; text-decoration: none; transition: background-color .15s, border-color .15s, transform .15s var(--ease-valv); }
+.hs-knapp:active { transform: scale(.98); }
+.hs-ljus { background: var(--c-pa-natt); color: var(--c-natt); }
+.hs-ljus:hover { background: #FFFFFF; }
+.hs-kontur { border: 1.5px solid rgb(238 240 236 / .45); color: var(--c-pa-natt); }
+.hs-kontur:hover { border-color: var(--c-pa-natt); }
 .hs-primar { background: var(--c-primary); color: var(--c-on-primary); }
-.hs-primar:hover { opacity: .9; }
-.hs-sekundar { border: 1px solid var(--c-kontroll); background: var(--c-card); color: var(--c-ink); }
-.hs-sekundar:hover { border-color: var(--c-ink); }
 .hs-lank { color: var(--c-ink); text-decoration: underline; text-decoration-color: var(--c-brass); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.hs-lank:hover { text-decoration-thickness: 2px; }
+.hs-lank:hover, .hs-lank-ljus:hover { text-decoration-thickness: 2px; }
+.hs-lank-ljus { color: var(--c-pa-natt); text-decoration: underline; text-decoration-color: var(--c-brass); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .hs-nav a { display: inline-flex; min-height: 3rem; min-width: 3rem; align-items: center; justify-content: center; }
 .hs-rad { display: inline-flex; min-height: 3rem; align-items: center; }
 
-/* Skärmbilderna visas i en ram som en telefon, i den storlek de togs. */
-.hs-telefon { width: min(100%, 19.5rem); }
-.hs-telefon img { display: block; width: 100%; height: auto; border: 1px solid var(--c-line); border-radius: 28px; outline: 6px solid var(--c-card); outline-offset: -1px; box-shadow: 0 0 0 7px var(--c-line), 0 24px 48px -24px color-mix(in srgb, var(--c-ink) 35%, transparent); }
-/* Stegen är en ordning, så de är numrerade. Siffran står i rubriktypsnittet med ett streck i mässing under. */
-.hs-steg { list-style: none; counter-reset: steg; padding: 0; }
-.hs-steg > li { counter-increment: steg; }
-.hs-steg > li::before { content: counter(steg); display: block; width: 2.5rem; margin-bottom: 0.75rem; padding-bottom: 0.25rem; border-bottom: 2px solid var(--c-brass); font-family: var(--font-serif); font-size: var(--text-h3); font-weight: 600; line-height: 1.2; }
-/* Ett vitt ark med en rad per del. */
-.hs-ark { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 14px; }
-.hs-ark > div { display: grid; gap: 0.25rem 2rem; padding: 1.125rem 1.25rem; border-bottom: 1px solid var(--c-line); }
-.hs-ark > div:last-child { border-bottom: 0; }
-.hs-ark dt { font-weight: 700; }
-.hs-ark dd { margin: 0; color: var(--c-muted); }
-@media (min-width: 768px) { .hs-ark > div { grid-template-columns: 16rem 1fr; padding: 1.25rem 1.5rem; } }
+/* ---- Rubriker */
+.hs-rubrik { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2.4rem, 6.2vw, 5.4rem); line-height: 1.02; letter-spacing: -0.025em; color: var(--c-pa-natt); max-width: 13ch; hyphens: manual; }
+.hs-rubrik-2 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.06; letter-spacing: -0.02em; max-width: 20ch; hyphens: manual; }
+
+/* ---- Himlen och huset överst */
+.hs-himmel { background: var(--c-natt); color: var(--c-pa-natt); }
+.hs-hero { position: relative; overflow: hidden; background:
+  radial-gradient(60rem 26rem at 78% 100%, rgb(242 192 99 / .16), transparent 70%),
+  linear-gradient(180deg, #0D1720 0%, var(--c-natt) 45%, var(--c-skymning) 100%); }
+.hs-hus-topp { width: min(100%, 22rem); justify-self: center; margin-bottom: -1px; }
+@media (min-width: 768px) { .hs-hus-topp { width: min(100%, 44rem); } }
+.hs-hero .hus-mark, .hs-slut .hus-mark { stroke: #4A6178; }
+.hus.pa-vag .hus-f.tand rect { animation: hus-tand .7s var(--ease-valv) both; animation-delay: calc(.5s + var(--i) * 70ms); }
+@keyframes hus-tand { from { fill: #192633; filter: none; } }
+html.js .hus.vid-syn:not(.synlig) .hus-f.tand rect { fill: #192633; filter: none; }
+@media (prefers-reduced-motion: reduce) { .hus.pa-vag .hus-f.tand rect { animation: none; } }
+
+.hs-slut { background: linear-gradient(180deg, var(--c-natt), #101A22); }
+.hs-hus-slut { width: min(100%, 30rem); justify-self: center; }
+
+/* ---- Filmen */
+.film { position: relative; background: var(--c-natt); }
+.film-scen { position: relative; display: grid; gap: 2.5rem 4rem; max-width: 72rem; margin: 0 auto; padding: 5rem 1.25rem; }
+@media (min-width: 900px) { .film-scen { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding: 6rem 2.5rem; } }
+.film-titel { font-size: var(--text-h3); color: var(--c-pa-natt-svag); font-weight: 600; }
+.film-steg { list-style: none; margin: 2rem 0 0; padding: 0; counter-reset: steg; display: grid; gap: 2.25rem; }
+.film-steg li { counter-increment: steg; }
+.film-steg li::before { content: counter(steg); display: block; width: 2.25rem; margin-bottom: .6rem; padding-bottom: .2rem; border-bottom: 2px solid var(--c-brass); font-family: var(--font-serif); font-size: 1.5rem; font-weight: 600; line-height: 1.2; color: var(--c-pa-natt); }
+.film-steg h3 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); line-height: 1.08; letter-spacing: -0.015em; color: var(--c-pa-natt); }
+.film-steg p { margin-top: .75rem; max-width: 34ch; color: var(--c-pa-natt-svag); font-size: clamp(1.125rem, 1.6vw, 1.3rem); }
+.film-not { margin-top: 2rem; font-size: var(--text-help); color: var(--c-pa-natt-svag); }
+.film-bild { position: relative; display: grid; place-items: center; }
+.film-hus { display: none; }
+.film-prickar { display: none; }
+
+/* Telefonen i filmen. Allt i den mäts i bredden på skärmen (cqw), så den skalar som en bild. */
+.telefon { --tw: min(19rem, 78vw); width: var(--tw); aspect-ratio: 9 / 19; padding: calc(var(--tw) * .035); border-radius: calc(var(--tw) * .16); background: #0A1117;
+  box-shadow: 0 0 0 1.5px #34475A, 0 40px 90px -30px rgb(0 0 0 / .75), 0 0 140px -30px rgb(242 192 99 / .22); }
+.skarm { container-type: inline-size; position: relative; height: 100%; overflow: hidden; border-radius: calc(var(--tw) * .13); background: #EDEFEC; color: #15212B; }
+.skarm p { margin: 0; }
+.s-topp { display: flex; align-items: center; gap: 2.5cqw; padding: 10cqw 7cqw 3cqw; font-family: var(--font-serif); font-weight: 600; font-size: 7.5cqw; }
+.s-topp svg { width: 9cqw; height: 9cqw; }
+.s-liten { font-size: 4.6cqw; color: #4B5A61; }
+.s-namn { font-size: 6cqw; font-weight: 700; line-height: 1.2; }
+.s-belopp { font-family: var(--font-serif); font-weight: 600; font-size: 12cqw; line-height: 1.1; margin: 1.5cqw 0 !important; }
+.s-faktura { position: absolute; left: 6cqw; right: 6cqw; top: 26cqw; padding: 6cqw; border-radius: 5cqw; background: #FFFFFF; border: .5cqw solid #D8DDD8; box-shadow: 0 6cqw 12cqw -8cqw rgb(21 33 43 / .35); overflow: hidden; }
+.s-bg, .s-kant { display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; margin-top: 4cqw; padding: 3.5cqw 4cqw; border-radius: 3cqw; background: #F1F3F1; }
+.s-bg span, .s-kant span { font-size: 4.4cqw; color: #4B5A61; }
+.s-bg b, .s-kant b { font-family: var(--font-serif); font-size: 6cqw; font-variant-numeric: tabular-nums; }
+.s-bg i { font-style: normal; border-radius: 1cqw; transition: background-color .5s, color .5s; }
+.s-kant { background: #E2ECE6; }
+.s-kant b { color: #3E6A55; }
+.s-svep { position: absolute; left: 0; right: 0; top: 0; height: .9cqw; background: linear-gradient(90deg, transparent, #B08D45, transparent); opacity: 0; }
+.s-stampel { position: absolute; right: 5cqw; top: 24cqw; padding: 1cqw 4.5cqw; border: 1cqw solid #A6402F; border-radius: 2.5cqw; color: #A6402F; background: rgb(255 255 255 / .85); font-weight: 700; font-size: 8cqw; transform: rotate(-9deg); }
+.s-samtal, .s-lista, .s-rapport { display: none; }
+
+/* Utan rörelse visar telefonen den spärrade fakturan, och stegen står som en lista bredvid. */
+
+/* ---- Filmen när den rör sig */
+html.rorlig .film { height: calc((var(--steg) + 1) * 100svh); }
+html.rorlig .film-scen { position: sticky; top: 0; height: 100svh; padding-top: 1.5rem; padding-bottom: 1.5rem; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+@media (min-width: 900px) { html.rorlig .film-scen { grid-template-rows: none; padding-top: 2rem; padding-bottom: 2rem; } }
+html.rorlig .film-text { position: relative; order: 2; min-height: 13.5rem; }
+@media (min-width: 900px) { html.rorlig .film-text { order: 0; min-height: 22rem; } }
+html.rorlig .film-titel { transition: opacity .5s, transform .5s var(--ease-valv); }
+html.rorlig .film.e1 .film-titel { opacity: 0; transform: translateY(-.75rem); }
+html.rorlig .film-steg { position: absolute; inset: 0; margin: 0; display: block; }
+html.rorlig .film-steg li { position: absolute; inset: 0 0 auto; opacity: 0; transform: translateY(1.25rem); transition: opacity .45s, transform .6s var(--ease-valv); pointer-events: none; }
+html.rorlig .film[data-steg="1"] li[data-steg="1"], html.rorlig .film[data-steg="2"] li[data-steg="2"], html.rorlig .film[data-steg="3"] li[data-steg="3"],
+html.rorlig .film[data-steg="4"] li[data-steg="4"], html.rorlig .film[data-steg="5"] li[data-steg="5"], html.rorlig .film[data-steg="6"] li[data-steg="6"] { opacity: 1; transform: none; pointer-events: auto; transition-delay: .12s; }
+html.rorlig .film-not { position: absolute; bottom: 0; left: 0; opacity: 0; transition: opacity .5s; }
+html.rorlig .film.e6 .film-not { opacity: 1; }
+@media (max-width: 899px) { html.rorlig .film-steg h3 { font-size: 1.75rem; } html.rorlig .film-not { display: none; } }
+
+html.rorlig .film-bild { min-height: 0; }
+html.rorlig .telefon { --tw: min(15rem, 62vw, calc((100svh - 19rem) / 2.11)); opacity: clamp(0, calc(var(--zoom, 0) * 1.6 - .5), 1); transform: scale(calc(.6 + var(--zoom, 0) * .4)); }
+@media (min-width: 900px) { html.rorlig .telefon { --tw: min(19.5rem, calc((100svh - 6rem) / 2.11)); } }
+html.rorlig .film-hus { display: block; position: absolute; width: min(34rem, 92%); left: 50%; top: 50%; translate: -50% -50%;
+  transform-origin: 51.7% 46.5%; transform: scale(calc(1 + var(--zoom, 0) * var(--zoom, 0) * 7)); opacity: clamp(0, calc(1 - var(--zoom, 0) * 1.5), 1); pointer-events: none; }
+html.rorlig .film-titel { font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.06; letter-spacing: -0.02em; color: var(--c-pa-natt); max-width: 14ch; }
+html.rorlig .film-titel::after { content: "Scrolla vidare"; display: block; margin-top: 1.25rem; font-family: var(--font-sans); font-size: var(--text-help); font-weight: 400; letter-spacing: 0; color: var(--c-pa-natt-svag); }
+
+/* Telefonens innehåll steg för steg. Klasserna e1 till e6 sitter på filmen när man har nått steget. */
+html.rorlig .s-faktura { transform: translateY(170%); opacity: 0; transition: transform .8s var(--ease-valv), opacity .5s, border-color .4s; }
+html.rorlig .film.e1 .s-faktura { transform: none; opacity: 1; }
+html.rorlig .s-in { opacity: 0; transform: translateY(2cqw); transition: opacity .4s, transform .5s var(--ease-valv); }
+html.rorlig .film.e1 .s-in { opacity: 1; transform: none; transition-delay: calc(.35s + var(--d) * .14s); }
+html.rorlig .s-kant { max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; opacity: 0; transition: all .5s var(--ease-valv); }
+html.rorlig .film.e2 .s-kant { max-height: 20cqw; padding-top: 3.5cqw; padding-bottom: 3.5cqw; margin-top: 3cqw; opacity: 1; transition-delay: .9s; }
+html.rorlig .film.e2 .s-bg i { background: rgb(166 64 47 / .15); color: #A6402F; transition-delay: 1.4s; }
+html.rorlig .film.e2:not(.e3) .s-svep { animation: svep 1.5s ease-in-out .2s 1 both; }
+@keyframes svep { 0% { top: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+html.rorlig .s-stampel { opacity: 0; transform: rotate(-9deg) scale(2.6); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.5, .5, 1); }
+html.rorlig .film.e3 .s-stampel { opacity: 1; transform: rotate(-9deg) scale(1); transition-delay: .25s; }
+html.rorlig .film.e3 .s-faktura { border-color: #A6402F; }
+html.rorlig .film.e3:not(.e4) .s-faktura { animation: skak .4s .5s 1; }
+@keyframes skak { 25% { translate: -1.2cqw 0; } 50% { translate: 1.2cqw 0; } 75% { translate: -.6cqw 0; } }
+
+html.rorlig .s-samtal { display: block; position: absolute; inset: auto 0 0; padding: 9cqw 7cqw 11cqw; border-radius: 8cqw 8cqw 0 0; background: #15212B; color: #EEF0EC; transform: translateY(105%); transition: transform .7s var(--ease-valv); }
+html.rorlig .film.e4 .s-samtal { transform: none; }
+html.rorlig .s-samtal .s-liten { color: #B9C4CA; }
+.s-ring { position: relative; display: grid; place-items: center; width: 15cqw; height: 15cqw; margin-bottom: 5cqw; border-radius: 50%; background: #3E6A55; color: #FFFFFF; }
+.s-ring svg { width: 7cqw; height: 7cqw; }
+html.rorlig .film.e4:not(.e5) .s-ring::before, html.rorlig .film.e4:not(.e5) .s-ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: .6cqw solid #93BCA5; animation: ring 1.6s ease-out infinite; }
+html.rorlig .film.e4:not(.e5) .s-ring::after { animation-delay: .8s; }
+@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+.s-svar { margin-top: 5cqw !important; font-family: var(--font-serif); font-size: 7cqw; line-height: 1.2; }
+.s-raddat { margin-top: 4cqw !important; font-weight: 700; font-size: 5cqw; color: #93BCA5; }
+html.rorlig .s-svar, html.rorlig .s-raddat { opacity: 0; transform: translateY(2cqw); transition: opacity .4s, transform .5s var(--ease-valv); }
+html.rorlig .film.e4 .s-svar { opacity: 1; transform: none; transition-delay: 1.3s; }
+html.rorlig .film.e4 .s-raddat { opacity: 1; transform: none; transition-delay: 2s; }
+
+html.rorlig .film.e5 .s-faktura, html.rorlig .film.e5 .s-samtal { transform: translateY(-140%); opacity: 0; }
+html.rorlig .film.e5 .s-samtal { transform: translateY(105%); }
+html.rorlig .s-lista { display: block; position: absolute; left: 6cqw; right: 6cqw; top: 26cqw; margin: 0; padding: 0; list-style: none; transition: opacity .5s, transform .7s var(--ease-valv); }
+.s-lista li { display: flex; align-items: center; gap: 1.5cqw; margin-bottom: 3.5cqw; padding: 4.5cqw 4cqw; border-radius: 4cqw; background: #FFFFFF; border: .5cqw solid #D8DDD8; position: relative; }
+.s-lista span { display: grid; flex: 1; min-width: 0; }
+.s-lista b { font-size: 4.6cqw; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-lista small { font-family: var(--font-serif); font-size: 5cqw; }
+.s-lista em { display: grid; place-items: center; width: 8cqw; height: 8cqw; border-radius: 50%; background: #15212B; color: #FFFFFF; font-style: normal; font-weight: 700; font-size: 3.2cqw; }
+.s-lista s { position: absolute; right: 3cqw; top: -2.5cqw; padding: .4cqw 2.4cqw; border: .7cqw solid #3E6A55; border-radius: 2cqw; background: #FFFFFF; color: #3E6A55; text-decoration: none; font-weight: 700; font-size: 3.6cqw; transform: rotate(-5deg); }
+html.rorlig .s-lista li { opacity: 0; transform: translateY(6cqw); transition: opacity .4s, transform .6s var(--ease-valv); }
+html.rorlig .film.e5 .s-lista li { opacity: 1; transform: none; transition-delay: calc(.3s + var(--d) * .35s); }
+html.rorlig .s-lista s { opacity: 0; transform: rotate(-5deg) scale(2); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.5, .5, 1); }
+html.rorlig .film.e5 .s-lista s { opacity: 1; transform: rotate(-5deg) scale(1); transition-delay: calc(.8s + var(--d) * .35s); }
+html.rorlig .film.e6 .s-lista { opacity: 0; transform: translateY(-30%); }
+
+html.rorlig .s-rapport { display: grid; justify-items: center; text-align: center; position: absolute; left: 6cqw; right: 6cqw; top: 28cqw; opacity: 0; transform: translateY(10cqw); transition: opacity .5s, transform .7s var(--ease-valv); }
+html.rorlig .film.e6 .s-rapport { opacity: 1; transform: none; transition-delay: .3s; }
+.s-sigill { width: 38cqw; height: 38cqw; margin-bottom: 4cqw; fill: none; stroke: #B08D45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.s-sigill path { stroke: #3E6A55; stroke-width: 5; }
+html.rorlig .s-sigill circle, html.rorlig .s-sigill path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.1s var(--ease-valv); }
+html.rorlig .film.e6 .s-sigill circle { stroke-dashoffset: 0; transition-delay: .5s; }
+html.rorlig .film.e6 .s-sigill path { stroke-dashoffset: 0; transition-delay: 1.4s; transition-duration: .6s; }
+.s-rapport dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2cqw; width: 100%; margin: 7cqw 0 0; }
+.s-rapport dt { font-size: 3.6cqw; color: #4B5A61; }
+.s-rapport dd { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 10cqw; font-variant-numeric: tabular-nums; }
+
+/* Prickarna: var i filmen man är. På telefonen överst, på datorn till höger. */
+html.rorlig .film-prickar { display: flex; position: absolute; top: .25rem; left: 50%; translate: -50% 0; gap: 0; z-index: 2; }
+@media (min-width: 900px) { html.rorlig .film-prickar { flex-direction: column; top: 50%; left: auto; right: 1rem; translate: 0 -50%; } }
+.film-prickar button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+.film-prickar span { width: .55rem; height: .55rem; border-radius: 50%; background: rgb(238 240 236 / .3); transition: background-color .3s, transform .3s var(--ease-valv); }
+.film-prickar button.nadd span { background: var(--c-brass); }
+.film-prickar button[aria-current="step"] span { transform: scale(1.6); }
+
+/* ---- De ljusa avsnitten */
+.hs-ljust { background: var(--c-bg); color: var(--c-ink); }
+.hs-rad-bilder { display: flex; gap: 1.25rem; margin: 0; padding: 1.5rem 1.25rem 3rem; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.hs-rad-bilder::-webkit-scrollbar { display: none; }
+.hs-rad-bilder li { flex: 0 0 min(78%, 19.5rem); scroll-snap-align: center; }
+@media (min-width: 900px) { .hs-rad-bilder { display: grid; grid-template-columns: repeat(3, minmax(0, 19.5rem)); justify-content: center; gap: 3rem; overflow: visible; padding-bottom: 4rem; }
+  .hs-rad-bilder li:nth-child(2) { translate: 0 3rem; } }
+.hs-rad-bilder figure { margin: 0; }
+.hs-rad-bilder img { display: block; width: 100%; height: auto; border-radius: 30px; border: 1px solid var(--c-line); outline: 7px solid #0A1117; outline-offset: -1px;
+  box-shadow: 0 0 0 8px #34475A, 0 30px 60px -28px rgb(21 33 43 / .55); }
+.hs-rad-bilder figcaption { margin-top: 1.5rem; text-align: center; font-family: var(--font-serif); font-size: 1.375rem; font-weight: 600; }
+
+.hs-kort { display: grid; gap: 1.25rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+@media (min-width: 900px) { .hs-kort { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hs-kort li { padding: 2rem; border-radius: 20px; background: var(--c-card); border: 1px solid var(--c-line); }
+.hs-kort svg { width: 3rem; height: 3rem; fill: none; stroke: var(--c-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hs-kort h3 { margin-top: 1.5rem; font-size: 1.5rem; }
+.hs-kort p { margin-top: .5rem; color: var(--c-muted); }
+
+.hs-prislista { margin: 0; border-top: 1px solid var(--c-line); }
+.hs-prislista > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem; padding: 1.4rem 0; border-bottom: 1px solid var(--c-line); }
+.hs-prislista dt { font-weight: 700; }
+.hs-prislista dd { margin: 0; text-align: right; }
+.hs-pris { display: block; font-family: var(--font-serif); font-size: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hs-pris small { font-family: var(--font-sans); font-size: var(--text-help); font-weight: 400; color: var(--c-muted); }
+
+.hs-tre { display: grid; gap: 2rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+@media (min-width: 900px) { .hs-tre { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem; } }
+.hs-tre li { padding-top: 1.25rem; border-top: 2px solid var(--c-brass); }
+.hs-tre h3 { font-size: 1.375rem; }
+.hs-tre p { margin-top: .5rem; color: var(--c-muted); }
+
+.hs-mork { background: var(--c-natt); color: var(--c-pa-natt); }
+.hs-ordning { margin: 2rem 0 0; padding: 0; list-style: none; counter-reset: steg; display: grid; gap: 1.5rem; }
+.hs-ordning li { counter-increment: steg; display: grid; grid-template-columns: 2.5rem 1fr; gap: 1rem; color: var(--c-pa-natt-svag); }
+.hs-ordning li::before { content: counter(steg); font-family: var(--font-serif); font-size: 1.5rem; font-weight: 600; line-height: 1.2; color: var(--c-pa-natt); border-bottom: 2px solid var(--c-brass); align-self: start; }
+
+/* Telefonens nedre del: fakturorna bakom den första och menyn längst ned, som i appen. */
+.s-bakom { position: absolute; left: 6cqw; right: 6cqw; top: 132cqw; margin: 0; padding: 0; list-style: none; }
+.s-bakom li { display: flex; justify-content: space-between; gap: 2cqw; margin-bottom: 3cqw; padding: 4.5cqw; border-radius: 4cqw; background: #FFFFFF; border: .5cqw solid #D8DDD8; font-size: 4.4cqw; }
+.s-bakom small { font-family: var(--font-serif); font-size: 4.6cqw; }
+html.rorlig .s-bakom { opacity: 0; transform: translateY(8cqw); transition: opacity .5s, transform .7s var(--ease-valv); }
+html.rorlig .film.e1 .s-bakom { opacity: 1; transform: none; transition-delay: 1s; }
+html.rorlig .film.e4 .s-bakom, html.rorlig .film.e5 .s-bakom { opacity: 0; }
+.s-meny { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 3.5cqw 2cqw 6cqw; border-top: .4cqw solid #D8DDD8; background: #EDEFEC; text-align: center; font-size: 3.5cqw; color: #4B5A61; }
+.s-meny span::before { content: ""; display: block; width: 5.5cqw; height: 5.5cqw; margin: 0 auto 1.2cqw; border-radius: 1.6cqw; border: .55cqw solid currentColor; }
+.s-meny .pa { color: #15212B; font-weight: 700; }
+html.rorlig .film.e1 .s-meny .pa { font-weight: 400; color: #4B5A61; }
+html.rorlig .film.e1 .s-meny span:nth-child(2) { font-weight: 700; color: #15212B; }
+
+}

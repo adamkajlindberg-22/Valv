@@ -96,7 +96,7 @@ När en ledamot väljer ett foto eller en pdf i formuläret Lägg in en faktura 
 
 Prövat i Chromium: en pdf gav alla sju uppgifter rätt, ett efterliknat hyggligt mobilfoto gav tre av sju och inget fel, och ett efterliknat dåligt foto gav inga siffror alls. Riktiga mobilfoton och Safari är inte prövade.
 
-Hemsidans tre skärmbilder tas ur visningsläget med `node scripts/hemsida-bilder.mjs` och ligger i `hemsida/bilder/`. Ta om dem när appens utseende ändras.
+Hemsidans skärmbilder tas ur visningsläget med `node scripts/hemsida-bilder.mjs` och ligger i `hemsida/bilder/`. Ta om dem när appens utseende ändras.
 
 `test:db` kör migreringarna och testerna mot en tom Postgres. Skriptet lägger först in `supabase/tests/lokal_supabase_shim.sql`, som efterliknar Supabase. Mot ett riktigt Supabase-projekt körs bara migreringen, med `supabase db push`.
 
@@ -122,7 +122,7 @@ Hemsidans tre skärmbilder tas ur visningsläget med `node scripts/hemsida-bilde
 
 Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det kör databasens tester mot Postgres 16, bygger prototypen och kör språkvakten, bygger appen och hemsidan, och lägger sedan upp hemsidan och appen på GitHub Pages:
 
-- `https://adamkajlindberg-22.github.io/Valv/` är hemsidan: spärren av nya bankgiron först, två skärmbilder ur appen, pris, säkerhet, kontakt och knappen Prova utan konto. Den byggs från `hemsida/` med `npm run build:hemsida`, och priserna kommer ur `src/pris.ts`. Gamla länkar till appen, ikonen på hemskärmen och den som redan är inloggad skickas vidare till appen av `public/vidare.js`. Med `?hem` visas hemsidan ändå.
+- `https://adamkajlindberg-22.github.io/Valv/` är hemsidan: ett hus i skymningen, en film i sex steg som spelas när man scrollar och visar hur en falsk faktura stoppas, tre skärmbilder ur appen, pris, säkerhet, kontakt och knappen Prova utan konto. Filmen styrs av `hemsida/film.ts`. Den som har valt minskade rörelser, eller saknar JavaScript, får stegen som en vanlig lista. Huset ritas av `src/huset.ts`, som också används på Idag och inloggningen i appen, där varje mörkt fönster är något som väntar. Den byggs från `hemsida/` med `npm run build:hemsida`, och priserna kommer ur `src/pris.ts`. Gamla länkar till appen, ikonen på hemskärmen och den som redan är inloggad skickas vidare till appen av `public/vidare.js`. Med `?hem` visas hemsidan ändå.
 - `https://adamkajlindberg-22.github.io/Valv/app/` är den riktiga appen.
 - `https://adamkajlindberg-22.github.io/Valv/prototyp/` leder till visningsläget. Prototypen byggs fortfarande för språkvakten och körs lokalt med `npm run dev`, men läggs inte upp, eftersom den visar mycket som inte finns i appen.
 - `https://adamkajlindberg-22.github.io/Valv/app/?visning` är den riktiga appen i visningsläge, med en påhittad förening, Brf Linden. Överst väljer man vem man är: ordföranden, sekreteraren, kassören, en ledamot, en suppleant, revisorn, en medlem som skickar ett ärende eller en ny ledamot som har fått en inbjudan. Man kan också välja provperiod, läsläge eller låst abonnemang. Det som visas är samma sidor och regler som i den riktiga appen, men inga frågor går till Supabase: de besvaras av en databas i webbläsaren (`src/live/visning/server.ts`), som följer databasens regler för attest, bankgiro, papperskorg, inbjudan och läsläge. Inget sparas, och allt börjar om när sidan laddas om.

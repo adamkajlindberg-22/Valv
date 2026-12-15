@@ -18,54 +18,64 @@
 }
 
 /*
-  Styrsams designsystem. Källa: huvuddokumentet, avsnitt 3 "Designen".
+  Styrsams designsystem. Huset i skymningen: nattblått, kalkputs, mässing och ljuset i fönstren.
   Färgnamnen är semantiska variabler så att kvällsläget bara byter värden.
 */
 :root {
-  --granit: #1F2A2E;
-  --kalksten: #F6F2EA;
+  --natt: #15212B;
+  --skymning: #22364A;
+  --kalk: #EDEFEC;
   --papper: #FFFFFF;
-  --dimma: #E4DED2;
-  --massing: #A8863F;
-  --salvia: #4E6553;
-  --tegel: #9C3F33;
-  --sekundar: #4A5559;
+  --puts: #D8DDD8;
+  --massing: #B08D45;
+  --fonsterljus: #F2C063;
+  --salvia: #3E6A55;
+  --tegel: #A6402F;
+  --sekundar: #4B5A61;
 
-  --c-bg: var(--kalksten);
-  --c-ink: var(--granit);
+  --c-bg: var(--kalk);
+  --c-ink: var(--natt);
   --c-card: var(--papper);
-  --c-line: var(--dimma);
+  --c-line: var(--puts);
   --c-brass: var(--massing);
   --c-ok: var(--salvia);
   --c-err: var(--tegel);
   --c-muted: var(--sekundar);
-  --c-primary: var(--granit);
-  --c-on-primary: var(--kalksten);
-  --c-ok-soft: #E7ECE5;
-  --c-err-soft: #F4E3DF;
-  --c-brass-soft: #F1EAD9;
-  /* Kanter på fält och knappar: minst 3:1 mot både Papper och Kalksten (WCAG 1.4.11). */
-  --c-kontroll: #858880;
-  --c-sloja: color-mix(in srgb, #1F2A2E 45%, transparent);
+  --c-primary: var(--natt);
+  --c-on-primary: #F4F5F2;
+  --c-ok-soft: #E2ECE6;
+  --c-err-soft: #F6E2DD;
+  --c-brass-soft: #F2EBDB;
+  /* Kanter på fält och knappar: minst 3:1 mot både Papper och Kalk (WCAG 1.4.11). */
+  --c-kontroll: #7A8684;
+  --c-sloja: color-mix(in srgb, #15212B 50%, transparent);
+  /* Kvällsbandet överst på Idag och hemsidans himmel. Samma i båda lägena. */
+  --c-natt: #15212B;
+  --c-skymning: #22364A;
+  --c-pa-natt: #EEF0EC;
+  --c-pa-natt-svag: #B9C4CA;
+  --c-ljus: var(--fonsterljus);
   color-scheme: light;
 }
 
-/* Kvällsläge: Granit blir bakgrund, Kalksten blir text, Mässing behålls. */
+/* Kvällsläge: natten blir bakgrund, kalken blir text, mässingen behålls. */
 :root[data-theme="kvall"] {
-  --c-bg: #1F2A2E;
-  --c-ink: #F6F2EA;
-  --c-card: #263338;
-  --c-line: #3B494F;
-  --c-ok: #9DBBA2;
+  --c-bg: #111B23;
+  --c-ink: #EEF0EC;
+  --c-card: #1A2731;
+  --c-line: #2D3D49;
+  --c-ok: #93BCA5;
   --c-err: #E6998D;
-  --c-muted: #C3BDB1;
-  --c-primary: #F6F2EA;
-  --c-on-primary: #1F2A2E;
-  --c-ok-soft: #2C3B35;
-  --c-err-soft: #3B2E2C;
-  --c-brass-soft: #34322A;
-  --c-kontroll: #7E8C91;
+  --c-muted: #AEB9BE;
+  --c-primary: #EEF0EC;
+  --c-on-primary: #111B23;
+  --c-ok-soft: #22362D;
+  --c-err-soft: #3A2925;
+  --c-brass-soft: #2F2C22;
+  --c-kontroll: #7D8F9A;
   --c-sloja: color-mix(in srgb, #000000 60%, transparent);
+  --c-natt: #0B131A;
+  --c-skymning: #1B2C3C;
   color-scheme: dark;
 }
 
@@ -89,6 +99,11 @@
   --color-ok-soft: var(--c-ok-soft);
   --color-err-soft: var(--c-err-soft);
   --color-brass-soft: var(--c-brass-soft);
+  --color-natt: var(--c-natt);
+  --color-skymning: var(--c-skymning);
+  --color-pa-natt: var(--c-pa-natt);
+  --color-pa-natt-svag: var(--c-pa-natt-svag);
+  --color-ljus: var(--c-ljus);
 
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-sans: "Styrsam Siffror", "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -202,3 +217,16 @@ input::-webkit-datetime-edit { padding: 0; }
   section, li, tr, .rounded-\[12px\] { break-inside: avoid; }
   a { text-decoration: none; }
 }
+
+/* Huset i skymningen (src/huset.ts). Fönstren tänds med en liten förskjutning var, i en fast ordning. */
+.hus { display: block; width: 100%; height: auto; overflow: visible; }
+.hus-fasad { fill: #2C4357; }
+.hus-tak, .hus-skorsten { fill: #1B2A37; }
+.hus-list { stroke: #3D566C; stroke-width: 2; }
+.hus-mark { stroke: #3D566C; stroke-width: 1.5; }
+.hus-skarm { stroke: #B08D45; stroke-width: 2.5; stroke-linecap: round; }
+.hus-dorr { fill: #E0A94C; }
+.hus-f rect { fill: #192633; transition: fill .5s cubic-bezier(0.2, 0, 0, 1), filter .5s; transition-delay: calc(var(--i) * 45ms); }
+.hus-f path { stroke: #2C4357; stroke-width: 1.4; opacity: .9; }
+.hus-f.tand rect { fill: var(--c-ljus); filter: drop-shadow(0 0 5px rgb(242 192 99 / .55)); }
+@media (prefers-reduced-motion: reduce) { .hus-f rect { transition: none; } }

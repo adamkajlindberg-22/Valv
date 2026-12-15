@@ -16,14 +16,14 @@ function QrKod({ fro }: { fro: number }) {
   }, [fro])
   const horn = (x: number, y: number) => (
     <g key={`${x}-${y}`}>
-      <rect x={x} y={y} width={7} height={7} fill="#1F2A2E" />
+      <rect x={x} y={y} width={7} height={7} fill="#15212B" />
       <rect x={x + 1} y={y + 1} width={5} height={5} fill="#fff" />
-      <rect x={x + 2} y={y + 2} width={3} height={3} fill="#1F2A2E" />
+      <rect x={x + 2} y={y + 2} width={3} height={3} fill="#15212B" />
     </g>
   )
   return (
     <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="size-56 rounded-[12px] bg-white" role="img" aria-label="QR-kod för BankID. Den byts varje sekund.">
-      {celler.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width={1.02} height={1.02} fill="#1F2A2E" />)}
+      {celler.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width={1.02} height={1.02} fill="#15212B" />)}
       {horn(0, 0)}{horn(n - 7, 0)}{horn(0, n - 7)}
     </svg>
   )

@@ -1,8 +1,10 @@
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { PRISER, inklMoms } from './src/pris'
+import { FONSTER, husSvg } from './src/huset'
 
-// Hemsidan på roten: en stilla sida utan egen kod, byggd med samma färger och typsnitt som appen.
+// Hemsidan på roten, med samma färger och typsnitt som appen. Huset ritas in när sidan byggs, och filmen
+// (hemsida/film.ts) är det enda skriptet. Utan skript eller med minskade rörelser står allt stilla och går att läsa.
 // Priserna hämtas ur src/pris.ts och kontaktuppgifterna ur samma variabler som appen, så att de aldrig skiljer sig.
 
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/ | /g, ' ') + ' kr'
@@ -14,21 +16,24 @@ function innehall(mode: string): Plugin {
   const epost = (env.VITE_KONTAKT_EPOST ?? '').trim()
   const tider = (env.VITE_KONTAKT_TIDER ?? '').trim()
   const priser = PRISER.map((p) => `
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line py-3">
+            <div>
               <dt>${ren(p.text)}</dt>
-              <dd class="m-0 text-right">
-                <span class="block font-bold tabular-nums">${kr(inklMoms(p.exklMoms))} om året</span>
+              <dd>
+                <span class="hs-pris">${kr(inklMoms(p.exklMoms))}<small> om året</small></span>
                 <span class="block text-help text-muted tabular-nums">${kr(p.exklMoms)} utan moms</span>
               </dd>
             </div>`).join('')
   const rader = [
-    tel && `<p class="mt-3">Telefon: <a class="hs-lank" href="tel:${ren(tel.replace(/[^0-9+]/g, ''))}">${ren(tel)}</a>${tider ? `, ${ren(tider)}` : ''}</p>`,
-    epost && `<p class="mt-3">E-post: <a class="hs-lank" href="mailto:${ren(epost)}">${ren(epost)}</a></p>`,
+    tel && `<p class="mt-3">Telefon: <a class="hs-lank-ljus" href="tel:${ren(tel.replace(/[^0-9+]/g, ''))}">${ren(tel)}</a>${tider ? `, ${ren(tider)}` : ''}</p>`,
+    epost && `<p class="mt-3">E-post: <a class="hs-lank-ljus" href="mailto:${ren(epost)}">${ren(epost)}</a></p>`,
   ].filter(Boolean).join('\n          ')
   const kontakt = rader || '<p class="mt-3">Telefonnummer och e-postadress står här före lansering.</p>'
   return {
     name: 'styrsam-hemsida',
-    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--KONTAKT-->', kontakt),
+    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--KONTAKT-->', kontakt)
+      .replace('<!--HUS:topp-->', husSvg({ tanda: FONSTER - 4, klass: 'pa-vag', titel: 'Ett bostadshus i skymningen där fönstren tänds ett efter ett' }))
+      .replace('<!--HUS:film-->', husSvg({ tanda: FONSTER - 4 }))
+      .replace('<!--HUS:slut-->', husSvg({ tanda: FONSTER, klass: 'vid-syn', titel: 'Huset med alla fönster tända' })),
   }
 }
 

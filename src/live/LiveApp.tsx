@@ -7,6 +7,8 @@ import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
 import { Lamna } from '../screens/Lamna'
+import { HusBild } from '../HusBild'
+import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
@@ -237,7 +239,10 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
 
   return (
     <div className="mx-auto max-w-md">
-      <div className="rounded-[14px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+      <div className="overflow-hidden rounded-[22px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+      <div className="-mx-5 -mt-6 mb-6 bg-gradient-to-b from-natt to-skymning px-5 pt-8 sm:-mx-8 sm:-mt-8 sm:px-8">
+        <HusBild tanda={FONSTER} className="mx-auto -mb-px w-48" />
+      </div>
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
         : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
@@ -466,9 +471,18 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
 
   return (
     <div>
-      <Sidhuvud titel={`Hej ${mig.namn.split(' ')[0]}`}
-        ingress={las && iRespit(ab) ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
-          : las ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : data && uppgifter.length === 0 && farSkriva && komKvar ? `Börja med att ställa in Styrsam för ${foreningNamn}.` : data && uppgifter.length === 0 ? `Inget i ${foreningNamn} behöver dig i dag.` : `Det här behöver dig i ${foreningNamn} i dag.`} />
+      {/* Kvällsbandet: huset med ett fönster per hushåll. Ett släckt fönster är något som väntar, och när inget
+          väntar lyser alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
+      <header className="relative mb-8 overflow-hidden rounded-[22px] bg-gradient-to-b from-natt to-skymning px-6 pt-6 text-pa-natt md:px-9 md:pt-8">
+        <p className="text-help text-pa-natt-svag">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
+        <h1 className="mt-1 text-[2.125rem] leading-[1.15] md:text-h1">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
+        <p className="mt-3 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
+          : las ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : data && uppgifter.length === 0 && farSkriva && komKvar ? `Börja med att ställa in Styrsam för ${foreningNamn}.` : data && uppgifter.length === 0 ? `Inget i ${foreningNamn} behöver dig i dag.` : `Det här behöver dig i ${foreningNamn} i dag.`}</p>
+        <div className="mt-4 flex items-end justify-between gap-4">
+          <p className="pb-6 font-serif text-h4 font-semibold md:text-h3">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-36 shrink-0 md:w-52" />
+        </div>
+      </header>
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!data && !fel && <Skelett rader={2} />}
       {data && uppgifter.length === 0 && farSkriva && <KomIgangKort foreningId={foreningId} onKvar={setKomKvar} forst />}
