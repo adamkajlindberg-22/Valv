@@ -5,21 +5,21 @@
 /* Allt nedan ligger i ett lager under Tailwinds verktygsklasser, så att till exempel hidden alltid gäller. */
 @layer components {
 
-
 /*
-  Hemsidan: huset i skymningen. Överst en mörk himmel med huset, sedan filmen man scrollar igenom,
-  sedan ljusa avsnitt i kalk och papper. Filmen rör sig bara när skriptet har startat och ingen har bett om
-  minskade rörelser (klassen rorlig på html). Annars står stegen som en vanlig lista och telefonen visar spärren.
+  Hemsidan: huset i skymningen. Överst vad Styrsam är och för vem, med huset under en stjärnhimmel där fönstren
+  tänds och släcks och en etikett säger vad som blev klart. Sedan ljusa avsnitt om vem det är för och vad som ingår,
+  filmen om det falska bankgirot i mörker, vanorna, priset, säkerheten och frågorna. Allt som rör sig startas av
+  hemsida/film.ts och står stilla för den som har bett om minskade rörelser.
 */
 
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 /* ---- Knappar och länkar */
-.hs-knapp { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; padding: 0 1.75rem; font-weight: 700; text-decoration: none; transition: background-color .15s, border-color .15s, transform .15s var(--ease-valv); }
+.hs-knapp { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px; padding: 0 1.75rem; font-weight: 700; text-decoration: none; transition: background-color .15s, border-color .15s, box-shadow .3s, transform .15s var(--ease-valv); }
 .hs-knapp:active { transform: scale(.98); }
-.hs-ljus { background: var(--c-pa-natt); color: var(--c-natt); }
-.hs-ljus:hover { background: #FFFFFF; }
+.hs-ljus { background: var(--c-pa-natt); color: var(--c-natt); box-shadow: 0 0 0 0 rgb(242 192 99 / 0); }
+.hs-ljus:hover { background: #FFFFFF; box-shadow: 0 0 40px -6px rgb(242 192 99 / .55); }
 .hs-kontur { border: 1.5px solid rgb(238 240 236 / .45); color: var(--c-pa-natt); }
 .hs-kontur:hover { border-color: var(--c-pa-natt); }
 .hs-primar { background: var(--c-primary); color: var(--c-on-primary); }
@@ -29,23 +29,83 @@ html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
 .hs-nav a { display: inline-flex; min-height: 3rem; min-width: 3rem; align-items: center; justify-content: center; }
 .hs-rad { display: inline-flex; min-height: 3rem; align-items: center; }
 
-/* ---- Rubriker */
-.hs-rubrik { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2.4rem, 6.2vw, 5.4rem); line-height: 1.02; letter-spacing: -0.025em; color: var(--c-pa-natt); max-width: 13ch; hyphens: manual; }
-.hs-rubrik-2 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.06; letter-spacing: -0.02em; max-width: 20ch; hyphens: manual; }
+/* ---- Rubriker och ingresser */
+.hs-rubrik { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2.35rem, 4.3vw, 3.9rem); line-height: 1.04; letter-spacing: -0.028em; color: var(--c-pa-natt); max-width: 15ch; hyphens: manual; text-wrap: balance; }
+.hs-rubrik-2 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.06; letter-spacing: -0.02em; max-width: 20ch; hyphens: manual; text-wrap: balance; }
+.hs-ingress { max-width: 34rem; color: var(--c-pa-natt-svag); font-size: clamp(1.125rem, 1.4vw, 1.25rem); line-height: 1.6; }
+.hs-ingress-ljus { max-width: 36rem; color: var(--c-muted); font-size: clamp(1.125rem, 1.5vw, 1.3rem); line-height: 1.6; }
 
-/* ---- Himlen och huset överst */
-.hs-himmel { background: var(--c-natt); color: var(--c-pa-natt); }
-.hs-hero { position: relative; overflow: hidden; background:
-  radial-gradient(60rem 26rem at 78% 100%, rgb(242 192 99 / .16), transparent 70%),
-  linear-gradient(180deg, #0D1720 0%, var(--c-natt) 45%, var(--c-skymning) 100%); }
-.hs-hus-topp { width: min(100%, 22rem); justify-self: center; margin-bottom: -1px; }
-@media (min-width: 768px) { .hs-hus-topp { width: min(100%, 44rem); } }
+/* ---- Sidhuvudet ligger ovanpå himlen */
+.hs-huvud { position: absolute; inset: 0 0 auto; z-index: 20; color: var(--c-pa-natt); }
+
+/* ---- Himlen, stjärnorna och huset överst */
+.hs-hero { position: relative; overflow: hidden; padding-top: 4.5rem; color: var(--c-pa-natt); background:
+  radial-gradient(70rem 30rem at 72% 105%, rgb(242 192 99 / .2), transparent 65%),
+  radial-gradient(50rem 30rem at 10% 0%, rgb(60 90 120 / .35), transparent 70%),
+  linear-gradient(180deg, #0B141C 0%, var(--c-natt) 40%, var(--c-skymning) 100%); }
+/* Rubriken, huset och texten. På telefonen står huset mellan rubriken och texten, på datorn till höger. */
+.hs-hero-rutnat { display: grid; grid-template-areas: "rubrik" "scen" "text"; padding-top: 2rem; padding-bottom: 4rem; }
+.hs-hero-rubrik { grid-area: rubrik; }
+.hs-hero-text { grid-area: text; padding-top: 2rem; }
+.hs-scen { grid-area: scen; }
+@media (min-width: 900px) {
+  .hs-hero-rutnat { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto 1fr; grid-template-areas: "rubrik scen" "text scen";
+    column-gap: 3rem; min-height: calc(100svh - 4.5rem); padding-top: 3rem; padding-bottom: 0; }
+  .hs-hero-text { padding-top: 1.75rem; padding-bottom: 4.5rem; }
+}
+
+/* Stjärnorna: tre lager små prickar som blinkar långsamt, i olika takt. */
+.hs-stjarnor, .hs-stjarnor::before, .hs-stjarnor::after { position: absolute; inset: 0; pointer-events: none; }
+.hs-stjarnor { height: 70%;
+  background-image: radial-gradient(1.2px 1.2px at 23px 41px, #fff, transparent), radial-gradient(1px 1px at 170px 12px, #fff, transparent),
+    radial-gradient(1px 1px at 92px 120px, rgb(255 255 255 / .8), transparent), radial-gradient(1.4px 1.4px at 260px 80px, #F6E7C1, transparent);
+  background-size: 300px 160px; opacity: .55; mask-image: linear-gradient(180deg, #000 30%, transparent);
+  translate: 0 calc(var(--rull, 0) * .15px); }
+.hs-stjarnor::before { content: ""; background-image: radial-gradient(1px 1px at 61px 23px, #fff, transparent), radial-gradient(1.3px 1.3px at 210px 140px, #fff, transparent), radial-gradient(1px 1px at 330px 60px, #fff, transparent);
+  background-size: 410px 210px; opacity: .8; animation: blinka 7s ease-in-out infinite alternate; }
+.hs-stjarnor::after { content: ""; background-image: radial-gradient(1.6px 1.6px at 140px 90px, #FFF4D6, transparent), radial-gradient(1px 1px at 20px 170px, #fff, transparent);
+  background-size: 520px 260px; opacity: .6; animation: blinka 11s ease-in-out -4s infinite alternate; }
+@keyframes blinka { from { opacity: .25; } to { opacity: .9; } }
+
+/* Scenen: månen, grannhusen, huset, ljuset på marken och etiketten. */
+.hs-scen { position: relative; width: min(100%, 23rem); justify-self: center; margin-top: 3.5rem; translate: 0 calc(var(--rull, 0) * -.06px); }
+@media (min-width: 900px) { .hs-scen { width: 100%; align-self: end; margin-top: 0; } .hs-hus-topp { width: 94%; } }
+.hs-scen::after { content: ""; position: absolute; left: -20%; right: -20%; bottom: -1px; height: 22%; pointer-events: none;
+  background: radial-gradient(50% 100% at 50% 100%, rgb(242 192 99 / .22), transparent 75%); }
+.hs-mane { position: absolute; right: 4%; top: -18%; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  box-shadow: inset .7rem -.35rem 0 0 #F1E6C8, 0 0 60px 10px rgb(241 230 200 / .1); rotate: -20deg; }
+@media (min-width: 900px) { .hs-mane { width: 3.75rem; height: 3.75rem; top: -38%; box-shadow: inset 1rem -.5rem 0 0 #F1E6C8, 0 0 90px 14px rgb(241 230 200 / .12); } }
+.hs-grannar { position: absolute; left: -12%; right: -12%; bottom: 0; width: 124%; height: auto; fill: #18273A; }
+.hs-grannar-f rect { fill: #213347; }
+.hs-grannar-f rect.lyser { fill: #C9984A; opacity: .75; }
+.hs-hus-topp { position: relative; width: 84%; margin: 0 auto -1px; }
 .hs-hero .hus-mark, .hs-slut .hus-mark { stroke: #4A6178; }
+.hs-hero .hus-fasad { fill: #2E475D; }
+.hs-hero .hus-tak, .hs-hero .hus-skorsten { fill: #22374B; stroke: #4D6680; stroke-width: 1; }
 .hus.pa-vag .hus-f.tand rect { animation: hus-tand .7s var(--ease-valv) both; animation-delay: calc(.5s + var(--i) * 70ms); }
 @keyframes hus-tand { from { fill: #192633; filter: none; } }
 html.js .hus.vid-syn:not(.synlig) .hus-f.tand rect { fill: #192633; filter: none; }
-@media (prefers-reduced-motion: reduce) { .hus.pa-vag .hus-f.tand rect { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hus.pa-vag .hus-f.tand rect { animation: none; } .hs-stjarnor::before, .hs-stjarnor::after { animation: none; } }
 
+/* Etiketten som säger vad som blev klart när ett fönster tänds. Skriptet flyttar den till fönstret. */
+.hs-etikett { position: absolute; left: 0; top: 0; z-index: 2; display: none; align-items: center; gap: .55rem; padding: .45rem 1rem .45rem .5rem; border-radius: 9999px;
+  background: rgb(21 33 43 / .55); border: 1px solid rgb(238 240 236 / .18); color: var(--c-pa-natt); font-size: 1rem; line-height: 1.3; white-space: nowrap;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 12px 30px -12px rgb(0 0 0 / .6);
+  opacity: 0; transform: translateY(.5rem) scale(.96); transition: opacity .45s, transform .6s var(--ease-valv); pointer-events: none; }
+html.levande .hs-etikett { display: inline-flex; }
+.hs-etikett.syns { opacity: 1; transform: none; }
+.hs-etikett-bock { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #3E6A55; }
+.hs-etikett-bock::before { content: ""; width: .7rem; height: .38rem; border: solid #FFFFFF; border-width: 0 0 2px 2px; rotate: -45deg; translate: 0 -.08rem; }
+
+/* Tre korta fakta under knapparna. */
+.hs-fakta { display: grid; gap: 1rem; margin-bottom: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .hs-fakta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; } }
+.hs-fakta li { display: grid; padding-left: 1rem; border-left: 1px solid rgb(176 141 69 / .7); }
+@media (min-width: 640px) { .hs-fakta li { padding: 0 1rem; } }
+.hs-fakta b { color: var(--c-pa-natt); }
+.hs-fakta span { color: var(--c-pa-natt-svag); }
+
+.hs-natt { background: var(--c-natt); color: var(--c-pa-natt); }
 .hs-slut { background: linear-gradient(180deg, var(--c-natt), #101A22); }
 .hs-hus-slut { width: min(100%, 30rem); justify-self: center; }
 
@@ -177,6 +237,19 @@ html.rorlig .film-prickar { display: flex; position: absolute; top: .25rem; left
 
 /* ---- De ljusa avsnitten */
 .hs-ljust { background: var(--c-bg); color: var(--c-ink); }
+
+/* Vem det är för: fyra roller, var och en med ett tänt fönster. */
+.hs-roller { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--c-line); border: 1px solid var(--c-line); border-radius: 24px; overflow: hidden; }
+@media (min-width: 640px) { .hs-roller { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .hs-roller { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hs-roller li { padding: 2rem 1.75rem 2.25rem; background: var(--c-card); transition: background-color .3s; }
+.hs-roller li:hover { background: #FBFBF9; }
+.hs-fonster { width: 1.75rem; height: 2.25rem; fill: #F2C063; stroke: #15212B; stroke-width: 1.6; filter: drop-shadow(0 0 10px rgb(242 192 99 / .55)); }
+.hs-roller h3 { margin-top: 1.5rem; font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; line-height: 1.15; }
+.hs-roller p { margin-top: .6rem; color: var(--c-muted); }
+
+/* Det här ingår: skärmbilder och sex delar. */
+.hs-ingar { border-top: 1px solid var(--c-line); }
 .hs-rad-bilder { display: flex; gap: 1.25rem; margin: 0; padding: 1.5rem 1.25rem 3rem; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .hs-rad-bilder::-webkit-scrollbar { display: none; }
 .hs-rad-bilder li { flex: 0 0 min(78%, 19.5rem); scroll-snap-align: center; }
@@ -187,12 +260,29 @@ html.rorlig .film-prickar { display: flex; position: absolute; top: .25rem; left
   box-shadow: 0 0 0 8px #34475A, 0 30px 60px -28px rgb(21 33 43 / .55); }
 .hs-rad-bilder figcaption { margin-top: 1.5rem; text-align: center; font-family: var(--font-serif); font-size: 1.375rem; font-weight: 600; }
 
-.hs-kort { display: grid; gap: 1.25rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
-@media (min-width: 900px) { .hs-kort { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.hs-kort li { padding: 2rem; border-radius: 20px; background: var(--c-card); border: 1px solid var(--c-line); }
-.hs-kort svg { width: 3rem; height: 3rem; fill: none; stroke: var(--c-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.hs-kort h3 { margin-top: 1.5rem; font-size: 1.5rem; }
-.hs-kort p { margin-top: .5rem; color: var(--c-muted); }
+.hs-delar { display: grid; gap: 2.75rem 3rem; margin: 3rem 0 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .hs-delar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .hs-delar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hs-delar li { padding-top: 1.5rem; border-top: 1px solid var(--c-line); }
+.hs-delar svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: var(--c-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hs-delar h3 { margin-top: 1rem; font-size: 1.375rem; }
+.hs-delar p { margin-top: .5rem; color: var(--c-muted); }
+
+/* Så använder ni Styrsam: fem vanor på en linje, med ett fönster som tänds vid varje. */
+.hs-vanor { position: relative; display: grid; gap: 2.5rem; margin: 0; padding: 0 0 0 2.75rem; list-style: none; }
+.hs-vanor::before { content: ""; position: absolute; left: .6rem; top: .5rem; bottom: .5rem; width: 1px; background: linear-gradient(180deg, var(--c-brass), rgb(176 141 69 / .15)); }
+.hs-vanor li { position: relative; }
+.hs-vanor li::before { content: ""; position: absolute; left: -2.75rem; top: .2rem; width: 1.25rem; height: 1.6rem; border-radius: 3px; border: 1.5px solid var(--c-natt);
+  background: linear-gradient(var(--c-natt), var(--c-natt)) 50% 0 / 1.5px 100% no-repeat, linear-gradient(var(--c-natt), var(--c-natt)) 0 45% / 100% 1.5px no-repeat, #F2C063;
+  box-shadow: 0 0 14px rgb(242 192 99 / .6); }
+.hs-vanor h3 { font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; line-height: 1.15; }
+.hs-vanor p { margin-top: .5rem; max-width: 34rem; color: var(--c-muted); }
+@media (min-width: 1024px) {
+  .hs-vanor { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2rem; padding: 2.75rem 0 0; }
+  .hs-vanor::before { left: 0; right: 0; top: .8rem; bottom: auto; width: auto; height: 1px; background: linear-gradient(90deg, var(--c-brass), rgb(176 141 69 / .15)); }
+  .hs-vanor li::before { left: 0; top: -2.75rem; }
+  .hs-vanor h3 { font-size: 1.4rem; }
+}
 
 .hs-prislista { margin: 0; border-top: 1px solid var(--c-line); }
 .hs-prislista > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem; padding: 1.4rem 0; border-bottom: 1px solid var(--c-line); }
@@ -206,6 +296,15 @@ html.rorlig .film-prickar { display: flex; position: absolute; top: .25rem; left
 .hs-tre li { padding-top: 1.25rem; border-top: 2px solid var(--c-brass); }
 .hs-tre h3 { font-size: 1.375rem; }
 .hs-tre p { margin-top: .5rem; color: var(--c-muted); }
+
+/* Vanliga frågor: öppnas en i taget av den som vill. */
+.hs-fragor { border-top: 1px solid var(--c-line); }
+.hs-fragor details { border-bottom: 1px solid var(--c-line); }
+.hs-fragor summary { display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; cursor: pointer; list-style: none; font-weight: 700; font-size: 1.15rem; }
+.hs-fragor summary::-webkit-details-marker { display: none; }
+.hs-fragor summary::after { content: ""; flex: none; width: .7rem; height: .7rem; border: solid var(--c-ink); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -.2rem; transition: rotate .3s var(--ease-valv); }
+.hs-fragor details[open] summary::after { rotate: 225deg; translate: 0 .15rem; }
+.hs-fragor p { max-width: 40rem; padding-bottom: 1.5rem; color: var(--c-muted); }
 
 .hs-mork { background: var(--c-natt); color: var(--c-pa-natt); }
 .hs-ordning { margin: 2rem 0 0; padding: 0; list-style: none; counter-reset: steg; display: grid; gap: 1.5rem; }
@@ -224,5 +323,6 @@ html.rorlig .film.e4 .s-bakom, html.rorlig .film.e5 .s-bakom { opacity: 0; }
 .s-meny .pa { color: #15212B; font-weight: 700; }
 html.rorlig .film.e1 .s-meny .pa { font-weight: 400; color: #4B5A61; }
 html.rorlig .film.e1 .s-meny span:nth-child(2) { font-weight: 700; color: #15212B; }
+
 
 }

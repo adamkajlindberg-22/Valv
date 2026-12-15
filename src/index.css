@@ -229,4 +229,6 @@ input::-webkit-datetime-edit { padding: 0; }
 .hus-f rect { fill: #192633; transition: fill .5s cubic-bezier(0.2, 0, 0, 1), filter .5s; transition-delay: calc(var(--i) * 45ms); }
 .hus-f path { stroke: #2C4357; stroke-width: 1.4; opacity: .9; }
 .hus-f.tand rect { fill: var(--c-ljus); filter: drop-shadow(0 0 5px rgb(242 192 99 / .55)); }
+.hus-f.tand.t1 rect { fill: #F6D089; }
+.hus-f.tand.t2 rect { fill: #EBAE52; }
 @media (prefers-reduced-motion: reduce) { .hus-f rect { transition: none; } }

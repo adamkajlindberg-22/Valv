@@ -1,6 +1,7 @@
 // Huset i skymningen: Styrsams bild. Ett lamellhus med 34 lägenheter där fönstren tänds ett i taget.
 // Samma bild på hemsidan, i filmen och på Idag, så den byggs här som text och används på båda ställena.
 // Ett tänt fönster är ett hushåll vars ärende är i ordning. På Idag är ett släckt fönster något som väntar.
+// Fönstren har tre lite olika varma toner (t0, t1, t2), som lampor i riktiga lägenheter.
 
 export const FONSTER = 34
 const KOLUMNER = 7, VANINGAR = 5
@@ -30,7 +31,7 @@ export function husSvg({ tanda = 0, klass = '', titel }: { tanda?: number; klass
       const x = +(X0 + k * kol + (kol - FB) / 2).toFixed(1)
       const y = Y0 + v * STEG
       const plats = ORDNING.indexOf(nr)
-      delar.push(`<g class="hus-f${plats < tanda ? ' tand' : ''}" style="--i:${plats}"><rect x="${x}" y="${y}" width="${FB}" height="${FH}" rx="1.5"/>`
+      delar.push(`<g class="hus-f t${(nr * 5) % 3}${plats < tanda ? ' tand' : ''}" style="--i:${plats}"><rect x="${x}" y="${y}" width="${FB}" height="${FH}" rx="1.5"/>`
         + `<path d="M${x + FB / 2} ${y}v${FH}M${x} ${y + 11}h${FB}"/></g>`)
       nr++
     }

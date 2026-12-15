@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Styrsam: styrelsens kansli för bostadsrättsföreningen</title>
-    <meta name="description" content="Styrsam spärrar fakturor med nytt eller ändrat bankgiro innan någon attesterar dem, och hjälper styrelsen i en bostadsrättsförening att svara medlemmar och hålla ordning på protokoll, avtal och beslut." />
+    <meta name="description" content="Styrsam är en app för styrelsen i bostadsrättsföreningen. Fakturor och attest, ärenden från medlemmarna, beslut och dokument på ett ställe, med kontroller som skyddar föreningens pengar." />
     <meta name="theme-color" content="#15212B" />
     <script src="./vidare.js"></script>
     <script src="./tema.js"></script>
@@ -16,47 +16,140 @@
   <body id="topp">
     <a href="#innehall" class="hs-knapp hs-ljus absolute left-2 top-2 z-50 -translate-y-20 focus:translate-y-0">Hoppa till innehållet</a>
 
-    <div class="hs-himmel">
-      <header class="relative z-10">
-        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
-          <a href="./?hem" class="flex min-h-12 items-center gap-2 text-pa-natt no-underline" aria-label="Styrsam, till sidans början">
-            <svg viewBox="0 0 32 32" class="size-9" aria-hidden="true" fill="none" stroke="#B08D45" stroke-width="1.8" stroke-linecap="round">
+    <header class="hs-huvud">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
+        <a href="./?hem" class="flex min-h-12 items-center gap-2 text-pa-natt no-underline" aria-label="Styrsam, till sidans början">
+          <svg viewBox="0 0 32 32" class="size-9" aria-hidden="true" fill="none" stroke="#B08D45" stroke-width="1.8" stroke-linecap="round">
               <path d="M20.1 7.2A5.4 5.4 0 1 0 16 16" /><path d="M16 16A5.4 5.4 0 1 1 11.9 24.8" />
             </svg>
-            <span class="font-serif text-h3 font-semibold">Styrsam</span>
-          </a>
-          <nav aria-label="På sidan" class="hs-nav flex items-center gap-x-6">
-            <a class="hs-lank-ljus hidden md:inline-flex" href="#film">Så går det till</a>
-            <a class="hs-lank-ljus hidden md:inline-flex" href="#pris">Priset</a>
-            <a class="hs-lank-ljus hidden md:inline-flex" href="#sakerhet">Säkerhet</a>
-            <a class="hs-knapp hs-kontur" href="./app/">Logga in</a>
-          </nav>
-        </div>
-      </header>
+          <span class="font-serif text-h3 font-semibold">Styrsam</span>
+        </a>
+        <nav aria-label="På sidan" class="hs-nav flex items-center gap-x-5">
+          <a class="hs-lank-ljus hidden lg:inline-flex" href="#for-vem">Vem det är för</a>
+          <a class="hs-lank-ljus hidden lg:inline-flex" href="#ingar">Det här ingår</a>
+          <a class="hs-lank-ljus hidden md:inline-flex" href="#pris">Priset</a>
+          <a class="hs-lank-ljus hidden md:inline-flex" href="#fragor">Frågor</a>
+          <a class="hs-knapp hs-kontur" href="./app/">Logga in</a>
+        </nav>
+      </div>
+    </header>
 
-      <main id="innehall">
-        <section class="hs-hero" aria-labelledby="r-topp">
-          <div class="mx-auto grid max-w-6xl items-end gap-x-10 gap-y-6 px-5 pt-6 md:min-h-[calc(100svh-4.5rem)] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:pt-12">
-            <div class="md:pb-28">
-              <h1 id="r-topp" class="hs-rubrik">Ett falskt bankgiro stoppas innan någon betalar</h1>
-              <p class="mt-6 max-w-xl text-pa-natt-svag md:text-[1.25rem]">
-                Styrsam är styrelsens kansli i bostadsrättsföreningen. Fakturor, ärenden från medlemmarna, protokoll och beslut
-                på ett ställe, med kontroller som ingen kan klicka förbi.
-              </p>
-              <div class="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
-                <a class="hs-knapp hs-ljus" href="./app/?visning">Prova utan konto</a>
-                <a class="hs-lank-ljus hs-rad" href="#film">Se hur det går till</a>
-              </div>
-              <p class="mt-4 hidden max-w-xl text-help text-pa-natt-svag md:block">Ni går runt i appen som ordförande, kassör eller revisor i en påhittad förening. Inget sparas.</p>
-            </div>
-            <div class="hs-hus-topp"><!--HUS:topp--></div>
+    <main id="innehall">
+      <section class="hs-hero" aria-labelledby="r-topp">
+        <div class="hs-stjarnor" aria-hidden="true"></div>
+        <div class="hs-hero-rutnat mx-auto max-w-6xl px-5">
+          <div class="hs-hero-rubrik relative z-10">
+            <h1 id="r-topp" class="hs-rubrik">Styrelsens kansli för bostads&shy;rätts&shy;föreningen</h1>
           </div>
-        </section>
+          <div class="hs-hero-text relative z-10">
+            <p class="hs-ingress">
+              Styrsam samlar fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app. Den är byggd för
+              styrelser som sköter föreningen på fritiden, med stor text, en sak i taget och kontroller som skyddar föreningens pengar.
+            </p>
+            <div class="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
+              <a class="hs-knapp hs-ljus" href="./app/?visning">Prova utan konto</a>
+              <a class="hs-lank-ljus hs-rad" href="#ingar">Se vad som ingår</a>
+            </div>
+            <ul class="hs-fakta mt-10">
+              <li><b>Gratis att prova</b><span>till nästa styrelsemöte</span></li>
+              <li><b>Mobil och dator</b><span>inget att installera</span></li>
+              <li><b>Sparas i Stockholm</b><span>och är föreningens</span></li>
+            </ul>
+          </div>
+          <div class="hs-scen">
+            <span class="hs-mane" aria-hidden="true"></span>
+            <svg class="hs-grannar" viewBox="0 0 360 120" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+              <path d="M0 120V54h22V40h40v14h20v66zM278 120V62h26V48h34v14h22v58z" />
+              <g class="hs-grannar-f"><rect x="10" y="66" width="9" height="11" /><rect x="34" y="52" width="9" height="11" class="lyser" /><rect x="52" y="74" width="9" height="11" /><rect x="34" y="92" width="9" height="11" /><rect x="288" y="74" width="9" height="11" /><rect x="314" y="60" width="9" height="11" /><rect x="340" y="80" width="9" height="11" class="lyser" /><rect x="314" y="96" width="9" height="11" /></g>
+            </svg>
+            <div class="hs-hus-topp"><!--HUS:topp--></div>
+            <div class="hs-etikett" aria-hidden="true"><span class="hs-etikett-bock"></span><span class="hs-etikett-text">Fakturan är attesterad</span></div>
+          </div>
+        </div>
+      </section>
 
+      <section id="for-vem" class="hs-ljust" aria-labelledby="r-vem">
+        <div class="mx-auto max-w-6xl px-5 py-24 md:py-32">
+          <div class="grid gap-x-16 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-end">
+            <h2 id="r-vem" class="hs-rubrik-2">För grannarna som tog på sig uppdraget</h2>
+            <p class="hs-ingress-ljus">De flesta styrelser i bostadsrättsföreningar består av boende som gör jobbet vid sidan av arbete och familj. Styrsam ger var och en det de behöver, och inget mer.</p>
+          </div>
+          <ul class="hs-roller mt-14">
+            <li><svg class="hs-fonster" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="2" /><path d="M14 1v34M1 14h26" /></svg><h3>Ordföranden</h3><p>Ser vad som väntar i hela styrelsen, bjuder in nya ledamöter och följer upp besluten.</p></li>
+            <li><svg class="hs-fonster" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="2" /><path d="M14 1v34M1 14h26" /></svg><h3>Kassören</h3><p>Lägger in fakturorna, ser vad som ska betalas och när, och markerar det som är betalt.</p></li>
+            <li><svg class="hs-fonster" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="2" /><path d="M14 1v34M1 14h26" /></svg><h3>Ledamöter och suppleanter</h3><p>Attesterar, svarar medlemmarna och hittar protokollen utan att leta i mejlen.</p></li>
+            <li><svg class="hs-fonster" viewBox="0 0 28 36" aria-hidden="true"><rect x="1" y="1" width="26" height="34" rx="2" /><path d="M14 1v34M1 14h26" /></svg><h3>Revisorn</h3><p>Läser allt och får en kontrollrapport för året, men kan inte ändra något.</p></li>
+          </ul>
+          <p class="mt-12 max-w-3xl text-muted">Har föreningen en ekonomisk förvaltare eller en app för de boende använder ni Styrsam bredvid, inte i stället.</p>
+        </div>
+      </section>
+
+      <section id="ingar" class="hs-ljust hs-ingar" aria-labelledby="r-ingar">
+        <div class="mx-auto max-w-6xl px-5 pb-6 pt-24 md:pt-28">
+          <h2 id="r-ingar" class="hs-rubrik-2">Det här ingår</h2>
+          <p class="hs-ingress-ljus mt-5 max-w-2xl">Allt som styrelsen annars har i pärmar, mejl och huvudet hos den som har suttit längst.</p>
+        </div>
+        <ul class="hs-rad-bilder" aria-label="Skärmbilder ur appen">
+          <li>
+            <figure>
+              <img src="./bilder/idag.webp" width="390" height="780" loading="lazy" alt="Sidan Idag i Styrsam. Överst ett mörkblått band med ett hus där tre fönster är släckta och texten Hej Birgitta, tre saker väntar på dig. Under en numrerad lista där den första uppgiften är att fakturan från Lyftkraft Hiss AB är spärrad." />
+              <figcaption>Idag</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <img src="./bilder/betala.webp" width="390" height="780" loading="lazy" alt="Fliken Att betala i Styrsam. Fakturan från Norrström Energi på 12 480 kr visas med bankgiro och OCR-nummer, vart och ett med en länk för att kopiera." />
+              <figcaption>Att betala</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <img src="./bilder/kontroll.webp" width="390" height="780" loading="lazy" alt="Kontrollrapporten i Styrsam. Överst ett sigill och rubriken Inga avvikelser mot attestreglerna, sedan hur många fakturor som kom in, attesterades och spärrades." />
+              <figcaption>Kontrollrapporten</figcaption>
+            </figure>
+          </li>
+        </ul>
+        <div class="mx-auto max-w-6xl px-5 pb-28">
+          <ul class="hs-delar">
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h18l8 8v28H12z" /><path d="M30 6v8h8M18 22h14M18 28h14M18 34h8" /></svg>
+              <h3>Fakturor och attest</h3>
+              <p>Fotografera fakturan, så fyller Styrsam i belopp, bankgiro och förfallodag. Rätt personer attesterar, och stora belopp kräver två.</p>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="12" width="36" height="24" rx="3" /><path d="M6 19h36M12 29h8" /></svg>
+              <h3>Att betala</h3>
+              <p>Bankgiro och OCR-nummer att kopiera till banken, och en lista över vad som är betalt och när.</p>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="3" /><path d="M15 15h6v6h-6zM27 15h6v6h-6zM15 27h6v6h-6zM28 28h2M33 28v5M28 33h2" /></svg>
+              <h3>Ärenden från medlemmarna</h3>
+              <p>En QR-kod i trapphuset. Ni svarar med e-post, brev eller telefon, och svaret sparas.</p>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 40h28M14 40V22M24 40V22M34 40V22M8 22l16-12 16 12z" /></svg>
+              <h3>Beslut och möten</h3>
+              <p>Beslut med ansvarig och datum, och ett underlag att skriva ut inför varje styrelsemöte.</p>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h12l4 4h16v22H8z" /><path d="M8 22h32" /></svg>
+              <h3>Dokument och avtal</h3>
+              <p>Protokoll, stadgar och avtal på ett ställe, med en påminnelse innan ett avtal måste sägas upp.</p>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" /><path d="M24 14v10l7 5" /></svg>
+              <h3>Året och styrelsebytet</h3>
+              <p>Stämman, besiktningarna och det andra som återkommer. När styrelsen byts finns överlämningen klar.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <div class="hs-natt">
         <section id="film" class="film" aria-labelledby="r-film" style="--steg: 7">
           <div class="film-scen">
             <div class="film-text">
-              <h2 id="r-film" class="film-titel">Så stoppas en falsk faktura</h2>
+              <h2 id="r-film" class="film-titel">Ett falskt bankgiro stoppas innan någon betalar</h2>
               <ol class="film-steg">
                 <li data-steg="1">
                   <h3>En faktura kommer in</h3>
@@ -157,6 +250,7 @@
           </div>
         </section>
 
+
         <section class="hs-slut" aria-labelledby="r-slut">
           <div class="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-10 px-5 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:py-32">
             <div class="hs-hus-slut"><!--HUS:slut--></div>
@@ -169,61 +263,23 @@
             </div>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
 
-    <div class="hs-ljust">
-      <section aria-labelledby="r-telefon">
-        <div class="mx-auto max-w-6xl px-5 pb-8 pt-24">
-          <h2 id="r-telefon" class="hs-rubrik-2">Det viktigaste först, varje dag</h2>
-          <p class="mt-4 max-w-2xl text-muted md:text-[1.25rem]">Idag visar vad som väntar på just dig. Fakturorna står kvar tills någon har betalat dem, och rapporten till revisorn räknas fram av sig själv.</p>
-        </div>
-        <ul class="hs-rad-bilder" aria-label="Skärmbilder ur appen">
-          <li>
-            <figure>
-              <img src="./bilder/idag.webp" width="390" height="780" loading="lazy" alt="Sidan Idag i Styrsam. Överst ett mörkblått band med ett hus där tre fönster är släckta och texten Hej Birgitta, tre saker väntar på dig. Under en numrerad lista där den första uppgiften är att fakturan från Lyftkraft Hiss AB är spärrad." />
-              <figcaption>Idag</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <img src="./bilder/betala.webp" width="390" height="780" loading="lazy" alt="Fliken Att betala i Styrsam. Fakturan från Norrström Energi på 12 480 kr visas med bankgiro och OCR-nummer, vart och ett med en länk för att kopiera." />
-              <figcaption>Att betala</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <img src="./bilder/kontroll.webp" width="390" height="780" loading="lazy" alt="Kontrollrapporten i Styrsam. Överst ett sigill och rubriken Inga avvikelser mot attestreglerna, sedan hur många fakturor som kom in, attesterades och spärrades." />
-              <figcaption>Kontrollrapporten</figcaption>
-            </figure>
-          </li>
-        </ul>
-      </section>
-
-      <section id="ocksa" aria-labelledby="r-ocksa">
-        <div class="mx-auto max-w-6xl px-5 py-24">
-          <h2 id="r-ocksa" class="hs-rubrik-2">Också i Styrsam</h2>
-          <ul class="hs-kort mt-10">
-            <li>
-              <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="9" width="30" height="30" rx="3" /><path d="M15 15h6v6h-6zM27 15h6v6h-6zM15 27h6v6h-6zM28 28h2M33 28v5M28 33h2" /></svg>
-              <h3>Ärenden från medlemmarna</h3>
-              <p>En QR-kod i trapphuset. Ni ser vad som väntar och vad ni svarade.</p>
-            </li>
-            <li>
-              <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8h15l7 7v25H14z" /><path d="M29 8v7h7M19 23h12M19 29h12M19 35h7" /></svg>
-              <h3>Dokument, avtal och beslut</h3>
-              <p>Protokoll och avtal på ett ställe, och en påminnelse när ett avtal ska sägas upp eller ett beslut följas upp.</p>
-            </li>
-            <li>
-              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="24" r="7" /><path d="M24 24h17M35 24v6M40 24v4" /></svg>
-              <h3>Styrelsebytet</h3>
-              <p>Underlag till varje möte och en överlämning till nästa styrelse. Den som slutar förlorar sin behörighet samma dag.</p>
-            </li>
-          </ul>
-          <p class="mt-10 max-w-3xl text-muted">Styrsam används bredvid en förvaltare eller en app för de boende, inte i stället. Styrsam betalar inga fakturor och har ingen koppling till banken. Inloggning med BankID är på väg.</p>
+      <section id="vardag" class="hs-ljust" aria-labelledby="r-vardag">
+        <div class="mx-auto max-w-6xl px-5 py-24 md:py-32">
+          <h2 id="r-vardag" class="hs-rubrik-2">Så använder ni Styrsam</h2>
+          <p class="hs-ingress-ljus mt-5 max-w-2xl">Ingen behöver lära sig allt. Det mesta sköter sig genom fem vanor.</p>
+          <ol class="hs-vanor mt-14">
+            <li><h3>Varje vecka</h3><p>Ett mejl på måndagen säger vad som väntar på just dig. Allt annat står på Idag när du öppnar appen.</p></li>
+            <li><h3>När en faktura kommer</h3><p>Kassören lägger in den och en annan ledamot attesterar. Sedan betalar kassören i banken och markerar fakturan som betald.</p></li>
+            <li><h3>Före varje möte</h3><p>Skriv ut underlaget med beslut att följa upp, ärenden som väntar och avtal som ska sägas upp. Efter mötet skriver ni in besluten.</p></li>
+            <li><h3>Inför stämman</h3><p>Kontrollrapporten visar revisorn vem som attesterade vad under året och vilka bankgiron som stoppades.</p></li>
+            <li><h3>När styrelsen byts</h3><p>Överlämningen samlar det nästa styrelse behöver, och den som slutar förlorar sin behörighet samma dag.</p></li>
+          </ol>
         </div>
       </section>
 
+      <div class="hs-ljust">
       <section id="pris" aria-labelledby="r-pris" class="border-t border-line">
         <div class="mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div>
@@ -252,7 +308,40 @@
           <p class="mt-2 max-w-2xl text-help text-muted">Båda är utkast tills en jurist har läst dem.</p>
         </div>
       </section>
-    </div>
+
+      <section id="fragor" aria-labelledby="r-fragor" class="border-t border-line">
+        <div class="mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <h2 id="r-fragor" class="hs-rubrik-2">Vanliga frågor</h2>
+          <div class="hs-fragor">
+            <details>
+              <summary>Måste vi byta förvaltare eller app för de boende?</summary>
+              <p>Nej. Styrsam används bredvid. Har ni en förvaltare för bokföringen eller en app för de boende behåller ni dem, och använder Styrsam för styrelsens eget arbete.</p>
+            </details>
+            <details>
+              <summary>Betalar Styrsam våra fakturor?</summary>
+              <p>Nej. Ni betalar i banken som vanligt. Styrsam visar bankgiro och OCR-nummer att kopiera och håller reda på vad som är betalt. Styrsam flyttar aldrig pengar.</p>
+            </details>
+            <details>
+              <summary>Hur loggar man in?</summary>
+              <p>Med sin e-postadress. Styrsam skickar en kod med sex siffror som man skriver in. Inget lösenord att komma ihåg. Inloggning med BankID är på väg.</p>
+            </details>
+            <details>
+              <summary>Fungerar det för den som inte är van vid datorer?</summary>
+              <p>Styrsam är byggt för det. Stor text, stora knappar och en sak i taget. Det mesta går att ångra. Prova utan konto och se själv.</p>
+            </details>
+            <details>
+              <summary>Vad händer om vi slutar?</summary>
+              <p>Ni kan fortfarande logga in, läsa och ladda ner allt. Uppgifterna är föreningens.</p>
+            </details>
+            <details>
+              <summary>Kan vi prova med riktiga uppgifter?</summary>
+              <p>Ja. Provperioden är gratis till efter ert nästa styrelsemöte, högst 90 dagar, och går inte över i ett abonnemang av sig själv.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+      </div>
+    </main>
 
     <section id="kontakt" class="hs-mork" aria-labelledby="r-kontakt">
       <div class="mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 py-24 md:grid-cols-2">

@@ -1,4 +1,5 @@
-// Filmen på hemsidan: man scrollar genom sex steg, från fakturan som kommer in till rapporten till revisorn.
+// Hemsidans rörelser: huset överst som lever, och filmen man scrollar genom i sex steg, från fakturan som kommer in
+// till rapporten till revisorn.
 // Skriptet räknar bara ut hur långt man har kommit och sätter klasser. Allt som rör sig står i hemsida.css.
 // Har man bett om minskade rörelser gör skriptet ingenting av det, och stegen står som en vanlig lista.
 
@@ -73,5 +74,73 @@ function tandVidSyn() {
   hus.forEach((h) => obs.observe(h))
 }
 
+// Huset överst lever: efter att fönstren har tänts släcks ett och ett annat tänds, med jämna mellanrum.
+// Varje gång visas en etikett vid fönstret som tändes, med något som blev klart i en styrelse.
+const KLART = ['Fakturan är attesterad', 'Ärendet är besvarat', 'Protokollet är sparat', 'Beslutet är uppföljt',
+  'Avtalet sades upp i tid', 'Den nya ledamoten är inbjuden', 'Fakturan är betald', 'Ett falskt bankgiro stoppades']
+
+function levandeHus() {
+  const hero = document.querySelector<HTMLElement>('.hs-hero')
+  const scen = hero?.querySelector<HTMLElement>('.hs-scen')
+  const etikett = scen?.querySelector<HTMLElement>('.hs-etikett')
+  const text = etikett?.querySelector<HTMLElement>('.hs-etikett-text')
+  const fonster = [...(scen?.querySelectorAll<SVGGElement>('.hus .hus-f') ?? [])]
+  if (!hero || !scen || !etikett || !text || !fonster.length || lugn.matches) return
+  html.classList.add('levande')
+
+  let nr = 0
+  let synlig = true
+  let timer = 0
+
+  function nasta() {
+    if (synlig && !document.hidden) {
+      const morka = fonster.filter((f) => !f.classList.contains('tand'))
+      const ljusa = fonster.filter((f) => f.classList.contains('tand'))
+      if (morka.length && ljusa.length) {
+        const pa = morka[Math.floor(Math.random() * morka.length)]
+        const av = ljusa[Math.floor(Math.random() * ljusa.length)]
+        for (const f of [pa, av]) { const r = f.querySelector('rect'); if (r) { r.style.animation = 'none'; r.style.transitionDelay = '0s' } }
+        av.classList.remove('tand')
+        pa.classList.add('tand')
+        visaEtikett(pa)
+      }
+    }
+    timer = window.setTimeout(nasta, 3400)
+  }
+
+  function visaEtikett(f: SVGGElement) {
+    etikett!.classList.remove('syns')
+    window.setTimeout(() => {
+      text!.textContent = KLART[nr++ % KLART.length]
+      const s = scen!.getBoundingClientRect()
+      const r = f.getBoundingClientRect()
+      // Måtten utan den lilla förminskningen som etiketten har innan den syns.
+      const ew = etikett!.offsetWidth, eh = etikett!.offsetHeight
+      // Etiketten står ovanför fönstret och hålls inom scenen.
+      const x = Math.min(Math.max(r.left - s.left + r.width / 2 - 22, 0), s.width - ew)
+      const y = Math.max(r.top - s.top - eh - 10, 0)
+      etikett!.style.left = x + 'px'
+      etikett!.style.top = y + 'px'
+      etikett!.classList.add('syns')
+      window.setTimeout(() => etikett!.classList.remove('syns'), 2400)
+    }, 350)
+  }
+
+  new IntersectionObserver(([p]) => { synlig = p.isIntersecting }, { threshold: 0.2 }).observe(scen)
+  // Första gången efter att alla fönster har tänts.
+  timer = window.setTimeout(nasta, 3400)
+  void timer
+
+  // Himlen och huset rör sig lite olika fort när man scrollar, så att scenen får djup.
+  let vantar = false
+  const rulla = () => {
+    vantar = false
+    const y = Math.min(window.scrollY, hero.offsetHeight)
+    hero.style.setProperty('--rull', String(Math.round(y)))
+  }
+  addEventListener('scroll', () => { if (!vantar) { vantar = true; requestAnimationFrame(rulla) } }, { passive: true })
+}
+
 start()
 tandVidSyn()
+levandeHus()

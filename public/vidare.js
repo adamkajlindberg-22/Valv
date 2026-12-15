@@ -6,7 +6,7 @@
     var q = new URLSearchParams(location.search)
     if (q.has('hem')) return
     var h = location.hash.replace(/^#/, '')
-    var egna = ['', 'topp', 'sa-fungerar-det', 'inte', 'pris', 'sakerhet', 'kontakt']
+    var egna = ['', 'topp', 'innehall', 'for-vem', 'ingar', 'film', 'vardag', 'pris', 'sakerhet', 'fragor', 'kontakt', 'sa-fungerar-det', 'inte']
     var hemskarm = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
     var inloggad = false
     try {
