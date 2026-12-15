@@ -41,6 +41,7 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 21. `20261215100000_styrsam_attestregler.sql`: attestreglerna ändras av två. `foresla_attestregler` tar en ny beloppsgräns i hela kronor, om suppleanter får attestera och var beslutet står, och bara från en ordinarie ledamot. `godkann_attestregler` kräver en annan ordinarie ledamot och ett förslag som är högst 30 dagar gammalt, och sparar de gamla reglerna i `historik`. `avvisa_attestregler` tar bort förslaget. Tabellen går inte att ändra direkt, och i läsläge går inget av det.
 22. `20261216100000_styrsam_avvisa_och_roller.sql`: en faktura som är fel avvisas med ett skäl (`avvisa_faktura`), av den som lade in den eller en ledamot som får attestera. Ett samtal till leverantören släpper en spärrad faktura, men leverantörens kända bankgiro byts först när en annan ledamot säger ja, och samtalet sparar vem som ringde. Suppleanter raderar inte dokument, byter inte formulärets länk och ändrar inte jour, förvaltare eller vem som betalar. Den som är ansvarig för ett beslut sitter i styrelsen, och bara den eller en ordinarie ledamot bockar av det. Formuläret säger om styrelsen kan svara via Styrsam. Årets uppgifter kan komma tillbaka varje månad eller kvartal. Stämman sparar kallelsetiden enligt stadgarna och vem som lämnade en motion.
 23. `20261217100000_styrsam_bedrageriskydd.sql`: skydd mot bluffakturor, efter Brås rapport om bostadsrättsföreningar (mars 2026). Varje faktura säger vad den gäller (`grund`: ett avtal, ett beslut, vem i styrelsen som beställde eller vet inte), och vet ingen det spärras fakturan (`sparr_typ` `okand_grund`) tills någon svarar med `ange_grund`. Fakturor från samma leverantör inom 30 dagar som var och en är 40–100 procent av attestgränsen räknas ihop i `rakna_attester`, så att en stor faktura som delas upp kräver två attester. `misstankt_bedrageri` avvisar en faktura, spärrar leverantören (eller bara bankgirot om det var ett okänt bankgiro i en känd leverantörs namn) och skapar en rapport. När en annan ordinarie ledamot bekräftar med `bekrafta_bedrageri` läggs bankgironumret i `varnade_bankgiron`, som ingen kan läsa och som bara innehåller numret. En ny faktura till ett varnat bankgiro spärras i alla föreningar. `hav_blockering` häver en spärrad leverantör, av en annan ordinarie ledamot än den som spärrade.
+24. `20261218100000_styrsam_skydd_och_stod.sql`: leverantörens telefonnummer från avtalet (`satt_leverantor_telefon`), visas vid en spärrad faktura. Behörigheter utanför Styrsam i `behorigheter`, inlagda med `lagg_till_behorighet` och bekräftade borttagna av någon annan än den som hade dem med `ta_bort_behorighet`. Jäv i `jav` och `javsdeklarationer` via `lamna_javsdeklaration`, och `prova_attest` stoppar attest från den som har anmält jäv mot leverantören. `rutin_lasningar` sparar vem som har läst vilken version av rutinen mot bedrägerier (`las_rutin`).
 
 ## Riktigt läge
 
@@ -97,6 +98,14 @@ Brå visade i mars 2026 att sju procent av föreningarna utsattes för ekonomisk
 - När två ordinarie ledamöter är överens varnas bankgirot för alla föreningar i Styrsam. Bara numret delas.
 - Kontrollrapporten visar misstänkta bedrägerier och fakturor som ingen har sagt vad de gäller.
 - Sidan `/bedrageri/` på hemsidan är öppen för alla styrelser, också de som inte använder Styrsam (`scripts/sajt/bedrageri.html`).
+
+Styrelsen får också stöd för det som skyddar den själv (`src/live/Skydd.tsx`):
+
+- Numret från avtalet står vid den spärrade fakturan, så att ingen ringer numret på fakturan.
+- Behörigheter: vem som kan betala, har kortet, nycklarna eller tecknar firman. När någon lämnar styrelsen visar Idag vad som ska tas bort, och en annan ledamot bekräftar det.
+- Jävsdeklaration en gång om året. Den som har jäv mot en leverantör kan inte attestera dess fakturor, och det stoppas i databasen.
+- Föreningens rutin mot bedrägerier, skriven utifrån attestreglerna (`src/live/rutin.ts`). Var och en bekräftar att de har läst den, och en ny version kommer när reglerna ändras.
+- Färdiga svar på vanliga frågor från medlemmar (`src/live/svarsmallar.ts`), kontrollen av registreringsbeviset i Årets uppgifter, och en kort sammanfattning till medlemmarna i kontrollrapporten.
 
 Att dela bankgironummer mellan föreningar är beskrivet i konsekvensbedömningen och biträdesavtalet och ska läsas av en jurist före lansering.
 

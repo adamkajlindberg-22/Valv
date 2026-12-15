@@ -2837,6 +2837,142 @@ do $$ begin
   raise notice 'ok 55: fakturan säger vad den gäller, uppdelade fakturor kräver två attester, en falsk faktura spärrar leverantören och varnar bankgirot efter ett andra ja';
 end $$;
 
+
+-- 56. Skydd och stöd: telefonnummer från avtalet, behörigheter utanför Styrsam, jäv och rutinen mot bedrägerier.
+reset role;
+insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-0000000000f0', 'Städfirman Norr AB', '555-2222');
+create temp table sk (namn text primary key, id uuid);
+grant all on sk to authenticated;
+insert into sk select 'lev', id from public.leverantorer where namn = 'Städfirman Norr AB';
+set local role authenticated;
+-- Kassören sparar numret från avtalet och lägger in en faktura. Ledamoten 73 har jäv.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; lev uuid := (select id from sk where namn = 'lev');
+begin
+  perform public.satt_leverantor_telefon(lev, '08-123 45 67');
+  if (select telefon from public.leverantorer where id = lev) <> '08-123 45 67' then
+    raise exception 'FEL: telefonnumret sparades inte';
+  end if;
+  begin
+    perform public.satt_leverantor_telefon(lev, 'ring mig');
+    raise exception 'FEL: ett telefonnummer utan siffror godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lagg_till_behorighet(g, '10000000-0000-0000-0000-000000000072', 'annat', '');
+    raise exception 'FEL: en behörighet av sorten annat utan beskrivning godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into sk values ('bank73', public.lagg_till_behorighet(g, '10000000-0000-0000-0000-000000000073', 'bank_betala', 'Handelsbanken'));
+  insert into sk values ('kort72', public.lagg_till_behorighet(g, '10000000-0000-0000-0000-000000000072', 'kort', null));
+  begin
+    perform public.ta_bort_behorighet((select id from sk where namn = 'kort72'));
+    raise exception 'FEL: kassören bekräftade att den egna behörigheten var borttagen';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.ta_bort_behorighet((select id from sk where namn = 'bank73'));
+  begin
+    perform public.ta_bort_behorighet((select id from sk where namn = 'bank73'));
+    raise exception 'FEL: en behörighet togs bort två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into sk values ('f1', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-1', 900, '555-2222', current_date + 10, null, null,
+                                                     'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
+  insert into sk values ('f2', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-2', 800, '555-2222', current_date + 10, null, null,
+                                                     'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
+end $$;
+-- Revisorn läser men ändrar inte.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  if (select count(*) from public.behorigheter where forening_id = g) <> 2 then
+    raise exception 'FEL: revisorn ser inte behörigheterna';
+  end if;
+  begin
+    perform public.satt_leverantor_telefon((select id from sk where namn = 'lev'), '08-999 99 99');
+    raise exception 'FEL: revisorn ändrade leverantörens telefonnummer';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.lagg_till_behorighet(g, '10000000-0000-0000-0000-000000000073', 'nycklar', null);
+    raise exception 'FEL: revisorn lade in en behörighet';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.lamna_javsdeklaration(g, '[]'::jsonb);
+    raise exception 'FEL: revisorn lämnade en jävsdeklaration';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.las_rutin(g, 'g25000-s0-v1');
+    raise exception 'FEL: revisorn bekräftade styrelsens rutin';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Ledamoten 73 anmäler jäv mot städfirman och kan inte attestera dess fakturor.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; lev uuid := (select id from sk where namn = 'lev');
+begin
+  begin
+    perform public.lamna_javsdeklaration(g, jsonb_build_array(jsonb_build_object('leverantor', lev, 'beskrivning', 'x')));
+    raise exception 'FEL: en koppling utan beskrivning godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lamna_javsdeklaration(g, jsonb_build_array(jsonb_build_object('leverantor', gen_random_uuid(), 'beskrivning', 'Min bror')));
+    raise exception 'FEL: jäv mot en leverantör utanför föreningen godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.lamna_javsdeklaration(g, jsonb_build_array(jsonb_build_object('leverantor', lev, 'beskrivning', 'Min bror äger firman')));
+  begin
+    insert into public.attester (forening_id, faktura_id) values (g, (select id from sk where namn = 'f1'));
+    raise exception 'FEL: en ledamot med jäv attesterade leverantörens faktura';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.las_rutin(g, 'g25000-s0-v1');
+  perform public.las_rutin(g, 'g25000-s0-v1');
+  begin
+    perform public.las_rutin(g, 'Version 1!');
+    raise exception 'FEL: en felaktig version av rutinen godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+-- Ordföranden har inget jäv och attesterar. Suppleanten bekräftar rutinen.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-0000000000f0', id from sk where namn = 'f1';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true) \g /dev/null
+select public.las_rutin('20000000-0000-0000-0000-0000000000f0', 'g25000-s0-v1') \g /dev/null
+-- När ledamoten 73 inte längre anmäler jäv upphör det, och attesten går igenom.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+select public.lamna_javsdeklaration('20000000-0000-0000-0000-0000000000f0', '[]'::jsonb) \g /dev/null
+insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-0000000000f0', id from sk where namn = 'f2';
+reset role;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  if (select status from public.fakturor where id = (select id from sk where namn = 'f1')) <> 'attesterad'
+     or (select status from public.fakturor where id = (select id from sk where namn = 'f2')) <> 'attesterad' then
+    raise exception 'FEL: attesterna utan jäv gick inte igenom';
+  end if;
+  if (select count(*) from public.jav where forening_id = g and upphort is null) <> 0
+     or (select count(*) from public.jav where forening_id = g) <> 1 then
+    raise exception 'FEL: jävet upphörde inte men sparades';
+  end if;
+  if (select count(*) from public.javsdeklarationer where forening_id = g and person_id = '10000000-0000-0000-0000-000000000073') <> 1 then
+    raise exception 'FEL: årets jävsdeklaration sparades inte en gång';
+  end if;
+  if (select count(*) from public.rutin_lasningar where forening_id = g) <> 2 then
+    raise exception 'FEL: läsningarna av rutinen räknades fel';
+  end if;
+  if (select borttagen_av from public.behorigheter where id = (select id from sk where namn = 'bank73')) <> '10000000-0000-0000-0000-000000000072' then
+    raise exception 'FEL: det syns inte vem som tog bort behörigheten';
+  end if;
+  raise notice 'ok 56: telefonnummer från avtalet, behörigheter som en annan bekräftar borttagna, jäv som stoppar attest, och rutinen mot bedrägerier';
+end $$;
+
 rollback;
 
 \echo 'Alla tester av radnivåskyddet gick igenom.'

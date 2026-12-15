@@ -55,6 +55,9 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
           <ul className="ark">
             <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
             <Menyrad ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
+            <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
+            <Menyrad ikon="sigill" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
+            <Menyrad ikon="nyckel" titel="Behörigheter" text="Vem som kan betala, har kortet, nycklarna eller tecknar firman." till="behorigheter" />
             <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
             <Menyrad ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
           </ul>

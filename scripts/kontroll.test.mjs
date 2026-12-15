@@ -1,7 +1,7 @@
 // Reglerna som räknar fram kontrollrapporten. Körs med: npm run test:kontroll
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { perioder, raknaKontroll } from '../src/live/kontroll.ts'
+import { perioder, raknaKontroll, sammanfattning } from '../src/live/kontroll.ts'
 
 const P = { fran: '2026-01-01', till: '2026-12-31' }
 const bas = (extra = {}) => ({
@@ -114,4 +114,45 @@ test('perioderna: tolv månader först, sedan åren med fakturor, nyast först',
   assert.deepEqual(p[0].period, { fran: '2025-12-13', till: '2026-12-12' })
   assert.deepEqual(p[1], { id: '2026', namn: '2026, hittills', period: { fran: '2026-01-01', till: '2026-12-12' } })
   assert.deepEqual(p[2].period, { fran: '2024-01-01', till: '2024-12-31' })
+})
+
+test('jäv, rutin och behörigheter räknas för styrelsen den sista dagen, utan revisorn', () => {
+  const roll = (p, r, till = null) => ({ person_id: p, roll: r, mandat_fran: '2025-01-01', mandat_till: till })
+  const k = raknaKontroll(bas({
+    styrelsen: [roll('p1', 'ordforande'), roll('p2', 'ledamot'), roll('p3', 'revisor'), roll('p9', 'kassor', '2026-06-30')],
+    personer: { p1: 'Anna Ek', p2: 'Johan Nilsson', p3: 'Birgitta Holm', p9: 'Karin Wiklund' },
+    attestordning: [{ grans: 25000, suppleanter_attesterar: false }],
+    javsdeklarationer: [{ person_id: 'p1', ar: 2026, lamnad: '2026-07-01T10:00:00Z' }, { person_id: 'p2', ar: 2025, lamnad: '2025-07-01T10:00:00Z' }],
+    jav: [{ person_id: 'p1', leverantor_id: 'l2', beskrivning: 'Min bror äger firman', anmald: '2026-07-01T10:00:00Z', upphort: null }],
+    rutin: [{ person_id: 'p2', version: 'g25000-s0-v1', last: '2026-08-01T10:00:00Z' }, { person_id: 'p1', version: 'g20000-s0-v1', last: '2026-02-01T10:00:00Z' }],
+    behorigheter: [{ person_id: 'p9', typ: 'bank_betala', borttagen: null }, { person_id: 'p9', typ: 'kort', borttagen: '2026-07-02T10:00:00Z' }, { person_id: 'p1', typ: 'kort', borttagen: null }],
+  }), P)
+  const st = k.styrning
+  assert.equal(st.styrelsen, 2)
+  assert.deepEqual([st.javLamnat, st.javSaknas], [['Anna Ek'], ['Johan Nilsson']])
+  assert.deepEqual(st.javAktiva, [{ namn: 'Anna Ek', leverantor: 'Testel AB', beskrivning: 'Min bror äger firman' }])
+  // Anna läste en äldre version av rutinen, med en annan attestgräns.
+  assert.deepEqual([st.rutinLast, st.rutinInte], [['Johan Nilsson'], ['Anna Ek']])
+  assert.deepEqual(st.behorigheterKvar, [{ namn: 'Karin Wiklund', typ: 'kan betala från kontot' }])
+})
+
+test('en attest av någon som hade anmält jäv blir en avvikelse, men inte efter att jävet upphörde', () => {
+  const jav = [{ person_id: 'p2', leverantor_id: 'l1', beskrivning: 'Äger aktier', anmald: '2026-01-01T10:00:00Z', upphort: '2026-06-01T10:00:00Z' }]
+  const fore = raknaKontroll(bas({ jav, fakturor: [f('1', 100, 'attesterad')], attester: [{ faktura_id: '1', person_id: 'p2', attesterad: '2026-05-12T10:00:00Z' }] }), P)
+  assert.ok(fore.avvikelser.some((x) => x.includes('hade anmält jäv')))
+  const efter = raknaKontroll(bas({ jav, fakturor: [f('1', 100, 'attesterad')], attester: [{ faktura_id: '1', person_id: 'p2', attesterad: '2026-06-12T10:00:00Z' }] }), P)
+  assert.ok(!efter.avvikelser.some((x) => x.includes('jäv')))
+})
+
+test('sammanfattningen till medlemmarna nämner inga leverantörer eller ledamöter', () => {
+  const k = raknaKontroll(bas({
+    styrelsen: [{ person_id: 'p1', roll: 'ordforande', mandat_fran: '2025-01-01', mandat_till: null }],
+    fakturor: [f('1', 30000, 'attesterad', { bankgiro_bekraftat_av: 'p1' }), f('2', 500, 'sparrad', { sparr_skal: 'x' })],
+    attester: [{ faktura_id: '1', person_id: 'p2', attesterad: '2026-05-12T10:00:00Z' }, { faktura_id: '1', person_id: 'p3', attesterad: '2026-05-13T10:00:00Z' }],
+  }), P)
+  const t = sammanfattning(k, 'Brf Test').join(' ')
+  assert.ok(t.includes('Brf Test') && t.includes('2 fakturor'))
+  assert.ok(!/Teströr|Anna|Johan|Birgitta/.test(t))
+  assert.ok(t.includes('2 fakturor stoppades'))
+  assert.ok(t.includes('0 av 1 i styrelsen har lämnat en jävsdeklaration'))
 })

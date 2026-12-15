@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, lokalIdag, type Uttag } from './data'
-import { perioder, raknaKontroll, type Summa } from './kontroll'
+import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
 import { datumMedAr, felText, kr } from './text'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
@@ -32,8 +32,46 @@ function Rad({ namn, s, stark }: { namn: string; s: Summa; stark?: boolean }) {
 /* Kontrollrapporten visar för revisorn och stämman hur fakturorna som har lagts in i Styrsam har kontrollerats:
    hur många som attesterades, av vilka, vilka bankgiron som stoppades och vem som bekräftade dem.
    Den räknar bara på det som är sparat och säger uttryckligen vad den inte ser. */
+const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+const POPUP = 'Webbläsaren stoppade fönstret med sammanfattningen. Tillåt fönster från Styrsam och försök igen.'
+
+// Sammanfattningen i en egen flik, så att den går att sätta upp på anslagstavlan eller lägga i kallelsen.
+function skrivUtSammanfattning(foreningNamn: string, period: string, stycken: string[], meddela: (t: string) => void) {
+  const flik = window.open('', '_blank')
+  if (!flik) { meddela(POPUP); return }
+  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Kontroll av fakturorna, ${skydda(foreningNamn)}</title>
+<style>body{font:13pt/1.55 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}.liten{font-size:11pt;color:#444}</style></head>
+<body><p class="liten">${skydda(foreningNamn)}</p><h1>Så har föreningens fakturor kontrollerats</h1><p class="liten">${skydda(period)}</p>
+${stycken.map((t) => `<p>${skydda(t)}</p>`).join('')}</body></html>`)
+  flik.document.close(); flik.focus(); flik.print()
+}
+
+// Jäv, rutinen mot bedrägerier och behörigheter utanför Styrsam.
+function Styrning({ k }: { k: Kontroll }) {
+  const st = k.styrning
+  const lista = (n: string[]) => n.join(', ')
+  return (
+    <Del id="k-styrning" rubrik="Jäv, rutin och behörigheter">
+      <div data-test="k-styrning" className="space-y-3">
+        {st.styrelsen === 0 ? <p className="text-muted">Ingen satt i styrelsen den sista dagen i perioden.</p> : (
+          <>
+            <p className="max-w-prose"><strong>Jävsdeklaration {st.ar}:</strong> {st.javSaknas.length === 0 ? `alla ${st.styrelsen} i styrelsen har lämnat den.` : `${st.javLamnat.length} av ${st.styrelsen} har lämnat den. Saknas: ${lista(st.javSaknas)}.`}</p>
+            {st.javAktiva.length > 0 && (
+              <ul className="ark">
+                {st.javAktiva.map((j) => <li key={j.namn + j.leverantor}><strong>{j.namn}</strong> har jäv mot {j.leverantor}: {j.beskrivning}.</li>)}
+              </ul>
+            )}
+            <p className="max-w-prose"><strong>Rutin mot bedrägerier:</strong> {st.rutinInte.length === 0 ? 'alla har läst den gällande versionen.' : `${st.rutinLast.length} av ${st.styrelsen} har läst den gällande versionen. Inte läst: ${lista(st.rutinInte)}.`}</p>
+          </>
+        )}
+        <p className="max-w-prose"><strong>Behörigheter:</strong> {st.behorigheterKvar.length === 0 ? 'ingen utan uppdrag har kvar en behörighet som styrelsen har lagt in.' : `${st.behorigheterKvar.length === 1 ? 'en behörighet' : `${st.behorigheterKvar.length} behörigheter`} hos personer utan uppdrag är inte bekräftade som borttagna: ${st.behorigheterKvar.map((b) => `${b.namn} ${b.typ}`).join(', ')}.`}</p>
+      </div>
+    </Del>
+  )
+}
+
 export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreningId: string; foreningNamn: string; mittNamn: string }) {
-  const { ga } = useApp()
+  const { ga, meddela } = useApp()
   const [u, setU] = useState<Uttag | null>(null)
   const [fel, setFel] = useState('')
   const [val, setVal] = useState('tolv')
@@ -207,6 +245,18 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               ) : k.betalarSjalv === false
                 ? <p className="max-w-prose">Förvaltaren betalar föreningens fakturor. Betalningarna syns inte i Styrsam.</p>
                 : <p className="max-w-prose">Föreningen har inte angett i Styrsam vem som betalar fakturorna.</p>}
+            </Del>
+
+            <Styrning k={k} />
+
+            <Del id="k-medlemmar" rubrik="Till medlemmarna">
+              <div data-test="k-sammanfattning" className="space-y-3">
+                <p className="max-w-prose text-muted">En kort sammanfattning att lägga i kallelsen till stämman eller sätta upp i trapphuset. Den nämner inga leverantörer eller ledamöter.</p>
+                <div className="kort max-w-prose space-y-3 rounded-[14px] border border-line bg-card p-5">
+                  {sammanfattning(k, foreningNamn).map((t) => <p key={t}>{t}</p>)}
+                </div>
+                <Knapp variant="lank" onClick={() => skrivUtSammanfattning(foreningNamn, `Fakturor som kom in ${periodText}.`, sammanfattning(k, foreningNamn), meddela)}>Skriv ut sammanfattningen</Knapp>
+              </div>
             </Del>
 
             <Del id="k-inte" rubrik="Det rapporten inte visar">

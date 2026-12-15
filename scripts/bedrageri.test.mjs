@@ -2,6 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bestridandeBrev, varningstecken } from '../src/live/bedrageri.ts'
+import { rutinText, rutinVersion } from '../src/live/rutin.ts'
+import { medMall, SVARSMALLAR } from '../src/live/svarsmallar.ts'
 
 const f = (id, o = {}) => ({ id, leverantorId: 'l1', leverantor: 'Takfirman Norr AB', fakturanummer: id, belopp: 15000, forfaller: '2026-12-30', inkom: '2026-12-01', status: 'att_attestera', grund: 'bestallning', ...o })
 const ids = (t) => t.map((x) => x.id)
@@ -29,4 +31,20 @@ test('bestridandet skyddar texten och nämner fakturan', () => {
   assert.match(html, /Brf &lt;Linden&gt; bestrider fakturan i sin helhet/)
   assert.match(html, /Bluff &amp; Co/)
   assert.match(html, /bankgiro 777-8888/)
+})
+
+test('rutinen följer attestreglerna och får en ny version när de ändras', () => {
+  assert.equal(rutinVersion({ grans: 25000, suppleanter: false }), 'g25000-s0-v1')
+  assert.notEqual(rutinVersion({ grans: 25000, suppleanter: true }), rutinVersion({ grans: 25000, suppleanter: false }))
+  const t = rutinText({ grans: 40000, suppleanter: true }).flatMap((a) => a.punkter).join(' ').replace(/\s/g, ' ')
+  assert.ok(t.includes('40 000 kr') && t.includes('Suppleanter får attestera'))
+  assert.ok(!/bank(en)? (flyttar|betalar)/.test(t))
+})
+
+test('ett färdigt svar hamnar mellan hälsningen och underskriften', () => {
+  const tom = 'Hej Karin,\n\n\n\nHälsningar\nStyrelsen'
+  const mall = SVARSMALLAR.find((m) => m.id === 'andrahand').text
+  const ut = medMall(tom, tom, mall)
+  assert.ok(ut.startsWith('Hej Karin,\n\n') && ut.endsWith('Hälsningar\nStyrelsen') && ut.includes('andra hand'))
+  assert.ok(SVARSMALLAR.every((m) => m.text.length > 40 && !m.text.includes('!')))
 })

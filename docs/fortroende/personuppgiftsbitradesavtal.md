@@ -22,6 +22,10 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Styrsam läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
 | Styrelseledamöter | Vem som sa vad en faktura gäller, vem som beställde, vem som rapporterade och bekräftade en misstanke om bedrägeri | Skydd mot bluffakturor och spårbarhet för revisorn |
+| Styrelseledamöter och tidigare ledamöter | Vilka behörigheter de har utanför Styrsam (till exempel att de kan betala från kontot, har kortet eller nycklarna), när de lades in och vem som bekräftade att de togs bort. Aldrig koder eller lösenord | Se till att inget glöms när någon lämnar styrelsen |
+| Styrelseledamöter | Jävsdeklarationer: vilket år de lämnades, och vilka leverantörer ledamoten har en koppling till och vad kopplingen är | Hindra att någon attesterar en faktura där de har ett eget intresse, och visa revisorn att det följs |
+| Styrelseledamöter | Vem som har läst föreningens rutin mot bedrägerier, vilken version och när | Visa styrelsen och revisorn att rutinen är känd |
+| Leverantörer | Telefonnummer från avtalet och vem som sparade det | Ringa rätt nummer när ett bankgiro ska kontrolleras |
 | Styrelseledamöter | Vilka dagar de använt Styrsam (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
 | Den som beställer Styrsam | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
 

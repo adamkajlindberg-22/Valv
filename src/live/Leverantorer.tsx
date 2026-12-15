@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
-import { arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
+import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
 import { skrivUtBestridande } from './Bedrageri'
 import { dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
@@ -23,7 +23,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   useEffect(() => {
     let borta = false
     Promise.all([hamtaLeverantorer(foreningId), hamtaRapporter(foreningId).catch(() => [] as Rapport[])]).then(async ([l, r]) => {
-      const ids = [...l.flatMap((x) => [x.foreslagetAv, x.blockeradAv]), ...r.flatMap((x) => [x.rapporteradAv, x.bekraftadAv])]
+      const ids = [...l.flatMap((x) => [x.foreslagetAv, x.blockeradAv, x.telefonAv]), ...r.flatMap((x) => [x.rapporteradAv, x.bekraftadAv])]
       const n = await hamtaNamn([...new Set(ids.filter((x): x is string => !!x))]).catch(() => ({}))
       if (!borta) { setLista(l); setRapporter(r); setNamn(n); setFel('') }
     }, (e) => { if (!borta) setFel(felText(e)) })
@@ -177,6 +177,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                       {l.orgnr && <span className="block text-help text-muted">Organisationsnummer {l.orgnr}</span>}
                     </span>
                     <span className="whitespace-nowrap tabular-nums">Bankgiro <span className="font-bold">{l.bankgiro}</span></span>
+                    <TelefonRad l={l} farSkriva={farSkriva} vem={vem} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
                   </li>
                 ))}
               </ul>
@@ -232,5 +233,42 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
         <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
       </div>
     </form>
+  )
+}
+
+// Numret från avtalet. Det visas vid en spärrad faktura, så att den som ringer inte tar numret på fakturan.
+function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boolean; vem: (id: string | null) => string; klar: (text: string) => void }) {
+  const { meddelaFel } = useApp()
+  const [oppen, setOppen] = useState(false)
+  const [nr, setNr] = useState(l.telefon ?? '')
+  const [sparar, setSparar] = useState(false)
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSparar(true)
+    try {
+      await sattLeverantorTelefon(l.id, nr)
+      setOppen(false)
+      klar(nr.trim() ? `Numret till ${l.namn} är sparat. Det visas när en faktura från dem är spärrad.` : `Numret till ${l.namn} är borttaget.`)
+    } catch (e) { meddelaFel(`Numret sparades inte. ${felText(e)}`) }
+    setSparar(false)
+  }
+  if (oppen) return (
+    <form onSubmit={spara} className="mt-2 w-full" data-test="telefon-form">
+      <Falt etikett={`Telefonnummer till ${l.namn}`} hjalp="Ta numret från avtalet eller från leverantörens webbplats, aldrig från en faktura eller ett mejl.">
+        <input className={inmatning} type="tel" inputMode="tel" autoComplete="off" value={nr} onChange={(e) => setNr(e.target.value)} />
+      </Falt>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <Knapp type="submit" disabled={sparar}>Spara numret</Knapp>
+        <Knapp variant="lank" onClick={() => { setOppen(false); setNr(l.telefon ?? '') }}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+  return (
+    <span className="block w-full text-help text-muted" data-test="telefon">
+      {l.telefon
+        ? <>Telefon <a href={`tel:${l.telefon.replace(/[^0-9+]/g, '')}`} className="font-bold text-ink underline">{l.telefon}</a>, från avtalet{l.telefonAv ? `, sparat av ${vem(l.telefonAv).toLowerCase() === 'du' ? 'dig' : vem(l.telefonAv)}` : ''}. </>
+        : 'Inget telefonnummer sparat. '}
+      {farSkriva && <Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp>}
+    </span>
   )
 }

@@ -89,7 +89,10 @@ export function borjaOm() {
     { id: 'l4', forening_id: F, namn: 'Lumen Elinstallation AB', orgnr: '556600-0404', bankgiro: '377-2210', bankgiro_historik: [] },
     { id: 'l5', forening_id: F, namn: 'Björkens Trädgård och Snöröjning', orgnr: null, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: '733-1182', foreslaget_av: 'p3', foreslaget_nar: tid(-1) },
     { id: 'l6', forening_id: F, namn: 'Nordiska Fastighetsregistret', orgnr: null, bankgiro: null, bankgiro_historik: [] },
-  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, ...l }))
+  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, telefon: null, telefon_av: null, telefon_nar: null, ...l }))
+  // Numren från avtalen. Påhittade, som allt annat i visningsläget.
+  for (const [id, nr] of [['l1', '021-14 22 30'], ['l2', '021-17 80 00'], ['l3', '021-15 05 90']] as const)
+    Object.assign(db.leverantorer.find((l) => l.id === id)!, { telefon: nr, telefon_av: 'p3', telefon_nar: tid(-60) })
   const faktura = (id: string, lev: string, nr: string, belopp: number, bg: string, om: number, status: string, inlagd: string | null, sparr: string | null = null) => ({
     id, forening_id: F, leverantor_id: lev, fakturanummer: nr, belopp, bankgiro: bg, forfaller: dag(om), inkom: tid(-4), status,
     sparr_skal: sparr, sparr_typ: (sparr ? 'nytt_bankgiro' : null) as string | null, misstankt: false,
@@ -125,6 +128,21 @@ export function borjaOm() {
   ]
   db.leverantorskontroller = []
   db.bedrageri_rapporter = []
+  // En ledamot som lämnade styrelsen för tre veckor sedan och fortfarande kan betala från kontot och har nycklarna.
+  db.personer.push({ id: 'p9', namn: 'Karin Wiklund', auth_user_id: 'u-p9', epost: 'karin.wiklund@exempel.se' })
+  db.roller.push({ id: 'r9', forening_id: F, person_id: 'p9', roll: 'kassor', firmatecknare: true, mandat_fran: dag(-900), mandat_till: dag(-21) })
+  const beh = (id: string, person: string, typ: string, dagar: number, beskrivning: string | null = null) =>
+    ({ id, forening_id: F, person_id: person, typ, beskrivning, tillagd: tid(-dagar), tillagd_av: 'p1', borttagen: null, borttagen_av: null })
+  db.behorigheter = [
+    beh('bh1', 'p1', 'bank_betala', 190, 'Internetbanken'), beh('bh2', 'p1', 'firmatecknare', 190),
+    beh('bh3', 'p3', 'bank_betala', 190, 'Internetbanken'), beh('bh4', 'p3', 'kort', 190, 'Föreningens kort för småinköp'), beh('bh5', 'p3', 'forvaltare', 190),
+    beh('bh6', 'p9', 'bank_betala', 600, 'Internetbanken'), beh('bh7', 'p9', 'nycklar', 600, 'Huvudnyckel och tagg till förrådet'),
+  ]
+  // Erik har jäv mot elfirman och attesterar inte deras fakturor. Johan har inte lämnat sin deklaration i år.
+  db.jav = [{ id: 'j1', forening_id: F, person_id: 'p2', leverantor_id: 'l4', beskrivning: 'Min bror äger firman', anmald: tid(-30), upphort: null }]
+  const ar = Number(idag().slice(0, 4))
+  db.javsdeklarationer = ['p1', 'p2', 'p3', 'p5'].map((p, i) => ({ id: 'jd' + i, forening_id: F, person_id: p, ar, lamnad: tid(-30 + i) }))
+  db.rutin_lasningar = ['p1', 'p3', 'p5'].map((p, i) => ({ id: 'rl' + i, forening_id: F, person_id: p, version: 'g25000-s0-v1', last: tid(-28 + i) }))
   // Bankgiron som andra föreningar i Styrsam har stoppat. Bara numret, inget om vem som larmade.
   db.varnade_bankgiron = [{ bankgiro: '5891-2210', forst_varnad: dag(-20), senast_varnad: dag(-6), antal_foreningar: 2 }]
   // Äldre fakturor, så att kontrollrapporten har ett år att visa. De är betalda för mer än tre månader sedan
@@ -262,7 +280,7 @@ const ingenRatt = (tabell: string) => fel(`new row violates row-level security p
 /* ---------------------------------------------------------------- frågor mot tabellerna */
 
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -382,6 +400,8 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       const behorig = aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant'))
       if (!behorig) return fel('Bara ledamöter som styrelsen gett rätt att attestera kan attestera', '42501')
       if (f.inlagd_av && f.inlagd_av === pid) return fel('Du lade in fakturan själv. En annan ledamot attesterar den.', '42501')
+      if (db.jav.some((j) => j.person_id === pid && j.leverantor_id === f.leverantor_id && !j.upphort))
+        return fel('Du har anmält jäv mot leverantören. En annan ledamot attesterar fakturan.', '42501')
       if (db.attester.some((a) => a.faktura_id === f.id && a.person_id === pid)) return fel('duplicate key value violates unique constraint', '23505')
       const rad = { id: nyttId(), forening_id: FORENING, faktura_id: f.id, person_id: pid, attesterad: nu() }
       db.attester.push(rad); sparade.push(rad)
@@ -783,6 +803,63 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
 
     // Påminnelserna: valet sparas på personen. I visningsläget skickas aldrig något mejl.
+    case 'satt_leverantor_telefon': {
+      const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
+      if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
+      const t = typeof a.p_telefon === 'string' ? a.p_telefon.trim() : ''
+      if (t && !/^[0-9+][0-9 ()-]{5,19}$/.test(t)) return fel('Skriv telefonnumret med siffror, till exempel 08-123 45 67', '22023')
+      Object.assign(l, { telefon: t || null, telefon_av: t ? pid : null, telefon_nar: t ? nu() : null })
+      logga('leverantorer', l.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'lagg_till_behorighet': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen lägger in behörigheter', '42501')
+      if (!db.roller.some((r) => r.person_id === a.p_person)) return fel('Personen har inget uppdrag i föreningen', '22023')
+      const typer = ['bank_betala', 'bank_se', 'kort', 'firmatecknare', 'nycklar', 'forvaltare', 'annat']
+      if (!typer.includes(a.p_typ as string)) return fel('Välj vilken sorts behörighet det är', '22023')
+      const b = typeof a.p_beskrivning === 'string' && a.p_beskrivning.trim() ? a.p_beskrivning.trim() : null
+      if (a.p_typ === 'annat' && !b) return fel('Skriv vad behörigheten gäller', '22023')
+      const rad = { id: nyttId(), forening_id: FORENING, person_id: a.p_person, typ: a.p_typ, beskrivning: b, tillagd: nu(), tillagd_av: pid, borttagen: null, borttagen_av: null }
+      db.behorigheter.push(rad); logga('behorigheter', rad.id, 'INSERT', pid)
+      return ok(rad.id)
+    }
+    case 'ta_bort_behorighet': {
+      const b = db.behorigheter.find((x) => x.id === a.p_behorighet)
+      if (!b || !farSkriva(pid)) return fel('Behörigheten finns inte', '42501')
+      if (b.borttagen) return fel('Behörigheten är redan borttagen', '22023')
+      if (b.person_id === pid) return fel('Det är din egen behörighet. En annan i styrelsen bekräftar att den är borttagen.', '42501')
+      Object.assign(b, { borttagen: nu(), borttagen_av: pid }); logga('behorigheter', b.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'lamna_javsdeklaration': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen lämnar jävsdeklarationer', '42501')
+      const lista = Array.isArray(a.p_kopplingar) ? a.p_kopplingar as Rad[] : null
+      if (!lista || lista.length > 50) return fel('Deklarationen kunde inte läsas', '22023')
+      const med = new Set<string>()
+      for (const k of lista) {
+        const lev = String(k.leverantor ?? ''), besk = String(k.beskrivning ?? '').trim()
+        if (!db.leverantorer.some((l) => l.id === lev)) return fel('Leverantören finns inte i föreningen', '22023')
+        if (besk.length < 3 || besk.length > 300) return fel('Skriv kort vad kopplingen är, till exempel att din bror äger firman', '22023')
+        med.add(lev)
+        const finns = db.jav.find((j) => j.person_id === pid && j.leverantor_id === lev && !j.upphort)
+        if (finns) finns.beskrivning = besk
+        else db.jav.push({ id: nyttId(), forening_id: FORENING, person_id: pid, leverantor_id: lev, beskrivning: besk, anmald: nu(), upphort: null })
+      }
+      for (const j of db.jav) if (j.person_id === pid && !j.upphort && !med.has(j.leverantor_id as string)) j.upphort = nu()
+      const ar = Number(idag().slice(0, 4))
+      const d = db.javsdeklarationer.find((x) => x.person_id === pid && x.ar === ar)
+      if (d) d.lamnad = nu()
+      else db.javsdeklarationer.push({ id: nyttId(), forening_id: FORENING, person_id: pid, ar, lamnad: nu() })
+      logga('javsdeklarationer', FORENING, 'INSERT', pid)
+      return ok(undefined, 204)
+    }
+    case 'las_rutin': {
+      if (!iStyrelsen(pid)) return fel('Bara styrelsen bekräftar rutinen', '42501')
+      if (typeof a.p_version !== 'string' || !/^[a-z0-9-]{1,64}$/.test(a.p_version)) return fel('Rutinen kunde inte läsas', '22023')
+      if (!db.rutin_lasningar.some((r) => r.person_id === pid && r.version === a.p_version))
+        db.rutin_lasningar.push({ id: nyttId(), forening_id: FORENING, person_id: pid, version: a.p_version, last: nu() })
+      return ok(undefined, 204)
+    }
     case 'mina_paminnelser': return ok(!!pid && paminnelser[pid] !== false)
     case 'satt_paminnelser': { if (!pid) return fel('Du behöver vara inloggad', '42501'); paminnelser[pid] = a.p_pa !== false; return ok(a.p_pa !== false) }
 

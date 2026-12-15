@@ -12,7 +12,7 @@ type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse'
 
 const VEM: Vem[] = [
   { id: 'p1', auth: 'u-p1', vy: 'styrelse', namn: 'Birgitta Holm, ordförande', om: 'Får göra allt i styrelsen. Hon får också bjuda in nya ledamöter, avsluta uppdrag och beställa Styrsam.' },
-  { id: 'p2', auth: 'u-p2', vy: 'styrelse', namn: 'Erik Sandberg, sekreterare', om: 'Sköter dokument och protokoll. Han är firmatecknare och får därför också bjuda in.' },
+  { id: 'p2', auth: 'u-p2', vy: 'styrelse', namn: 'Erik Sandberg, sekreterare', om: 'Sköter dokument och protokoll. Han är firmatecknare och får därför också bjuda in. Hans bror äger elfirman, så han attesterar inte deras fakturor.' },
   { id: 'p3', auth: 'u-p3', vy: 'styrelse', namn: 'Anna Ek, kassör', om: 'Har lagt in två av fakturorna. Dem kan hon inte attestera själv, det gör någon annan.' },
   { id: 'p4', auth: 'u-p4', vy: 'styrelse', namn: 'Johan Nilsson, ledamot', om: 'Attesterar, svarar på ärenden och följer upp beslut. Han får inte bjuda in eller beställa.' },
   { id: 'p6', auth: 'u-p6', vy: 'styrelse', namn: 'Per Åström, suppleant', om: 'Ser allt och kan svara på ärenden, men attesterar inte. Styrelsen har inte beslutat att suppleanter får göra det.' },
