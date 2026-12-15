@@ -4,4 +4,8 @@
     <loc>%ADRESS%</loc>
     <changefreq>monthly</changefreq>
   </url>
+  <url>
+    <loc>%ADRESS%bedrageri/</loc>
+    <changefreq>monthly</changefreq>
+  </url>
 </urlset>

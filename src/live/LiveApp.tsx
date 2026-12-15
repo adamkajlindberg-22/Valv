@@ -12,7 +12,7 @@ import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, bjudIn, dragTillbaka, farBjudaIn, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
-  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag,
+  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport,
 } from './data'
 import { horAvDig, Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
@@ -27,10 +27,28 @@ import { KomIgangKort } from './KomIgang'
 import { StammaSida } from './Stamma'
 import { Underlag } from './Underlag'
 import { Kontrollrapport } from './Kontroll'
+import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
+import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
+import type { GrundSvar } from './data'
 import { bankgiroForm, kanGallras, oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
+}
+// Varför fakturorna på Idag är spärrade, så att rätt sak görs: ringa, svara på vad den gäller, eller inte betala alls.
+// "A", "A och B", "A, B och C"
+const uppraknat = (namn: string[]) => {
+  const unika = [...new Set(namn)]
+  return unika.length <= 1 ? (unika[0] ?? '') : `${unika.slice(0, -1).join(', ')} och ${unika[unika.length - 1]}`
+}
+const sparrText = (f: LiveFaktura[]) => {
+  const typer = new Set(f.map((x) => x.sparrTyp ?? 'nytt_bankgiro'))
+  if (typer.size > 1) return 'De är spärrade av olika skäl. Ingen av dem kan attesteras förrän det är löst.'
+  const t = [...typer][0]
+  return t === 'okand_grund' ? 'Ingen i styrelsen har sagt vad fakturan gäller. Svara på det innan den kan attesteras.'
+    : t === 'blockerad' ? 'Styrelsen har spärrat leverantören som misstänkt bedrägeri. Betala inte.'
+    : t === 'varnat_bankgiro' ? 'Bankgirot har stoppats som misstänkt bedrägeri i en annan förening. Ring leverantören på numret i avtalet, inte numret på fakturan.'
+    : 'Bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.'
 }
 // Hur länge ett ärende har väntat, så som man säger det.
 const vantat = (iso: string) => {
@@ -391,13 +409,14 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [allt, setAllt] = useState(false)
   // Steg kvar i Kom igång. Så länge något är kvar säger Idag inte att allt är i ordning.
   const [komKvar, setKomKvar] = useState<number | null>(null)
-  const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[] } | null>(null)
+  const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
-      hamtaDokument(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null), hamtaLeverantorer(foreningId).catch(() => []), hamtaAret(foreningId).catch(() => [])])
-      .then(([f, a, b, av, d, sjalv, lev, ar]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaDokument(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null), hamtaLeverantorer(foreningId).catch(() => []), hamtaAret(foreningId).catch(() => []),
+      hamtaRapporter(foreningId).catch(() => [] as Rapport[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -410,9 +429,18 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     const beslut = data.b.filter((b) => (b.ansvarigId === mig.personId || !b.ansvarigId) && b.uppfoljning && dagarTill(b.uppfoljning) <= 14)
     const avtal = data.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= 90 && dagarTill(a.sagUppSenast) >= -30)
     if (sparrade.length > 0) uppgifter.push({
-      id: 'sparrad', varning: true, sida: 'ekonomi', faktura: sparrade[0].id, knapp: sparrade.length === 1 ? 'Se varför den är spärrad' : 'Se de spärrade fakturorna',
-      titel: sparrade.length === 1 ? `Fakturan från ${sparrade[0].leverantor} är spärrad` : `${sparrade.length} fakturor är spärrade`,
-      text: 'Bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan, innan den kan attesteras.',
+      id: 'sparrad', varning: true, sida: 'ekonomi', faktura: sparrade[0].id, knapp: sparrade.length === 1 ? 'Se varför den är spärrad' : 'Se varför de är spärrade',
+      titel: sparrade.length === 1 ? `Fakturan från ${sparrade[0].leverantor} är spärrad`
+        : sparrade.length <= 3 ? `Fakturorna från ${uppraknat(sparrade.map((f) => f.leverantor))} är spärrade`
+        : `${sparrade.length} fakturor är spärrade`,
+      text: sparrText(sparrade),
+    })
+    // En misstanke om bedrägeri bekräftas av en annan ordinarie ledamot. Då varnas andra föreningar för bankgirot.
+    const attBekrafta = farSkriva && arOrdinarie(mig.roll) ? data.rap.filter((r) => !r.bekraftad && r.rapporteradAv !== mig.personId) : []
+    if (attBekrafta.length > 0) uppgifter.push({
+      id: 'bedrageri', varning: true, sida: 'leverantorer', knapp: 'Se misstanken',
+      titel: `Bekräfta misstanken om fakturan från ${attBekrafta[0].leverantor}`,
+      text: 'En annan i styrelsen har avvisat fakturan som misstänkt bedrägeri. Håller du med, bekräfta det. Då stoppas bankgirot i alla föreningar i Styrsam.',
     })
     if (attVanta.length > 0) uppgifter.push({
       id: 'attest', sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
@@ -574,6 +602,12 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   // Samtalet om ett nytt bankgiro: vilket nummer som ringdes och vem som svarade.
   const [samtal, setSamtal] = useState<{ id: string; nummer: string; person: string; fel: string } | null>(null)
   const samtalet = useRef(new Map<string, { nummer: string; person: string }>())
+  // Det som en faktura kan gälla: avtal, beslut och styrelsen.
+  const listor = useGrundListor(foreningId)
+  // Fakturan som någon tror är falsk, medan formuläret är öppet, och den som just avvisades som misstänkt bedrägeri.
+  const [falsk, setFalsk] = useState<string | null>(null)
+  const [misstankt, setMisstankt] = useState<LiveFaktura | null>(null)
+  const [svararGrund, setSvararGrund] = useState<string | null>(null)
 
   useEffect(() => {
     if (!fakturor || !oppnaFaktura) return
@@ -652,7 +686,9 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
     }
   }
 
-  const tvaKravs = (f: LiveFaktura) => f.belopp > grans || f.bankgiroBekraftat
+  // Varningstecknen räknas på alla fakturor som syns, så att uppdelade fakturor och dubbletter hittas.
+  const tecken = new Map<string, Tecken[]>((fakturor ?? []).map((f) => [f.id, varningstecken(f, fakturor ?? [], grans)]))
+  const tvaKravs = (f: LiveFaktura) => f.belopp > grans || f.bankgiroBekraftat || !!tecken.get(f.id)?.some((t) => t.id === 'uppdelad')
   const synas = fakturor?.filter((f) => f.status !== 'attesterad' || vantar[f.id] === 'attest') ?? []
   const attBetala = fakturor?.filter((f) => f.status === 'attesterad' && !f.betald && vantar[f.id] !== 'attest') ?? []
   const betalda = (fakturor?.filter((f) => !!f.betald) ?? []).sort((a, b) => b.betald!.localeCompare(a.betald!))
@@ -671,6 +707,12 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         ? <NyFaktura key={rattas?.id ?? 'ny'} foreningId={foreningId} fran={rattas} klar={(text) => { setNy(false); setRattas(null); if (text) { setFlik('attestera'); meddela(text); ladda() } }} />
         : <div className="mb-8"><Knapp ikon="dokument" onClick={() => setNy(true)}>Lägg in en faktura</Knapp></div>)}
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
+      {misstankt && (
+        <div className="mb-8">
+          <RadVidBedrageri forening={mig.forening?.namn ?? 'Föreningen'} f={misstankt} meddela={meddela} />
+          <p className="mt-3"><Knapp variant="lank" onClick={() => setMisstankt(null)}>Stäng</Knapp></p>
+        </div>
+      )}
       {!fakturor && !fel && <Skelett rader={3} />}
       {fakturor && (
         <div role="tablist" aria-label="Fakturor" className="flikar mb-6"
@@ -715,6 +757,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   <span className="sm:min-w-40 sm:flex-1">
                     <span className="block font-bold">{f.leverantor}</span>
                     <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span> <span className="whitespace-nowrap">Förfaller {dag(f.forfaller)}</span></span>
+                    {f.sparrTyp !== 'okand_grund' && <span className="block text-muted" data-test="grund">{grundText(f, listor, namn)}</span>}
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-3 sm:contents">
@@ -731,9 +774,18 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                           : `Fakturan från ${f.leverantor} är attesterad och sparas om ${angraTid()}.${sedan}`)}>Attestera</Knapp>}
                   </span>
                 </div>
+                {f.status !== 'attesterad' && <Varningstecken tecken={tecken.get(f.id) ?? []} />}
                 {inlagdAvMig && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
                 )}
+                {farSkriva && f.status === 'att_attestera' && (f.grund == null || f.grund === 'okand') && !pagar && (svararGrund === f.id ? (
+                  <div className="mt-3 kort rounded-[14px] border border-ink bg-card p-4">
+                    <GrundSvarFormular f={f} listor={listor} klar={(text) => { setSvararGrund(null); meddela(text); ladda() }} />
+                    <p className="mt-3"><Knapp variant="lank" onClick={() => setSvararGrund(null)}>Avbryt</Knapp></p>
+                  </div>
+                ) : (
+                  <p className="mt-2"><Knapp variant="lank" onClick={() => setSvararGrund(f.id)}>Säg vad fakturan gäller<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
+                ))}
                 {andra.length > 0 && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. Din attest är den andra.</p>
                 )}
@@ -749,10 +801,33 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                       <Knapp variant="lank" onClick={() => setAvvisas(null)}>Avbryt</Knapp>
                     </div>
                   </form>
-                ) : (
+                ) : falsk !== f.id && (
                   <p className="mt-2"><Knapp variant="lank" onClick={() => setAvvisas({ id: f.id, orsak: '', fel: '', sparar: false })}>Fakturan är fel<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
                 ))}
-                {f.status === 'sparrad' && (
+                {farSkriva && !pagar && avvisas?.id !== f.id && (falsk === f.id ? (
+                  <FalskFaktura f={f} avbryt={() => setFalsk(null)} klar={() => {
+                    setFalsk(null); setMisstankt(f)
+                    meddela(`Fakturan från ${f.leverantor} är avvisad som misstänkt bedrägeri. Läs vad ni gör nu, överst på sidan.`)
+                    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+                    ladda()
+                  }} />
+                ) : (
+                  <p className="mt-1"><Knapp variant="lank" onClick={() => setFalsk(f.id)}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
+                ))}
+                {f.status === 'sparrad' && f.sparrTyp === 'okand_grund' && (
+                  <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4" data-test="sparr-grund">
+                    <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
+                    {farSkriva && <div className="mt-4"><GrundSvarFormular f={f} listor={listor} klar={(text) => { meddela(text); ladda() }} /></div>}
+                  </div>
+                )}
+                {f.status === 'sparrad' && f.sparrTyp === 'blockerad' && (
+                  <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4" data-test="sparr-blockerad">
+                    <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
+                    <p className="mt-2 text-muted">Spärren hävs under Leverantörer, av en annan ordinarie ledamot än den som spärrade, om det var fel.</p>
+                    <div className="mt-4"><Knapp ikon="dokument" onClick={() => skrivUtBestridande(mig.forening?.namn ?? 'Föreningen', f, meddela)}>Skriv ut bestridandet</Knapp></div>
+                  </div>
+                )}
+                {f.status === 'sparrad' && f.sparrTyp !== 'okand_grund' && f.sparrTyp !== 'blockerad' && falsk !== f.id && (
                   <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4">
                     {/* Databasens skäl slutar med en uppmaning att ringa. Den står en gång, i stycket under. */}
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{(f.sparrSkal ?? '').split(/\s(?=Ring )/)[0]}</span></p>
@@ -823,6 +898,10 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   const [avlasning, setAvlasning] = useState<'vilar' | 'laser' | 'klar' | 'inget'>('vilar')
   const formRef = useRef<HTMLFormElement>(null)
   const [avlast, setAvlast] = useState<Set<Falt>>(new Set())
+  // Vad fakturan gäller, och ord i fakturans text som tyder på ett erbjudande i stället för en skuld.
+  const listor = useGrundListor(foreningId)
+  const [grund, setGrund] = useState<GrundSvar | null>(null)
+  const [ord, setOrd] = useState<string[]>([])
   const satt = (k: Falt) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setF((nu) => ({ ...nu, [k]: e.target.value }))
     setAvlast((nu) => { if (!nu.has(k)) return nu; const n = new Set(nu); n.delete(k); return n })
@@ -834,7 +913,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   const senasteF = useRef(f)
   senasteF.current = f
   useEffect(() => {
-    if (!filnyckel || valFel(senasteVal.current)) { setAvlasning('vilar'); return }
+    if (!filnyckel || valFel(senasteVal.current)) { setAvlasning('vilar'); setOrd([]); return }
     let avbruten = false
     setAvlasning('laser')
     Promise.all([import('./avlas/las'), hamtaLeverantorer(foreningId).catch(() => [])]).then(async ([las, kanda]) => {
@@ -847,6 +926,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
       const fyllda = FALT.filter((k) => !!ut[k] && !senasteF.current[k].trim())
       setF((nu) => ({ ...nu, ...Object.fromEntries(fyllda.filter((k) => !nu[k].trim()).map((k) => [k, ut[k]])) }))
       setAvlast(new Set(fyllda))
+      setOrd(ut.varningsord ?? [])
       setAvlasning(Object.keys(ut).length > 0 ? 'klar' : 'inget')
     }, () => { if (!avbruten) setAvlasning('inget') })
     return () => { avbruten = true }
@@ -867,16 +947,25 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
     if (!(belopp > 0)) { stopp('Skriv beloppet att betala, till exempel 12 450,00.', 'belopp'); return }
     if (!/^\d{3,4}-\d{4}$/.test(bankgiroForm(f.bankgiro))) { stopp('Skriv bankgirot från fakturan, sju eller åtta siffror, till exempel 5512-0937.', 'bankgiro'); return }
     if (!f.forfaller) { stopp('Skriv förfallodagen.', 'forfaller'); return }
+    const saknas = grundSaknas(grund)
+    if (saknas) {
+      setFel(saknas)
+      requestAnimationFrame(() => (formRef.current?.querySelector<HTMLElement>('[data-falt="grund-val"]') ?? formRef.current?.querySelector<HTMLElement>('input[name="grund"]'))?.focus())
+      return
+    }
     setFel(''); setSparar(true)
     let vag = ''
     try {
       vag = await laddaUpp(foreningId, 'fakturor', await valTillFil(val))
-      const id = await laggInFaktura(foreningId, { ...f, belopp, bankgiro: bankgiroForm(f.bankgiro), underlag: vag })
+      const id = await laggInFaktura(foreningId, { ...f, belopp, bankgiro: bankgiroForm(f.bankgiro), underlag: vag, grund: grund! })
       vag = ''
-      const status = await fakturaStatus(id).catch(() => null)
-      klar(status === 'sparrad'
-        ? `Fakturan från ${f.leverantor.trim()} är sparad men spärrad, eftersom bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet. Sedan behövs två attester.`
-        : `Fakturan från ${f.leverantor.trim()} är sparad. En annan ledamot än du attesterar den.`)
+      const lage = await fakturaStatus(id).catch(() => null)
+      const vem = f.leverantor.trim()
+      klar(lage?.status !== 'sparrad' ? `Fakturan från ${vem} är sparad. En annan ledamot än du attesterar den.`
+        : lage.sparrTyp === 'okand_grund' ? `Fakturan från ${vem} är sparad men spärrad, eftersom ingen har sagt vad den gäller. Den släpps när någon i styrelsen svarar på det under Fakturor.`
+        : lage.sparrTyp === 'blockerad' ? `Fakturan från ${vem} är sparad men spärrad, eftersom styrelsen har spärrat leverantören som misstänkt bedrägeri. Betala inte.`
+        : lage.sparrTyp === 'varnat_bankgiro' ? `Fakturan från ${vem} är sparad men spärrad. Bankgirot har stoppats som misstänkt bedrägeri i en annan förening. Ring leverantören på numret i avtalet.`
+        : `Fakturan från ${vem} är sparad men spärrad, eftersom bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet. Sedan behövs två attester.`)
     } catch (err) {
       if (vag) await taBortFil(vag)
       setFel(`Fakturan sparades inte. ${felText(err)}`)
@@ -894,6 +983,12 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         {avlasning === 'klar' && avlast.size > 0 && <p className="flex items-start gap-2 font-bold"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />Styrsam har fyllt i {avlast.size === 1 ? 'en uppgift' : `${avlast.size} uppgifter`} från fakturan. Kontrollera {avlast.size === 1 ? 'den' : 'dem'} mot pappret innan du sparar.</p>}
         {avlasning === 'inget' && <p className="text-muted">Styrsam kunde inte läsa av fakturan. Skriv av uppgifterna för hand.</p>}
       </div>
+      {(ord.length > 0 || REGISTERNAMN.test(f.leverantor)) && (
+        <div className="flex items-start gap-2 rounded-[12px] border border-err/60 bg-card p-4" data-test="varningsord">
+          <Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" />
+          <p>Läs fakturan noga{ord.length > 0 ? `: ${ord.join(', ')}` : ''}{ord.length === 0 ? '. Namnet låter som ett register, en katalog eller en annons' : ''}. Bluffakturor ser ofta ut så. Betala bara om någon i styrelsen vet att föreningen har beställt det.</p>
+        </div>
+      )}
       <p className="text-help text-muted">Avläsningen görs i din telefon eller dator. Fakturan skickas inte till någon annan för att läsas av.</p>
       <Falt etikett="Leverantör" hjalp={koll('leverantor')}><input data-falt="leverantor" value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
       <Falt etikett="Leverantörens organisationsnummer" hjalp={koll('orgnr', 'Frivilligt. Står ofta längst ner på fakturan.')}>
@@ -908,6 +1003,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         <input value={f.ocr} onChange={satt('ocr')} maxLength={60} autoComplete="off" className={inmatning} />
       </Falt>
       <Falt etikett="Förfallodag" hjalp={koll('forfaller')}><input type="date" data-falt="forfaller" value={f.forfaller} onChange={satt('forfaller')} className={inmatning} /></Falt>
+      <GrundVal listor={listor} varde={grund} satt={setGrund} />
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-4">
         <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar fakturan' : 'Spara fakturan'}</Knapp>

@@ -33,9 +33,9 @@ const LAGEN: { id: Abonnemangslage; namn: string; om: string }[] = [
 // En kort rundtur genom det som skiljer Styrsam: spärren, attesten och rapporten till revisorn.
 // Den går att hoppa över och stänga, och varje steg byter person och sida åt den som tittar.
 const RUNDTUR: { vem: string; sida: string; rubrik: string; text: string; knapp: string }[] = [
-  { vem: 'p4', sida: 'idag', rubrik: 'En faktura är spärrad',
-    text: 'Hissfirman har skickat en faktura till ett annat bankgiro än förut. Styrsam spärrar den tills någon har ringt hissfirman på numret i avtalet. Så stoppas de flesta fakturabedrägerier.',
-    knapp: 'Visa den spärrade fakturan' },
+  { vem: 'p4', sida: 'idag', rubrik: 'Två fakturor är spärrade',
+    text: 'Hissfirman har skickat en faktura till ett annat bankgiro än förut. Den andra ska betalas till ett bankgiro som en annan förening har larmat om. Styrsam spärrar båda tills någon i styrelsen har kontrollerat dem.',
+    knapp: 'Visa de spärrade fakturorna' },
   { vem: 'p4', sida: 'ekonomi', rubrik: 'Attestera med två tryck',
     text: 'Kassören Anna lade in fakturan från Lindgrens Fastighetsservice. Hon får inte attestera den själv, men Johan får. Tryck på Attestera vid fakturan och bekräfta.',
     knapp: 'Visa fakturorna som Johan' },

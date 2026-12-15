@@ -21,8 +21,11 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Styrelseledamöter | Vem som avvisade en faktura och varför, vem som ringde leverantören | Spårbarhet i attesten |
 | Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Styrsam läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
+| Styrelseledamöter | Vem som sa vad en faktura gäller, vem som beställde, vem som rapporterade och bekräftade en misstanke om bedrägeri | Skydd mot bluffakturor och spårbarhet för revisorn |
 | Styrelseledamöter | Vilka dagar de använt Styrsam (inte vad de läst eller hur länge) | Följa upp att tjänsten fungerar och är till nytta. Raderas efter 13 månader |
 | Den som beställer Styrsam | Namn, tidpunkt och vilken version av villkoren som godkändes | Visa vem som ingick avtalet för föreningen |
+
+Varnade bankgiron är en gemensam lista för alla föreningar i Styrsam. När två ordinarie ledamöter i en förening har bekräftat att en faktura är falsk läggs bankgironumret i listan, och en ny faktura till samma bankgiro spärras i andra föreningar. Listan innehåller bara numret, datum och hur många föreningar som larmat. Den säger aldrig vilken förening som larmade, vem som gjorde det eller något om fakturan, och ingen förening kan läsa listan. Styrsam behandlar listan som egen personuppgiftsansvarig i den mån ett bankgiro hör till en enskild firma. Det ska bedömas av en jurist före lansering.
 
 Styrsam behandlar inga personnummer i klartext. När BankID kopplas in sparas bara en omvandlad kod (HMAC) som inte går att räkna tillbaka till personnumret.
 

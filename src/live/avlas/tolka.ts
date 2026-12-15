@@ -5,7 +5,17 @@
 export type Avlast = {
   leverantor?: string; orgnr?: string; fakturanummer?: string; belopp?: string
   bankgiro?: string; ocr?: string; forfaller?: string
+  // Ord som tyder på ett erbjudande eller en registrering och inte en riktig skuld. Visas som varning, fyller inget fält.
+  varningsord?: string[]
 }
+
+// Bluffakturor är ofta erbjudanden förklädda till fakturor, med det viktiga i det finstilta.
+const VARNINGSORD: [RegExp, string][] = [
+  [/inte (?:en|nagon) faktura|ej (?:en )?faktura/, 'det står att det inte är en faktura'],
+  [/erbjudande/, 'det står att det är ett erbjudande'],
+  [/genom att betala|vid betalning (?:godkanner|accepterar)|betalningen innebar/, 'det står att den som betalar godkänner villkor'],
+  [/\bregistrering(?!s)|\bregistret\b|katalog|\bannons|uppslagsverk/, 'det handlar om en registrering, en katalog eller en annons'],
+]
 
 // Kontrollsiffran i bankgiron, OCR-nummer och organisationsnummer räknas på samma sätt (Luhn, modulo 10).
 export const kontrollsiffraStammer = (siffror: string) => {
@@ -181,6 +191,8 @@ export function tolkaFaktura(text: string, eget: { orgnr?: string | null } = {})
     }
   }
 
+  const ord = VARNINGSORD.filter(([re]) => re.test(allt)).map(([, text]) => text)
+  if (ord.length > 0) ut.varningsord = ord
   for (const k of Object.keys(ut) as (keyof Avlast)[]) if (!ut[k]) delete ut[k]
   return ut
 }

@@ -88,10 +88,13 @@ export function borjaOm() {
     { id: 'l3', forening_id: F, namn: 'Lyftkraft Hiss AB', orgnr: '556600-0303', bankgiro: '5512-0937', bankgiro_historik: [] },
     { id: 'l4', forening_id: F, namn: 'Lumen Elinstallation AB', orgnr: '556600-0404', bankgiro: '377-2210', bankgiro_historik: [] },
     { id: 'l5', forening_id: F, namn: 'Björkens Trädgård och Snöröjning', orgnr: null, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: '733-1182', foreslaget_av: 'p3', foreslaget_nar: tid(-1) },
-  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, ...l }))
+    { id: 'l6', forening_id: F, namn: 'Nordiska Fastighetsregistret', orgnr: null, bankgiro: null, bankgiro_historik: [] },
+  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, ...l }))
   const faktura = (id: string, lev: string, nr: string, belopp: number, bg: string, om: number, status: string, inlagd: string | null, sparr: string | null = null) => ({
     id, forening_id: F, leverantor_id: lev, fakturanummer: nr, belopp, bankgiro: bg, forfaller: dag(om), inkom: tid(-4), status,
-    sparr_skal: sparr, bankgiro_bekraftat_av: null, inlagd_av: inlagd, ocr: null as string | null, betald: null as string | null, betald_av: null as string | null, betald_markerad: null as string | null,
+    sparr_skal: sparr, sparr_typ: (sparr ? 'nytt_bankgiro' : null) as string | null, misstankt: false,
+    grund: 'avtal' as string | null, grund_avtal: null as string | null, grund_beslut: null as string | null, bestalld_av: null as string | null,
+    bankgiro_bekraftat_av: null, inlagd_av: inlagd, ocr: null as string | null, betald: null as string | null, betald_av: null as string | null, betald_markerad: null as string | null,
     underlag: fil(`${F}/fakturor/${id}.pdf`, `Faktura ${nr}`, [`Belopp att betala: ${belopp.toLocaleString('sv-SE')} kr`, `Bankgiro: ${bg}`, `Förfaller: ${dag(om)}`]),
   })
   db.fakturor = [
@@ -102,6 +105,17 @@ export function borjaOm() {
     { ...faktura('fa5', 'l2', '9930388', 12480, '820-4471', 5, 'attesterad', null), ocr: '99303880071' },
     { ...faktura('fa6', 'l1', '24-1142', 18750, '5050-1234', -9, 'attesterad', 'p3'), ocr: '241142', betald: dag(-12), betald_av: 'p3', betald_markerad: tid(-12) },
   ]
+  // En faktura från ett register som ingen i styrelsen har beställt, till ett bankgiro som en annan förening har stoppat.
+  db.fakturor.push({ ...faktura('fa7', 'l6', 'NFR-20931', 4900, '5891-2210', 6, 'sparrad', 'p3',
+    'Bankgirot 5891-2210 har stoppats som misstänkt bedrägeri i en annan förening i Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan.'),
+    sparr_typ: 'varnat_bankgiro', grund: 'okand', inkom: tid(-1) })
+  // Vad varje faktura gäller: städning och hiss enligt avtal, el enligt beslut, och resten beställda av någon i styrelsen.
+  const grunder: Record<string, Rad> = {
+    fa1: { grund_avtal: 'av1' }, fa3: { grund_avtal: 'av2' }, fa6: { grund_avtal: 'av1' },
+    fa2: { grund: 'bestallning', bestalld_av: 'p3' }, fa5: { grund: 'bestallning', bestalld_av: 'p3' },
+    fa4: { grund: 'beslut', grund_beslut: 'b1' },
+  }
+  for (const f of db.fakturor) Object.assign(f, grunder[f.id as string] ?? {})
   db.fakturor.find((f) => f.id === 'fa1')!.ocr = '241187'
   db.fakturor.find((f) => f.id === 'fa2')!.ocr = '99304170068'
   db.attester = [
@@ -110,6 +124,9 @@ export function borjaOm() {
     { id: 'at3', forening_id: F, faktura_id: 'fa6', person_id: 'p4', attesterad: tid(-14) },
   ]
   db.leverantorskontroller = []
+  db.bedrageri_rapporter = []
+  // Bankgiron som andra föreningar i Styrsam har stoppat. Bara numret, inget om vem som larmade.
+  db.varnade_bankgiron = [{ bankgiro: '5891-2210', forst_varnad: dag(-20), senast_varnad: dag(-6), antal_foreningar: 2 }]
   // Äldre fakturor, så att kontrollrapporten har ett år att visa. De är betalda för mer än tre månader sedan
   // och syns därför inte under Fakturor, bara i rapporten och i det föreningen laddar ner.
   const aldre = (id: string, lev: string, nr: string, belopp: number, bg: string, dagar: number, attester: string[], extra: Rad = {}) => {
@@ -245,7 +262,7 @@ const ingenRatt = (tabell: string) => fel(`new row violates row-level security p
 /* ---------------------------------------------------------------- frågor mot tabellerna */
 
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -319,6 +336,7 @@ const RELATIONER: Record<string, { tabell: string; nyckel: string; flera?: boole
   'roller.foreningar': { tabell: 'foreningar', nyckel: 'forening_id' },
   'roller.personer': { tabell: 'personer', nyckel: 'person_id' },
   'stammor.moten': { tabell: 'moten', nyckel: 'mote_id' },
+  'bedrageri_rapporter.fakturor': { tabell: 'fakturor', nyckel: 'faktura_id' },
 }
 function badda(namn: string, rader: Rad[], select: string | null): Rad[] {
   const inbaddat = [...(select ?? '').matchAll(/([a-z_]+)\(/g)].map((m) => m[1])
@@ -328,7 +346,9 @@ function badda(namn: string, rader: Rad[], select: string | null): Rad[] {
     for (const rel of inbaddat) {
       const def = RELATIONER[`${namn}.${rel}`]
       if (!def) continue
-      ut[rel] = def.flera ? tabell(def.tabell).filter((x) => x[def.nyckel] === r.id).map((x) => ({ ...x })) : { ...(tabell(def.tabell).find((x) => x.id === r[def.nyckel]) ?? {}) }
+      // En inbäddad rad kan ha egna inbäddade tabeller, som fakturor(leverantorer(namn)) i en rapport.
+      ut[rel] = def.flera ? tabell(def.tabell).filter((x) => x[def.nyckel] === r.id).map((x) => ({ ...x }))
+        : badda(def.tabell, [tabell(def.tabell).find((x) => x.id === r[def.nyckel]) ?? {}], select)[0]
     }
     return ut
   })
@@ -366,7 +386,7 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       const rad = { id: nyttId(), forening_id: FORENING, faktura_id: f.id, person_id: pid, attesterad: nu() }
       db.attester.push(rad); sparade.push(rad)
       const grans = Number(db.attestordning[0]?.grans ?? 25000)
-      const kravs = Number(f.belopp) > grans || f.bankgiro_bekraftat_av != null ? 2 : 1
+      const kravs = Number(f.belopp) > grans || f.bankgiro_bekraftat_av != null || uppdeladSumma(f, grans) > grans ? 2 : 1
       if (db.attester.filter((a) => a.faktura_id === f.id).length >= kravs) f.status = 'attesterad'
       logga('attester', rad.id, 'INSERT', pid)
       continue
@@ -477,6 +497,26 @@ function sitterIStyrelsen(person: string) {
   return aktivaRoller(person).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'].includes(r.roll as string))
 }
 
+// Samma regel som i databasen: samma leverantörs fakturor inom 30 dagar som var och en är minst 40 procent av gränsen.
+function uppdeladSumma(f: Rad, grans: number): number {
+  const del = (x: Rad) => x.grund !== 'avtal' && Number(x.belopp) <= grans && Number(x.belopp) >= grans * 0.4
+  if (!del(f)) return 0
+  const t0 = Date.parse(String(f.inkom))
+  return db.fakturor.filter((x) => x.leverantor_id === f.leverantor_id && ['att_attestera', 'attesterad'].includes(x.status as string) && del(x)
+    && Math.abs(Date.parse(String(x.inkom)) - t0) <= 30 * 864e5).reduce((s, x) => s + Number(x.belopp), 0)
+}
+const OKAND_GRUND = 'Ingen i styrelsen har sagt vad fakturan gäller. Betala inte för något som ingen har beställt.'
+const BLOCKERAD = 'Styrelsen har spärrat leverantören som misstänkt bedrägeri. Betala inte. Bestrid fakturan skriftligen.'
+function provaGrund(a: Rad): Svar | null {
+  const g = a.p_grund
+  if (g == null) return null
+  if (!['avtal', 'beslut', 'bestallning', 'okand'].includes(String(g))) return fel('Okänt svar om vad fakturan gäller', '22023')
+  if (g === 'avtal' && !db.avtal.some((x) => x.id === a.p_avtal)) return fel('Välj vilket avtal fakturan gäller', '22023')
+  if (g === 'beslut' && !db.beslut.some((x) => x.id === a.p_beslut)) return fel('Välj vilket beslut fakturan gäller', '22023')
+  if (g === 'bestallning' && !sitterIStyrelsen(String(a.p_bestallare ?? ''))) return fel('Välj vem i styrelsen som beställde', '22023')
+  return null
+}
+
 function logga(tabell: string, rad_id: string, handling: string, pid: string | null) {
   db.logg.push({ forening_id: FORENING, tid: nu(), tabell, rad_id, handling, andrade_falt: null, person_id: pid })
 }
@@ -506,15 +546,24 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!ff || ff < dag(-365) || ff > dag(365)) return fel('Skriv dagen fakturan förfaller', '22023')
       const ocr = t(a.p_ocr) || null
       if (ocr && ocr.length > 60) return fel('OCR-numret eller meddelandet får vara högst 60 tecken', '22023')
+      const grundFel = provaGrund(a)
+      if (grundFel) return grundFel
       let lev = (org && db.leverantorer.find((l) => l.orgnr === org)) || db.leverantorer.find((l) => String(l.namn).toLowerCase() === namnL.toLowerCase() && (!org || !l.orgnr))
-      if (!lev) { lev = { id: nyttId(), forening_id: FORENING, namn: namnL, orgnr: org, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null }; db.leverantorer.push(lev) }
+      if (!lev) { lev = { id: nyttId(), forening_id: FORENING, namn: namnL, orgnr: org, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null }; db.leverantorer.push(lev) }
       if (db.fakturor.some((f) => f.leverantor_id === lev!.id && f.fakturanummer === nr)) return fel(`Fakturan ${nr} från ${namnL} finns redan i Styrsam`, '23505')
       const kant = lev.bankgiro as string | null
       const id = nyttId()
+      // Samma ordning som databasen: spärrad leverantör, varnat bankgiro, ny leverantör, nytt bankgiro, ingen vet vad den gäller.
+      const [sparr_typ, sparr_skal] = lev.blockerad ? ['blockerad', BLOCKERAD]
+        : db.varnade_bankgiron.some((v) => v.bankgiro === bg) ? ['varnat_bankgiro', `Bankgirot ${bg} har stoppats som misstänkt bedrägeri i en annan förening i Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan.`]
+        : kant == null ? ['ny_leverantor', 'Första fakturan från leverantören. Ring numret i avtalet och kontrollera bankgirot.']
+        : kant !== bg ? ['nytt_bankgiro', `Bankgirot ${bg} skiljer sig från det kända ${kant}. Ring numret i avtalet, inte numret på fakturan.`]
+        : a.p_grund === 'okand' ? ['okand_grund', OKAND_GRUND] : [null, null]
       db.fakturor.push({
         id, forening_id: FORENING, leverantor_id: lev.id, fakturanummer: nr, belopp: Math.round(belopp * 100) / 100, bankgiro: bg, forfaller: ff, inkom: nu(),
-        status: kant === bg ? 'att_attestera' : 'sparrad',
-        sparr_skal: kant == null ? 'Första fakturan från leverantören. Ring numret i avtalet och kontrollera bankgirot.' : kant !== bg ? `Bankgirot ${bg} skiljer sig från det kända ${kant}. Ring numret i avtalet, inte numret på fakturan.` : null,
+        status: sparr_typ ? 'sparrad' : 'att_attestera', sparr_typ, sparr_skal, misstankt: false,
+        grund: a.p_grund ?? null, grund_avtal: a.p_grund === 'avtal' ? a.p_avtal : null, grund_beslut: a.p_grund === 'beslut' ? a.p_beslut : null,
+        bestalld_av: a.p_grund === 'bestallning' ? a.p_bestallare : null,
         bankgiro_bekraftat_av: null, underlag: a.p_underlag ?? null, inlagd_av: pid, ocr, betald: null, betald_av: null, betald_markerad: null,
       })
       logga('fakturor', id, 'INSERT', pid)
@@ -524,6 +573,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const f = db.fakturor.find((x) => x.id === a.p_faktura)
       if (!f || !farSkriva(pid)) return fel('Fakturan finns inte', '42501')
       if (f.status !== 'sparrad') return fel('Fakturan är inte spärrad', '22023')
+      if (f.sparr_typ === 'blockerad') return fel('Leverantören är spärrad som misstänkt bedrägeri. Häv spärren under Leverantörer om det var fel.', '42501')
+      if (f.sparr_typ === 'okand_grund') return fel('Fakturan väntar på att någon säger vad den gäller, inte på ett samtal', '22023')
       if (f.inlagd_av && f.inlagd_av === pid) return fel('Du lade in fakturan själv. En annan ledamot ringer och bekräftar bankgirot.', '42501')
       if (!db.leverantorskontroller.some((k) => k.leverantor_id === f.leverantor_id && k.typ === 'ringd_pa_avtalets_nummer' && k.resultat === 'stammer' && (k.kontrollerad as string) >= (f.inkom as string)))
         return fel('Ring leverantören på avtalets nummer och spara samtalet innan bankgirot bekräftas', '42501')
@@ -536,8 +587,70 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
         // Det nya bankgirot väntar på en andra ledamot. Fakturan släpps redan nu, med två attester.
         Object.assign(l, { foreslaget_bankgiro: f.bankgiro, foreslaget_av: pid, foreslaget_nar: nu() })
       }
-      Object.assign(f, { status: 'att_attestera', sparr_skal: null, bankgiro_bekraftat_av: pid })
+      if (f.grund === 'okand') Object.assign(f, { sparr_typ: 'okand_grund', bankgiro_bekraftat_av: pid,
+        sparr_skal: 'Bankgirot stämmer, men ingen i styrelsen har sagt vad fakturan gäller. Betala inte för något som ingen har beställt.' })
+      else Object.assign(f, { status: 'att_attestera', sparr_skal: null, sparr_typ: null, bankgiro_bekraftat_av: pid })
       logga('fakturor', f.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+
+    case 'ange_grund': {
+      const f = db.fakturor.find((x) => x.id === a.p_faktura)
+      if (!f || !farSkriva(pid)) return fel('Fakturan finns inte', '42501')
+      if (!['sparrad', 'att_attestera'].includes(f.status as string)) return fel(`Fakturan är redan ${f.status === 'attesterad' ? 'attesterad' : 'avvisad'}`, '22023')
+      if (a.p_grund == null || a.p_grund === 'okand') return fel('Välj ett avtal, ett beslut eller vem som beställde', '22023')
+      const grundFel = provaGrund(a)
+      if (grundFel) return grundFel
+      Object.assign(f, { grund: a.p_grund, grund_avtal: a.p_grund === 'avtal' ? a.p_avtal : null, grund_beslut: a.p_grund === 'beslut' ? a.p_beslut : null,
+        bestalld_av: a.p_grund === 'bestallning' ? a.p_bestallare : null })
+      if (f.sparr_typ === 'okand_grund') Object.assign(f, { status: 'att_attestera', sparr_typ: null, sparr_skal: null })
+      logga('fakturor', f.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+
+    case 'misstankt_bedrageri': {
+      const f = db.fakturor.find((x) => x.id === a.p_faktura)
+      if (!f || !pid || !farSkriva(pid, true)) return fel('Fakturan finns inte', '42501')
+      if (!['sparrad', 'att_attestera'].includes(f.status as string)) return fel(`Fakturan är redan ${f.status === 'attesterad' ? 'attesterad' : 'avvisad'}`, '22023')
+      const o = t(a.p_skal)
+      if (o.length < 3) return fel('Skriv varför ni tror att fakturan är falsk', '22023')
+      const l = db.leverantorer.find((x) => x.id === f.leverantor_id)!
+      Object.assign(f, { status: 'avvisad', misstankt: true, avvisad_av: pid, avvisad_nar: nu(), avvisad_orsak: ('Misstänkt bedrägeri: ' + o).slice(0, 300) })
+      if (l.bankgiro == null || l.bankgiro === f.bankgiro) {
+        Object.assign(l, { blockerad: nu(), blockerad_av: pid, blockerad_skal: o.slice(0, 300), foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
+        for (const x of db.fakturor.filter((x) => x.leverantor_id === l.id && ['sparrad', 'att_attestera'].includes(x.status as string)))
+          Object.assign(x, { status: 'sparrad', sparr_typ: 'blockerad', sparr_skal: BLOCKERAD })
+      } else if (l.foreslaget_bankgiro === f.bankgiro) Object.assign(l, { foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
+      if (!db.bedrageri_rapporter.some((r) => r.faktura_id === f.id))
+        db.bedrageri_rapporter.push({ id: nyttId(), forening_id: FORENING, faktura_id: f.id, bankgiro: f.bankgiro, rapporterad_av: pid, rapporterad: nu(), bekraftad_av: null, bekraftad: null })
+      logga('fakturor', f.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'bekrafta_bedrageri': {
+      const r = db.bedrageri_rapporter.find((x) => x.id === a.p_rapport)
+      if (!r || !pid || !farSkriva(pid)) return fel('Rapporten finns inte', '42501')
+      if (r.bekraftad) return fel('Rapporten är redan bekräftad', '22023')
+      if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter bekräftar en misstanke om bedrägeri', '42501')
+      if (r.rapporterad_av === pid) return fel('Du rapporterade fakturan själv. En annan ordinarie ledamot bekräftar.', '42501')
+      Object.assign(r, { bekraftad: nu(), bekraftad_av: pid })
+      const v = db.varnade_bankgiron.find((x) => x.bankgiro === r.bankgiro)
+      if (v) v.senast_varnad = idag()
+      else db.varnade_bankgiron.push({ bankgiro: r.bankgiro, forst_varnad: idag(), senast_varnad: idag(), antal_foreningar: 1 })
+      return ok(undefined, 204)
+    }
+    case 'hav_blockering': {
+      const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
+      if (!l || !pid || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
+      if (!l.blockerad) return fel('Leverantören är inte spärrad', '22023')
+      if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter häver en spärr', '42501')
+      if (l.blockerad_av === pid) return fel('Du spärrade leverantören själv. En annan ordinarie ledamot häver spärren.', '42501')
+      Object.assign(l, { blockerad: null, blockerad_av: null, blockerad_skal: null })
+      for (const f of db.fakturor.filter((x) => x.leverantor_id === l.id && x.status === 'sparrad' && x.sparr_typ === 'blockerad')) {
+        if (l.bankgiro && f.bankgiro === l.bankgiro) Object.assign(f, f.grund === 'okand' ? { sparr_typ: 'okand_grund', sparr_skal: OKAND_GRUND } : { status: 'att_attestera', sparr_typ: null, sparr_skal: null })
+        else Object.assign(f, l.bankgiro ? { sparr_typ: 'nytt_bankgiro', sparr_skal: `Bankgirot ${f.bankgiro} skiljer sig från det kända ${l.bankgiro}. Ring numret i avtalet, inte numret på fakturan.` }
+          : { sparr_typ: 'ny_leverantor', sparr_skal: 'Första fakturan från leverantören. Ring numret i avtalet och kontrollera bankgirot.' })
+      }
+      logga('leverantorer', l.id as string, 'UPDATE', pid)
       return ok(undefined, 204)
     }
 
@@ -592,6 +705,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'godkann_leverantor': {
       const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
       if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
+      if (l.blockerad) return fel('Leverantören är spärrad som misstänkt bedrägeri', '42501')
       if (!l.foreslaget_bankgiro) return fel('Det finns inget bankgiro att godkänna', '22023')
       const supp = !!db.attestordning[0]?.suppleanter_attesterar
       if (!aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant')))
@@ -602,9 +716,11 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       l.bankgiro_historik = [...((l.bankgiro_historik as Rad[]) ?? []), { bankgiro: bg, fran: idag(), tidigare: l.bankgiro ?? null, inlagt_av: l.foreslaget_av, kontrollerad_av: pid, satt: l.bankgiro ? 'samtal_och_godkant' : 'godkant_av_tva' }]
       Object.assign(l, { bankgiro: bg, foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
       // Fakturor som spärrades för att leverantören var ny släpps om bankgirot är det godkända. De kräver två attester.
-      for (const f of db.fakturor.filter((x) => x.leverantor_id === l.id && x.status === 'sparrad')) {
-        if (f.bankgiro === bg) Object.assign(f, { status: 'att_attestera', sparr_skal: null, bankgiro_bekraftat_av: pid })
-        else f.sparr_skal = `Bankgirot ${f.bankgiro} skiljer sig från det kända ${bg}. Ring numret i avtalet, inte numret på fakturan.`
+      for (const f of db.fakturor.filter((x) => x.leverantor_id === l.id && x.status === 'sparrad' && ['ny_leverantor', 'nytt_bankgiro'].includes(x.sparr_typ as string))) {
+        if (f.bankgiro === bg) Object.assign(f, f.grund === 'okand'
+          ? { sparr_typ: 'okand_grund', bankgiro_bekraftat_av: pid, sparr_skal: 'Bankgirot stämmer, men ingen i styrelsen har sagt vad fakturan gäller. Betala inte för något som ingen har beställt.' }
+          : { status: 'att_attestera', sparr_skal: null, sparr_typ: null, bankgiro_bekraftat_av: pid })
+        else Object.assign(f, { sparr_typ: 'nytt_bankgiro', sparr_skal: `Bankgirot ${f.bankgiro} skiljer sig från det kända ${bg}. Ring numret i avtalet, inte numret på fakturan.` })
       }
       logga('leverantorer', l.id as string, 'UPDATE', pid)
       return ok(undefined, 204)

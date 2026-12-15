@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
-import { avvisaLeverantor, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, type Leverantor, type Mig } from './data'
-import { dag, felText } from './text'
+import { arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
+import { skrivUtBestridande } from './Bedrageri'
+import { dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
 import { FelRad } from './Sidor'
 
@@ -16,15 +17,37 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   const [jamfor, setJamfor] = useState('')
   const [arbetar, setArbetar] = useState('')
   const [version, setVersion] = useState(0)
+  const [rapporter, setRapporter] = useState<Rapport[]>([])
+  const ordinarie = arOrdinarie(mig.roll)
 
   useEffect(() => {
     let borta = false
-    hamtaLeverantorer(foreningId).then(async (l) => {
-      const n = await hamtaNamn([...new Set(l.map((x) => x.foreslagetAv).filter((x): x is string => !!x))]).catch(() => ({}))
-      if (!borta) { setLista(l); setNamn(n); setFel('') }
+    Promise.all([hamtaLeverantorer(foreningId), hamtaRapporter(foreningId).catch(() => [] as Rapport[])]).then(async ([l, r]) => {
+      const ids = [...l.flatMap((x) => [x.foreslagetAv, x.blockeradAv]), ...r.flatMap((x) => [x.rapporteradAv, x.bekraftadAv])]
+      const n = await hamtaNamn([...new Set(ids.filter((x): x is string => !!x))]).catch(() => ({}))
+      if (!borta) { setLista(l); setRapporter(r); setNamn(n); setFel('') }
     }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
+
+  const bekrafta = async (r: Rapport) => {
+    setArbetar(r.id)
+    try {
+      await bekraftaBedrageri(r.id)
+      meddela(`Misstanken är bekräftad. Fakturor till bankgiro ${r.bankgiro} spärras nu i alla föreningar i Styrsam.`)
+      setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Misstanken bekräftades inte. ${felText(e)}`) }
+    setArbetar('')
+  }
+  const hav = async (l: Leverantor) => {
+    setArbetar(l.id)
+    try {
+      await havBlockering(l.id)
+      meddela(`${l.namn} är inte längre spärrad. Nästa faktura granskas som vanligt.`)
+      setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Spärren hävdes inte. ${felText(e)}`) }
+    setArbetar('')
+  }
 
   const godkann = async (l: Leverantor) => {
     setArbetar(l.id)
@@ -45,9 +68,10 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
     setArbetar('')
   }
 
-  const vantar = lista?.filter((l) => l.foreslagetBankgiro) ?? []
-  const kanda = lista?.filter((l) => l.bankgiro) ?? []
-  const utan = lista?.filter((l) => !l.bankgiro && !l.foreslagetBankgiro) ?? []
+  const vantar = lista?.filter((l) => l.foreslagetBankgiro && !l.blockerad) ?? []
+  const kanda = lista?.filter((l) => l.bankgiro && !l.blockerad) ?? []
+  const utan = lista?.filter((l) => !l.bankgiro && !l.foreslagetBankgiro && !l.blockerad) ?? []
+  const sparrade = lista?.filter((l) => l.blockerad) ?? []
   const vem = (id: string | null) => (id === mig.personId ? 'Du' : id ? namn[id] ?? 'En ledamot' : 'En ledamot')
 
   return (
@@ -60,6 +84,48 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
       {lista && farSkriva && (ny
         ? <NyLeverantor foreningId={foreningId} klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
         : <div className="mb-10"><Knapp variant="primar" onClick={() => setNy(true)}>Lägg in en leverantör</Knapp></div>)}
+
+      {rapporter.length > 0 && (
+        <section aria-labelledby="misstankta" className="mb-12" data-test="misstankta">
+          <h2 id="misstankta" className="text-h3">Misstänkta bedrägerier</h2>
+          <p className="mt-1 text-muted">Fakturor som styrelsen har avvisat som misstänkt bedrägeri. När en annan ordinarie ledamot än den som larmade har bekräftat misstanken spärras bankgirot i alla föreningar i Styrsam. Bara numret delas, aldrig vilken förening som larmade.</p>
+          <ul className="mt-4 ark">
+            {rapporter.map((r) => (
+              <li key={r.id}>
+                <p className="font-bold">{r.leverantor}</p>
+                <p className="text-muted">Faktura {r.fakturanummer} på {kr(r.belopp)}. <span className="whitespace-nowrap">Bankgiro <span className="font-bold tabular-nums text-ink">{r.bankgiro}</span>.</span> {vem(r.rapporteradAv)} larmade {dag(r.rapporterad)}{r.orsak ? `: ${r.orsak}` : ''}.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  {r.bekraftad ? <Markning ton="klar">Bekräftad av {vem(r.bekraftadAv).toLowerCase() === 'du' ? 'dig' : vem(r.bekraftadAv)} {dag(r.bekraftad)}</Markning>
+                    : r.rapporteradAv === mig.personId ? <Markning>Du larmade, en annan ordinarie ledamot bekräftar</Markning>
+                    : ordinarie && farSkriva ? <Knapp disabled={arbetar === r.id} onClick={() => bekrafta(r)}>Bekräfta misstanken<span className="sr-only"> om {r.leverantor}</span></Knapp>
+                    : <Markning>Väntar på en ordinarie ledamot</Markning>}
+                  <Knapp variant="lank" onClick={() => skrivUtBestridande(mig.forening?.namn ?? 'Föreningen', r, meddela)}>Skriv ut bestridandet<span className="sr-only"> till {r.leverantor}</span></Knapp>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {sparrade.length > 0 && (
+        <section aria-labelledby="sparrade" className="mb-12" data-test="sparrade">
+          <h2 id="sparrade" className="text-h3">Spärrade leverantörer</h2>
+          <p className="mt-1 text-muted">Alla fakturor från dem stoppas. Spärren hävs av en annan ordinarie ledamot än den som spärrade, om det var fel.</p>
+          <ul className="mt-4 ark">
+            {sparrade.map((l) => (
+              <li key={l.id}>
+                <p className="font-bold">{l.namn}</p>
+                <p className="text-muted">{vem(l.blockeradAv)} spärrade {dag(l.blockerad!)}{l.blockeradSkal ? `: ${l.blockeradSkal}` : ''}.</p>
+                <div className="mt-3">
+                  {l.blockeradAv === mig.personId ? <Markning>Du spärrade, en annan ordinarie ledamot kan häva det</Markning>
+                    : ordinarie && farSkriva ? <Knapp variant="lank" disabled={arbetar === l.id} onClick={() => hav(l)}>Häv spärren<span className="sr-only"> för {l.namn}</span></Knapp>
+                    : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {vantar.length > 0 && (
         <section aria-labelledby="vantar" className="mb-12">

@@ -109,6 +109,22 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               </ul>
             </Del>
 
+            {k.misstankta.length > 0 && (
+              <Del id="k-misstankta" rubrik="Misstänkta bedrägerier">
+                <ul className="ark" data-test="k-misstankta">
+                  {k.misstankta.map((a) => (
+                    <li key={a.leverantor + a.fakturanummer}>
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-6">
+                        <span className="font-bold">{a.leverantor}, faktura {a.fakturanummer}</span>
+                        <span className="font-serif text-h4 font-semibold tabular-nums">{kr(a.belopp)}</span>
+                      </p>
+                      <p className="text-muted">Bankgiro {a.bankgiro}. {a.av} avvisade den som misstänkt bedrägeri{a.dag ? ` ${datumMedAr(a.dag)}` : ''}{a.orsak ? `: ${a.orsak}` : ''}. {a.bekraftadAv ? `${a.bekraftadAv} bekräftade misstanken.` : 'Ingen annan ordinarie ledamot har bekräftat misstanken än.'}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Del>
+            )}
+
             {k.avvisadeLista.length > 0 && (
               <Del id="k-avvisade" rubrik="Avvisade fakturor">
                 <ul className="ark">
@@ -130,11 +146,17 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                 <li>En faktura över {kr(k.grans)} kräver två ledamöter.</li>
                 <li>En faktura till ett nytt eller ändrat bankgiro stoppas tills en ledamot har ringt leverantören, och kräver sedan två ledamöter. Det nya bankgirot gäller för kommande fakturor först när en annan ledamot har godkänt det.</li>
                 <li>Den som har lagt in en faktura kan inte attestera den.</li>
+                <li>Varje faktura ska ha ett svar på vad den gäller: ett avtal, ett beslut eller vem i styrelsen som beställde. Vet ingen det spärras den.</li>
+                <li>Flera fakturor från samma leverantör inom 30 dagar som tillsammans är över gränsen kräver två ledamöter, så att en stor faktura inte kan delas upp.</li>
               </ul>
               <p className="max-w-prose text-muted">Reglerna ligger i databasen och går inte att kringgå i appen.</p>
               <p className="max-w-prose" data-test="tva">
                 {k.tva.antal === 0 ? 'Ingen attesterad faktura krävde två ledamöter under perioden.'
                   : `${antalText(k.tva.antal, 'attesterad faktura', 'attesterade fakturor')} krävde två ledamöter, sammanlagt ${kr(k.tva.summa)}: ${k.tva.overGrans} över gränsen och ${k.tva.nyttBankgiro} efter ett nytt eller ändrat bankgiro.`}
+              </p>
+              <p className="max-w-prose" data-test="utan-grund">
+                {k.utanGrund.antal === 0 ? 'Alla attesterade fakturor har ett svar på vad de gäller.'
+                  : `${k.utanGrund.antal === 1 ? 'En attesterad faktura saknar svar på vad den gäller' : `${k.utanGrund.antal} attesterade fakturor saknar svar på vad de gäller`}, sammanlagt ${kr(k.utanGrund.summa)}: ${k.utanGrund.lista.slice(0, 5).join('; ')}${k.utanGrund.antal > 5 ? ' med flera' : ''}. Revisorn kan fråga om dem.`}
               </p>
             </Del>
 

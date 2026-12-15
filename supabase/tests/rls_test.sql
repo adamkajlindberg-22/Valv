@@ -2652,5 +2652,191 @@ begin
 end $$;
 reset role;
 
+-- 55. Bedrägeriskyddet: varje faktura säger vad den gäller, uppdelade fakturor kräver två attester, och en falsk faktura
+--     spärrar leverantören och varnar bankgirot för andra föreningar när en andra ordinarie ledamot har bekräftat.
+reset role;
+update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+insert into public.attestordning (forening_id, grans) values ('20000000-0000-0000-0000-0000000000f0', 25000)
+  on conflict (forening_id) do update set grans = 25000, foreslagen_grans = null, suppleanter_attesterar = false;
+insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-0000000000f0', 'Takfirman Norr AB', '555-1111');
+insert into public.avtal (forening_id, motpart) values ('20000000-0000-0000-0000-0000000000f0', 'Takfirman Norr AB');
+insert into public.avtal (forening_id, motpart)
+  select id, 'Annan förenings avtal' from public.foreningar where id <> '20000000-0000-0000-0000-0000000000f0' limit 1;
+create temp table bf (namn text primary key, id uuid);
+grant all on bf to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+  eget uuid := (select id from public.avtal where forening_id = g and motpart = 'Takfirman Norr AB');
+  annat uuid := (select id from public.avtal where motpart = 'Annan förenings avtal');
+begin
+  begin
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'avtal', annat);
+    raise exception 'FEL: en faktura kunde peka på en annan förenings avtal';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'bestallning', null, null,
+                                   '10000000-0000-0000-0000-000000000075');
+    raise exception 'FEL: revisorn angavs som den som beställde';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'nagot');
+    raise exception 'FEL: ett okänt svar om vad fakturan gäller godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  -- Ingen vet vad fakturan gäller: den spärras, och ett samtal om bankgirot släpper den inte.
+  insert into bf values ('okand', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-2', 900, '555-1111', current_date + 10, null, null, 'okand'));
+  if (select status || '/' || sparr_typ from public.fakturor where id = (select id from bf where namn = 'okand')) <> 'sparrad/okand_grund' then
+    raise exception 'FEL: en faktura som ingen beställt spärrades inte';
+  end if;
+  begin
+    perform public.bekrafta_bankgiro((select id from bf where namn = 'okand'));
+    raise exception 'FEL: ett samtal om bankgirot släppte en faktura som ingen beställt';
+  exception when invalid_parameter_value then null;
+  end;
+  -- Fakturor enligt avtal och beställningar.
+  insert into bf values ('avtal', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-3', 15000, '555-1111', current_date + 10, null, null, 'avtal', eget));
+  insert into bf values ('del1', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-4', 15000, '555-1111', current_date + 10, null, null,
+                                                       'bestallning', null, null, '10000000-0000-0000-0000-000000000073'));
+  insert into bf values ('del2', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-5', 15000, '555-1111', current_date + 12, null, null,
+                                                       'bestallning', null, null, '10000000-0000-0000-0000-000000000073'));
+  if (select grund_avtal from public.fakturor where id = (select id from bf where namn = 'avtal')) <> eget
+     or (select bestalld_av from public.fakturor where id = (select id from bf where namn = 'del1')) <> '10000000-0000-0000-0000-000000000073' then
+    raise exception 'FEL: vad fakturan gäller sparades inte';
+  end if;
+  -- En ny leverantör som styrelsen sedan tror är falsk.
+  insert into bf values ('falsk', public.lagg_in_faktura(g, 'Fastighetsregistret Norden', null, 'FR-1', 4900, '777-8888', current_date + 5, null, null, 'okand'));
+end $$;
+-- Ledamoten svarar på vad fakturan gäller. Revisorn kan inte.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$ begin
+  perform public.ange_grund((select id from bf where namn = 'okand'), 'bestallning', null, null, '10000000-0000-0000-0000-000000000073');
+  raise exception 'FEL: revisorn kunde svara på vad en faktura gäller';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; x uuid := (select id from bf where namn = 'okand');
+begin
+  begin
+    perform public.ange_grund(x, 'okand');
+    raise exception 'FEL: vet inte godtogs som svar';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.ange_grund(x, 'bestallning', null, null, '10000000-0000-0000-0000-000000000073');
+  if (select status from public.fakturor where id = x) <> 'att_attestera' or (select sparr_typ from public.fakturor where id = x) is not null then
+    raise exception 'FEL: svaret släppte inte fakturan till attest';
+  end if;
+  -- Två fakturor på 15 000 från samma leverantör inom 30 dagar är över gränsen 25 000 och kräver två attester.
+  insert into public.attester (forening_id, faktura_id) values (g, (select id from bf where namn = 'del1'));
+  if (select status from public.fakturor where id = (select id from bf where namn = 'del1')) <> 'att_attestera' then
+    raise exception 'FEL: en uppdelad faktura attesterades av en person';
+  end if;
+  -- En faktura enligt avtal räknas inte ihop, och en liten faktura klarar sig med en attest.
+  insert into public.attester (forening_id, faktura_id) values (g, (select id from bf where namn = 'avtal'));
+  if (select status from public.fakturor where id = (select id from bf where namn = 'avtal')) <> 'attesterad' then
+    raise exception 'FEL: en faktura enligt avtal under gränsen krävde två attester';
+  end if;
+  insert into public.attester (forening_id, faktura_id) values (g, x);
+  if (select status from public.fakturor where id = x) <> 'attesterad' then
+    raise exception 'FEL: en liten faktura krävde två attester';
+  end if;
+  -- Ledamoten tror att fakturan från en okänd leverantör är falsk.
+  begin
+    perform public.misstankt_bedrageri((select id from bf where namn = 'falsk'), ' ');
+    raise exception 'FEL: en misstanke sparades utan skäl';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.misstankt_bedrageri((select id from bf where namn = 'falsk'), 'Ingen har beställt en registrering');
+  if (select status from public.fakturor where id = (select id from bf where namn = 'falsk')) <> 'avvisad'
+     or not (select misstankt from public.fakturor where id = (select id from bf where namn = 'falsk')) then
+    raise exception 'FEL: den falska fakturan avvisades inte som misstänkt bedrägeri';
+  end if;
+  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Fastighetsregistret Norden') is null then
+    raise exception 'FEL: leverantören spärrades inte';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  -- Nästa faktura från den spärrade leverantören stoppas, och ett samtal släpper den inte.
+  insert into bf values ('falsk2', public.lagg_in_faktura(g, 'Fastighetsregistret Norden', null, 'FR-2', 4900, '777-8888', current_date + 5, null, null,
+                                                         'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
+  if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'falsk2')) <> 'blockerad' then
+    raise exception 'FEL: en spärrad leverantörs nya faktura släpptes';
+  end if;
+  begin
+    perform public.bekrafta_bankgiro((select id from bf where namn = 'falsk2'));
+    raise exception 'FEL: ett samtal släppte en spärrad leverantörs faktura';
+  exception when insufficient_privilege then null;
+  end;
+  -- Ett okänt bankgiro i en känd leverantörs namn: bankgirot rapporteras, leverantören spärras inte.
+  insert into bf values ('kapad', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-9', 8100, '777-9999', current_date + 5, null, null,
+                                                        'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
+  perform public.misstankt_bedrageri((select id from bf where namn = 'kapad'), 'Takfirman Norr AB har inte bytt bankgiro');
+  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Takfirman Norr AB') is not null then
+    raise exception 'FEL: den riktiga leverantören spärrades när någon använde dess namn';
+  end if;
+end $$;
+-- Den som rapporterade och en suppleant kan inte bekräfta. Ordföranden kan.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$ begin
+  perform public.bekrafta_bedrageri((select id from public.bedrageri_rapporter where bankgiro = '777-8888'));
+  raise exception 'FEL: den som rapporterade kunde bekräfta själv';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true) \g /dev/null
+do $$ begin
+  perform public.bekrafta_bedrageri((select id from public.bedrageri_rapporter where bankgiro = '777-8888'));
+  raise exception 'FEL: en suppleant kunde bekräfta en misstanke';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  perform public.bekrafta_bedrageri((select id from public.bedrageri_rapporter where bankgiro = '777-8888'));
+  begin
+    perform 1 from public.varnade_bankgiron;
+    raise exception 'FEL: listan över varnade bankgiron gick att läsa';
+  exception when insufficient_privilege then null;
+  end;
+  -- Ett annat företagsnamn med samma bankgiro stoppas.
+  insert into bf values ('varnad', public.lagg_in_faktura(g, 'Nordisk Företagskatalog', null, 'NF-1', 3200, '777-8888', current_date + 5, null, null,
+                                                         'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
+  if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'varnad')) <> 'varnat_bankgiro' then
+    raise exception 'FEL: ett varnat bankgiro stoppades inte under ett nytt namn';
+  end if;
+  -- Den som spärrade kan inte häva spärren, men ordföranden kan.
+  perform public.hav_blockering((select id from public.leverantorer where forening_id = g and namn = 'Fastighetsregistret Norden'));
+  if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'falsk2')) <> 'ny_leverantor' then
+    raise exception 'FEL: fakturan väntade inte på ett samtal när spärren hävdes';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$ begin
+  if (select count(*) from public.bedrageri_rapporter where forening_id = '20000000-0000-0000-0000-0000000000f0') <> 2 then
+    raise exception 'FEL: revisorn ser inte föreningens rapporter';
+  end if;
+  begin
+    perform public.misstankt_bedrageri((select id from bf where namn = 'del2'), 'Revisorn tycker den ser konstig ut');
+    raise exception 'FEL: revisorn kunde rapportera en faktura';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  if (select antal_foreningar from public.varnade_bankgiron where bankgiro = '777-8888') <> 1
+     or exists (select 1 from public.varnade_bankgiron where bankgiro = '777-9999') then
+    raise exception 'FEL: varnade bankgiron räknades fel';
+  end if;
+  raise notice 'ok 55: fakturan säger vad den gäller, uppdelade fakturor kräver två attester, en falsk faktura spärrar leverantören och varnar bankgirot efter ett andra ja';
+end $$;
+
 rollback;
+
 \echo 'Alla tester av radnivåskyddet gick igenom.'

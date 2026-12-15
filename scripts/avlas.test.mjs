@@ -171,3 +171,11 @@ Bankgiro ${bg(BG)}
   assert.equal(ut.forfaller, '2027-01-31')
   assert.equal(ut.belopp, '12 480,00')
 })
+
+test('varningsord: erbjudanden och registreringar varnas, momsregistrering gör det inte', () => {
+  const vanlig = tolkaFaktura('Lindgrens Fastighetsservice AB\nMomsregistreringsnummer SE556600010101\nRegistreringsnummer 556600-0101\nArbete enligt offert 12\nAtt betala 1 250,00')
+  assert.equal(vanlig.varningsord, undefined)
+  const bluff = tolkaFaktura('Nordiska Fastighetsregistret\nDetta är ett erbjudande om registrering i vår katalog.\nGenom att betala godkänner ni villkoren.\nAtt betala 4 900,00')
+  assert.deepEqual(bluff.varningsord, ['det står att det är ett erbjudande', 'det står att den som betalar godkänner villkor', 'det handlar om en registrering, en katalog eller en annons'])
+  assert.equal(bluff.belopp, '4 900,00')
+})

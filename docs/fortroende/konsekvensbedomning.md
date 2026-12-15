@@ -27,6 +27,9 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Vem som föreslog och vem som godkände ett bankgiro för en leverantör | Skydd mot att en ensam person lägger in ett bankgiro | Så länge leverantören finns kvar |
 | Om ledamoten vill ha påminnelser med e-post | Ledamoten väljer själv | Så länge kontot finns |
 | Logg över skickade påminnelser (person, förening, sort och tid) | Ingen ska få samma mejl två gånger | 90 dagar, sedan raderas raden |
+| Vad en faktura gäller, och vem i styrelsen som beställde | Skydd mot fakturor för sådant som ingen har beställt | Sju år efter räkenskapsårets slut, som fakturan |
+| Vem som rapporterade en faktura som misstänkt bedrägeri, varför, och vem som bekräftade | Spärra leverantören och visa revisorn vad som hände | Sju år efter räkenskapsårets slut, som fakturan |
+| Bankgironummer som två ordinarie ledamöter i en förening har bekräftat som bedrägeri | Spärra samma bankgiro i andra föreningar i Styrsam. Bara numret, första och senaste dag och hur många föreningar som larmat sparas, aldrig vilken förening, vem eller något om fakturan | Så länge numret kan användas för bedrägerier. Styrsam går igenom listan varje år och tar bort nummer som inte larmats på två år |
 
 ## Risker och åtgärder
 
@@ -41,6 +44,8 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Nätfiske i Styrsams namn | Medel | Hög | Inga inloggningslänkar i mejl när egen e-post finns, egen domän med SPF, DKIM och DMARC, BankID |
 | Påminnelser med e-post röjer uppgifter för någon som läser ledamotens inkorg | Låg | Låg | Mejlen innehåller bara föreningens namn och hur många saker som väntar. Inga belopp, inga leverantörer och inga uppgifter om medlemmar. Ledamoten stänger av dem själv. |
 | Påminnelser vänjer ledamöter vid att klicka på länkar i mejl | Medel | Medel | Varje mejl säger att Styrsam aldrig ber om koder, lösenord eller betalningar, och att appen kan öppnas som vanligt i stället. Länken går bara till appens startsida. |
+| Ett bankgiro som inte är bedrägeri varnas för alla föreningar, och en leverantör får sina fakturor spärrade | Låg | Medel | Två ordinarie ledamöter i samma förening måste vara överens. Varningen spärrar inte, den gör bara att fakturan väntar tills någon har ringt leverantören. En leverantör som drabbas kan kontakta Styrsam, som tar bort numret efter kontroll |
+| Någon i en styrelse använder misstanken för att skada en leverantör eller dölja en egen faktura | Låg | Medel | Den som rapporterar kan inte själv bekräfta. Rapporten, skälet och båda namnen syns för styrelsen och revisorn i kontrollrapporten |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
 | AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
 | Ljudinspelning av styrelsemöten (senare) | Medel | Medel | Information i förväg, möjlighet att säga nej, ljudet raderas när protokollet är justerat |

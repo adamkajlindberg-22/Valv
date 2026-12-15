@@ -1,4 +1,5 @@
 import { arVisning, supabase } from './klient'
+import type { Grund } from './bedrageri'
 
 // Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
 export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
@@ -27,7 +28,16 @@ export type LiveFaktura = {
   betald: string | null
   betaldAv: string | null
   betaldMarkerad: string | null
+  inkom: string
+  // Vad fakturan gäller: ett avtal, ett beslut, någon i styrelsen som beställde, eller att ingen vet.
+  grund: Grund | null
+  grundAvtal: string | null
+  grundBeslut: string | null
+  bestalldAv: string | null
+  // Varför fakturan är spärrad, så att rätt sak visas: ett samtal, ett svar på vad den gäller, eller en spärrad leverantör.
+  sparrTyp: 'ny_leverantor' | 'nytt_bankgiro' | 'varnat_bankgiro' | 'blockerad' | 'okand_grund' | null
 }
+export type { Grund }
 
 // Roller som sitter i styrelsen. Revisorn och förvaltaren läser men skriver inte.
 export const STYRELSEROLLER = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
@@ -113,7 +123,7 @@ export async function avvisaAttestregler(foreningId: string) {
 
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
   const { data, error } = await supabase.from('fakturor')
-    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, leverantorer(namn), attester(person_id)')
+    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, inkom, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, leverantorer(namn), attester(person_id)')
     .eq('forening_id', foreningId)
     .in('status', ['sparrad', 'att_attestera', 'attesterad'])
     // Betalda fakturor visas i tre månader. Sedan finns de kvar i attestlistan som går att ta ut.
@@ -138,6 +148,12 @@ export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> 
     betald: f.betald ?? null,
     betaldAv: f.betald_av ?? null,
     betaldMarkerad: f.betald_markerad ?? null,
+    inkom: f.inkom ?? '',
+    grund: f.grund ?? null,
+    grundAvtal: f.grund_avtal ?? null,
+    grundBeslut: f.grund_beslut ?? null,
+    bestalldAv: f.bestalld_av ?? null,
+    sparrTyp: f.sparr_typ ?? null,
   }))
 }
 
@@ -185,19 +201,66 @@ export async function avvisaFaktura(id: string, orsak: string) {
 }
 
 // Styrelsen lägger in en faktura själv. Databasen granskar bankgirot och sparar vem som lade in den.
-export async function laggInFaktura(foreningId: string, d: { leverantor: string; orgnr: string; fakturanummer: string; belopp: number; bankgiro: string; forfaller: string; underlag: string | null; ocr?: string }): Promise<string> {
+export type GrundSvar = { grund: Grund; avtal?: string | null; beslut?: string | null; bestallare?: string | null }
+const grundParametrar = (g: GrundSvar) => ({
+  p_grund: g.grund,
+  p_avtal: g.grund === 'avtal' ? g.avtal ?? null : null,
+  p_beslut: g.grund === 'beslut' ? g.beslut ?? null : null,
+  p_bestallare: g.grund === 'bestallning' ? g.bestallare ?? null : null,
+})
+export async function laggInFaktura(foreningId: string, d: { leverantor: string; orgnr: string; fakturanummer: string; belopp: number; bankgiro: string; forfaller: string; underlag: string | null; ocr?: string; grund: GrundSvar }): Promise<string> {
   const { data, error } = await supabase.rpc('lagg_in_faktura', {
     p_forening: foreningId, p_leverantor: d.leverantor.trim(), p_orgnr: d.orgnr.trim() || null, p_fakturanummer: d.fakturanummer.trim(),
     p_belopp: d.belopp, p_bankgiro: d.bankgiro.trim(), p_forfaller: d.forfaller, p_underlag: d.underlag, p_ocr: d.ocr?.trim() || null,
+    ...grundParametrar(d.grund),
   })
   kasta(error)
   return data as string
 }
 
-export async function fakturaStatus(id: string): Promise<string | null> {
-  const { data, error } = await supabase.from('fakturor').select('status').eq('id', id).maybeSingle()
+// Någon i styrelsen svarar på vad en faktura gäller. Var det det enda som saknades släpps den till attest.
+export async function angeGrund(fakturaId: string, g: GrundSvar) {
+  const { p_grund, p_avtal, p_beslut, p_bestallare } = grundParametrar(g)
+  kasta((await supabase.rpc('ange_grund', { p_faktura: fakturaId, p_grund, p_avtal, p_beslut, p_bestallare })).error)
+}
+
+// Fakturan avvisas som misstänkt bedrägeri. Databasen spärrar leverantören, eller bara bankgirot när det var
+// ett okänt bankgiro i en känd leverantörs namn, och sparar en rapport som en annan ordinarie ledamot bekräftar.
+export async function misstanktBedrageri(fakturaId: string, skal: string) {
+  kasta((await supabase.rpc('misstankt_bedrageri', { p_faktura: fakturaId, p_skal: skal.trim() })).error)
+}
+export type Rapport = {
+  id: string; fakturaId: string; bankgiro: string; rapporteradAv: string | null; rapporterad: string
+  bekraftadAv: string | null; bekraftad: string | null
+  leverantor: string; fakturanummer: string; belopp: number; orsak: string | null
+}
+export async function hamtaRapporter(foreningId: string): Promise<Rapport[]> {
+  const { data, error } = await supabase.from('bedrageri_rapporter')
+    .select('id, faktura_id, bankgiro, rapporterad_av, rapporterad, bekraftad_av, bekraftad, fakturor(fakturanummer, belopp, avvisad_orsak, leverantorer(namn))')
+    .eq('forening_id', foreningId).order('rapporterad', { ascending: false })
   kasta(error)
-  return data?.status ?? null
+  return (data ?? []).map((r) => {
+    const f = r.fakturor as unknown as { fakturanummer: string; belopp: number; avvisad_orsak: string | null; leverantorer: { namn: string } | null } | null
+    return {
+      id: r.id, fakturaId: r.faktura_id, bankgiro: r.bankgiro, rapporteradAv: r.rapporterad_av ?? null, rapporterad: r.rapporterad,
+      bekraftadAv: r.bekraftad_av ?? null, bekraftad: r.bekraftad ?? null,
+      leverantor: f?.leverantorer?.namn ?? 'Okänd leverantör', fakturanummer: f?.fakturanummer ?? '', belopp: Number(f?.belopp ?? 0),
+      orsak: f?.avvisad_orsak?.replace(/^Misstänkt bedrägeri: /, '') ?? null,
+    }
+  })
+}
+// En annan ordinarie ledamot bekräftar. Då varnas bankgirot för alla föreningar i Styrsam, utan att föreningen syns.
+export async function bekraftaBedrageri(rapportId: string) {
+  kasta((await supabase.rpc('bekrafta_bedrageri', { p_rapport: rapportId })).error)
+}
+export async function havBlockering(leverantorId: string) {
+  kasta((await supabase.rpc('hav_blockering', { p_leverantor: leverantorId })).error)
+}
+
+export async function fakturaStatus(id: string): Promise<{ status: string; sparrTyp: LiveFaktura['sparrTyp'] } | null> {
+  const { data, error } = await supabase.from('fakturor').select('status, sparr_typ').eq('id', id).maybeSingle()
+  kasta(error)
+  return data ? { status: data.status, sparrTyp: data.sparr_typ ?? null } : null
 }
 
 /* ---------------------------------------------------------------- filer */
@@ -471,14 +534,17 @@ export type Leverantor = {
   id: string; namn: string; orgnr: string | null; bankgiro: string | null
   // Ett bankgiro som en ledamot har lagt in och som väntar på att en annan godkänner det.
   foreslagetBankgiro: string | null; foreslagetAv: string | null; foreslagetNar: string | null
+  // En leverantör som styrelsen har spärrat som misstänkt bedrägeri.
+  blockerad: string | null; blockeradAv: string | null; blockeradSkal: string | null
 }
 export async function hamtaLeverantorer(foreningId: string): Promise<Leverantor[]> {
   const { data, error } = await supabase.from('leverantorer')
-    .select('id, namn, orgnr, bankgiro, foreslaget_bankgiro, foreslaget_av, foreslaget_nar').eq('forening_id', foreningId).order('namn')
+    .select('id, namn, orgnr, bankgiro, foreslaget_bankgiro, foreslaget_av, foreslaget_nar, blockerad, blockerad_av, blockerad_skal').eq('forening_id', foreningId).order('namn')
   kasta(error)
   return (data ?? []).map((l) => ({
     id: l.id, namn: l.namn, orgnr: l.orgnr ?? null, bankgiro: l.bankgiro ?? null,
     foreslagetBankgiro: l.foreslaget_bankgiro ?? null, foreslagetAv: l.foreslaget_av ?? null, foreslagetNar: l.foreslaget_nar ?? null,
+    blockerad: l.blockerad ?? null, blockeradAv: l.blockerad_av ?? null, blockeradSkal: l.blockerad_skal ?? null,
   }))
 }
 // Bankgirot gäller först när en annan ledamot har godkänt det.
@@ -748,18 +814,20 @@ export type Uttag = {
   aret: Rad[]
   stammor: Rad[]
   motioner: Rad[]
+  // Fakturor som styrelsen har avvisat som misstänkt bedrägeri, och vem som bekräftade misstanken.
+  rapporter: Rad[]
   logg: Rad[]
   personer: Record<string, string>
 }
 
 // Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
 export async function hamtaAllt(foreningId: string): Promise<Uttag> {
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, stammor, motioner] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, stammor, motioner, rapporter] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, beslutad', foreningId, 'grans'),
-    allaRader('leverantorer', 'id, namn, orgnr, bankgiro, bankgiro_historik, foreslaget_bankgiro, foreslaget_av, foreslaget_nar', foreningId, 'namn'),
-    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, avvisad_av, avvisad_nar, avvisad_orsak', foreningId, 'inkom'),
+    allaRader('leverantorer', 'id, namn, orgnr, bankgiro, bankgiro_historik, foreslaget_bankgiro, foreslaget_av, foreslaget_nar, blockerad, blockerad_av, blockerad_skal', foreningId, 'namn'),
+    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, avvisad_av, avvisad_nar, avvisad_orsak, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, misstankt', foreningId, 'inkom'),
     allaRader('attester', 'faktura_id, person_id, attesterad', foreningId, 'attesterad'),
     allaRader('arenden', '*', foreningId, 'skapad'),
     allaRader('dokument', 'id, typ, titel, datum, filvag, uppladdad, uppladdad_av, borttagen, borttagen_av', foreningId, 'uppladdad'),
@@ -771,9 +839,11 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     allaRader('moten', 'id, typ, datum, plats, dagordning', foreningId, 'datum'),
     allaRader('stammor', 'id, mote_id, motion_sista_dag, kallelse_veckor, kallelse_skickad', foreningId, 'id'),
     allaRader('motioner', 'id, stamma_id, rubrik, text, inlamnad_av, inkom, styrelsens_yttrande, beslut', foreningId, 'inkom'),
+    allaRader('bedrageri_rapporter', 'faktura_id, bankgiro, rapporterad_av, rapporterad, bekraftad_av, bekraftad', foreningId, 'rapporterad'),
   ])
   kasta(f.error)
-  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }]),
+  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
+    ...rapporter.flatMap((x) => [{ person_id: x.rapporterad_av }, { person_id: x.bekraftad_av }]),
     ...leverantorer.map((x) => ({ person_id: x.foreslaget_av })), ...aret.flatMap((x) => [{ person_id: x.ansvarig_person_id }, { person_id: x.klar_av }]),
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
@@ -781,24 +851,36 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, rapporter, logg, personer }
 }
 
-const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad, nytt bankgiro', attesterad: 'Attesterad', avvisad: 'Avvisad' }
+const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
+const SPARR: Record<string, string> = {
+  ny_leverantor: 'Spärrad, ny leverantör', nytt_bankgiro: 'Spärrad, nytt bankgiro', varnat_bankgiro: 'Spärrad, varnat bankgiro',
+  blockerad: 'Spärrad, leverantören är spärrad', okand_grund: 'Spärrad, ingen vet vad den gäller',
+}
+// Vad fakturan gäller, som det står i attestlistan.
+const grundCell = (f: Rad, u: Uttag) => {
+  if (f.grund === 'avtal') return `Avtal med ${String(u.avtal.find((a) => a.id === f.grund_avtal)?.motpart ?? 'okänd motpart')}`
+  if (f.grund === 'beslut') return `Beslut: ${String(u.beslut.find((b) => b.id === f.grund_beslut)?.beslutstext ?? 'okänt beslut')}`
+  if (f.grund === 'bestallning') return `Beställd av ${typeof f.bestalld_av === 'string' ? u.personer[f.bestalld_av] ?? 'en ledamot' : 'en ledamot'}`
+  return f.grund === 'okand' ? 'Ingen visste' : ''
+}
 
 // Attestlistan som en fil med semikolon, som öppnas direkt i ett svenskt kalkylprogram.
 export function attestlista(u: Uttag): string {
   const lev = Object.fromEntries(u.leverantorer.map((l) => [l.id, String(l.namn ?? '')]))
   const namn = (id: unknown) => (typeof id === 'string' ? u.personer[id] ?? 'Borttagen person' : '')
   const cell = (v: unknown) => `"${String(v ?? '').replaceAll('"', '""')}"`
-  const rader = [['Leverantör', 'Fakturanummer', 'Belopp', 'Bankgiro', 'Förfaller', 'Inkom', 'Status', 'Attesterad av', 'Attesterad', 'Bankgiro bekräftat av', 'Spärrad för', 'OCR eller meddelande', 'Markerad som betald', 'Markerad av']]
+  const rader = [['Leverantör', 'Fakturanummer', 'Belopp', 'Bankgiro', 'Förfaller', 'Inkom', 'Status', 'Attesterad av', 'Attesterad', 'Bankgiro bekräftat av', 'Spärrad för', 'OCR eller meddelande', 'Markerad som betald', 'Markerad av', 'Gäller', 'Misstänkt bedrägeri']]
   for (const f of u.fakturor) {
     const att = u.attester.filter((a) => a.faktura_id === f.id)
     rader.push([
       lev[String(f.leverantor_id)] ?? '', String(f.fakturanummer), String(f.belopp).replace('.', ','), String(f.bankgiro), String(f.forfaller),
-      String(f.inkom).slice(0, 16).replace('T', ' '), STATUS[String(f.status)] ?? String(f.status),
+      String(f.inkom).slice(0, 16).replace('T', ' '), (f.status === 'sparrad' && SPARR[String(f.sparr_typ)]) || (STATUS[String(f.status)] ?? String(f.status)),
       att.map((a) => namn(a.person_id)).join(' och '), att.map((a) => String(a.attesterad).slice(0, 16).replace('T', ' ')).join(' och '),
       namn(f.bankgiro_bekraftat_av), String(f.sparr_skal ?? ''), String(f.ocr ?? ''), String(f.betald ?? ''), namn(f.betald_av),
+      grundCell(f, u), f.misstankt === true ? 'Ja' : '',
     ])
   }
   return '﻿' + rader.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'

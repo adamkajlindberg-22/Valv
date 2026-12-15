@@ -54,6 +54,10 @@ jobs:
         run: npm run test:avlas
       - name: Reglerna för kontrollrapporten
         run: npm run test:kontroll
+      - name: Stämmans frister
+        run: npm run test:stamma
+      - name: Varningstecken på fakturor
+        run: npm run test:bedrageri
       - name: Språkvakten
         run: |
           npm i --no-save playwright
