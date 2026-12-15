@@ -4,7 +4,8 @@ import {
   aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
-  hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaAttestregler, hamtaPaminnelser, sattPaminnelser,
+  hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
+  avvisaAttestregler, foreslaAttestregler, godkannAttestregler, hamtaAttestreglerHela, type AttestReglerHela,
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { dag, dagarTill, felText, kr } from './text'
@@ -34,7 +35,7 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
   )
 }
 
-export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
+export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
   return (
     <div>
       <Sidhuvud titel="Meny" ingress="Det som inte behövs varje dag." />
@@ -57,20 +58,36 @@ export function Meny({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: strin
             <Menyrad ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
           </ul>
         </section>
+        <section aria-labelledby="m-du">
+          <h2 id="m-du" className="mb-3 text-h4 text-muted">Du</h2>
+          <ul className="ark">
+            <Menyrad ikon="profil" titel="Inställningar" text={`Textstorlek, kvällsläge${mejl ? ', påminnelser' : ''} och att logga ut. Inloggad som ${namn}.`} till="installningar" />
+          </ul>
+        </section>
       </div>
-      <section aria-labelledby="visning" className="mt-12 max-w-md border-t border-line pt-6">
+    </div>
+  )
+}
+
+// Det som gäller den som är inloggad: hur Styrsam visas, påminnelser, hjälp och att logga ut.
+export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
+  const { ga } = useApp()
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Inställningar" ingress={`Inloggad som ${namn}.`} />
+      <section aria-labelledby="visning" className="max-w-md">
         <h2 id="visning" className="text-h3">Så visas Styrsam för dig</h2>
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
         <Installningar />
       </section>
       {mejl && <Paminnelser />}
       {harKontakt() && (
-        <section aria-labelledby="hjalp" className="mt-12 max-w-md border-t border-line pt-6">
+        <section aria-labelledby="hjalp" className="mt-10 max-w-md border-t border-line pt-6">
           <h2 id="hjalp" className="text-h3">Hjälp</h2>
           <Kontakt rubrik="Fastnar ni, eller fungerar något inte som det ska?" />
         </section>
       )}
-      <section aria-labelledby="konto" className="mt-12 max-w-md border-t border-line pt-6">
+      <section aria-labelledby="konto" className="mt-10 max-w-md border-t border-line pt-6">
         <h2 id="konto" className="text-h3">Inloggad som {namn}</h2>
         <p className="mt-1 mb-4 text-help text-muted">När du loggar ut behöver du en ny kod från e-posten för att komma in igen.</p>
         <Knapp onClick={loggaUt}>Logga ut</Knapp>
@@ -109,7 +126,7 @@ function Paminnelser() {
 
 /* ---------------------------------------------------------------- föreningen */
 
-export function Foreningen({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
+export function Foreningen({ foreningId, foreningNamn, farSkriva, mig }: { foreningId: string; foreningNamn: string; farSkriva: boolean; mig: Mig }) {
   const { ga } = useApp()
   return (
     <div>
@@ -119,7 +136,7 @@ export function Foreningen({ foreningId, foreningNamn, farSkriva }: { foreningId
         <Lankkort ikon="dokument" titel="Överlämning vid styrelsebyte" text="En sida att skriva ut till den nya styrelsen: vilka som sitter, det som väntar och hur de tar över." onClick={() => ga('overlamning')} />
       </div>
       <Uppgifter foreningId={foreningId} farSkriva={farSkriva} />
-      <Attestregler foreningId={foreningId} />
+      <Attestregler foreningId={foreningId} mig={mig} farSkriva={farSkriva} />
       <TaUt foreningId={foreningId} foreningNamn={foreningNamn} />
     </div>
   )
@@ -127,11 +144,34 @@ export function Foreningen({ foreningId, foreningNamn, farSkriva }: { foreningId
 
 const BETALAR = (b: boolean | null) => (b === true ? 'Styrelsen betalar själv i banken' : b === false ? 'Förvaltaren betalar' : 'Inte besvarat')
 
-// Attestreglerna är styrelsens beslut. De visas här men ändras inte av en enskild ledamot.
-function Attestregler({ foreningId }: { foreningId: string }) {
-  const [r, setR] = useState<{ grans: number; suppleanter: boolean } | null>(null)
-  useEffect(() => { hamtaAttestregler(foreningId).then(setR, () => {}) }, [foreningId])
+// Attestreglerna är styrelsens beslut. En ordinarie ledamot föreslår nya regler och anger var beslutet står,
+// en annan godkänner. Först då gäller de. Databasen stoppar allt annat.
+const ORDINARIE = ['ordforande', 'sekreterare', 'kassor', 'ledamot']
+function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig: Mig; farSkriva: boolean }) {
+  const { meddela, meddelaFel } = useApp()
+  const [r, setR] = useState<AttestReglerHela | null>(null)
+  const [version, setVersion] = useState(0)
+  const [form, setForm] = useState<{ grans: string; suppleanter: boolean; beslut: string; fel: string } | null>(null)
+  const [sparar, setSparar] = useState(false)
+  useEffect(() => { hamtaAttestreglerHela(foreningId).then(setR, () => {}) }, [foreningId, version])
   if (!r) return null
+  const ordinarie = !!mig.roll && ORDINARIE.includes(mig.roll) && farSkriva
+  const f = r.forslag
+  const gor = async (vad: () => Promise<void>, text: string) => {
+    if (sparar) return
+    setSparar(true)
+    try { await vad(); meddela(text); setForm(null); setVersion((v) => v + 1) } catch (e) { meddelaFel(felText(e)) } finally { setSparar(false) }
+  }
+  const skicka = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!form) return
+    const g = Number(form.grans.replace(/[\s ]/g, ''))
+    const fel = [!form.grans.trim() || !Number.isInteger(g) || g < 0 || g > 10000000 ? 'Skriv gränsen i hela kronor, högst 10 000 000.' : '',
+      !form.beslut.trim() ? 'Skriv var beslutet står, till exempel styrelsemöte och paragraf.' : ''].filter(Boolean).join(' ')
+    if (fel) { setForm({ ...form, fel }); return }
+    if (g === r.grans && form.suppleanter === r.suppleanter) { setForm({ ...form, fel: 'Reglerna är redan sådana.' }); return }
+    gor(() => foreslaAttestregler(foreningId, g, form.suppleanter, form.beslut.trim()), 'Förslaget är sparat. Det gäller när en annan ordinarie ledamot har godkänt det.')
+  }
   return (
     <section aria-labelledby="attestregler" className="mt-12">
       <h2 id="attestregler" className="text-h3">Attestregler</h2>
@@ -139,8 +179,40 @@ function Attestregler({ foreningId }: { foreningId: string }) {
         <dt className="text-muted">En attest räcker upp till</dt><dd className="font-bold">{kr(r.grans)}</dd>
         <dt className="text-muted">Två attester krävs</dt><dd className="font-bold">Över {kr(r.grans)}, och första gången till ett nytt bankgiro</dd>
         <dt className="text-muted">Suppleanter</dt><dd className="font-bold">{r.suppleanter ? 'Får attestera' : 'Attesterar inte'}</dd>
+        {r.beslut && <><dt className="text-muted">Beslutet</dt><dd className="font-bold">{r.beslut}{r.beslutad ? `, gäller från ${dag(r.beslutad)}` : ''}</dd></>}
       </dl>
-      <p className="mt-3 max-w-prose text-help text-muted">Reglerna är styrelsens beslut och kan inte ändras av en enskild ledamot. Vill styrelsen ändra dem skickar ni beslutet till Styrsam, som lägger in det.</p>
+      {f && (
+        <Kort ton="varning" className="mt-6">
+          <p className="font-bold">{f.avNamn ?? 'En ledamot'} har föreslagit nya regler</p>
+          <p className="mt-1">En attest räcker upp till {kr(f.grans)}. Suppleanter {f.suppleanter ? 'får attestera' : 'attesterar inte'}. Beslutet står i: {f.beslut}.</p>
+          <p className="mt-1 text-help text-muted">De gäller först när en annan ordinarie ledamot har godkänt dem. Jämför med protokollet innan du godkänner.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            {ordinarie && f.av !== mig.personId && <Knapp disabled={sparar} onClick={() => gor(() => godkannAttestregler(foreningId), `De nya attestreglerna gäller nu. En attest räcker upp till ${kr(f.grans)}.`)}>Godkänn de nya reglerna</Knapp>}
+            {ordinarie && f.av === mig.personId && <p className="text-muted">Du föreslog reglerna, så en annan ledamot godkänner dem.</p>}
+            {farSkriva && mig.roll !== 'revisor' && <Knapp variant="lank" disabled={sparar} onClick={() => gor(() => avvisaAttestregler(foreningId), 'Förslaget är borttaget. Reglerna är som förut.')}>Ta bort förslaget</Knapp>}
+          </div>
+        </Kort>
+      )}
+      {!f && ordinarie && !form && (
+        <div className="mt-4"><Knapp variant="lank" onClick={() => setForm({ grans: String(r.grans), suppleanter: r.suppleanter, beslut: '', fel: '' })}>Ändra attestreglerna</Knapp></div>
+      )}
+      {!f && form && (
+        <form onSubmit={skicka} className="mt-6 max-w-md space-y-5">
+          <Falt etikett="En attest räcker upp till, i kronor"><input value={form.grans} onChange={(e) => setForm({ ...form, grans: e.target.value })} inputMode="numeric" autoComplete="off" maxLength={12} className={inmatning} /></Falt>
+          <label className="flex min-h-12 items-center gap-3">
+            <input type="checkbox" checked={form.suppleanter} onChange={(e) => setForm({ ...form, suppleanter: e.target.checked })} className="size-6 shrink-0 accent-[var(--c-ink)]" />
+            <span>Suppleanter får attestera</span>
+          </label>
+          <Falt etikett="Var beslutet står" hjalp="Till exempel: styrelsemöte 12 januari 2027, § 5."><input value={form.beslut} onChange={(e) => setForm({ ...form, beslut: e.target.value })} autoComplete="off" maxLength={200} className={inmatning} /></Falt>
+          <FelRad text={form.fel} />
+          <div className="flex flex-wrap items-center gap-4">
+            <Knapp type="submit" disabled={sparar}>Föreslå de nya reglerna</Knapp>
+            <Knapp variant="lank" onClick={() => setForm(null)}>Avbryt</Knapp>
+          </div>
+          <p className="text-help text-muted">Reglerna gäller först när en annan ordinarie ledamot har godkänt dem.</p>
+        </form>
+      )}
+      {!f && !ordinarie && <p className="mt-3 max-w-prose text-help text-muted">Reglerna är styrelsens beslut. En ordinarie ledamot föreslår en ändring och en annan godkänner den.</p>}
     </section>
   )
 }

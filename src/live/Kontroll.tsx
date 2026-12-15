@@ -59,7 +59,13 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!u && !fel && <Skelett rader={4} />}
-      {u && k && vald && (
+      {u && u.fakturor.length === 0 && (
+        <Kort>
+          <h2 className="text-h3" data-test="utslag">Rapporten fylls när den första fakturan är inlagd</h2>
+          <p className="mt-2 max-w-prose text-muted">Då visar den hur många fakturor som kom in och attesterades, av vem, och vilka bankgiron som stoppades tills någon hade ringt leverantören.</p>
+        </Kort>
+      )}
+      {u && u.fakturor.length > 0 && k && vald && (
         <>
           <div className="utskrift-dold mb-6 max-w-sm">
             <Falt etikett="Period">

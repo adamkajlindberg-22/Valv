@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { horAvDig } from './Kontakt'
 import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from '../pris'
 import {
@@ -140,7 +141,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
       if (kvar.current) setSkickar(false)
     })
     meddela(`Beställningen av Styrsam för ${foreningNamn} skickas om ${angraTid()}.`, () => {
-      if (timer.current === null) { meddela('Beställningen är redan skickad. Ring oss om det blev fel.'); return false }
+      if (timer.current === null) { meddela(`Beställningen är redan skickad.${horAvDig('om det blev fel')}`); return false }
       avbrytUppskjutet(timer.current); timer.current = null; setSkickar(false)
     })
   }

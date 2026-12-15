@@ -8,7 +8,8 @@ const arDold = (foreningId: string) => { try { return localStorage.getItem(nycke
 
 // Det en ny styrelse gör den första veckan. Varje steg bockas av när det faktiskt är gjort, och kortet
 // försvinner av sig självt när allt är klart.
-export function KomIgangKort({ foreningId }: { foreningId: string }) {
+// onKvar får veta hur många steg som är kvar, så att Idag inte säger "Allt är i ordning" medan något återstår.
+export function KomIgangKort({ foreningId, onKvar, forst }: { foreningId: string; onKvar?: (n: number) => void; forst?: boolean }) {
   const { ga } = useApp()
   const [k, setK] = useState<KomIgang | null>(null)
   const [dold, setDold] = useState(() => arDold(foreningId))
@@ -16,9 +17,11 @@ export function KomIgangKort({ foreningId }: { foreningId: string }) {
     if (dold) return
     let borta = false
     // Går det inte att hämta visas inget kort. Det är bara en hjälp.
-    hamtaKomIgang(foreningId).then((x) => { if (!borta) setK(x) }, () => {})
+    hamtaKomIgang(foreningId).then((x) => { if (!borta) setK(x) }, () => { if (!borta) onKvar?.(0) })
     return () => { borta = true }
-  }, [foreningId, dold])
+  }, [foreningId, dold]) // eslint-disable-line react-hooks/exhaustive-deps
+  const kvarNu = k ? [k.styrelse >= 3, k.vemBetalar, k.leverantorer, k.dokument, k.aret, k.arenden].filter((x) => !x).length : null
+  useEffect(() => { if (onKvar && (dold || kvarNu !== null)) onKvar(dold ? 0 : kvarNu!) }, [dold, kvarNu, onKvar])
   if (dold || !k) return null
 
   const steg = [
@@ -34,7 +37,7 @@ export function KomIgangKort({ foreningId }: { foreningId: string }) {
   const dolj = () => { try { localStorage.setItem(nyckel(foreningId), '1') } catch { /* gäller bara tills sidan laddas om */ } setDold(true) }
 
   return (
-    <section aria-labelledby="kom-igang" className="mt-10 kort rounded-[14px] border border-line bg-card p-5 sm:p-6">
+    <section aria-labelledby="kom-igang" className={`${forst ? '' : 'mt-10 '}kort rounded-[14px] border border-line bg-card p-5 sm:p-6`}>
       <h2 id="kom-igang" className="text-h3">Kom igång</h2>
       <p className="mt-1 text-muted">{kvar === 1 ? 'Ett steg kvar' : `${kvar} steg kvar`} av {steg.length}. Ta dem i den ordning som passar.</p>
       <ol className="mt-4 ark">

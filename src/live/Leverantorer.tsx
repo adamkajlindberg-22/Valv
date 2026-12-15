@@ -99,7 +99,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
         <section aria-labelledby="kanda">
           <h2 id="kanda" className="text-h3">Kända bankgiron</h2>
           {kanda.length === 0
-            ? <p className="mt-2 text-muted">Inga än. Den första fakturan från varje leverantör spärras tills någon har ringt och kontrollerat bankgirot, eller tills två ledamöter har lagt in och godkänt det här.</p>
+            ? <p className="mt-2 text-muted">Inga än. Då spärras den första fakturan från varje leverantör. Spärren släpper när någon har ringt och kontrollerat bankgirot. Lägg in leverantören här i förväg, så slipper ni det.</p>
             : (
               <ul className="mt-4 ark">
                 {kanda.map((l) => (

@@ -11,7 +11,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 .hs-sekundar:hover { border-color: var(--c-ink); }
 .hs-lank { color: var(--c-ink); text-decoration: underline; text-decoration-color: var(--c-brass); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .hs-lank:hover { text-decoration-thickness: 2px; }
-.hs-nav a { display: inline-flex; min-height: 3rem; align-items: center; }
+.hs-nav a { display: inline-flex; min-height: 3rem; min-width: 3rem; align-items: center; justify-content: center; }
 .hs-rad { display: inline-flex; min-height: 3rem; align-items: center; }
 
 /* Skärmbilderna visas i en ram som en telefon, i den storlek de togs. */

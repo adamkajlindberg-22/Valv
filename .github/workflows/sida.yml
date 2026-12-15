@@ -1,5 +1,6 @@
-# Styrsam på GitHub Pages: testar databasen och texterna, bygger den riktiga appen och prototypen,
-# och lägger upp dem. Den riktiga appen hamnar överst, prototypen med påhittad data under /prototyp/.
+# Styrsam på GitHub Pages: testar databasen och texterna, bygger hemsidan och den riktiga appen
+# och lägger upp dem. Hemsidan på roten, appen under /app/. Prototypen byggs för språkvakten men läggs
+# inte upp: den visar mycket som inte finns. Den gamla adressen /prototyp/ leder till visningsläget.
 # Körs vid varje push till main och kan startas för hand under Actions.
 name: Testa och lägg upp Styrsam
 
@@ -58,7 +59,7 @@ jobs:
           npm i --no-save playwright
           npx playwright install --with-deps chromium
           npm run test:text
-      - name: Hemsidan på roten, den riktiga appen under /app/ och prototypen under /prototyp/
+      - name: Hemsidan på roten och den riktiga appen under /app/
         env:
           # Kontaktuppgifterna som visas under Ring oss. Läggs in under Settings, Secrets and variables, Actions, Variables.
           VITE_KONTAKT_TELEFON: ${{ vars.KONTAKT_TELEFON }}
@@ -70,10 +71,11 @@ jobs:
           mkdir sajt
           cp -r dist-hemsida/. sajt/
           cp -r dist-live sajt/app
-          cp -r dist sajt/prototyp
-      - name: Hemsidan och prototypen får inte innehålla projektets adress
+          mkdir sajt/prototyp
+          cp scripts/prototyp-flyttad.html sajt/prototyp/index.html
+      - name: Hemsidan får inte innehålla projektets adress
         run: |
-          if grep -rq "fjqwtrqaftunbqzinhss" sajt/prototyp sajt/index.html sajt/assets; then echo "Hemsidan eller prototypen pekar på databasen"; exit 1; fi
+          if grep -rq "fjqwtrqaftunbqzinhss" sajt/prototyp sajt/index.html sajt/assets; then echo "Hemsidan pekar på databasen"; exit 1; fi
           test -f sajt/index.html && test -f sajt/app/index.html && test -f sajt/prototyp/index.html && test -f sajt/vidare.js
       - uses: actions/upload-pages-artifact@v5
         with:

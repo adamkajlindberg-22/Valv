@@ -6,6 +6,8 @@ const EPOST = (import.meta.env.VITE_KONTAKT_EPOST as string | undefined)?.trim()
 const TIDER = (import.meta.env.VITE_KONTAKT_TIDER as string | undefined)?.trim() || ''
 
 export const harKontakt = () => !!(TELEFON || EPOST)
+// En mening till ett meddelande, eller ingenting om inga kontaktuppgifter finns.
+export const horAvDig = (nar: string) => TELEFON ? ` Ring ${TELEFON} ${nar}.` : EPOST ? ` Mejla ${EPOST} ${nar}.` : ''
 
 export function Kontakt({ rubrik = 'Behöver du hjälp?' }: { rubrik?: string }) {
   if (!harKontakt()) return null

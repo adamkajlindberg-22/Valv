@@ -2367,5 +2367,102 @@ begin
   raise notice 'ok 51: veckobrevet räknar rätt per person, hoppar över den som stängt av, revisorn och låsta föreningar, och ingenting skickas eller går sönder utan nyckel';
 end $$;
 
+-- 52. Attestreglerna ändras av två ordinarie ledamöter, aldrig av en ensam.
+reset role;
+update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+insert into public.attestordning (forening_id, grans) values ('20000000-0000-0000-0000-0000000000f0', 25000)
+  on conflict (forening_id) do update set grans = 25000, suppleanter_attesterar = false;
+set local role authenticated;
+-- Suppleanten får inte föreslå.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true) \g /dev/null
+do $$
+begin
+  begin
+    perform public.foresla_attestregler('20000000-0000-0000-0000-0000000000f0', 40000, false, 'Styrelsemöte 3 december, § 6');
+    raise exception 'FEL: suppleanten kunde föreslå nya attestregler';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Ordföranden föreslår, men kan inte godkänna sitt eget förslag. Beslutet måste anges.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0';
+begin
+  begin
+    perform public.foresla_attestregler(g, 40000, true, '  ');
+    raise exception 'FEL: förslaget sparades utan beslut';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.foresla_attestregler(g, 25000.5, false, 'Styrelsemöte 3 december, § 6');
+    raise exception 'FEL: en gräns med ören godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.foresla_attestregler(g, 40000, true, 'Styrelsemöte 3 december, § 6');
+  begin
+    perform public.godkann_attestregler(g);
+    raise exception 'FEL: ordföranden kunde godkänna sitt eget förslag';
+  exception when insufficient_privilege then null;
+  end;
+  if (select grans from public.attestordning where forening_id = g) <> 25000 then
+    raise exception 'FEL: gränsen ändrades innan någon annan godkänt';
+  end if;
+  -- Ingen kan skriva i tabellen direkt.
+  begin
+    update public.attestordning set grans = 1000000 where forening_id = g;
+    if (select grans from public.attestordning where forening_id = g) = 1000000 then raise exception 'FEL: gränsen kunde ändras direkt i tabellen'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Revisorn ser förslaget men kan inte godkänna det.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+begin
+  if (select foreslagen_grans from public.attestordning where forening_id = '20000000-0000-0000-0000-0000000000f0') <> 40000 then
+    raise exception 'FEL: revisorn ser inte förslaget';
+  end if;
+  begin
+    perform public.godkann_attestregler('20000000-0000-0000-0000-0000000000f0');
+    raise exception 'FEL: revisorn kunde godkänna attestregler';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Kassören godkänner. Nu gäller de nya reglerna, och de gamla står i historiken.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare a public.attestordning;
+begin
+  perform public.godkann_attestregler('20000000-0000-0000-0000-0000000000f0');
+  select * into a from public.attestordning where forening_id = '20000000-0000-0000-0000-0000000000f0';
+  if a.grans <> 40000 or not a.suppleanter_attesterar or a.beslut <> 'Styrelsemöte 3 december, § 6' or a.beslutad <> current_date then
+    raise exception 'FEL: reglerna blev inte de godkända: %', a;
+  end if;
+  if a.foreslagen_grans is not null or a.foreslaget_av is not null then raise exception 'FEL: förslaget låg kvar efter godkännandet'; end if;
+  if jsonb_array_length(a.historik) <> 1 or (a.historik -> 0 ->> 'grans')::numeric <> 25000
+     or a.historik -> 0 ->> 'godkant_av' <> '10000000-0000-0000-0000-000000000072' then
+    raise exception 'FEL: historiken blev fel: %', a.historik;
+  end if;
+  -- Ett nytt förslag kan tas bort av vem som helst i styrelsen.
+  perform public.foresla_attestregler('20000000-0000-0000-0000-0000000000f0', 30000, true, 'Styrelsemöte 10 december, § 2');
+  perform public.avvisa_attestregler('20000000-0000-0000-0000-0000000000f0');
+  if (select foreslagen_grans from public.attestordning where forening_id = '20000000-0000-0000-0000-0000000000f0') is not null then
+    raise exception 'FEL: förslaget gick inte att ta bort';
+  end if;
+end $$;
+-- I läsläge går reglerna inte att ändra.
+reset role;
+update public.abonnemang set prov_till = current_date - 40 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+set local role authenticated;
+do $$
+begin
+  begin
+    perform public.foresla_attestregler('20000000-0000-0000-0000-0000000000f0', 50000, false, 'Styrelsemöte 12 december, § 4');
+    raise exception 'FEL: attestreglerna kunde ändras i läsläge';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok 52: attestreglerna ändras av en ordinarie ledamot och godkänns av en annan, med beslutet angivet; suppleanter, revisorn, den som föreslog och läsläget stoppas, och historiken sparas';
+end $$;
+reset role;
+
 rollback;
 \echo 'Alla tester av radnivåskyddet gick igenom.'

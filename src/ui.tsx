@@ -127,7 +127,7 @@ export function Sigill({ className = 'size-16' }: { className?: string }) {
 export function Mer({ om, children }: { om?: string; children: ReactNode }) {
   return (
     <details className="mer utskrift-dold">
-      <summary className="inline-flex min-h-12 cursor-pointer items-center rounded-full font-bold text-muted underline decoration-line decoration-2 underline-offset-4">Mer{om && <span className="sr-only">, {om}</span>}</summary>
+      <summary className="-ml-3 inline-flex min-h-12 min-w-12 cursor-pointer items-center rounded-full px-3 font-bold text-muted underline decoration-line decoration-2 underline-offset-4">Mer{om && <span className="sr-only">, {om}</span>}</summary>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">{children}</div>
     </details>
   )
@@ -181,6 +181,22 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
         </details>
       )}
     </header>
+  )
+}
+
+// Orden som en ny ledamot inte alltid kan. Står under Så fungerar det på de sidor där de används.
+const ORD = {
+  attest: ['Attest', 'Att intyga att en faktura stämmer och får betalas. Det är inte samma sak som att betala den.'],
+  bankgiro: ['Bankgiro', 'Leverantörens nummer för betalningar. Ett bedrägeri byter ofta just det numret.'],
+  ocr: ['OCR-nummer', 'Ett referensnummer som skrivs in vid betalningen, så att leverantören ser vilken faktura som är betald.'],
+  firmatecknare: ['Firmatecknare', 'Den som får skriva under för föreningen, så som det är registrerat hos Bolagsverket.'],
+  suppleant: ['Suppleant', 'En ersättare som hoppar in när en ordinarie ledamot inte kan.'],
+} as const
+export function Ordlista({ ord }: { ord: (keyof typeof ORD)[] }) {
+  return (
+    <dl className="space-y-2">
+      {ord.map((o) => <div key={o}><dt className="inline font-bold text-ink">{ORD[o][0]}: </dt><dd className="inline">{ORD[o][1]}</dd></div>)}
+    </dl>
   )
 }
 
@@ -375,7 +391,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
+const SIDOR = ['installningar', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

@@ -30,6 +30,44 @@ const LAGEN: { id: Abonnemangslage; namn: string; om: string }[] = [
   { id: 'last', namn: 'Låst', om: 'Läsläge. Allt går att läsa och ladda ner, men inget går att ändra.' },
 ]
 
+// En kort rundtur genom det som skiljer Styrsam: spärren, attesten och rapporten till revisorn.
+// Den går att hoppa över och stänga, och varje steg byter person och sida åt den som tittar.
+const RUNDTUR: { vem: string; sida: string; rubrik: string; text: string; knapp: string }[] = [
+  { vem: 'p4', sida: 'idag', rubrik: 'En faktura är spärrad',
+    text: 'Hissfirman har skickat en faktura till ett annat bankgiro än förut. Styrsam spärrar den tills någon har ringt hissfirman på numret i avtalet. Så stoppas de flesta fakturabedrägerier.',
+    knapp: 'Visa den spärrade fakturan' },
+  { vem: 'p4', sida: 'ekonomi', rubrik: 'Attestera med två tryck',
+    text: 'Kassören Anna lade in fakturan från Lindgrens Fastighetsservice. Hon får inte attestera den själv, men Johan får. Tryck på Attestera vid fakturan och bekräfta.',
+    knapp: 'Visa fakturorna som Johan' },
+  { vem: 'p1', sida: 'kontroll', rubrik: 'Rapporten till revisorn',
+    text: 'Varje attest, spärr och kontrollerat bankgiro samlas i en rapport som går att skriva ut till revisorn och stämman.',
+    knapp: 'Visa kontrollrapporten' },
+]
+
+function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
+  const [steg, setSteg] = useState(0)
+  const [lage, setLage] = useState<'av' | 'pa' | 'klar'>('av')
+  // Rundturen börjar hopfälld, så att raden överst inte skjuter ner appen på telefonen.
+  if (lage === 'klar') return null
+  if (lage === 'av') return (
+    <Knapp variant="lank" onClick={() => { setLage('pa'); visa(RUNDTUR[0].vem, RUNDTUR[0].sida) }}>Gå en rundtur</Knapp>
+  )
+  const s = RUNDTUR[steg]
+  const sist = steg === RUNDTUR.length - 1
+  return (
+    <div data-test="rundtur" className="basis-full rounded-[14px] border border-line bg-card p-4 md:max-w-xl">
+      <p className="text-help text-muted">Rundtur, steg {steg + 1} av {RUNDTUR.length}</p>
+      <h2 className="mt-1 text-h3">{s.rubrik}</h2>
+      <p className="mt-2">{s.text}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Knapp variant="lank" onClick={() => visa(s.vem, s.sida)}>{s.knapp}</Knapp>
+        {!sist && <Knapp variant="lank" onClick={() => { setSteg(steg + 1); visa(RUNDTUR[steg + 1].vem, RUNDTUR[steg + 1].sida) }}>Nästa steg</Knapp>}
+        <Knapp variant="lank" onClick={() => setLage('klar')}>{sist ? 'Stäng rundturen' : 'Hoppa över rundturen'}</Knapp>
+      </div>
+    </div>
+  )
+}
+
 export function Visning() {
   const [vemId, setVemId] = useState('p1')
   const [lage, setLage] = useState<Abonnemangslage>('aktiv')
@@ -53,6 +91,11 @@ export function Visning() {
   // Den nya ledamoten har tackat ja: då visas appen som hon ser den, inloggad.
   const efterJa = () => { location.hash = 'idag'; setVemId('ny') }
   const lageOm = LAGEN.find((l) => l.id === lage)!
+  const visa = (vemNy: string, sida: string) => {
+    location.hash = sida
+    setVemId(vemNy)
+    requestAnimationFrame(() => document.querySelector('main')?.scrollIntoView({ block: 'start' }))
+  }
 
   return (
     <>
@@ -67,9 +110,11 @@ export function Visning() {
               </select>
             </Falt>
           </div>
-          <details className="mt-3">
+          <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-3">
+          <Rundtur visa={visa} />
+          <details className="open:basis-full">
             <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-brass decoration-1 underline-offset-4">
-              {lage === 'aktiv' ? 'Prova provperiod och läsläge' : `Abonnemang: ${lageOm.namn.toLowerCase()}`}
+              {lage === 'aktiv' ? 'Prova läsläge' : `Abonnemang: ${lageOm.namn.toLowerCase()}`}
             </summary>
             <div className="mt-3 space-y-4 md:max-w-xl">
               <Falt etikett="Föreningens abonnemang" hjalp={lageOm.om}>
@@ -81,6 +126,7 @@ export function Visning() {
               <Knapp variant="lank" onClick={() => location.reload()}>Börja om från början</Knapp>
             </div>
           </details>
+          </div>
         </div>
       </section>
       {klar && (

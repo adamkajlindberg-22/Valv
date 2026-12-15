@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Knapp, Kort, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
 import {
   hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
   type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
@@ -15,11 +15,13 @@ type Data = {
   lev: Leverantor[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
 }
 
-function Punkt({ rubrik, antal, tomt, children }: { rubrik: string; antal: number; tomt: string; children: ReactNode }) {
+function Punkt({ rubrik, antal, children }: { rubrik: string; antal: number; children: ReactNode }) {
+  // En tom rubrik säger inget. De tomma samlas i en mening längst ner i stället.
+  if (antal === 0) return null
   return (
     <section>
       <h2 className="flex items-baseline gap-3 text-h3">{rubrik}<span className="font-serif text-h4 font-semibold text-muted">{antal}</span></h2>
-      {antal === 0 ? <p className="mt-2 text-muted">{tomt}</p> : <ul className="ark mt-3">{children}</ul>}
+      <ul className="ark mt-3">{children}</ul>
     </section>
   )
 }
@@ -53,6 +55,12 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const bankgiron = d?.lev.filter((l) => l.foreslagetBankgiro) ?? []
   const radering = d?.d.filter((x) => x.borttagen && x.raderingBegardAv) ?? []
   const ovrigt = bankgiron.length + radering.length
+  // Det som inget har, i en mening i stället för en rubrik med en nolla var.
+  const tomma = [
+    fakturor.length === 0 && 'fakturor', arenden.length === 0 && 'ärenden från medlemmarna', beslut.length === 0 && 'beslut att följa upp',
+    avtal.length === 0 && 'avtal att säga upp', aret.length === 0 && 'årets uppgifter',
+  ].filter((x): x is string => !!x)
+  const lista = (l: string[]) => l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} eller ${l[l.length - 1]}`
 
   return (
     <div>
@@ -65,7 +73,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
         <>
           <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut underlaget</Knapp></div>
           <div className="space-y-10">
-            <Punkt rubrik="Fakturor" antal={fakturor.length} tomt="Inga fakturor väntar på attest eller betalning.">
+            <Punkt rubrik="Fakturor" antal={fakturor.length}>
               {sparrade.map((f) => (
                 <li key={f.id}>
                   <p className="font-bold text-err">{f.leverantor}, {kr(f.belopp)}. Spärrad.</p>
@@ -90,7 +98,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               )}
             </Punkt>
 
-            <Punkt rubrik="Ärenden från medlemmarna" antal={arenden.length} tomt="Inga ärenden väntar.">
+            <Punkt rubrik="Ärenden från medlemmarna" antal={arenden.length}>
               {arenden.map((a) => (
                 <li key={a.id}>
                   <p className="font-bold">{a.rubrik}</p>
@@ -102,7 +110,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               ))}
             </Punkt>
 
-            <Punkt rubrik="Beslut att följa upp" antal={beslut.length} tomt="Inga beslut väntar på uppföljning.">
+            <Punkt rubrik="Beslut att följa upp" antal={beslut.length}>
               {beslut.map((b) => {
                 const sen = b.uppfoljning ? dagarTill(b.uppfoljning) < 0 : false
                 return (
@@ -117,7 +125,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               })}
             </Punkt>
 
-            <Punkt rubrik="Avtal att ta ställning till" antal={avtal.length} tomt="Inget avtal behöver sägas upp de närmaste tre månaderna.">
+            <Punkt rubrik="Avtal att ta ställning till" antal={avtal.length}>
               {avtal.map((a) => (
                 <li key={a.id}>
                   <p className="font-bold">{a.motpart}</p>
@@ -126,7 +134,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               ))}
             </Punkt>
 
-            <Punkt rubrik="Årets uppgifter de närmaste två månaderna" antal={aret.length} tomt="Inget ska göras de närmaste två månaderna.">
+            <Punkt rubrik="Årets uppgifter de närmaste två månaderna" antal={aret.length}>
               {aret.map((u) => (
                 <li key={u.id} className="flex flex-wrap items-baseline gap-x-4">
                   <span className="min-w-48 flex-1 font-bold">{u.text}</span>
@@ -138,7 +146,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
             </Punkt>
 
             {ovrigt > 0 && (
-              <Punkt rubrik="Väntar på en ledamot till" antal={ovrigt} tomt="">
+              <Punkt rubrik="Väntar på en ledamot till" antal={ovrigt}>
                 {bankgiron.map((l) => (
                   <li key={l.id}>
                     <p className="font-bold">Bankgirot till {l.namn}</p>
@@ -153,6 +161,13 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                 ))}
               </Punkt>
             )}
+            {tomma.length === 5 && ovrigt === 0 && (
+              <div className="flex items-center gap-5 py-2">
+                <Sigill className="size-16 shrink-0" />
+                <p className="max-w-prose">Inget väntar på styrelsen just nu: inga fakturor, ärenden, beslut, avtal eller årets uppgifter att ta upp.</p>
+              </div>
+            )}
+            {tomma.length > 0 && tomma.length < 5 && <p className="max-w-prose text-muted" data-test="tomma">Inget att ta upp om {lista(tomma)}.</p>}
           </div>
           <p className="mt-10 max-w-prose text-help text-muted">Underlaget visar läget {datumMedAr(lokalIdag())}. Det som ändras efter det syns i Styrsam.</p>
         </>

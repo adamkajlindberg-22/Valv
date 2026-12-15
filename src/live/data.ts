@@ -78,6 +78,37 @@ export async function hamtaAttestregler(foreningId: string): Promise<{ grans: nu
   return { grans: data ? Number(data.grans) : 25000, suppleanter: !!data?.suppleanter_attesterar }
 }
 
+// Gällande attestregler, beslutet de bygger på och ett förslag som väntar på en andra ledamot.
+export type AttestReglerHela = {
+  grans: number; suppleanter: boolean; beslut: string | null; beslutad: string | null
+  forslag: { grans: number; suppleanter: boolean; beslut: string; av: string | null; avNamn: string | null; nar: string } | null
+}
+export async function hamtaAttestreglerHela(foreningId: string): Promise<AttestReglerHela> {
+  const { data, error } = await supabase.from('attestordning')
+    .select('grans, suppleanter_attesterar, beslut, beslutad, foreslagen_grans, foreslaget_suppleanter, foreslaget_beslut, foreslaget_av, foreslaget_nar')
+    .eq('forening_id', foreningId).maybeSingle()
+  kasta(error)
+  const av = data?.foreslaget_av ?? null
+  const namn = av ? await hamtaNamn([av]).catch(() => ({} as Record<string, string>)) : {}
+  return {
+    grans: data ? Number(data.grans) : 25000, suppleanter: !!data?.suppleanter_attesterar,
+    beslut: data?.beslut ?? null, beslutad: data?.beslutad ?? null,
+    forslag: data && data.foreslagen_grans != null ? {
+      grans: Number(data.foreslagen_grans), suppleanter: !!data.foreslaget_suppleanter, beslut: data.foreslaget_beslut ?? '',
+      av, avNamn: av ? namn[av] ?? null : null, nar: data.foreslaget_nar,
+    } : null,
+  }
+}
+export async function foreslaAttestregler(foreningId: string, grans: number, suppleanter: boolean, beslut: string) {
+  kasta((await supabase.rpc('foresla_attestregler', { p_forening: foreningId, p_grans: grans, p_suppleanter: suppleanter, p_beslut: beslut })).error)
+}
+export async function godkannAttestregler(foreningId: string) {
+  kasta((await supabase.rpc('godkann_attestregler', { p_forening: foreningId })).error)
+}
+export async function avvisaAttestregler(foreningId: string) {
+  kasta((await supabase.rpc('avvisa_attestregler', { p_forening: foreningId })).error)
+}
+
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
   const { data, error } = await supabase.from('fakturor')
     .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, leverantorer(namn), attester(person_id)')

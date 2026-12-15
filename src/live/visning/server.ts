@@ -74,7 +74,7 @@ export function borjaOm() {
   db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '021-12 34 56', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 021-10 20 30', betalar_sjalv: true, verifierad: tid(-300) }]
   db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost }))
   db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(-200), mandat_till: null }))
-  db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200) }]
+  db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200), beslut: 'Styrelsemöte i maj, § 7', foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null, historik: [] }]
   db.leverantorer = [
     { id: 'l1', forening_id: F, namn: 'Lindgrens Fastighetsservice', orgnr: '556600-0101', bankgiro: '5050-1234', bankgiro_historik: [] },
     { id: 'l2', forening_id: F, namn: 'Norrström Energi', orgnr: '556600-0202', bankgiro: '820-4471', bankgiro_historik: [] },
@@ -541,6 +541,34 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
         else f.sparr_skal = `Bankgirot ${f.bankgiro} skiljer sig från det kända ${bg}. Ring numret i avtalet, inte numret på fakturan.`
       }
       logga('leverantorer', l.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'foresla_attestregler': {
+      const o = db.attestordning[0]
+      if (!aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string))) return fel('Bara ordinarie ledamöter kan föreslå nya attestregler', '42501')
+      if (!farSkriva(pid)) return fel('Föreningen är i läsläge', '42501')
+      const g = Number(a.p_grans), b = t(a.p_beslut), sup = a.p_suppleanter === true
+      if (!Number.isInteger(g) || g < 0 || g > 10000000) return fel('Skriv gränsen i hela kronor, högst 10 000 000', '22023')
+      if (b.length < 1 || b.length > 200) return fel('Skriv var beslutet står', '22023')
+      if (Number(o.grans) === g && !!o.suppleanter_attesterar === sup) return fel('Reglerna är redan sådana', '22023')
+      Object.assign(o, { foreslagen_grans: g, foreslaget_suppleanter: sup, foreslaget_beslut: b, foreslaget_av: pid, foreslaget_nar: nu() })
+      return ok(undefined, 204)
+    }
+    case 'godkann_attestregler': {
+      const o = db.attestordning[0]
+      if (!aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string))) return fel('Bara ordinarie ledamöter kan godkänna nya attestregler', '42501')
+      if (!farSkriva(pid)) return fel('Föreningen är i läsläge', '42501')
+      if (o.foreslagen_grans == null) return fel('Det finns inget förslag att godkänna', '22023')
+      if (o.foreslaget_av === pid) return fel('Du föreslog reglerna själv. En annan ledamot godkänner dem.', '42501')
+      o.historik = [...((o.historik as Rad[]) ?? []), { grans: o.grans, suppleanter: o.suppleanter_attesterar, beslut: o.beslut ?? null, till: idag(), foreslaget_av: o.foreslaget_av, godkant_av: pid }]
+      Object.assign(o, { grans: o.foreslagen_grans, suppleanter_attesterar: o.foreslaget_suppleanter, beslut: o.foreslaget_beslut, beslutad: idag(), foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null })
+      logga('attestordning', FORENING, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'avvisa_attestregler': {
+      const o = db.attestordning[0]
+      if (!farSkriva(pid)) return fel('Bara styrelsen kan ta bort förslaget', '42501')
+      Object.assign(o, { foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null })
       return ok(undefined, 204)
     }
     case 'avvisa_leverantor': {
