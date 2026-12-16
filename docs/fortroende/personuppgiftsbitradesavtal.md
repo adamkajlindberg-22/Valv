@@ -19,6 +19,7 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Styrelseledamöter | Vem som lade in en faktura för hand, vem som laddade upp ett dokument | Att den som lade in en faktura inte själv kan attestera den |
 | Medlemmar som lämnar motioner till stämman | Namn och lägenhet som medlemmen skrivit, motionens text och styrelsens yttrande | Förbereda stämman och kallelsen |
 | Styrelseledamöter | Vem som avvisade en faktura och varför, vem som ringde leverantören | Spårbarhet i attesten |
+| Styrelseledamöter, suppleanter och revisorer | Protokoll som skrivs i Styrsam: närvaro, vem som förde protokollet, ordförande, justerare, vad som sades och beslut med ansvarig | Föreningens protokoll och uppföljning av besluten |
 | Personer som nämns i föreningens dokument | Det som står i protokoll, avtal och andra filer som styrelsen laddar upp | Föreningens arkiv. Styrsam läser inte innehållet |
 | Leverantörer | Företagsnamn, organisationsnummer, bankgiro, kontaktpersoner | Attest och skydd mot falska fakturor |
 | Styrelseledamöter | Vem som sa vad en faktura gäller, vem som beställde, vem som rapporterade och bekräftade en misstanke om bedrägeri | Skydd mot bluffakturor och spårbarhet för revisorn |

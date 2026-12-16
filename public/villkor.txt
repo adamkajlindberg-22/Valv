@@ -1,6 +1,6 @@
 # Allmänna villkor för Styrsam
 
-**Utkast, version 2027-01-utkast-2. Ska granskas av jurist innan det används.**
+**Utkast, version 2027-01-utkast-3. Ska granskas av jurist innan det används.**
 
 Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Styrsam”).
 

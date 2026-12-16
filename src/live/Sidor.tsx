@@ -45,7 +45,8 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
           <ul className="ark">
             <Menyrad ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
             <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
-            <Menyrad ikon="moten" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." till="underlag" />
+            <Menyrad ikon="moten" titel="Protokoll" text="Skriv protokollet på mötet. Besluten blir uppföljningar av sig själva." till="protokoll" />
+            <Menyrad ikon="inkorg" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." till="underlag" />
             <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
             <Menyrad ikon="brev" titel="Stämman" text="Dagen, fristerna före och efter, kallelsen och motionerna." till="stamma" />
           </ul>
@@ -54,12 +55,12 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
           <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll och förening</h2>
           <ul className="ark">
             <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
-            <Menyrad ikon="profil" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
+            <Menyrad ikon="telefon" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
             <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
-            <Menyrad ikon="sigill" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
+            <Menyrad ikon="koppling" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
             <Menyrad ikon="nyckel" titel="Behörigheter" text="Vem som kan betala, har kortet, nycklarna eller tecknar firman." till="behorigheter" />
             <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
-            <Menyrad ikon="nyckel" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
+            <Menyrad ikon="huset" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
           </ul>
         </section>
         <section aria-labelledby="m-du">

@@ -98,9 +98,15 @@ begin
   update public.medlemmar set namn = 'Ändrad' where forening_id = '20000000-0000-0000-0000-00000000000b';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FEL: Birgitta ändrade % medlemmar i B', n; end if;
-  delete from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000b';
+  delete from public.beslut where forening_id = '20000000-0000-0000-0000-00000000000b';
   get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FEL: Birgitta raderade protokoll i B'; end if;
+  if n <> 0 then raise exception 'FEL: Birgitta raderade beslut i B'; end if;
+  -- Protokoll ändras bara genom funktionerna, så att ingen kan radera ett protokoll direkt.
+  begin
+    delete from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000b';
+    raise exception 'FEL: Birgitta kunde radera protokoll direkt';
+  exception when insufficient_privilege then null;
+  end;
   raise notice 'ok 3: förening A kan inte skapa, ändra eller radera i B';
 end $$;
 
@@ -2971,6 +2977,161 @@ begin
     raise exception 'FEL: det syns inte vem som tog bort behörigheten';
   end if;
   raise notice 'ok 56: telefonnummer från avtalet, behörigheter som en annan bekräftar borttagna, jäv som stoppar attest, och rutinen mot bedrägerier';
+end $$;
+
+-- 57. Protokollet skrivs i appen och besluten blir uppföljningar. Anmälan från hemsidan sparas, men ingen kan läsa den.
+reset role;
+create temp table pk (namn text primary key, id uuid);
+grant all on pk to authenticated, anon;
+insert into public.dokument (forening_id, filvag, typ, titel) values
+  ('20000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0/prot.pdf', 'protokoll', 'Underskrivet protokoll');
+insert into pk select 'dok', id from public.dokument where titel = 'Underskrivet protokoll';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; pr uuid; n int; innehall jsonb;
+begin
+  innehall := jsonb_build_object(
+    'narvarande', jsonb_build_array('10000000-0000-0000-0000-000000000071', '10000000-0000-0000-0000-000000000073'),
+    'ordforande', '10000000-0000-0000-0000-000000000071', 'sekreterare', '10000000-0000-0000-0000-000000000073',
+    'punkter', jsonb_build_array(
+      jsonb_build_object('rubrik', 'Mötets öppnande', 'text', 'Ordföranden öppnade mötet.'),
+      jsonb_build_object('rubrik', 'Cykelrummet', 'text', 'Låset är trasigt.', 'beslut', jsonb_build_array(
+        jsonb_build_object('text', 'Byta lås till cykelrummet', 'ansvarig', '10000000-0000-0000-0000-000000000072', 'uppfoljning', (current_date + 14)::text),
+        jsonb_build_object('text', 'Sätta upp en lapp om det nya låset'))),
+      jsonb_build_object('rubrik', 'Avslutning', 'text', '', 'okänt', 'tas bort')));
+  pr := public.spara_protokoll(g, null, current_date, 'Föreningslokalen', innehall);
+  insert into pk values ('pr', pr);
+  if (select p.innehall #>> '{punkter,2,okänt}' from public.protokoll p where p.id = pr) is not null then
+    raise exception 'FEL: okända fält sparades i protokollet';
+  end if;
+  begin
+    perform public.protokoll_klart(pr);
+    raise exception 'FEL: ett protokoll utan justerare blev klart';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_protokoll(g, pr, current_date, '', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-0000000000a1'));
+    raise exception 'FEL: en justerare utanför föreningen godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_protokoll(g, pr, current_date, '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', ''))));
+    raise exception 'FEL: en punkt utan rubrik godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    update public.protokoll set innehall = '{}' where id = pr;
+    raise exception 'FEL: protokollet gick att ändra utan funktionen';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.spara_protokoll(g, pr, current_date, 'Föreningslokalen', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-000000000076'));
+  begin
+    perform public.koppla_underskrivet(pr, (select id from pk where namn = 'dok'));
+    raise exception 'FEL: ett utkast kopplades till ett underskrivet protokoll';
+  exception when insufficient_privilege then null;
+  end;
+  n := public.protokoll_klart(pr);
+  if n <> 2 or (select count(*) from public.beslut where forening_id = g and mote_id = (select mote_id from public.protokoll where id = pr)) <> 2 then
+    raise exception 'FEL: besluten i protokollet blev inte två uppföljningar (%)', n;
+  end if;
+  if (select paragraf from public.beslut where beslutstext = 'Byta lås till cykelrummet' and forening_id = g) <> '§ 2' then
+    raise exception 'FEL: beslutet fick fel paragraf';
+  end if;
+  if (select status from public.protokoll where id = pr) <> 'for_justering' or (select text from public.protokoll where id = pr) not like '§ 1 Mötets öppnande%' then
+    raise exception 'FEL: protokollet sparades inte som klart med sin text';
+  end if;
+  begin
+    perform public.spara_protokoll(g, pr, current_date, '', innehall);
+    raise exception 'FEL: ett klart protokoll gick att ändra';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ta_bort_protokollutkast(pr);
+    raise exception 'FEL: ett klart protokoll gick att ta bort';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.koppla_underskrivet(pr, (select id from pk where namn = 'dok'));
+  if (select underskrivet from public.protokoll where id = pr) <> (select id from pk where namn = 'dok') then
+    raise exception 'FEL: det underskrivna protokollet kopplades inte';
+  end if;
+  -- Ett utkast som inte blev något tas bort med sitt möte.
+  pr := public.spara_protokoll(g, null, current_date, '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', 'Prov'))));
+  n := (select count(*) from public.moten where forening_id = g);
+  perform public.ta_bort_protokollutkast(pr);
+  if exists (select 1 from public.protokoll where id = pr) or (select count(*) from public.moten where forening_id = g) <> n - 1 then
+    raise exception 'FEL: utkastet och mötet togs inte bort';
+  end if;
+end $$;
+-- Revisorn läser protokollet men skriver inga.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+begin
+  if (select count(*) from public.protokoll where id = (select id from pk where namn = 'pr')) <> 1 then
+    raise exception 'FEL: revisorn ser inte protokollet';
+  end if;
+  begin
+    perform public.spara_protokoll('20000000-0000-0000-0000-0000000000f0', null, current_date, '', '{"punkter":[]}');
+    raise exception 'FEL: revisorn skrev ett protokoll';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Ingen utanför föreningen ser protokollet.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.protokoll where id = (select id from pk where namn = 'pr')) then
+    raise exception 'FEL: en ledamot i en annan förening ser protokollet';
+  end if;
+  begin
+    perform public.protokoll_klart((select id from pk where namn = 'pr'));
+    raise exception 'FEL: en ledamot i en annan förening rörde protokollet';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Anmälan från hemsidan: vem som helst lämnar en, ingen läser den, och samma adress samma dag sparas en gång.
+reset role;
+set local role anon;
+do $$
+declare n int;
+begin
+  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'Ordf@Exempel.se', '', 'Vi vill prova.');
+  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'ordf@exempel.se', '', 'Igen.');
+  begin
+    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'inte en adress', '', '');
+    raise exception 'FEL: en felaktig e-postadress godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'kung', 'a@exempel.se', '', '');
+    raise exception 'FEL: en okänd roll godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    select count(*) into n from public.intresseanmalningar;
+    raise exception 'FEL: anmälningarna gick att läsa utan konto';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare n int;
+begin
+  begin
+    select count(*) into n from public.intresseanmalningar;
+    raise exception 'FEL: en inloggad kunde läsa anmälningarna';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$
+begin
+  if (select count(*) from public.intresseanmalningar where epost = 'ordf@exempel.se') <> 1 then
+    raise exception 'FEL: samma adress samma dag sparades inte en gång';
+  end if;
+  raise notice 'ok 57: protokollet skrivs i appen, besluten blir uppföljningar, klara protokoll är låsta, och anmälningar från hemsidan sparas men läses bara av Styrsam';
 end $$;
 
 rollback;

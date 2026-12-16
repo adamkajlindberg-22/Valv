@@ -39,10 +39,11 @@ function innehall(mode: string): Plugin {
   }
 }
 
-// Samma säkerhetspolicy som appen, men hemsidan pratar inte med någon databas.
-function sakerhetspolicy(): Plugin {
+// Samma säkerhetspolicy som appen. Hemsidan pratar bara med databasen för anmälan från Kom igång.
+function sakerhetspolicy(mode: string): Plugin {
+  const db = (loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? '').trim().replace(/\/$/, '')
   const regler = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
-    "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ')
+    `connect-src 'self'${db ? ' ' + db : ''}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ')
   return {
     name: 'styrsam-hemsida-sakerhetspolicy',
     apply: 'build',
@@ -56,5 +57,5 @@ export default defineConfig(({ mode }) => ({
   publicDir: '../public',
   envDir: '..',
   build: { outDir: '../dist-hemsida', emptyOutDir: true },
-  plugins: [tailwindcss(), innehall(mode), sakerhetspolicy()],
+  plugins: [tailwindcss(), innehall(mode), sakerhetspolicy(mode)],
 }))

@@ -1070,3 +1070,52 @@ export async function sattPaminnelser(pa: boolean): Promise<boolean> {
   kasta(error)
   return data === true
 }
+
+/* ---------------------------------------------------------------- protokoll */
+// Protokollet skrivs i Styrsam. När det är klart blir besluten uppföljningar och protokollet skrivs ut för underskrift.
+export type ProtokollBeslut = { text: string; ansvarig?: string | null; uppfoljning?: string | null }
+export type ProtokollPunkt = { rubrik: string; text: string; beslut: ProtokollBeslut[] }
+export type ProtokollInnehall = { narvarande: string[]; ordforande?: string; sekreterare?: string; justerare?: string; punkter: ProtokollPunkt[] }
+export type Protokoll = {
+  id: string; datum: string; plats: string; status: 'utkast' | 'for_justering' | 'justerat'
+  innehall: ProtokollInnehall; underskrivet: string | null; andrad: string; skapadAv: string | null
+}
+
+export async function hamtaProtokoll(foreningId: string): Promise<Protokoll[]> {
+  const { data, error } = await supabase.from('protokoll')
+    .select('id, status, innehall, underskrivet, andrad, skapad_av, moten(datum, plats)')
+    .eq('forening_id', foreningId)
+  kasta(error)
+  type Rad = { id: string; status: Protokoll['status']; innehall: Partial<ProtokollInnehall> | null; underskrivet: string | null; andrad: string; skapad_av: string | null
+    moten: { datum: string; plats: string | null } | { datum: string; plats: string | null }[] | null }
+  return ((data ?? []) as unknown as Rad[]).map((r) => {
+    const m = Array.isArray(r.moten) ? r.moten[0] : r.moten
+    const i = r.innehall ?? {}
+    return {
+      id: r.id, status: r.status, underskrivet: r.underskrivet, andrad: r.andrad, skapadAv: r.skapad_av,
+      datum: m?.datum ? new Date(m.datum).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) : '',
+      plats: m?.plats ?? '',
+      innehall: {
+        narvarande: Array.isArray(i.narvarande) ? i.narvarande : [], ordforande: i.ordforande, sekreterare: i.sekreterare, justerare: i.justerare,
+        punkter: (Array.isArray(i.punkter) ? i.punkter : []).map((p) => ({ rubrik: p.rubrik ?? '', text: p.text ?? '', beslut: Array.isArray(p.beslut) ? p.beslut : [] })),
+      },
+    }
+  }).sort((a, b) => (b.datum.localeCompare(a.datum) || b.andrad.localeCompare(a.andrad)))
+}
+
+export async function sparaProtokoll(foreningId: string, id: string | null, datum: string, plats: string, innehall: ProtokollInnehall): Promise<string> {
+  const { data, error } = await supabase.rpc('spara_protokoll', { p_forening: foreningId, p_protokoll: id, p_datum: datum, p_plats: plats, p_innehall: innehall })
+  kasta(error)
+  return data as string
+}
+export async function protokollKlart(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc('protokoll_klart', { p_protokoll: id })
+  kasta(error)
+  return Number(data ?? 0)
+}
+export async function taBortProtokollutkast(id: string) {
+  kasta((await supabase.rpc('ta_bort_protokollutkast', { p_protokoll: id })).error)
+}
+export async function kopplaUnderskrivet(id: string, dokumentId: string) {
+  kasta((await supabase.rpc('koppla_underskrivet', { p_protokoll: id, p_dokument: dokumentId })).error)
+}

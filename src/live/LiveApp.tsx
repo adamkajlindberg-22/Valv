@@ -2,6 +2,7 @@ import { startKlar } from '../start'
 import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
 import { BehorighetSida, JavSida, RutinSida } from './Skydd'
+import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
@@ -82,7 +83,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -442,6 +443,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'stamma' ? <StammaSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'behorigheter' ? <BehorighetSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'jav' ? <JavSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
+        : sida === 'protokoll' ? <ProtokollSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'rutin' ? <RutinSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
@@ -684,6 +686,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   const listor = useGrundListor(foreningId)
   // Fakturan som någon tror är falsk, medan formuläret är öppet, och den som just avvisades som misstänkt bedrägeri.
   const [falsk, setFalsk] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const [misstankt, setMisstankt] = useState<LiveFaktura | null>(null)
   const [svararGrund, setSvararGrund] = useState<string | null>(null)
   // Numret från avtalet för varje leverantör, och leverantörer som jag har anmält jäv mot.
@@ -886,9 +889,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                       <Knapp variant="lank" onClick={() => setAvvisas(null)}>Avbryt</Knapp>
                     </div>
                   </form>
-                ) : falsk !== f.id && (
-                  <p className="mt-2"><Knapp variant="lank" onClick={() => setAvvisas({ id: f.id, orsak: '', fel: '', sparar: false })}>Fakturan är fel<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
-                ))}
+                ) : null)}
                 {farSkriva && !pagar && avvisas?.id !== f.id && (falsk === f.id ? (
                   <FalskFaktura f={f} avbryt={() => setFalsk(null)} klar={() => {
                     setFalsk(null); setMisstankt(f)
@@ -896,9 +897,22 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
                     ladda()
                   }} />
-                ) : (
-                  <p className="mt-1"><Knapp variant="lank" onClick={() => setFalsk(f.id)}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
-                ))}
+                ) : null)}
+                {(() => {
+                  // En länk i stället för två: den som trycker får välja mellan fel faktura och misstänkt bedrägeri.
+                  if (pagar || !farSkriva || avvisas?.id === f.id || falsk === f.id) return null
+                  const fel = (farAttestera || inlagdAvMig) && (
+                    <Knapp key="fel" variant="lank" onClick={() => { setProblem(null); setAvvisas({ id: f.id, orsak: '', fel: '', sparar: false }) }}>Fakturan är fel<span className="sr-only"> från {f.leverantor}</span></Knapp>)
+                  const bluff = <Knapp key="falsk" variant="lank" onClick={() => { setProblem(null); setFalsk(f.id) }}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp>
+                  if (!fel) return <p className="mt-2">{bluff}</p>
+                  if (problem === f.id) return (
+                    <div className="mt-2 rounded-[12px] border border-line bg-bg px-4 py-2" data-test="problem-val">
+                      <p className="pt-1 text-help text-muted">Vad stämmer inte?</p>
+                      <div className="flex flex-wrap gap-x-6">{fel}{bluff}<Knapp variant="lank" onClick={() => setProblem(null)}>Avbryt</Knapp></div>
+                    </div>
+                  )
+                  return <p className="mt-2"><Knapp variant="lank" onClick={() => setProblem(f.id)}>Något stämmer inte med fakturan<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
+                })()}
                 {f.status === 'sparrad' && f.sparrTyp === 'okand_grund' && (
                   <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4" data-test="sparr-grund">
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>

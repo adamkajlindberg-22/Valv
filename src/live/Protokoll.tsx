@@ -1,0 +1,380 @@
+import { useEffect, useState } from 'react'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import {
+  STYRELSEROLLER, hamtaDokument, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
+  type Dok, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
+} from './data'
+import { oppnaFil } from './hjalp'
+import { dag, datumMedAr, felText } from './text'
+
+// Protokollet skrivs i Styrsam, under eller efter mötet. När det är klart blir besluten uppföljningar under Beslut,
+// och protokollet skrivs ut för att skrivas under. Det underskrivna protokollet läggs in under Dokument och kopplas hit.
+
+const MALL: ProtokollPunkt[] = [
+  { rubrik: 'Mötets öppnande', text: 'Ordföranden öppnade mötet.', beslut: [] },
+  { rubrik: 'Val av justerare', text: '', beslut: [] },
+  { rubrik: 'Godkännande av dagordningen', text: 'Dagordningen godkändes.', beslut: [] },
+  { rubrik: 'Föregående protokoll', text: 'Föregående protokoll lades till handlingarna.', beslut: [] },
+  { rubrik: 'Ekonomi', text: '', beslut: [] },
+  { rubrik: 'Ärenden från medlemmarna', text: '', beslut: [] },
+  { rubrik: 'Övriga frågor', text: '', beslut: [] },
+  { rubrik: 'Nästa möte', text: '', beslut: [] },
+  { rubrik: 'Mötets avslutande', text: 'Ordföranden avslutade mötet.', beslut: [] },
+]
+
+const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+const POPUP = 'Webbläsaren stoppade fönstret med protokollet. Tillåt fönster från Styrsam och försök igen.'
+
+function skrivUt(p: Protokoll, forening: string, namn: (id?: string | null) => string, meddela: (t: string) => void) {
+  const flik = window.open('', '_blank')
+  if (!flik) { meddela(POPUP); return }
+  const i = p.innehall
+  const punkter = i.punkter.map((pk, n) => `<section><h2>§ ${n + 1} ${skydda(pk.rubrik)}</h2>
+${pk.text.trim() ? pk.text.trim().split(/\n+/).map((s) => `<p>${skydda(s)}</p>`).join('') : ''}
+${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text)}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>`).join('')}</section>`).join('')
+  const signatur = (roll: string, id?: string) => `<div class="sign"><div class="linje"></div><p>${skydda(roll)}${id ? `<br>${skydda(namn(id))}` : ''}</p></div>`
+  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Protokoll ${skydda(p.datum)}, ${skydda(forening)}</title>
+<style>body{font:12.5pt/1.55 Georgia,serif;max-width:40em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}
+h2{font-size:13pt;margin:1.4em 0 .3em}.liten{font-size:11pt;color:#444}.beslut{border-left:3px solid #999;padding-left:.7em}
+.signaturer{display:grid;grid-template-columns:1fr 1fr;gap:2.5em 2em;margin-top:3.5em}.linje{border-bottom:1px solid #111;height:2.5em}.sign p{margin:.3em 0 0;font-size:11pt}
+@media print{body{margin:0 auto}}</style></head>
+<body><p class="liten">${skydda(forening)}</p><h1>Protokoll fört vid styrelsemöte</h1>
+<p>${skydda(datumMedAr(p.datum))}${p.plats ? `, ${skydda(p.plats)}` : ''}</p>
+<p><strong>Närvarande:</strong> ${i.narvarande.length ? skydda(i.narvarande.map((id) => namn(id)).join(', ')) : 'inte angivet'}.</p>
+${punkter}
+<div class="signaturer">${signatur('Vid protokollet', i.sekreterare)}${signatur('Ordförande', i.ordforande)}${signatur('Justerare', i.justerare)}</div>
+</body></html>`)
+  flik.document.close(); flik.focus(); flik.print()
+}
+
+export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
+  const { ga, meddela, meddelaFel } = useApp()
+  const [lista, setLista] = useState<Protokoll[] | null>(null)
+  const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
+  const [dok, setDok] = useState<Dok[]>([])
+  const [fel, setFel] = useState('')
+  const [redigerar, setRedigerar] = useState<Protokoll | 'ny' | null>(null)
+  const [version, setVersion] = useState(0)
+  const [valtDok, setValtDok] = useState<Record<string, string>>({})
+  const [arbetar, setArbetar] = useState('')
+
+  useEffect(() => {
+    let borta = false
+    Promise.all([hamtaProtokoll(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId)])
+      .then(([p, s, d]) => { if (!borta) { setLista(p); setStyrelsen(s); setDok(d.filter((x) => x.typ === 'protokoll' && !x.borttagen)); setFel('') } },
+        (e) => { if (!borta) setFel(felText(e)) })
+    return () => { borta = true }
+  }, [foreningId, version])
+
+  const namn = (id?: string | null) => (!id ? '' : styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
+  const forening = mig.forening?.namn ?? 'Föreningen'
+
+  if (redigerar) {
+    return <Skrivare mig={mig} foreningId={foreningId} styrelsen={styrelsen} protokoll={redigerar === 'ny' ? null : redigerar}
+      klar={(text) => { setRedigerar(null); setVersion((v) => v + 1); if (text) meddela(text) }} skrivUt={(p) => skrivUt(p, forening, namn, meddela)} />
+  }
+
+  const utkast = (lista ?? []).filter((p) => p.status === 'utkast')
+  const vantar = (lista ?? []).filter((p) => p.status === 'for_justering' && !p.underskrivet)
+  const klara = (lista ?? []).filter((p) => p.status === 'justerat' || (p.status === 'for_justering' && p.underskrivet))
+
+  const taBort = async (p: Protokoll) => {
+    setArbetar(p.id)
+    try { await taBortProtokollutkast(p.id); meddela(`Utkastet från ${dag(p.datum)} är borttaget.`); setVersion((v) => v + 1) }
+    catch (e) { meddelaFel(`Det togs inte bort. ${felText(e)}`) }
+    setArbetar('')
+  }
+  const koppla = async (p: Protokoll) => {
+    const d = valtDok[p.id]
+    if (!d) { meddelaFel('Välj det underskrivna protokollet i listan först.'); return }
+    setArbetar(p.id)
+    try { await kopplaUnderskrivet(p.id, d); meddela(`Det underskrivna protokollet från ${dag(p.datum)} är kopplat.`); setVersion((v) => v + 1) }
+    catch (e) { meddelaFel(`Det kopplades inte. ${felText(e)}`) }
+    setArbetar('')
+  }
+  const rubrik = (p: Protokoll) => `Styrelsemöte ${datumMedAr(p.datum)}`
+  const antalBeslut = (p: Protokoll) => p.innehall.punkter.reduce((n, pk) => n + pk.beslut.length, 0)
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Protokoll"
+        ingress="Skriv protokollet under eller efter mötet. När det är klart blir besluten uppföljningar och protokollet skrivs ut för underskrift."
+        forklaring={<>
+          <p>Mallen har de punkter som de flesta styrelsemöten har. Ändra, ta bort eller lägg till punkter. Ett beslut skrivs under den punkt där det fattades, med vem som ansvarar och när det följs upp.</p>
+          <p>Ett utkast kan alla i styrelsen ändra tills någon trycker Protokollet är klart. Sedan går det inte att ändra, besluten finns under Beslut att följa upp, och protokollet skrivs ut. Ordföranden, den som förde protokollet och justeraren skriver under. Lägg sedan in det underskrivna protokollet under Dokument och koppla det här.</p>
+          <p>Revisorn kan läsa protokollen men inte ändra dem.</p>
+        </>} />
+      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
+      {!lista && !fel && <Skelett rader={3} />}
+      {lista && (
+        <div className="space-y-10">
+          {farSkriva && <Knapp variant="primar" ikon="dokument" onClick={() => setRedigerar('ny')}>Skriv ett nytt protokoll</Knapp>}
+
+          {utkast.length > 0 && (
+            <section aria-labelledby="p-utkast">
+              <h2 id="p-utkast" className="mb-3 text-h3">Utkast</h2>
+              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+                {utkast.map((p) => (
+                  <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
+                    <p className="font-bold">{rubrik(p)}</p>
+                    <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length} punkter och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
+                    {farSkriva && (
+                      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <Knapp onClick={() => setRedigerar(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>
+                        <Knapp variant="lank" disabled={arbetar === p.id} onClick={() => taBort(p)}>Ta bort utkastet</Knapp>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {vantar.length > 0 && (
+            <section aria-labelledby="p-vantar">
+              <h2 id="p-vantar" className="mb-3 text-h3">Väntar på underskrift</h2>
+              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+                {vantar.map((p) => (
+                  <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-vantar">
+                    <p className="font-bold">{rubrik(p)}</p>
+                    <p className="mt-1 text-help text-muted">Klart. {antalBeslut(p) === 0 ? 'Inga beslut.' : `${antalBeslut(p) === 1 ? 'Beslutet finns' : `De ${antalBeslut(p)} besluten finns`} under Beslut att följa upp.`} Skriv ut det, så skriver {namn(p.innehall.ordforande) || 'ordföranden'} och {namn(p.innehall.justerare) || 'justeraren'} under.</p>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                      <Knapp ikon="dokument" onClick={() => skrivUt(p, forening, namn, meddela)}>Skriv ut protokollet<span className="sr-only"> från {dag(p.datum)}</span></Knapp>
+                    </div>
+                    {farSkriva && (
+                      <div className="mt-5 border-t border-line pt-4">
+                        {dok.length === 0 ? (
+                          <p className="text-help text-muted">När det är underskrivet: lägg in det under Dokument som ett protokoll, och koppla det sedan här.
+                            {' '}<button className="font-bold text-ink underline decoration-brass underline-offset-4" onClick={() => ga('dokument')}>Gå till Dokument</button>.</p>
+                        ) : (
+                          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+                            <div className="min-w-0 flex-1 basis-60">
+                              <Falt etikett="Det underskrivna protokollet" hjalp="Lägg in det under Dokument först, som ett protokoll.">
+                                <select className={inmatning} value={valtDok[p.id] ?? ''} onChange={(e) => setValtDok((v) => ({ ...v, [p.id]: e.target.value }))}>
+                                  <option value="">Välj under Dokument</option>
+                                  {dok.map((d) => <option key={d.id} value={d.id}>{d.titel}{d.datum ? `, ${dag(d.datum)}` : ''}</option>)}
+                                </select>
+                              </Falt>
+                            </div>
+                            <Knapp disabled={arbetar === p.id} onClick={() => koppla(p)}>Koppla</Knapp>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {klara.length > 0 && (
+            <section aria-labelledby="p-klara">
+              <h2 id="p-klara" className="mb-3 text-h3">Underskrivna</h2>
+              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+                {klara.map((p) => {
+                  const d = dok.find((x) => x.id === p.underskrivet)
+                  return (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="protokoll-klart">
+                      <span className="min-w-0">
+                        <span className="block font-bold">{rubrik(p)}</span>
+                        <span className="mt-1 block text-help text-muted">{antalBeslut(p) === 1 ? 'Ett beslut' : `${antalBeslut(p)} beslut`}. {p.status === 'justerat' ? 'Justerat.' : 'Underskrivet.'}</span>
+                      </span>
+                      <span className="flex flex-wrap gap-x-6 gap-y-2">
+                        {d && <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna det underskrivna<span className="sr-only"> från {dag(p.datum)}</span></Knapp>}
+                        <Knapp variant="lank" onClick={() => skrivUt(p, forening, namn, meddela)}>Skriv ut</Knapp>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+
+          {lista.length === 0 && (
+            <Kort>
+              <p className="font-bold">Inga protokoll skrivna i Styrsam än</p>
+              <p className="mt-1 text-muted">{farSkriva ? 'Skriv nästa protokoll här, så blir besluten uppföljningar av sig själva. Äldre protokoll lägger ni in under Dokument.' : 'Här syns protokollen när styrelsen har skrivit dem i Styrsam.'}</p>
+            </Kort>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- att skriva protokollet
+function Skrivare({ mig, foreningId, styrelsen, protokoll, klar, skrivUt: skrivUtP }: {
+  mig: Mig; foreningId: string; styrelsen: Ledamot[]; protokoll: Protokoll | null
+  klar: (text?: string) => void; skrivUt: (p: Protokoll) => void
+}) {
+  const { meddelaFel } = useApp()
+  const ledamoter = styrelsen.filter((l) => STYRELSEROLLER.includes(l.roll))
+  const forslag = (roll: string) => ledamoter.find((l) => l.roll === roll)?.personId
+  const [id, setId] = useState<string | null>(protokoll?.id ?? null)
+  const [datum, setDatum] = useState(protokoll?.datum || lokalIdag())
+  const [plats, setPlats] = useState(protokoll?.plats ?? '')
+  const [inn, setInn] = useState<ProtokollInnehall>(() => protokoll?.innehall ?? {
+    narvarande: ledamoter.map((l) => l.personId),
+    ordforande: forslag('ordforande'),
+    sekreterare: ledamoter.some((l) => l.personId === mig.personId) ? mig.personId : forslag('sekreterare'),
+    punkter: MALL.map((p) => ({ ...p, beslut: [] })),
+  })
+  const [andrat, setAndrat] = useState(false)
+  const [sparar, setSparar] = useState(false)
+  const [fraga, setFraga] = useState(false)
+  const [klartMed, setKlartMed] = useState<{ p: Protokoll; antal: number } | null>(null)
+
+  const satt = (f: (i: ProtokollInnehall) => ProtokollInnehall) => { setInn((i) => f(i)); setAndrat(true) }
+  const punkt = (n: number, f: (p: ProtokollPunkt) => ProtokollPunkt) => satt((i) => ({ ...i, punkter: i.punkter.map((p, k) => (k === n ? f(p) : p)) }))
+  const beslutet = (n: number, b: number, f: (x: ProtokollBeslut) => ProtokollBeslut) => punkt(n, (p) => ({ ...p, beslut: p.beslut.map((x, k) => (k === b ? f(x) : x)) }))
+  const narvarande = styrelsen.filter((l) => inn.narvarande.includes(l.personId))
+  const valbara = narvarande.length ? narvarande : ledamoter
+  const antal = inn.punkter.reduce((n, p) => n + p.beslut.length, 0)
+
+  const spara = async (): Promise<string | null> => {
+    setSparar(true)
+    try {
+      // Ett beslut som lades till men aldrig skrevs tas bort innan det sparas.
+      const ren = { ...inn, punkter: inn.punkter.map((p) => ({ ...p, beslut: p.beslut.filter((b) => b.text.trim() !== '') })) }
+      const nytt = await sparaProtokoll(foreningId, id, datum, plats, ren)
+      setInn(ren)
+      setId(nytt); setAndrat(false); setSparar(false)
+      return nytt
+    } catch (e) { meddelaFel(`Utkastet sparades inte. ${felText(e)}`); setSparar(false); return null }
+  }
+  const gorKlart = async () => {
+    const pid = await spara()
+    if (!pid) return
+    setSparar(true)
+    try {
+      const n = await protokollKlart(pid)
+      setKlartMed({ p: { id: pid, datum, plats, status: 'for_justering', innehall: inn, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId }, antal: n })
+    } catch (e) { meddelaFel(`Protokollet blev inte klart. ${felText(e)}`) }
+    setSparar(false); setFraga(false)
+  }
+
+  if (klartMed) {
+    return (
+      <div>
+        <Sidhuvud titel="Protokollet är klart" ingress={`Styrelsemöte ${datumMedAr(datum)}. ${klartMed.antal === 0 ? 'Det hade inga beslut.' : klartMed.antal === 1 ? 'Beslutet finns nu under Beslut att följa upp.' : `De ${klartMed.antal} besluten finns nu under Beslut att följa upp.`}`} />
+        <Kort>
+          <p>Skriv ut protokollet. Den som förde protokollet, ordföranden och justeraren skriver under. Lägg sedan in det underskrivna under Dokument och koppla det under Protokoll.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Knapp variant="primar" ikon="dokument" onClick={() => skrivUtP(klartMed.p)}>Skriv ut protokollet</Knapp>
+            <Knapp variant="lank" onClick={() => klar()}>Till protokollen</Knapp>
+          </div>
+        </Kort>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <Sidhuvud tillbaka={() => { if (!andrat || window.confirm('Du har ändringar som inte är sparade. Vill du lämna utan att spara?')) klar() }}
+        titel={id ? 'Utkast till protokoll' : 'Nytt protokoll'}
+        ingress="Det sparas som ett utkast tills du trycker Protokollet är klart. Alla i styrelsen kan fortsätta skriva på utkastet." />
+
+      <div className="space-y-8">
+        <Kort>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Falt etikett="Mötets datum"><input type="date" required className={inmatning} value={datum} onChange={(e) => { setDatum(e.target.value); setAndrat(true) }} /></Falt>
+            <Falt etikett="Plats" hjalp="Till exempel Föreningslokalen."><input className={inmatning} maxLength={200} value={plats} onChange={(e) => { setPlats(e.target.value); setAndrat(true) }} /></Falt>
+          </div>
+          <fieldset className="mt-6">
+            <legend className="mb-2 font-bold">Närvarande</legend>
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              {styrelsen.map((l) => (
+                <label key={l.personId} className="flex min-h-12 items-center gap-3">
+                  <input type="checkbox" className="size-5 accent-[var(--c-ink)]" checked={inn.narvarande.includes(l.personId)}
+                    onChange={(e) => satt((i) => ({ ...i, narvarande: e.target.checked ? [...i.narvarande, l.personId] : i.narvarande.filter((x) => x !== l.personId) }))} />
+                  <span>{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-6 grid gap-5 sm:grid-cols-3">
+            {([['ordforande', 'Mötets ordförande'], ['sekreterare', 'Vid protokollet'], ['justerare', 'Justerare']] as const).map(([k, etikett]) => (
+              <Falt key={k} etikett={etikett}>
+                <select className={inmatning} value={inn[k] ?? ''} onChange={(e) => satt((i) => ({ ...i, [k]: e.target.value || undefined }))}>
+                  <option value="">Välj</option>
+                  {valbara.map((l) => <option key={l.personId} value={l.personId}>{l.namn}</option>)}
+                </select>
+              </Falt>
+            ))}
+          </div>
+        </Kort>
+
+        <ol className="space-y-5">
+          {inn.punkter.map((p, n) => (
+            <li key={n} className="kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="protokoll-punkt">
+              <div className="flex items-baseline gap-3">
+                <span className="shrink-0 font-serif text-h3 tabular-nums" aria-hidden="true">§ {n + 1}</span>
+                <label className="block min-w-0 flex-1">
+                  <span className="sr-only">Rubrik för paragraf {n + 1}</span>
+                  <input className={`${inmatning} font-bold`} maxLength={200} value={p.rubrik} onChange={(e) => punkt(n, (x) => ({ ...x, rubrik: e.target.value }))} />
+                </label>
+              </div>
+              <label className="mt-4 block">
+                <span className="sr-only">Vad som sades under paragraf {n + 1}</span>
+                <textarea rows={p.text ? 3 : 2} maxLength={6000} className={inmatning} placeholder="Vad som togs upp" value={p.text}
+                  onChange={(e) => punkt(n, (x) => ({ ...x, text: e.target.value }))} />
+              </label>
+              {p.beslut.map((b, k) => (
+                <div key={k} className="mt-4 rounded-[12px] border border-line bg-bg p-4" data-test="protokoll-beslut">
+                  <Falt etikett={`Beslut under § ${n + 1}`}>
+                    <input className={inmatning} maxLength={500} value={b.text} placeholder="Till exempel: Byta lås till cykelrummet"
+                      onChange={(e) => beslutet(n, k, (x) => ({ ...x, text: e.target.value }))} />
+                  </Falt>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <Falt etikett="Ansvarig">
+                      <select className={inmatning} value={b.ansvarig ?? ''} onChange={(e) => beslutet(n, k, (x) => ({ ...x, ansvarig: e.target.value || null }))}>
+                        <option value="">Ingen särskild</option>
+                        {ledamoter.map((l) => <option key={l.personId} value={l.personId}>{l.namn}</option>)}
+                      </select>
+                    </Falt>
+                    <Falt etikett="Följs upp">
+                      <input type="date" className={inmatning} value={b.uppfoljning ?? ''} onChange={(e) => beslutet(n, k, (x) => ({ ...x, uppfoljning: e.target.value || null }))} />
+                    </Falt>
+                  </div>
+                  <div className="mt-2"><Knapp variant="lank" onClick={() => punkt(n, (x) => ({ ...x, beslut: x.beslut.filter((_, j) => j !== k) }))}>Ta bort beslutet</Knapp></div>
+                </div>
+              ))}
+              <div className="mt-3 flex flex-wrap gap-x-6">
+                <Knapp variant="lank" onClick={() => punkt(n, (x) => ({ ...x, beslut: [...x.beslut, { text: '', ansvarig: null, uppfoljning: null }] }))}>Lägg till ett beslut<span className="sr-only"> under § {n + 1}</span></Knapp>
+                <Knapp variant="lank" onClick={() => satt((i) => ({ ...i, punkter: i.punkter.filter((_, k) => k !== n) }))}>Ta bort punkten<span className="sr-only"> § {n + 1}</span></Knapp>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Knapp ikon="dokument" onClick={() => satt((i) => {
+          const sista = i.punkter.length - 1
+          const ny = { rubrik: 'Ny punkt', text: '', beslut: [] }
+          // En ny punkt hamnar före Mötets avslutande, om den finns sist.
+          return sista >= 0 && /avslut/i.test(i.punkter[sista].rubrik)
+            ? { ...i, punkter: [...i.punkter.slice(0, sista), ny, i.punkter[sista]] }
+            : { ...i, punkter: [...i.punkter, ny] }
+        })}>Lägg till en punkt</Knapp>
+
+        <Kort>
+          {fraga ? (
+            <div data-test="protokoll-fraga">
+              <p className="flex items-start gap-2 font-bold"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />När protokollet är klart går det inte att ändra.</p>
+              <p className="mt-2 text-muted">{antal === 0 ? 'Det har inga beslut.' : antal === 1 ? 'Beslutet läggs in under Beslut att följa upp.' : `De ${antal} besluten läggs in under Beslut att följa upp.`} Sedan skriver ni ut det och skriver under.</p>
+              {!inn.justerare && <p className="mt-2 font-bold text-err">Välj vem som justerar protokollet först.</p>}
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Knapp variant="primar" disabled={sparar || !inn.justerare} onClick={gorKlart}>{sparar ? 'Sparar' : 'Ja, protokollet är klart'}</Knapp>
+                <Knapp variant="lank" onClick={() => setFraga(false)}>Avbryt</Knapp>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Knapp variant="primar" disabled={sparar} onClick={async () => { if (await spara()) klar(`Utkastet från ${dag(datum)} är sparat.`) }}>{sparar ? 'Sparar' : 'Spara utkastet'}</Knapp>
+              <Knapp disabled={sparar} onClick={() => setFraga(true)}>Protokollet är klart</Knapp>
+              {andrat ? <Markning>Inte sparat</Markning> : id ? <Markning ton="klar">Sparat</Markning> : null}
+            </div>
+          )}
+        </Kort>
+      </div>
+    </div>
+  )
+}

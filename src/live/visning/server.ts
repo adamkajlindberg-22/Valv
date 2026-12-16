@@ -192,8 +192,8 @@ export function borjaOm() {
     { id: 'av2', forening_id: F, motpart: 'Lyftkraft Hiss AB', dokument_id: 'd3', start: '2025-01-01', slut: dag(420), uppsagningstid_manader: 6, forlangs_automatiskt: true, kategori: 'hiss', kostnad_per_ar: 37600, uppsagd: null },
   ]
   db.beslut = [
-    { id: 'b1', forening_id: F, mote_id: null, dokument_id: 'd1', paragraf: '§ 6', beslutstext: 'Byta belysningen i trapphusen till LED med närvarostyrning', ansvarig_person_id: 'p4', uppfoljning: dag(10), status: 'beslutat' },
-    { id: 'b2', forening_id: F, mote_id: null, dokument_id: 'd1', paragraf: '§ 7', beslutstext: 'Begära in offert på takomläggning från tre firmor', ansvarig_person_id: 'p1', uppfoljning: dag(5), status: 'beslutat' },
+    { id: 'b1', forening_id: F, mote_id: 'm0', dokument_id: 'd1', paragraf: '§ 6', beslutstext: 'Byta belysningen i trapphusen till LED med närvarostyrning', ansvarig_person_id: 'p4', uppfoljning: dag(10), status: 'beslutat' },
+    { id: 'b2', forening_id: F, mote_id: 'm0', dokument_id: 'd1', paragraf: '§ 7', beslutstext: 'Begära in offert på takomläggning från tre firmor', ansvarig_person_id: 'p1', uppfoljning: dag(5), status: 'beslutat' },
     { id: 'b3', forening_id: F, mote_id: null, dokument_id: null, paragraf: null, beslutstext: 'Jämföra städavtalet med två andra firmor före uppsägningen', ansvarig_person_id: 'p3', uppfoljning: dag(14), status: 'pagar' },
   ]
   // Årets uppgifter: nästa gång varje sak ska göras. Datumen räknas från i dag, så att något alltid är nära.
@@ -209,7 +209,32 @@ export function borjaOm() {
     ars('ar6', 'Ventilationskontroll (OVK)', 400, 'vart_sjatte_ar', 'hus', null),
   ]
   // Nästa stämma, samma dag som i Årets uppgifter, med en motion som väntar på styrelsens yttrande.
-  db.moten = [{ id: 'm1', forening_id: F, typ: 'stamma', datum: svenskKlocka(dag(170), '18:30'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, dagordning: [], narvaro: [] }]
+  db.moten = [{ id: 'm1', forening_id: F, typ: 'stamma', datum: svenskKlocka(dag(170), '18:30'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, dagordning: [], narvaro: [] },
+    { id: 'm0', forening_id: F, typ: 'styrelsemote', datum: svenskKlocka(dag(-22), '18:00'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, dagordning: [], narvaro: [] },
+    { id: 'm2', forening_id: F, typ: 'styrelsemote', datum: svenskKlocka(dag(-2), '18:00'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, dagordning: [], narvaro: [] }]
+  // Protokollen: det från 17 november är underskrivet och kopplat, det från i förrgår skriver Erik på.
+  const styrelsen5 = ['p1', 'p2', 'p3', 'p4', 'p5']
+  db.protokoll = [
+    { id: 'pr1', forening_id: F, mote_id: 'm0', status: 'for_justering', underskrivet: 'd1', skapad: tid(-22), andrad: tid(-21), skapad_av: 'p2', text: '', innehall: {
+      narvarande: styrelsen5, ordforande: 'p1', sekreterare: 'p2', justerare: 'p3', punkter: [
+        { rubrik: 'Mötets öppnande', text: 'Ordföranden öppnade mötet.', beslut: [] },
+        { rubrik: 'Val av justerare', text: 'Anna Ek valdes att justera protokollet.', beslut: [] },
+        { rubrik: 'Godkännande av dagordningen', text: 'Dagordningen godkändes.', beslut: [] },
+        { rubrik: 'Föregående protokoll', text: 'Föregående protokoll lades till handlingarna.', beslut: [] },
+        { rubrik: 'Ekonomi', text: 'Kassören redovisade utfallet mot budget. Kostnaderna följer budgeten.', beslut: [] },
+        { rubrik: 'Belysningen i trapphusen', text: 'Flera boende har klagat på att belysningen lyser hela natten.', beslut: [{ text: 'Byta belysningen i trapphusen till LED med närvarostyrning', ansvarig: 'p4', uppfoljning: dag(10) }] },
+        { rubrik: 'Taket', text: 'Besiktningen visar att taket behöver läggas om inom några år.', beslut: [{ text: 'Begära in offert på takomläggning från tre firmor', ansvarig: 'p1', uppfoljning: dag(5) }] },
+        { rubrik: 'Mötets avslutande', text: 'Ordföranden avslutade mötet.', beslut: [] },
+      ] } },
+    { id: 'pr2', forening_id: F, mote_id: 'm2', status: 'utkast', underskrivet: null, skapad: tid(-2), andrad: tid(-2), skapad_av: 'p2', text: '', innehall: {
+      narvarande: ['p1', 'p2', 'p3', 'p5'], ordforande: 'p1', sekreterare: 'p2', justerare: 'p5', punkter: [
+        { rubrik: 'Mötets öppnande', text: 'Ordföranden öppnade mötet.', beslut: [] },
+        { rubrik: 'Val av justerare', text: 'Leila Haddad valdes att justera protokollet.', beslut: [] },
+        { rubrik: 'Ärenden från medlemmarna', text: 'Ett ärende om cykelrummet. Låset går sönder ofta.', beslut: [{ text: 'Byta lås till cykelrummet', ansvarig: 'p2', uppfoljning: dag(21) }] },
+        { rubrik: 'Övriga frågor', text: '', beslut: [] },
+        { rubrik: 'Mötets avslutande', text: 'Ordföranden avslutade mötet.', beslut: [] },
+      ] } },
+  ]
   db.stammor = [{ id: 's1', forening_id: F, mote_id: 'm1', form: 'fysisk', stadgarna_tillater_digital: false, motion_sista_dag: dag(90), kallelse_skickad: null, kallelse_veckor: 2 }]
   db.motioner = [{ id: 'mo1', forening_id: F, stamma_id: 's1', medlem_id: null, rubrik: 'Laddplatser för elbil på gården', text: 'Jag föreslår att styrelsen tar in offerter på fyra laddplatser vid parkeringen på gården och redovisar dem på nästa stämma.', inlamnad_av: 'Lena Åberg, lägenhet 1102', inkom: dag(-3), ai_forslag: null, styrelsens_yttrande: null, beslut: null }]
   db.inbjudningar = [{ id: 'i1', forening_id: F, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null }]
@@ -279,8 +304,44 @@ const ingenRatt = (tabell: string) => fel(`new row violates row-level security p
 
 /* ---------------------------------------------------------------- frågor mot tabellerna */
 
+// Samma kontroller som rensa_protokoll i databasen. Lämnar tillbaka det rensade innehållet eller ett felmeddelande.
+function rensaProtokoll(p: unknown): Rad | string {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return 'Protokollet kunde inte läsas'
+  const i = p as Rad
+  const finns = (id: unknown) => db.roller.some((r) => r.person_id === id && r.forening_id === FORENING)
+  const narv = i.narvarande ?? []
+  if (!Array.isArray(narv) || narv.length > 30) return 'Närvarolistan kunde inte läsas'
+  if (!narv.every(finns)) return 'Den som var med på mötet måste finnas i föreningen'
+  const ut: Rad = { narvarande: [...new Set(narv)] }
+  for (const r of ['ordforande', 'sekreterare', 'justerare']) {
+    if (!i[r]) continue
+    if (!finns(i[r])) return 'Mötets ordförande, sekreterare och justerare måste finnas i föreningen'
+    ut[r] = i[r]
+  }
+  const punkter = i.punkter ?? []
+  if (!Array.isArray(punkter) || punkter.length > 40) return 'Protokollet får ha högst 40 punkter'
+  const rena: Rad[] = []
+  for (const pk of punkter as Rad[]) {
+    const rubrik = String(pk.rubrik ?? '').trim()
+    if (rubrik.length < 1 || rubrik.length > 200) return 'Varje punkt behöver en rubrik'
+    if (String(pk.text ?? '').length > 6000) return 'En punkt är för lång. Dela upp den i flera.'
+    const besl = pk.beslut ?? []
+    if (!Array.isArray(besl) || besl.length > 10) return 'En punkt får ha högst tio beslut'
+    const b2: Rad[] = []
+    for (const b of besl as Rad[]) {
+      const t = String(b.text ?? '').trim()
+      if (t.length < 3 || t.length > 500) return 'Skriv vad styrelsen beslutade, med minst tre tecken'
+      if (b.ansvarig && !finns(b.ansvarig)) return 'Den som är ansvarig för ett beslut måste sitta i styrelsen'
+      b2.push({ text: t, ...(b.ansvarig ? { ansvarig: b.ansvarig } : {}), ...(b.uppfoljning ? { uppfoljning: b.uppfoljning } : {}) })
+    }
+    rena.push({ rubrik, text: String(pk.text ?? ''), beslut: b2 })
+  }
+  ut.punkter = rena
+  return ut
+}
+
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -354,6 +415,7 @@ const RELATIONER: Record<string, { tabell: string; nyckel: string; flera?: boole
   'roller.foreningar': { tabell: 'foreningar', nyckel: 'forening_id' },
   'roller.personer': { tabell: 'personer', nyckel: 'person_id' },
   'stammor.moten': { tabell: 'moten', nyckel: 'mote_id' },
+  'protokoll.moten': { tabell: 'moten', nyckel: 'mote_id' },
   'bedrageri_rapporter.fakturor': { tabell: 'fakturor', nyckel: 'faktura_id' },
 }
 function badda(namn: string, rader: Rad[], select: string | null): Rad[] {
@@ -851,6 +913,68 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (d) d.lamnad = nu()
       else db.javsdeklarationer.push({ id: nyttId(), forening_id: FORENING, person_id: pid, ar, lamnad: nu() })
       logga('javsdeklarationer', FORENING, 'INSERT', pid)
+      return ok(undefined, 204)
+    }
+    case 'spara_protokoll': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
+      const datum = String(a.p_datum ?? '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || datum < '2000-01-01') return fel('Skriv mötets datum', '22023')
+      const plats = String(a.p_plats ?? '').trim()
+      if (plats.length > 200) return fel('Platsen får vara högst 200 tecken', '22023')
+      const ren = rensaProtokoll(a.p_innehall)
+      if (typeof ren === 'string') return fel(ren, '22023')
+      const klockan = svenskKlocka(datum, '18:00')
+      if (!a.p_protokoll) {
+        const mote = { id: nyttId(), forening_id: FORENING, typ: 'styrelsemote', datum: klockan, plats: plats || null, kallelse: null, dagordning: [], narvaro: [] }
+        const pr = { id: nyttId(), forening_id: FORENING, mote_id: mote.id, status: 'utkast', underskrivet: null, skapad: nu(), andrad: nu(), skapad_av: pid, text: '', innehall: ren }
+        db.moten.push(mote); db.protokoll.push(pr); logga('protokoll', pr.id, 'INSERT', pid)
+        return ok(pr.id)
+      }
+      const pr = db.protokoll.find((x) => x.id === a.p_protokoll && x.status === 'utkast')
+      if (!pr) return fel('Protokollet är redan klart och går inte att ändra', '42501')
+      Object.assign(pr, { innehall: ren, andrad: nu() })
+      const m = db.moten.find((x) => x.id === pr.mote_id)
+      if (m) Object.assign(m, { datum: klockan, plats: plats || null })
+      logga('protokoll', pr.id as string, 'UPDATE', pid)
+      return ok(pr.id)
+    }
+    case 'protokoll_klart': {
+      const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
+      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen gör protokollet klart', '42501')
+      if (pr.status !== 'utkast') return fel('Protokollet är redan klart', '42501')
+      const inn = pr.innehall as { justerare?: string; punkter: { rubrik: string; text: string; beslut: { text: string; ansvarig?: string; uppfoljning?: string }[] }[] }
+      if (!inn.punkter.length) return fel('Protokollet har inga punkter', '22023')
+      if (!inn.justerare) return fel('Välj vem som justerar protokollet', '22023')
+      let antal = 0, text = ''
+      inn.punkter.forEach((p, i) => {
+        text += `§ ${i + 1} ${p.rubrik}\n${p.text}\n`
+        for (const b of p.beslut) {
+          const rad = { id: nyttId(), forening_id: FORENING, mote_id: pr.mote_id, dokument_id: null, paragraf: `§ ${i + 1}`, beslutstext: b.text, ansvarig_person_id: b.ansvarig ?? null, uppfoljning: b.uppfoljning ?? null, status: 'beslutat' }
+          db.beslut.push(rad); logga('beslut', rad.id, 'INSERT', pid)
+          text += `Beslut: ${b.text}\n`; antal++
+        }
+        text += '\n'
+      })
+      Object.assign(pr, { status: 'for_justering', text: text.trim(), andrad: nu() })
+      logga('protokoll', pr.id as string, 'UPDATE', pid)
+      return ok(antal)
+    }
+    case 'ta_bort_protokollutkast': {
+      const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
+      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen tar bort utkast', '42501')
+      if (pr.status !== 'utkast') return fel('Bara utkast kan tas bort. Ett klart protokoll sparas för gott.', '42501')
+      db.protokoll = db.protokoll.filter((x) => x !== pr)
+      if (!db.beslut.some((b) => b.mote_id === pr.mote_id) && !db.stammor.some((x) => x.mote_id === pr.mote_id)) db.moten = db.moten.filter((m) => m.id !== pr.mote_id)
+      logga('protokoll', pr.id as string, 'DELETE', pid)
+      return ok(undefined, 204)
+    }
+    case 'koppla_underskrivet': {
+      const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
+      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen kopplar det underskrivna protokollet', '42501')
+      if (pr.status !== 'for_justering') return fel('Gör protokollet klart först', '42501')
+      if (!db.dokument.some((d) => d.id === a.p_dokument && d.typ === 'protokoll' && !d.borttagen)) return fel('Välj ett protokoll under Dokument', '22023')
+      pr.underskrivet = a.p_dokument
+      logga('protokoll', pr.id as string, 'UPDATE', pid)
       return ok(undefined, 204)
     }
     case 'las_rutin': {

@@ -142,7 +142,7 @@ html.levande .hs-etikett { display: inline-flex; }
 .s-kant { background: #E2ECE6; }
 .s-kant b { color: #3E6A55; }
 .s-svep { position: absolute; left: 0; right: 0; top: 0; height: .9cqw; background: linear-gradient(90deg, transparent, #B08D45, transparent); opacity: 0; }
-.s-stampel { position: absolute; right: 5cqw; top: 24cqw; padding: 1cqw 4.5cqw; border: 1cqw solid #A6402F; border-radius: 2.5cqw; color: #A6402F; background: rgb(255 255 255 / .85); font-weight: 700; font-size: 8cqw; transform: rotate(-9deg); }
+.s-stampel { position: absolute; right: 3.5cqw; top: 30.5cqw; padding: .6cqw 3.5cqw; border: 1cqw solid #A6402F; border-radius: 2.5cqw; color: #A6402F; background: rgb(255 255 255 / .85); font-weight: 700; font-size: 6.6cqw; transform: rotate(-9deg); }
 .s-samtal, .s-lista, .s-rapport { display: none; }
 
 /* Utan rörelse visar telefonen den spärrade fakturan, och stegen står som en lista bredvid. */
@@ -333,3 +333,16 @@ html.rorlig .film.e1 .s-meny span:nth-child(2) { font-weight: 700; color: #15212
 
 
 }
+
+/* Anmälan i Kom igång: mörk bakgrund, ljusa fält med tydlig ram och fokus. */
+.hs-rubrik-3 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(1.6rem, 2.4vw, 2rem); line-height: 1.15; letter-spacing: -0.015em; color: var(--c-pa-natt); }
+.hs-anmalan { border: 1px solid rgb(238 240 236 / .16); border-radius: 18px; padding: clamp(1.25rem, 3vw, 2rem); background: rgb(255 255 255 / .03); }
+.hs-falt { display: block; }
+.hs-falt > span { display: block; margin-bottom: .45rem; font-weight: 700; color: var(--c-pa-natt); }
+.hs-falt small { font-weight: 400; font-size: var(--text-help); color: var(--c-pa-natt-svag); }
+.hs-falt input, .hs-falt select, .hs-falt textarea { display: block; width: 100%; min-height: 3rem; border-radius: 10px; border: 1.5px solid rgb(238 240 236 / .35); background: rgb(13 22 30 / .55); color: var(--c-pa-natt); padding: .65rem .85rem; font: inherit; font-size: 1.0625rem; }
+.hs-falt select option { color: #111; }
+.hs-falt input:focus-visible, .hs-falt select:focus-visible, .hs-falt textarea:focus-visible { outline: 2px solid var(--c-brass); outline-offset: 2px; border-color: var(--c-pa-natt); }
+.hs-falt [aria-invalid="true"] { border-color: #F2A29A; }
+.hs-anmalan-fel { color: #F7C2BC; font-weight: 700; }
+.hs-anmalan button[disabled] { opacity: .6; }
