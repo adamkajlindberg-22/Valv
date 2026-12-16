@@ -3419,6 +3419,448 @@ begin
   raise notice 'ok 59: styrelsen bestämmer mötet med dagordning och kallelse, protokollet börjar med dagordningen, och underhållsplanen skyddas';
 end $$;
 
+-- 60. Avstämning mot banken, beslut mellan möten, reservation i protokollet och husets besiktningar.
+reset role;
+create temp table t60 (namn text primary key, id uuid);
+grant all on t60 to authenticated, anon;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; l uuid; f1 uuid; f2 uuid; f3 uuid; d uuid;
+begin
+  insert into public.leverantorer (forening_id, namn, bankgiro) values (g, 'Rörjouren Norr AB', '5050-1055') returning id into l;
+  -- Tre fakturor: en attesterad i tid, en som väntar på attest, och en som attesterades först efter betalningen.
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
+  values (g, l, 'F-88001', 12500, '5050-1055', current_date - 20, now() - interval '40 days') returning id into f1;
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
+  values (g, l, 'F-88002', 3300, '5050-1055', current_date - 10, now() - interval '30 days') returning id into f2;
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
+  values (g, l, 'F-88003', 7000, '5050-1055', current_date - 15, now() - interval '30 days') returning id into f3;
+  update public.fakturor set status = 'attesterad' where id in (f1, f3);
+  update public.fakturor set status = 'att_attestera' where id = f2;
+  alter table public.attester disable trigger user;
+  insert into public.attester (forening_id, faktura_id, person_id, attesterad) values
+    (g, f1, '10000000-0000-0000-0000-000000000071', now() - interval '30 days'),
+    (g, f3, '10000000-0000-0000-0000-000000000071', now() - interval '2 days');
+  alter table public.attester enable trigger user;
+  insert into public.varnade_bankgiron (bankgiro) values ('999-9999') on conflict do nothing;
+  insert into public.dokument (forening_id, filvag, typ, titel) values (g, g || '/ovk.pdf', 'Besiktning', 'OVK-protokoll') returning id into d;
+  insert into t60 values ('f1', f1), ('f2', f2), ('f3', f3), ('d', d);
+  insert into public.dokument (forening_id, filvag, typ, titel)
+  select x.id, x.id || '/hiss.pdf', 'Besiktning', 'Hissintyg' from public.foreningar x where x.id <> g order by x.id limit 1 returning id into d;
+  if d is null then raise exception 'FEL: testet hittar ingen annan förening'; end if;
+  insert into t60 values ('dB', d);
+  if (select count(*) from public.ordinarie_ledamoter(g)) < 3 then raise exception 'FEL: testet behöver minst tre ordinarie ledamöter'; end if;
+end $$;
+
+-- Kassören läser in kontoutdraget.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; av uuid; av2 uuid; n int; r record;
+  f1 uuid := (select id from t60 where namn = 'f1'); f3 uuid := (select id from t60 where namn = 'f3');
+begin
+  begin
+    perform public.spara_avstamning(g, current_date - 60, current_date, '[]');
+    raise exception 'FEL: ett tomt kontoutdrag godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 90, 'belopp', 100, 'text', 'x')));
+    raise exception 'FEL: en rad utanför perioden godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', 'i går', 'belopp', 100, 'text', 'x')));
+    raise exception 'FEL: en rad med oläsligt datum godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 5, 'belopp', -100, 'text', 'x')));
+    raise exception 'FEL: en insättning godtogs som utbetalning';
+  exception when invalid_parameter_value then null;
+  end;
+  if exists (select 1 from public.avstamningar where forening_id = g) then raise exception 'FEL: en misslyckad inläsning lämnade spår'; end if;
+
+  av := public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(
+    jsonb_build_object('datum', current_date - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001'),
+    jsonb_build_object('datum', current_date - 19, 'belopp', 12500.00, 'text', 'RORJOUREN NORR'),
+    jsonb_build_object('datum', current_date - 12, 'belopp', 3300, 'text', 'Bg 5050-1055 88002'),
+    jsonb_build_object('datum', current_date - 14, 'belopp', 7000, 'text', 'Betalning BG 9999999'),
+    jsonb_build_object('datum', current_date - 8, 'belopp', 45.5, 'text', E'Bankavgift\tmånad'),
+    jsonb_build_object('datum', current_date - 8, 'belopp', 45.5, 'text', 'Bankavgift månad'),
+    jsonb_build_object('datum', current_date - 3, 'belopp', 18000, 'text', 'Okänd mottagare')));
+  insert into t60 values ('av', av);
+  select * into r from public.avstamningar where id = av;
+  if r.antal <> 7 or r.nya <> 7 or r.summa <> 53391 then raise exception 'FEL: avstämningen räknade fel (%, %, %)', r.antal, r.nya, r.summa; end if;
+  select * into r from public.bankrader where avstamning_id = av and datum = current_date - 21;
+  if r.utfall <> 'attesterad' or r.faktura_id <> f1 then raise exception 'FEL: betalningen av en attesterad faktura kändes inte igen (%)', r.utfall; end if;
+  select * into r from public.bankrader where avstamning_id = av and datum = current_date - 19;
+  if r.utfall <> 'dubbel' or r.faktura_id <> f1 then
+    raise exception 'FEL: en andra betalning av samma faktura flaggades inte som möjlig dubbelbetalning (%)', r.utfall;
+  end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 3300;
+  if r.utfall <> 'inte_attesterad' or r.annat_bankgiro is not null or r.varnat then
+    raise exception 'FEL: en betald faktura som inte är attesterad flaggades inte rätt (%, %)', r.utfall, r.annat_bankgiro;
+  end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 7000;
+  if r.utfall <> 'fore_attest' or r.faktura_id <> f3 or r.annat_bankgiro <> '999-9999' or not r.varnat then
+    raise exception 'FEL: betald före attest, annat bankgiro och varnat bankgiro syns inte (%, %, %)', r.utfall, r.annat_bankgiro, r.varnat;
+  end if;
+  if (select count(*) from public.bankrader where avstamning_id = av and belopp = 45.5 and utfall = 'utan_faktura' and text = 'Bankavgift månad') <> 2
+     or (select max(nr) from public.bankrader where avstamning_id = av and belopp = 45.5) <> 2 then
+    raise exception 'FEL: två likadana utbetalningar samma dag hölls inte isär';
+  end if;
+
+  -- Samma fil igen ger inga nya rader. En fil som överlappar ger bara de nya.
+  begin
+    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(
+      jsonb_build_object('datum', current_date - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001')));
+    raise exception 'FEL: samma utbetalning lästes in två gånger';
+  exception when unique_violation then null;
+  end;
+  av2 := public.spara_avstamning(g, current_date - 10, current_date, jsonb_build_array(
+    jsonb_build_object('datum', current_date - 3, 'belopp', 18000, 'text', 'Okänd mottagare'),
+    jsonb_build_object('datum', current_date - 1, 'belopp', 900, 'text', 'Swish arvode')));
+  if (select nya from public.avstamningar where id = av2) <> 1 or (select count(*) from public.bankrader where forening_id = g) <> 8 then
+    raise exception 'FEL: en överlappande fil gav dubbletter';
+  end if;
+
+  -- Förklaringar. En flaggad rad kräver text, och en attesterad rad förklaras inte.
+  begin
+    perform public.forklara_betalningar(array(select id from public.bankrader where avstamning_id = av and utfall = 'dubbel'), 'faktura_utanfor', '');
+    raise exception 'FEL: en möjlig dubbelbetalning förklarades utan text';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.forklara_betalningar(array(select id from public.bankrader where avstamning_id = av and utfall = 'attesterad'), 'annat', 'Hej hej');
+    raise exception 'FEL: en attesterad betalning gick att förklara';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.forklara_betalningar(array(select id from public.bankrader where avstamning_id = av and belopp = 45.5), 'gissning', null);
+    raise exception 'FEL: en okänd sorts förklaring godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  n := public.forklara_betalningar(array(select id from public.bankrader where avstamning_id = av and belopp = 45.5), 'bankavgift', null);
+  if n <> 2 or (select count(*) from public.bankrader where forening_id = g and forklarad is not null
+                   and forklarad_av = '10000000-0000-0000-0000-000000000072' and forklaring_typ = 'bankavgift') <> 2 then
+    raise exception 'FEL: två bankavgifter förklarades inte på en gång';
+  end if;
+  begin
+    insert into public.bankrader (forening_id, avstamning_id, datum, belopp, text, utfall) values (g, av, current_date, 1, 'x', 'attesterad');
+    raise exception 'FEL: en rad gick att skriva direkt i tabellen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.bankrader set utfall = 'attesterad' where forening_id = g;
+    raise exception 'FEL: utfallet gick att ändra direkt i tabellen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Beslut mellan möten: ledamoten frågar, alla ordinarie svarar.
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; fo uuid; fo2 uuid; fo3 uuid; p uuid; utslag text; b uuid;
+  jag uuid := '10000000-0000-0000-0000-000000000073';
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
+  begin
+    perform public.foresla_beslut(g, 'Köpa snöslunga', null, current_date - 1, null, null);
+    raise exception 'FEL: en svarstid i går godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.foresla_beslut(g, 'Köpa snöslunga', null, current_date + 5, '10000000-0000-0000-0000-000000000075', null);
+    raise exception 'FEL: revisorn blev ansvarig för ett beslut';
+  exception when invalid_parameter_value then null;
+  end;
+  fo := public.foresla_beslut(g, ' Köpa en ny snöslunga för högst 9 000 kronor ', 'Den gamla gick sönder i går.', current_date + 5, jag, current_date + 30);
+  insert into t60 values ('fo', fo);
+  if (select text from public.forslag where id = fo) <> 'Köpa en ny snöslunga för högst 9 000 kronor'
+     or (select svar from public.forslag_svar where forslag_id = fo and person_id = jag) <> 'ja' then
+    raise exception 'FEL: frågan sparades inte med frågarens ja';
+  end if;
+  -- Suppleanten och revisorn svarar inte.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true);
+  begin
+    perform public.svara_forslag(fo, 'ja', null);
+    raise exception 'FEL: suppleanten svarade på frågan';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true);
+  begin
+    perform public.svara_forslag(fo, 'ja', null);
+    raise exception 'FEL: revisorn svarade på frågan';
+  exception when insufficient_privilege then null;
+  end;
+  -- De övriga ordinarie svarar ja, en i taget. Frågan är avgjord först efter den sista.
+  for p in select distinct r.person_id from public.roller r where r.forening_id = g and r.roll in ('ordforande', 'sekreterare', 'kassor', 'ledamot')
+             and r.person_id <> jag and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date) order by 1 loop
+    if (select status from public.forslag where id = fo) <> 'oppet' then raise exception 'FEL: frågan avgjordes innan alla hade svarat'; end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', (select auth_user_id from public.personer where id = p))::text, true);
+    -- Den första har jäv och deltar inte. Det hindrar inte beslutet, men ska stå i protokollet.
+    utslag := public.svara_forslag(fo, case when exists (select 1 from public.forslag_svar where forslag_id = fo and svar = 'jav') then 'ja' else 'jav' end, 'Bra förslag');
+  end loop;
+  if utslag <> 'beslutat' or (select status from public.forslag where id = fo) <> 'beslutat' then raise exception 'FEL: frågan blev inte ett beslut när alla hade svarat och ingen sagt nej (%)', utslag; end if;
+  select beslut_id into b from public.forslag where id = fo;
+  if b is null or (select paragraf from public.beslut where id = b) <> 'Mellan möten'
+     or (select ansvarig_person_id from public.beslut where id = b) <> jag
+     or (select uppfoljning from public.beslut where id = b) <> current_date + 30 then
+    raise exception 'FEL: beslutet mellan möten blev inte en uppföljning med ansvarig och datum';
+  end if;
+  begin
+    perform public.svara_forslag(fo, 'nej', null);
+    raise exception 'FEL: ett avgjort beslut gick att svara på igen';
+  exception when invalid_parameter_value then null;
+  end;
+
+  -- Ett nej flyttar frågan till nästa möte, direkt.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
+  fo2 := public.foresla_beslut(g, 'Byta förvaltare', null, current_date + 5, null, null);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true);
+  utslag := public.svara_forslag(fo2, 'nej', 'Det här vill jag prata om');
+  if utslag <> 'till_mote' or (select status from public.forslag where id = fo2) <> 'till_mote'
+     or exists (select 1 from public.beslut where beslutstext = 'Byta förvaltare') then
+    raise exception 'FEL: ett nej flyttade inte frågan till nästa möte';
+  end if;
+  insert into t60 values ('fo2', fo2);
+
+  -- Bara den som frågade eller ordföranden drar tillbaka en fråga i förtid.
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
+  fo3 := public.foresla_beslut(g, 'Måla om tvättstugan', null, current_date + 5, null, null);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true);
+  begin
+    perform public.avsluta_forslag(fo3, 'aterkallat');
+    raise exception 'FEL: en annan ledamot drog tillbaka frågan i förtid';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true);
+  perform public.avsluta_forslag(fo3, 'aterkallat');
+  if (select status from public.forslag where id = fo3) <> 'aterkallat' then raise exception 'FEL: ordföranden kunde inte dra tillbaka frågan'; end if;
+  begin
+    insert into public.forslag_svar (forslag_id, forening_id, person_id, svar) values (fo2, g, '10000000-0000-0000-0000-000000000071', 'ja');
+    raise exception 'FEL: ett svar gick att skriva direkt i tabellen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Protokollet anmäler beslutet mellan mötena och sparar en reservation.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid; pr uuid; inn jsonb; ny jsonb; b record;
+  fo uuid := (select id from t60 where namn = 'fo'); fo2 uuid := (select id from t60 where namn = 'fo2');
+begin
+  m := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande", "Anmälan av beslut mellan möten", "Taket", "Mötets avslutande"]');
+  pr := public.protokoll_for_mote(m);
+  select innehall into inn from public.protokoll where id = pr;
+  if inn -> 'anmalda' <> jsonb_build_array(fo) or position('snöslunga' in inn #>> '{punkter,1,text}') = 0
+     or position('ingen har sagt nej' in inn #>> '{punkter,1,text}') = 0 or position('Deltog inte på grund av jäv: ' in inn #>> '{punkter,1,text}') = 0 then
+    raise exception 'FEL: protokollet anmäler inte beslutet som fattades mellan mötena (%)', inn -> 'anmalda';
+  end if;
+  begin
+    perform public.spara_protokoll(g, pr, current_date, '', inn || jsonb_build_object('anmalda', jsonb_build_array(fo, fo2)));
+    raise exception 'FEL: en fråga som inte blev ett beslut gick att anmäla i protokollet';
+  exception when invalid_parameter_value then null;
+  end;
+  ny := jsonb_set(inn, '{punkter,2,beslut}', jsonb_build_array(jsonb_build_object('text', 'Lägga om taket under våren',
+          'reservationer', jsonb_build_array(jsonb_build_object('person', '10000000-0000-0000-0000-0000000000a1', 'skal', 'x')))));
+  begin
+    perform public.spara_protokoll(g, pr, current_date, '', ny);
+    raise exception 'FEL: en utomstående gick att skriva in som reservant';
+  exception when invalid_parameter_value then null;
+  end;
+  ny := jsonb_set(inn || jsonb_build_object('justerare', '10000000-0000-0000-0000-000000000072'), '{punkter,2,beslut}',
+          jsonb_build_array(jsonb_build_object('text', 'Lägga om taket under våren', 'reservationer', jsonb_build_array(
+            jsonb_build_object('person', '10000000-0000-0000-0000-000000000076', 'skal', ' För dyrt just nu '),
+            jsonb_build_object('person', '10000000-0000-0000-0000-000000000076', 'skal', 'En gång till')))));
+  perform public.spara_protokoll(g, pr, current_date, '', ny);
+  select innehall into inn from public.protokoll where id = pr;
+  if jsonb_array_length(inn #> '{punkter,2,beslut,0,reservationer}') <> 1
+     or inn #>> '{punkter,2,beslut,0,reservationer,0,skal}' <> 'För dyrt just nu'
+     or inn -> 'anmalda' <> jsonb_build_array(fo) then
+    raise exception 'FEL: reservationen eller anmälan sparades inte rensad i utkastet';
+  end if;
+  perform public.protokoll_klart(pr);
+  select * into b from public.beslut where forening_id = g and beslutstext = 'Lägga om taket under våren';
+  if b.reservationer #>> '{0,namn}' <> 'Utan Adress' or b.reservationer #>> '{0,skal}' <> 'För dyrt just nu'
+     or b.reservationer #>> '{0,person_id}' <> '10000000-0000-0000-0000-000000000076' then
+    raise exception 'FEL: reservationen följde inte med beslutet (%)', b.reservationer;
+  end if;
+  if position('Reservation: Utan Adress reserverade sig mot beslutet. Skäl: För dyrt just nu' in (select text from public.protokoll where id = pr)) = 0 then
+    raise exception 'FEL: reservationen står inte i protokollets text';
+  end if;
+  if (select anmalt_i from public.forslag where id = fo) is distinct from pr or (select anmalt_i from public.forslag where id = fo2) is not null then
+    raise exception 'FEL: beslutet mellan mötena märktes inte som anmält i protokollet';
+  end if;
+  insert into t60 values ('pr', pr);
+end $$;
+
+-- Husets besiktningar.
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; d uuid := (select id from t60 where namn = 'd'); dB uuid := (select id from t60 where namn = 'dB');
+  bs uuid; bs2 uuid; a uuid;
+begin
+  begin
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date + 1, null, 'utan', null, null, null, null);
+    raise exception 'FEL: en besiktning i morgon godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', current_date - 40, null, null, null);
+    raise exception 'FEL: nästa besiktning före den här godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', null, null, null, '["Smutsigt don"]');
+    raise exception 'FEL: utan anmärkning, men med anmärkningar, godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', null, dB, null, null);
+    raise exception 'FEL: ett intyg från en annan förening gick att koppla';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, null, 'bastu', 'Bastun', current_date - 30, null, 'utan', null, null, null, null);
+    raise exception 'FEL: en okänd sorts besiktning godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  if exists (select 1 from public.besiktningar where forening_id = g) then raise exception 'FEL: en misslyckad besiktning lämnade spår'; end if;
+  bs := public.spara_besiktning(g, null, 'ovk', ' Ventilationen i hus A ', current_date - 30, 'Sotaren i Norr AB', 'med', current_date - 30 + 1095, d, null,
+          '["Smutsigt don i lägenhet 1101", "  ", "Fläkten på vinden låter"]');
+  insert into t60 values ('bs', bs);
+  if (select namn from public.besiktningar where id = bs) <> 'Ventilationen i hus A'
+     or (select count(*) from public.besiktningsanmarkningar where besiktning_id = bs) <> 2 then
+    raise exception 'FEL: besiktningen sparades inte med två anmärkningar';
+  end if;
+  select id into a from public.besiktningsanmarkningar where besiktning_id = bs and text like 'Smutsigt%';
+  insert into t60 values ('a', a);
+  perform public.anmarkning_atgardad(a, true, ' Rengjort av fastighetsskötaren ');
+  if (select atgard from public.besiktningsanmarkningar where id = a) <> 'Rengjort av fastighetsskötaren'
+     or (select atgardad_av from public.besiktningsanmarkningar where id = a) <> '10000000-0000-0000-0000-000000000073' then
+    raise exception 'FEL: anmärkningen märktes inte som åtgärdad av den som gjorde det';
+  end if;
+  perform public.anmarkning_atgardad(a, false, null);
+  if (select atgardad from public.besiktningsanmarkningar where id = a) is not null then raise exception 'FEL: märkningen gick inte att ta tillbaka'; end if;
+  perform public.spara_besiktning(g, bs, 'ovk', 'Ventilationen i hus A och B', current_date - 30, null, 'med', current_date + 700, d, 'Ny tid bokad', null);
+  if (select namn from public.besiktningar where id = bs) <> 'Ventilationen i hus A och B'
+     or (select count(*) from public.besiktningsanmarkningar where besiktning_id = bs) <> 2 then
+    raise exception 'FEL: besiktningen gick inte att ändra utan att anmärkningarna försvann';
+  end if;
+  bs2 := public.spara_besiktning(g, null, 'hiss', 'Hissen i trapphus B', current_date - 5, null, 'utan', current_date + 360, null, null, null);
+  perform public.ny_anmarkning(bs2, 'Nödtelefonen svarar inte');
+  if (select resultat from public.besiktningar where id = bs2) <> 'med' then raise exception 'FEL: en ny anmärkning ändrade inte resultatet'; end if;
+  perform public.ta_bort_besiktning(bs2);
+  if exists (select 1 from public.besiktningar where id = bs2) or exists (select 1 from public.besiktningsanmarkningar where besiktning_id = bs2) then
+    raise exception 'FEL: besiktningen togs inte bort med sina anmärkningar';
+  end if;
+  begin
+    insert into public.besiktningar (forening_id, typ, namn, utford, resultat) values (g, 'hiss', 'Hiss', current_date, 'utan');
+    raise exception 'FEL: en besiktning gick att skriva direkt i tabellen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Revisorn läser allt men ändrar inget.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; av uuid := (select id from t60 where namn = 'av');
+  fo2 uuid := (select id from t60 where namn = 'fo2'); bs uuid := (select id from t60 where namn = 'bs'); a uuid := (select id from t60 where namn = 'a');
+begin
+  if (select count(*) from public.bankrader where forening_id = g) <> 8 or not exists (select 1 from public.avstamningar where id = av)
+     or (select count(*) from public.forslag where forening_id = g) <> 3 or not exists (select 1 from public.forslag_svar where forening_id = g)
+     or not exists (select 1 from public.besiktningar where id = bs) or (select count(*) from public.besiktningsanmarkningar where besiktning_id = bs) <> 2 then
+    raise exception 'FEL: revisorn ser inte avstämningen, frågorna och besiktningarna';
+  end if;
+  begin
+    perform public.spara_avstamning(g, current_date - 5, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 2, 'belopp', 10, 'text', 'x')));
+    raise exception 'FEL: revisorn läste in ett kontoutdrag';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.forklara_betalningar(array(select id from public.bankrader where forening_id = g and utfall = 'utan_faktura'), 'annat', 'Revisorns förklaring');
+    raise exception 'FEL: revisorn förklarade utbetalningar';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.foresla_beslut(g, 'Revisorns fråga', null, current_date + 5, null, null);
+    raise exception 'FEL: revisorn ställde en fråga till styrelsen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.avsluta_forslag(fo2, 'aterkallat');
+    raise exception 'FEL: revisorn avslutade en fråga';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, bs, 'ovk', 'Ändrad av revisorn', current_date - 30, null, 'med', null, null, null, null);
+    raise exception 'FEL: revisorn ändrade en besiktning';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.anmarkning_atgardad(a, true, null);
+    raise exception 'FEL: revisorn märkte en anmärkning som åtgärdad';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ny_anmarkning(bs, 'Revisorns anmärkning');
+    raise exception 'FEL: revisorn lade till en anmärkning';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ta_bort_besiktning(bs);
+    raise exception 'FEL: revisorn tog bort en besiktning';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- En utomstående ser ingenting och kan inget ändra.
+reset role;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; fo2 uuid := (select id from t60 where namn = 'fo2'); bs uuid := (select id from t60 where namn = 'bs');
+  ute uuid := (select auth_user_id from public.personer where id = '10000000-0000-0000-0000-0000000000a1');
+begin
+  if ute is null then raise exception 'FEL: testet hittar ingen utomstående'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', ute)::text, true);
+  set local role authenticated;
+  if exists (select 1 from public.avstamningar where forening_id = g) or exists (select 1 from public.bankrader where forening_id = g)
+     or exists (select 1 from public.forslag where forening_id = g) or exists (select 1 from public.forslag_svar where forening_id = g)
+     or exists (select 1 from public.besiktningar where forening_id = g) or exists (select 1 from public.besiktningsanmarkningar where forening_id = g) then
+    raise exception 'FEL: en utomstående ser avstämningen, frågorna eller besiktningarna';
+  end if;
+  begin
+    perform public.spara_avstamning(g, current_date - 5, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 2, 'belopp', 10, 'text', 'x')));
+    raise exception 'FEL: en utomstående läste in ett kontoutdrag';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.forklara_betalningar(array['00000000-0000-0000-0000-000000000001']::uuid[], 'annat', 'Hej hej');
+    raise exception 'FEL: en utomstående förklarade en utbetalning som inte finns';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.foresla_beslut(g, 'En utomståendes fråga', null, current_date + 5, null, null);
+    raise exception 'FEL: en utomstående ställde en fråga';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.svara_forslag(fo2, 'ja', null);
+    raise exception 'FEL: en utomstående svarade på en fråga';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.spara_besiktning(g, null, 'hiss', 'Hissen', current_date - 5, null, 'utan', null, null, null, null);
+    raise exception 'FEL: en utomstående sparade en besiktning';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ta_bort_besiktning(bs);
+    raise exception 'FEL: en utomstående tog bort en besiktning';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  raise notice 'ok 60: kontoutdraget jämförs med fakturorna, beslut mellan möten kräver att alla svarar och ingen säger nej, reservationen följer beslutet, och besiktningarna skyddas';
+end $$;
+
 rollback;
 
 \echo 'Alla tester av radnivåskyddet gick igenom.'

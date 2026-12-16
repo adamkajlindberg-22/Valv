@@ -262,7 +262,110 @@ export function borjaOm() {
     { forening_id: F, tid: tid(-2), tabell: 'arenden', rad_id: 'a4', handling: 'UPDATE', andrade_falt: ['svar', 'svar_via'], person_id: 'p4' },
   ]
   db.besok = []
+  for (const x of db.beslut) if (!x.reservationer) x.reservationer = []
+
+  // En fråga mellan möten som väntar på svar, och ett beslut som alla sa ja till och som ska anmälas på nästa möte.
+  db.beslut.push({ id: 'b4', forening_id: F, mote_id: null, dokument_id: null, paragraf: 'Mellan möten', beslutstext: 'Förlänga avtalet om snöröjning med Björkens Trädgård och Snöröjning en säsong till samma pris', ansvarig_person_id: 'p1', uppfoljning: dag(20), status: 'beslutat', reservationer: [] })
+  db.forslag = [
+    { id: 'q1', forening_id: F, text: 'Låta Lumen Elinstallation AB laga porttelefonen i trapphus B för högst 12 000 kr',
+      bakgrund: 'Porttelefonen slutade fungera i fredags och de boende kommer inte in utan nyckel. Nästa möte är om tolv dagar.', skapad: tid(-1), skapad_av: 'p1',
+      svara_senast: dag(3), ansvarig_person_id: 'p4', uppfoljning: dag(14), status: 'oppet', avgjort: null, beslut_id: null, anmalt_i: null },
+    { id: 'q2', forening_id: F, text: 'Förlänga avtalet om snöröjning med Björkens Trädgård och Snöröjning en säsong till samma pris',
+      bakgrund: 'Avtalet går ut innan nästa möte och firman behöver besked för att planera vintern.', skapad: tid(-9), skapad_av: 'p3',
+      svara_senast: dag(-4), ansvarig_person_id: 'p1', uppfoljning: dag(20), status: 'beslutat', avgjort: tid(-7), beslut_id: 'b4', anmalt_i: null },
+  ]
+  const svar = (fid: string, person: string, sv: string, dagar: number, kommentar: string | null = null) => ({ forslag_id: fid, forening_id: F, person_id: person, svar: sv, kommentar, svarat: tid(-dagar) })
+  db.forslag_svar = [svar('q1', 'p1', 'ja', 1), svar('q1', 'p3', 'ja', 1, 'Bra, det brådskar.'), svar('q1', 'p5', 'ja', 1),
+    svar('q2', 'p3', 'ja', 9), svar('q2', 'p1', 'ja', 9), svar('q2', 'p2', 'ja', 8), svar('q2', 'p4', 'ja', 8), svar('q2', 'p5', 'ja', 7)]
+
+  // Husets besiktningar. Hissen ska besiktas om en månad och har en anmärkning kvar.
+  const bes = (id: string, typ: string, namn: string, utford: string, resultat: string, nasta: string | null, extra: Rad = {}) =>
+    ({ id, forening_id: F, typ, namn, utford, utford_av: null, resultat, nasta, dokument_id: null, anteckning: null, skapad: tid(-150), skapad_av: 'p1', andrad: tid(-150), ...extra })
+  db.besiktningar = [
+    bes('bs1', 'hiss', 'Hissen i trapphus A', dag(-335), 'med', dag(30), { utford_av: 'Ackrediterat besiktningsorgan' }),
+    bes('bs2', 'ovk', 'Ventilationen', dag(-1790), 'utan', dag(400), { utford_av: 'Certifierad funktionskontrollant', anteckning: 'Frånluft med återvinning. Kontrolleras vart sjätte år.' }),
+    bes('bs3', 'energideklaration', 'Energideklarationen', '2019-10-01', 'utan', '2029-10-01', { dokument_id: 'd7' }),
+    bes('bs4', 'brandskydd', 'Brandskyddet, styrelsens egen kontroll', dag(-320), 'med', dag(45), { utford_av: 'Johan Nilsson och Leila Haddad' }),
+  ]
+  db.besiktningsanmarkningar = [
+    { id: 'an1', forening_id: F, besiktning_id: 'bs1', text: 'Nödbelysningen i hisskorgen fungerar inte', skapad: tid(-335), atgardad: null, atgardad_av: null, atgard: null },
+    { id: 'an2', forening_id: F, besiktning_id: 'bs1', text: 'Skylten med högsta last saknas', skapad: tid(-335), atgardad: tid(-300), atgardad_av: 'p4', atgard: 'Ny skylt uppsatt vid servicen' },
+    { id: 'an3', forening_id: F, besiktning_id: 'bs4', text: 'Brandsläckaren i tvättstugan hade gått ut', skapad: tid(-320), atgardad: tid(-310), atgardad_av: 'p5', atgard: 'Bytt mot en ny' },
+  ]
+
+  // En avstämning mot banken som kassören gjorde i dag. En utbetalning gick till en faktura som inte var attesterad.
+  db.avstamningar = []; db.bankrader = []
+  stamAv(dag(-40), dag(-1), [
+    { datum: dag(-38), belopp: 1187, text: 'AUTOGIRO BREDBAND FASTIGHETSNÄT' },
+    { datum: dag(-27), belopp: 4250, text: 'RÄNTA LÅN 4471 902 118' },
+    { datum: dag(-12), belopp: 18750, text: 'BG 5050-1234 LINDGRENS FASTIGHETSSERV 241142' },
+    { datum: dag(-8), belopp: 1187, text: 'AUTOGIRO BREDBAND FASTIGHETSNÄT' },
+    { datum: dag(-3), belopp: 18750, text: 'BG 5050-1234 LINDGRENS FASTIGHETSSERV 241187' },
+  ], 'p3', new Date(Date.now() - 2 * 3600e3).toISOString())
+  const ranta = db.bankrader.find((r) => String(r.text).startsWith('RÄNTA'))
+  if (ranta) Object.assign(ranta, { forklaring_typ: 'lan', forklaring: 'Ränta på föreningens lån för kvartalet', forklarad_av: 'p3', forklarad: new Date(Date.now() - 3600e3).toISOString() })
+  db.logg = db.logg.filter((l) => l.tabell !== 'avstamningar')
 }
+
+// Samma jämförelse som spara_avstamning i databasen: en utbetalning hör till en faktura med samma belopp som inte redan har en betalning.
+function stamAv(fran: string, till: string, rader: unknown, pid: string | null, skapad = nu()): Svar {
+  const datumOk = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d + 'T12:00:00Z').getTime())
+  const dagar = (a: string, b: string) => Math.round((new Date(a + 'T12:00:00Z').getTime() - new Date(b + 'T12:00:00Z').getTime()) / 864e5)
+  if (!datumOk(fran) || !datumOk(till) || fran > till || dagar(till, fran) > 400 || till > dag(1) || fran < '2015-01-01') return fel('Perioden i kontoutdraget kunde inte läsas', '22023')
+  if (!Array.isArray(rader) || rader.length < 1 || rader.length > 3000) return fel('Kontoutdraget behöver mellan en och 3 000 utbetalningar', '22023')
+  if (db.avstamningar.filter((a) => (a.skapad as string) > new Date(Date.now() - 864e5).toISOString()).length >= 20) return fel('Det har redan lästs in tjugo kontoutdrag det senaste dygnet. Försök igen i morgon.', '54000')
+  const av = nyttId()
+  const siffror = (t: unknown) => String(t ?? '').replace(/\D/g, '')
+  const betalda = () => new Set(db.bankrader.filter((b) => ['attesterad', 'fore_attest', 'inte_attesterad'].includes(b.utfall as string)).map((b) => b.faktura_id))
+  const nya: Rad[] = []; const sedda = new Map<string, number>()
+  let summa = 0
+  const ordnade = (rader as Rad[]).map((r, n) => ({ r, n })).sort((a, b) => String(a.r.datum).localeCompare(String(b.r.datum)) || a.n - b.n)
+  for (const { r } of ordnade) {
+    const belopp = Math.round(Number(r.belopp) * 100) / 100
+    const text = String(r.text ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 140)
+    if (!datumOk(r.datum) || !Number.isFinite(belopp) || r.datum < fran || r.datum > till || belopp <= 0 || belopp > 1e9) return fel('En rad i kontoutdraget kunde inte läsas', '22023')
+    const nyckel = `${r.datum}|${belopp}|${text}`
+    const nr = (sedda.get(nyckel) ?? 0) + 1; sedda.set(nyckel, nr)
+    summa += belopp
+    if (db.bankrader.some((b) => b.datum === r.datum && Number(b.belopp) === belopp && b.text === text && b.nr === nr)) continue
+    const s = siffror(text)
+    let bg = /(?:bg|bankgiro)[ :.]*([0-9]{3,4}-?[0-9]{4})(?![0-9])/i.exec(text)?.[1] ?? null
+    if (bg && !bg.includes('-')) bg = `${bg.slice(0, -4)}-${bg.slice(-4)}`
+    const varnad = (b: unknown) => (db.varnade_bankgiron ?? []).some((v) => v.bankgiro === b)
+    let utfall = 'utan_faktura', fid: unknown = null, annat: string | null = null, varnat = !!bg && varnad(bg)
+    const har = new Set([...betalda(), ...nya.filter((b) => ['attesterad', 'fore_attest', 'inte_attesterad'].includes(b.utfall as string)).map((b) => b.faktura_id)])
+    const nara = db.fakturor.filter((f) => Number(f.belopp) === belopp && dagar(r.datum as string, f.forfaller as string) >= -60 && dagar(r.datum as string, f.forfaller as string) <= 90)
+    const rang = (f: Rad) => {
+      const fnr = siffror(f.fakturanummer), ocr = siffror(f.ocr)
+      const ord = String(db.leverantorer.find((l) => l.id === f.leverantor_id)?.namn ?? '').trim().split(' ')[0].toLowerCase()
+      return (fnr.length >= 4 && s.includes(fnr)) || (ocr.length >= 4 && s.includes(ocr)) ? 0 : ord.length >= 3 && text.toLowerCase().includes(ord) ? 1 : 2
+    }
+    const avst = (f: Rad) => Math.abs(dagar(f.forfaller as string, r.datum as string))
+    const k = nara.filter((f) => !har.has(f.id)).sort((x, y) => rang(x) - rang(y) || avst(x) - avst(y) || String(x.inkom).localeCompare(String(y.inkom)))[0]
+    if (k) {
+      fid = k.id
+      if (k.status !== 'attesterad') utfall = 'inte_attesterad'
+      else {
+        const sista = db.attester.filter((x) => x.faktura_id === k.id).map((x) => dagStr(new Date(x.attesterad as string))).sort().pop()
+        utfall = sista && sista > r.datum && dagStr(new Date(k.inkom as string)) <= r.datum ? 'fore_attest' : 'attesterad'
+      }
+      if (bg && bg !== k.bankgiro) annat = bg
+      varnat = varnat || varnad(k.bankgiro)
+    } else {
+      const d = nara.filter((f) => har.has(f.id)).sort((x, y) => avst(x) - avst(y))[0]
+      if (d) { utfall = 'dubbel'; fid = d.id }
+    }
+    nya.push({ id: nyttId(), forening_id: FORENING, avstamning_id: av, datum: r.datum, belopp, text, nr, faktura_id: fid, utfall, annat_bankgiro: annat, varnat,
+      forklaring_typ: null, forklaring: null, forklarad_av: null, forklarad: null })
+  }
+  if (nya.length === 0) return fel('Alla utbetalningar i filen är redan inlästa', '23505')
+  db.avstamningar.push({ id: av, forening_id: FORENING, fran, till, skapad, skapad_av: pid, antal: ordnade.length, nya: nya.length, summa })
+  db.bankrader.push(...nya); logga('avstamningar', av, 'INSERT', pid)
+  return ok(av)
+}
+
+const ordinarieNu = () => [...new Set(db.roller.filter((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string)
+  && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag())).map((r) => r.person_id as string))]
 
 function abonnemangsrad(): Rad {
   const bas = { forening_id: FORENING, hushall: null, fakturaadress: null, leverans: null, mottagare: null, pris_per_ar: null, bestalld: null, bestalld_av_namn: null, bestallt_enligt: null, faktura_belopp: null, faktura_forfaller: null, faktura_betald: null, betald_till: null }
@@ -350,16 +453,28 @@ function rensaProtokoll(p: unknown): Rad | string {
       const t = String(b.text ?? '').trim()
       if (t.length < 3 || t.length > 500) return 'Skriv vad styrelsen beslutade, med minst tre tecken'
       if (b.ansvarig && !finns(b.ansvarig)) return 'Den som är ansvarig för ett beslut måste sitta i styrelsen'
-      b2.push({ text: t, ...(b.ansvarig ? { ansvarig: b.ansvarig } : {}), ...(b.uppfoljning ? { uppfoljning: b.uppfoljning } : {}) })
+      const resIn = b.reservationer ?? []
+      if (!Array.isArray(resIn) || resIn.length > 10) return 'Reservationerna kunde inte läsas'
+      const res: Rad[] = []
+      for (const y of resIn as Rad[]) {
+        if (!y || !finns(y.person)) return 'Den som reserverar sig måste finnas i föreningen'
+        if (String(y.skal ?? '').length > 300) return 'Skälet till en reservation får vara högst 300 tecken'
+        if (!res.some((z) => z.person === y.person)) res.push({ person: y.person, ...(String(y.skal ?? '').trim() ? { skal: String(y.skal).trim() } : {}) })
+      }
+      b2.push({ text: t, ...(b.ansvarig ? { ansvarig: b.ansvarig } : {}), ...(b.uppfoljning ? { uppfoljning: b.uppfoljning } : {}), ...(res.length ? { reservationer: res } : {}) })
     }
     rena.push({ rubrik, text: String(pk.text ?? ''), beslut: b2 })
   }
   ut.punkter = rena
+  const anm = i.anmalda ?? []
+  if (!Array.isArray(anm) || anm.length > 20) return 'Listan över beslut mellan möten kunde inte läsas'
+  if (!anm.every((x) => (db.forslag ?? []).some((fo) => fo.id === x && fo.status === 'beslutat'))) return 'Bara beslut som är fattade mellan mötena kan anmälas i protokollet'
+  if (anm.length) ut.anmalda = [...new Set(anm)]
   return ut
 }
 
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -993,20 +1108,23 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
       if (!pr || !farSkriva(pid)) return fel('Bara styrelsen gör protokollet klart', '42501')
       if (pr.status !== 'utkast') return fel('Protokollet är redan klart', '42501')
-      const inn = pr.innehall as { justerare?: string; punkter: { rubrik: string; text: string; beslut: { text: string; ansvarig?: string; uppfoljning?: string }[] }[] }
+      const inn = pr.innehall as { justerare?: string; anmalda?: string[]; punkter: { rubrik: string; text: string; beslut: { text: string; ansvarig?: string; uppfoljning?: string; reservationer?: { person: string; skal?: string }[] }[] }[] }
       if (!inn.punkter.length) return fel('Protokollet har inga punkter', '22023')
       if (!inn.justerare) return fel('Välj vem som justerar protokollet', '22023')
       let antal = 0, text = ''
       inn.punkter.forEach((p, i) => {
         text += `§ ${i + 1} ${p.rubrik}\n${p.text}\n`
         for (const b of p.beslut) {
-          const rad = { id: nyttId(), forening_id: FORENING, mote_id: pr.mote_id, dokument_id: null, paragraf: `§ ${i + 1}`, beslutstext: b.text, ansvarig_person_id: b.ansvarig ?? null, uppfoljning: b.uppfoljning ?? null, status: 'beslutat' }
+          const res = (b.reservationer ?? []).map((y) => ({ person_id: y.person, namn: String(db.personer.find((x) => x.id === y.person)?.namn ?? 'En ledamot'), skal: y.skal ?? null }))
+          const rad = { id: nyttId(), forening_id: FORENING, mote_id: pr.mote_id, dokument_id: null, paragraf: `§ ${i + 1}`, beslutstext: b.text, ansvarig_person_id: b.ansvarig ?? null, uppfoljning: b.uppfoljning ?? null, status: 'beslutat', reservationer: res }
           db.beslut.push(rad); logga('beslut', rad.id, 'INSERT', pid)
           text += `Beslut: ${b.text}\n`; antal++
+          for (const y of res) text += `Reservation: ${y.namn} reserverade sig mot beslutet.${y.skal ? ` Skäl: ${y.skal}` : ''}\n`
         }
         text += '\n'
       })
       Object.assign(pr, { status: 'for_justering', text: text.trim(), andrad: nu() })
+      for (const fo of db.forslag ?? []) if ((inn.anmalda ?? []).includes(fo.id as string) && !fo.anmalt_i) fo.anmalt_i = pr.id
       logga('protokoll', pr.id as string, 'UPDATE', pid)
       return ok(antal)
     }
@@ -1055,9 +1173,139 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const ordinarie = db.roller.filter((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag()))
       const pr = { id: nyttId(), forening_id: FORENING, mote_id: m.id, status: 'utkast', underskrivet: null, skapad: nu(), andrad: nu(), skapad_av: pid, text: '', innehall: {
         narvarande: [...new Set(ordinarie.map((r) => r.person_id))], ordforande: ordinarie.find((r) => r.roll === 'ordforande')?.person_id, sekreterare: pid,
-        punkter: (m.dagordning as string[]).map((rubrik) => ({ rubrik, text: fast.find(([re]) => re.test(rubrik))?.[1] ?? '', beslut: [] })) } }
+        punkter: (m.dagordning as string[]).map((rubrik) => ({ rubrik, text: fast.find(([re]) => re.test(rubrik))?.[1] ?? '', beslut: [] })) } as Rad }
+      const oanmalda = (db.forslag ?? []).filter((fo) => fo.status === 'beslutat' && !fo.anmalt_i).sort((x, y) => String(x.avgjort).localeCompare(String(y.avgjort)))
+      const anmPunkt = (pr.innehall.punkter as Rad[]).find((x) => /^anmälan av beslut mellan möten/i.test(String(x.rubrik)))
+      if (anmPunkt && oanmalda.length) {
+        const javNamn = (fo: Rad) => (db.forslag_svar ?? []).filter((sv) => sv.forslag_id === fo.id && sv.svar === 'jav').map((sv) => String(db.personer.find((x) => x.id === sv.person_id)?.namn ?? '')).sort((a, b) => a.localeCompare(b, 'sv'))
+        anmPunkt.text = 'Följande beslut har fattats mellan mötena. Alla ordinarie ledamöter har svarat, och ingen har sagt nej. Besluten anmäls här.\n' + oanmalda.map((fo) => `– ${fo.text} (${dagStr(new Date(fo.avgjort as string))})${javNamn(fo).length ? `. Deltog inte på grund av jäv: ${javNamn(fo).join(', ')}` : ''}`).join('\n')
+        pr.innehall.anmalda = oanmalda.map((fo) => fo.id)
+      }
       db.protokoll.push(pr); logga('protokoll', pr.id, 'INSERT', pid)
       return ok(pr.id)
+    }
+    case 'spara_avstamning': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen stämmer av mot banken', '42501')
+      return stamAv(String(a.p_fran ?? ''), String(a.p_till ?? ''), a.p_rader, pid)
+    }
+    case 'forklara_betalningar': {
+      const ids = Array.isArray(a.p_rader) ? a.p_rader as string[] : []
+      const t = String(a.p_text ?? '').trim()
+      if (!pid || ids.length < 1 || ids.length > 500) return fel('Välj mellan en och 500 utbetalningar', '22023')
+      if (!['bankavgift', 'lan', 'skatt', 'arvode', 'autogiro', 'faktura_utanfor', 'annat'].includes(String(a.p_typ))) return fel('Välj vad utbetalningen gäller', '22023')
+      if (t.length > 300) return fel('Förklaringen får vara högst 300 tecken', '22023')
+      const valda = db.bankrader.filter((b) => ids.includes(b.id as string))
+      if (!farSkriva(pid) || valda.some((b) => b.utfall === 'attesterad')) return fel('Bara styrelsen förklarar utbetalningar, och bara dem som inte hör till en attesterad faktura', '42501')
+      if (t.length < 3 && (a.p_typ === 'annat' || valda.some((b) => ['fore_attest', 'inte_attesterad', 'dubbel'].includes(b.utfall as string) || b.varnat || b.annat_bankgiro != null))) return fel('Skriv en förklaring med minst tre tecken', '22023')
+      if (valda.length === 0) return fel('Utbetalningarna finns inte', '42501')
+      for (const b of valda) { Object.assign(b, { forklaring_typ: a.p_typ, forklaring: t || null, forklarad_av: pid, forklarad: nu() }); logga('bankrader', b.id as string, 'UPDATE', pid) }
+      return ok(valda.length)
+    }
+    case 'foresla_beslut': {
+      if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter föreslår beslut mellan möten', '42501')
+      const text = String(a.p_text ?? '').trim(), bakgrund = String(a.p_bakgrund ?? '')
+      if (text.length < 3 || text.length > 500) return fel('Skriv vad styrelsen ska besluta, med mellan tre och 500 tecken', '22023')
+      if (bakgrund.length > 2000) return fel('Bakgrunden får vara högst 2 000 tecken', '22023')
+      const senast = String(a.p_svara_senast ?? '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(senast) || senast < idag() || senast > dag(30)) return fel('Välj en sista dag att svara, från i dag och högst 30 dagar framåt', '22023')
+      if (a.p_uppfoljning && (String(a.p_uppfoljning) < idag() || String(a.p_uppfoljning) > dag(1100))) return fel('Välj en dag för uppföljning från i dag och framåt', '22023')
+      if (a.p_ansvarig && !sitterIStyrelsen(String(a.p_ansvarig))) return fel('Den som är ansvarig för ett beslut måste sitta i styrelsen', '22023')
+      if (ordinarieNu().length < 2) return fel('Det behövs minst två ordinarie ledamöter för ett beslut mellan möten', '22023')
+      if (db.forslag.filter((x) => x.status === 'oppet').length >= 10) return fel('Det finns redan tio öppna frågor. Avsluta en först.', '54000')
+      const rad = { id: nyttId(), forening_id: FORENING, text, bakgrund: bakgrund.trim() || null, skapad: nu(), skapad_av: pid, svara_senast: senast, ansvarig_person_id: a.p_ansvarig ?? null,
+        uppfoljning: a.p_uppfoljning ?? null, status: 'oppet', avgjort: null, beslut_id: null, anmalt_i: null }
+      db.forslag.push(rad); db.forslag_svar.push({ forslag_id: rad.id, forening_id: FORENING, person_id: pid, svar: 'ja', kommentar: null, svarat: nu() })
+      logga('forslag', rad.id, 'INSERT', pid)
+      return ok(rad.id)
+    }
+    case 'svara_forslag': {
+      const fo = db.forslag.find((x) => x.id === a.p_forslag)
+      if (!fo || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar på frågan', '42501')
+      if (fo.status !== 'oppet') return fel('Frågan är redan avslutad', '22023')
+      if ((fo.svara_senast as string) < idag()) return fel('Tiden för att svara har gått ut. Ta upp frågan på nästa möte.', '22023')
+      if (!['ja', 'nej', 'jav'].includes(String(a.p_svar))) return fel('Svara ja, nej eller jäv', '22023')
+      if (String(a.p_kommentar ?? '').length > 300) return fel('Kommentaren får vara högst 300 tecken', '22023')
+      const ny = { forslag_id: fo.id, forening_id: FORENING, person_id: pid, svar: a.p_svar, kommentar: String(a.p_kommentar ?? '').trim() || null, svarat: nu() }
+      const gammal = db.forslag_svar.find((x) => x.forslag_id === fo.id && x.person_id === pid)
+      if (gammal) Object.assign(gammal, ny); else db.forslag_svar.push(ny)
+      logga('forslag_svar', fo.id as string, gammal ? 'UPDATE' : 'INSERT', pid)
+      const avgor = (status: string, extra: Rad = {}) => { Object.assign(fo, { status, avgjort: nu(), ...extra }); logga('forslag', fo.id as string, 'UPDATE', pid); return ok(status) }
+      if (a.p_svar === 'nej') return avgor('till_mote')
+      const alla = ordinarieNu()
+      const svarat = db.forslag_svar.filter((x) => x.forslag_id === fo.id && alla.includes(x.person_id as string))
+      if (svarat.length < alla.length) return ok('oppet')
+      if (svarat.filter((x) => x.svar === 'ja').length * 2 <= alla.length) return avgor('till_mote')
+      const b = { id: nyttId(), forening_id: FORENING, mote_id: null, dokument_id: null, paragraf: 'Mellan möten', beslutstext: fo.text,
+        ansvarig_person_id: fo.ansvarig_person_id && sitterIStyrelsen(String(fo.ansvarig_person_id)) ? fo.ansvarig_person_id : null, uppfoljning: fo.uppfoljning ?? null, status: 'beslutat', reservationer: [] }
+      db.beslut.push(b); logga('beslut', b.id, 'INSERT', pid)
+      return avgor('beslutat', { beslut_id: b.id })
+    }
+    case 'avsluta_forslag': {
+      const fo = db.forslag.find((x) => x.id === a.p_forslag)
+      if (!fo || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter avslutar frågan', '42501')
+      if (!['aterkallat', 'till_mote'].includes(String(a.p_hur))) return fel('Välj om frågan dras tillbaka eller tas på nästa möte', '22023')
+      if (fo.status !== 'oppet') return fel('Frågan är redan avslutad', '22023')
+      const ordf = aktivaRoller(pid).some((r) => r.roll === 'ordforande')
+      if (!(fo.skapad_av === pid || ordf || (a.p_hur === 'till_mote' && (fo.svara_senast as string) < idag()))) return fel('Bara den som frågade eller ordföranden avslutar frågan innan svarstiden har gått ut', '42501')
+      Object.assign(fo, { status: a.p_hur, avgjort: nu() }); logga('forslag', fo.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'spara_besiktning': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen sparar besiktningar', '42501')
+      if (!['ovk', 'hiss', 'brandskydd', 'energideklaration', 'radon', 'portar', 'lekplats', 'el', 'annat'].includes(String(a.p_typ))) return fel('Välj vilken besiktning det gäller', '22023')
+      const namn = String(a.p_namn ?? '').trim(), utford = String(a.p_utford ?? ''), nasta = a.p_nasta ? String(a.p_nasta) : null
+      if (namn.length < 1 || namn.length > 120) return fel('Skriv vad som besiktades, med högst 120 tecken', '22023')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(utford) || utford > idag() || utford < '1990-01-01') return fel('Välj dagen då besiktningen gjordes. Den kan inte ligga i framtiden.', '22023')
+      if (nasta && (nasta <= utford || new Date(nasta).getTime() - new Date(utford).getTime() > 5500 * 864e5)) return fel('Nästa besiktning ska ligga efter den här, och högst 15 år fram', '22023')
+      if (!['utan', 'med', 'underkand'].includes(String(a.p_resultat))) return fel('Välj hur besiktningen gick', '22023')
+      if (String(a.p_utford_av ?? '').length > 120 || String(a.p_anteckning ?? '').length > 1000) return fel('Texten är för lång', '22023')
+      if (a.p_dokument && !db.dokument.some((d) => d.id === a.p_dokument)) return fel('Intyget finns inte bland föreningens dokument', '22023')
+      const falt = { typ: a.p_typ, namn, utford, utford_av: String(a.p_utford_av ?? '').trim() || null, resultat: a.p_resultat, nasta, dokument_id: a.p_dokument ?? null, anteckning: String(a.p_anteckning ?? '').trim() || null, andrad: nu() }
+      if (a.p_besiktning) {
+        const b = db.besiktningar.find((x) => x.id === a.p_besiktning)
+        if (!b) return fel('Besiktningen finns inte', '42501')
+        Object.assign(b, falt); logga('besiktningar', b.id as string, 'UPDATE', pid)
+        return ok(b.id)
+      }
+      const anm = a.p_anmarkningar ?? []
+      if (!Array.isArray(anm) || anm.length > 30) return fel('En besiktning får ha högst 30 anmärkningar', '22023')
+      if (db.besiktningar.length >= 300) return fel('Det finns redan 300 besiktningar. Ta bort gamla först.', '54000')
+      if (anm.some((x) => typeof x !== 'string')) return fel('Anmärkningarna kunde inte läsas', '22023')
+      const texter = (anm as string[]).map((x) => x.trim()).filter(Boolean)
+      if (texter.some((x) => x.length > 300)) return fel('En anmärkning får vara högst 300 tecken', '22023')
+      if (texter.length > 0 && a.p_resultat === 'utan') return fel('En besiktning utan anmärkning kan inte ha anmärkningar. Ändra hur besiktningen gick.', '22023')
+      const rad = { id: nyttId(), forening_id: FORENING, ...falt, skapad: nu(), skapad_av: pid }
+      db.besiktningar.push(rad); logga('besiktningar', rad.id, 'INSERT', pid)
+      for (const t of texter) db.besiktningsanmarkningar.push({ id: nyttId(), forening_id: FORENING, besiktning_id: rad.id, text: t, skapad: nu(), atgardad: null, atgardad_av: null, atgard: null })
+      return ok(rad.id)
+    }
+    case 'ny_anmarkning': {
+      const b = db.besiktningar.find((x) => x.id === a.p_besiktning)
+      if (!b || !farSkriva(pid)) return fel('Bara styrelsen lägger till anmärkningar', '42501')
+      const t = String(a.p_text ?? '').trim()
+      if (t.length < 1 || t.length > 300) return fel('Skriv anmärkningen, med högst 300 tecken', '22023')
+      if (db.besiktningsanmarkningar.filter((x) => x.besiktning_id === b.id).length >= 30) return fel('En besiktning får ha högst 30 anmärkningar', '54000')
+      const rad = { id: nyttId(), forening_id: FORENING, besiktning_id: b.id, text: t, skapad: nu(), atgardad: null, atgardad_av: null, atgard: null }
+      db.besiktningsanmarkningar.push(rad)
+      if (b.resultat === 'utan') Object.assign(b, { resultat: 'med', andrad: nu() })
+      logga('besiktningsanmarkningar', rad.id, 'INSERT', pid)
+      return ok(rad.id)
+    }
+    case 'anmarkning_atgardad': {
+      if (String(a.p_atgard ?? '').length > 300) return fel('Texten får vara högst 300 tecken', '22023')
+      const x = db.besiktningsanmarkningar.find((y) => y.id === a.p_anmarkning)
+      if (!x || !farSkriva(pid)) return fel('Bara styrelsen märker anmärkningar som åtgärdade', '42501')
+      Object.assign(x, a.p_klar ? { atgardad: nu(), atgardad_av: pid, atgard: String(a.p_atgard ?? '').trim() || null } : { atgardad: null, atgardad_av: null, atgard: null })
+      logga('besiktningsanmarkningar', x.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'ta_bort_besiktning': {
+      const b = db.besiktningar.find((x) => x.id === a.p_besiktning)
+      if (!b || !farSkriva(pid)) return fel('Bara styrelsen tar bort besiktningar', '42501')
+      db.besiktningar = db.besiktningar.filter((x) => x !== b)
+      db.besiktningsanmarkningar = db.besiktningsanmarkningar.filter((x) => x.besiktning_id !== b.id)
+      logga('besiktningar', b.id as string, 'DELETE', pid)
+      return ok(undefined, 204)
     }
     case 'styrelsens_epost': {
       if (!farSkriva(pid)) return ok([])

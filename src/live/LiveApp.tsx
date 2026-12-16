@@ -17,6 +17,7 @@ import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote,
+  arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
@@ -35,6 +36,10 @@ import { Underlag } from './Underlag'
 import { MotenSida, moteRubrik } from './Moten'
 import { UnderhallSida } from './Underhall'
 import { SokSida } from './Sok'
+import { AvstamningSida } from './Avstamning'
+import { ForslagSida } from './Forslag'
+import { BesiktningarSida } from './Besiktningar'
+import { ForvaltningSida } from './Forvaltning'
 import { Kontrollrapport } from './Kontroll'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
@@ -87,7 +92,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -452,6 +457,10 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'moten' ? <MotenSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'underhall' ? <UnderhallSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'sok' ? <SokSida foreningId={forening.id} />
+        : sida === 'avstamning' ? <AvstamningSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'forslag' ? <ForslagSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'besiktningar' ? <BesiktningarSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'forvaltning' ? <ForvaltningSida foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
@@ -468,7 +477,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   // Steg kvar i Kom igång. Så länge något är kvar säger Idag inte att allt är i ordning.
   const [komKvar, setKomKvar] = useState<number | null>(null)
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
-    beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[] } | null>(null)
+    beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
+    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -477,8 +487,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaRapporter(foreningId).catch(() => [] as Rapport[]), hamtaBehorigheter(foreningId).catch(() => [] as Behorighet[]), hamtaUppdrag(foreningId).catch(() => [] as Uppdrag[]),
       hamtaJav(foreningId).catch(() => null), hamtaRutinLasningar(foreningId).catch(() => null), hamtaAttestregler(foreningId).catch(() => null),
       // Bara den som får bjuda in ser inbjudningarna. Andra får ingen påminnelse.
-      farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[])])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo }) }, (e) => { if (!borta) setFel(felText(e)) })
+      farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[]),
+      hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null)])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -518,13 +529,31 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         text: `${fler ? 'De' : vem.split(' ')[0]} har inte längre något uppdrag i föreningen. Ta bort ${kvar.length === 1 ? 'den' : 'dem'} i banken eller hos förvaltaren och bekräfta här.`,
       })
     }
+    // Utbetalningar som inte stämmer med de attesterade fakturorna och som ingen har förklarat.
+    const avviker = farSkriva ? (data.bank?.rader ?? []).filter((r) => arAvvikelse(r) && !r.forklarad) : []
+    if (avviker.length > 0) uppgifter.push({
+      id: 'avstamning', varning: true, sida: 'avstamning', knapp: avviker.length === 1 ? 'Se utbetalningen' : 'Se utbetalningarna',
+      titel: avviker.length === 1 ? 'En utbetalning stämmer inte med de attesterade fakturorna' : `${avviker.length} utbetalningar stämmer inte med de attesterade fakturorna`,
+      text: `Den senaste är ${kr(avviker[0].belopp)} den ${dag(avviker[0].datum)}. Gå igenom ${avviker.length === 1 ? 'den' : 'dem'} och skriv vad ${avviker.length === 1 ? 'den' : 'de'} gäller. Kontakta banken om något är fel.`,
+    })
+    // En fråga mellan möten väntar på svar från varje ordinarie ledamot.
+    const attSvara = farSkriva && arOrdinarie(mig.roll) ? data.fs.filter((x) => x.status === 'oppet' && !x.svar.some((v) => v.personId === mig.personId)) : []
+    if (attSvara.length > 0) {
+      const d = dagarTill(attSvara[attSvara.length - 1].svaraSenast)
+      uppgifter.push({
+        id: 'forslag', sida: 'forslag', knapp: attSvara.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara', varning: d < 0,
+        titel: attSvara.length === 1 ? `Svara på frågan: ${attSvara[0].text}` : `${attSvara.length} frågor mellan möten väntar på ditt svar`,
+        text: `${d < 0 ? 'Svaret skulle ha lämnats' : 'Svara senast'} ${dag(attSvara[attSvara.length - 1].svaraSenast)}. Det blir ett beslut först när alla ordinarie ledamöter har svarat och ingen har sagt nej. Säger någon nej tas frågan på nästa möte.`,
+      })
+    }
     // Styrelsemötet: i dag, en kallelse som inte har gått ut, eller ett protokoll som inte är skrivet.
     const planerade = data.mo.filter((m) => m.planerat)
     const klartProtokoll = (m: Mote) => m.protokollStatus === 'for_justering' || m.protokollStatus === 'justerat'
     const moteIdag = planerade.find((m) => dagarTill(m.datum) === 0 && !klartProtokoll(m))
     const utanKallelse = farSkriva ? planerade.find((m) => dagarTill(m.datum) > 0 && dagarTill(m.datum) <= 10 && (!m.kallelseSkickad || m.andratEfterKallelse)) : undefined
     const utanProtokoll = farSkriva ? planerade.filter((m) => dagarTill(m.datum) < 0 && dagarTill(m.datum) >= -30 && !klartProtokoll(m)).pop() : undefined
-    if (moteIdag) uppgifter.push({
+    // Ett möte i dag kan inte vänta. Det står direkt efter varningarna om fakturor, före det övriga.
+    if (moteIdag) uppgifter.splice(uppgifter.filter((u) => u.id === 'sparrad' || u.id === 'bedrageri').length, 0, {
       id: 'mote-idag', sida: 'moten', knapp: 'Gå till mötet',
       titel: `Styrelsemöte i dag klockan ${moteIdag.tid.replace(':', '.')}`,
       text: `${moteIdag.plats ? `${moteIdag.plats}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? ', och där börjar du på protokollet' : ''}.`,
@@ -586,6 +615,29 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     for (const u of aret.slice(0, 2)) uppgifter.push({
       id: 'aret-' + u.id, sida: 'aret', knapp: 'Gå till årets uppgifter', varning: dagarTill(u.datum) < 0,
       titel: u.text, text: dagarTill(u.datum) < 0 ? `Skulle ha varit klart ${dag(u.datum)}. Markera det som klart när det är gjort.` : dagarTill(u.datum) === 0 ? 'Ska vara klart i dag.' : `Ska vara klart ${dag(u.datum)}.`,
+    })
+    // Husets besiktningar: den som är försenad eller ska göras inom två månader, och anmärkningar som står kvar.
+    const besikta = senasteBesiktningar(data.bes).filter((x) => x.nasta && dagarTill(x.nasta) <= 60).sort((x, y) => x.nasta!.localeCompare(y.nasta!))
+    if (besikta.length > 0) {
+      const forst = besikta[0]; const sen = dagarTill(forst.nasta!) < 0
+      uppgifter.push({
+        id: 'besiktning', sida: 'besiktningar', knapp: 'Gå till besiktningarna', varning: sen,
+        titel: sen ? `${forst.namn} skulle ha besiktats senast ${dag(forst.nasta!)}` : `${forst.namn} ska besiktas senast ${dag(forst.nasta!)}`,
+        text: `${besikta.length > 1 ? `${besikta.length - 1 === 1 ? 'En besiktning till' : `${besikta.length - 1} besiktningar till`} ska göras inom två månader. ` : ''}Boka besiktningen och lägg in den här när den är gjord.`,
+      })
+    }
+    const anm = farSkriva ? data.bes.flatMap((x) => x.anmarkningar.filter((y) => !y.atgardad).map((y) => ({ y, x }))).filter(({ x }) => dagarTill(x.utford) <= -30) : []
+    if (anm.length > 0) uppgifter.push({
+      id: 'anmarkningar', sida: 'besiktningar', knapp: 'Gå till besiktningarna', varning: anm.some(({ x }) => x.resultat === 'underkand'),
+      titel: anm.length === 1 ? `${anm[0].x.namn}: en anmärkning från besiktningen är inte åtgärdad` : `${anm.length} anmärkningar från besiktningarna är inte åtgärdade`,
+      text: `${anm[0].y.text.replace(/\.$/, '')}. Märk ${anm.length === 1 ? 'den' : 'dem'} som åtgärdade när det är gjort.`,
+    })
+    // Den som har börjat stämma av mot banken påminns när det har gått mer än sex veckor sedan den senaste perioden.
+    const senastAvstamd = (data.bank?.avstamningar ?? []).map((x) => x.till).sort().pop()
+    if (farSkriva && (mig.roll === 'kassor' || mig.roll === 'ordforande') && senastAvstamd && dagarTill(senastAvstamd) < -45 && avviker.length === 0) uppgifter.push({
+      id: 'avstamning-dags', sida: 'avstamning', knapp: 'Stäm av mot banken',
+      titel: 'Dags att stämma av mot banken',
+      text: `Den senaste avstämningen gick till och med ${dag(senastAvstamd)}. Hämta kontoutdraget för tiden efter det, så jämför Styrsam utbetalningarna med de attesterade fakturorna.`,
     })
     // En jävsdeklaration om året för den som sitter i styrelsen.
     const arNu = Number(idagD.slice(0, 4))

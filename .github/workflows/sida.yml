@@ -58,6 +58,10 @@ jobs:
         run: npm run test:stamma
       - name: Varningstecken på fakturor
         run: npm run test:bedrageri
+      - name: Reglerna som läser bankens kontoutdrag
+        run: npm run test:bank
+      - name: Underlaget till förvaltningsberättelsen
+        run: npm run test:forvaltning
       - name: Språkvakten
         run: |
           npm i --no-save playwright

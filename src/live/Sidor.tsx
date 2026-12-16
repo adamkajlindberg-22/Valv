@@ -52,6 +52,7 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
             <Menyrad ikon="moten" titel="Styrelsemöten" text="Nästa möte, kallelsen med dagordning och underlaget." till="moten" />
             <Menyrad ikon="dokument" titel="Protokoll" text="Skriv protokollet på mötet. Besluten blir uppföljningar av sig själva." till="protokoll" />
             <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
+            <Menyrad ikon="rost" titel="Beslut mellan möten" text="En fråga som inte kan vänta. Alla ordinarie ledamöter svarar, och beslutet anmäls på nästa möte." till="forslag" />
             <Menyrad ikon="brev" titel="Stämman" text="Dagen, fristerna före och efter, kallelsen och motionerna." till="stamma" />
           </ul>
         </section>
@@ -61,13 +62,16 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
             <Menyrad ikon="inkorg" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
             <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
             <Menyrad ikon="verktyg" titel="Underhållsplan" text="Större arbeten i huset, år för år, och ungefär vad de kostar." till="underhall" />
+            <Menyrad ikon="besiktning" titel="Besiktningar" text="Ventilation, hiss, brandskydd och annat: när det gjordes, när det ska göras igen och vad som ska åtgärdas." till="besiktningar" />
             <Menyrad ikon="telefon" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
           </ul>
         </section>
         <section aria-labelledby="m-kontroll">
           <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll</h2>
           <ul className="ark">
+            <Menyrad ikon="ekonomi" titel="Stäm av mot banken" text="Jämför kontoutdraget med de attesterade fakturorna, så syns betalningar som ingen har godkänt." till="avstamning" />
             <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
+            <Menyrad ikon="brev" titel="Underlag till förvaltningsberättelsen" text="Årets styrelse, möten, beslut, underhåll och kontroller, sammanställt till årsredovisningen." till="forvaltning" />
             <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
             <Menyrad ikon="koppling" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
             <Menyrad ikon="nyckel" titel="Behörigheter" text="Vem som kan betala, har kortet, nycklarna eller tecknar firman." till="behorigheter" />
@@ -765,6 +769,8 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                   {namn(b.ansvarigId) ? `${namn(b.ansvarigId)}${b.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig. ` : 'Ingen är ansvarig. '}{uppfoljText(b)}
                 </p>
                 {prot && <p className="mt-1 text-help text-muted">Står i {prot.titel}{b.paragraf ? `, ${b.paragraf}` : ''}.</p>}
+                {!prot && b.paragraf === 'Mellan möten' && <p className="mt-1 text-help text-muted">Beslutat mellan möten. Alla ordinarie ledamöter svarade, och ingen sa nej.</p>}
+                {(b.reservationer ?? []).map((r, i) => <p key={i} className="mt-1 text-help text-muted" data-test="beslut-reservation">{r.namn} reserverade sig mot beslutet.{r.skal ? ` Skäl: ${r.skal}` : ''}</p>)}
                 {andras === b.id ? (
                   <AndraBeslut b={b} ledamoter={ledamoter} mig={mig} klar={(text) => { setAndras(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 ) : (

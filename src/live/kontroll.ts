@@ -38,7 +38,23 @@ export type Kontroll = {
     rutinLast: string[]; rutinInte: string[]
     behorigheterKvar: { namn: string; typ: string }[]
   }
+  // Avstämningen mot banken: utbetalningar i perioden som styrelsen har laddat upp, och de som avvek. Saknas om inget är uppladdat.
+  bank: {
+    antal: number; summa: number; stammer: number
+    avvek: Bankpost[]
+    utanFaktura: Summa & { oforklarade: number }
+    oforklarade: number
+  } | null
+  // Beslut som fattades mellan mötena under perioden, och om de är anmälda i ett protokoll.
+  mellanMoten: { dag: string; text: string; anmalt: boolean }[]
+  // Beslut där någon reserverade sig.
+  reservationer: { beslut: string; vem: string }[]
   avvikelser: string[]
+}
+export type Bankpost = { dag: string; belopp: number; text: string; vad: string; forklaring: string | null; av: string | null }
+const FORKLARING: Record<string, string> = {
+  bankavgift: 'Avgift till banken', lan: 'Ränta och amortering på lån', skatt: 'Skatt och avgifter till Skatteverket', arvode: 'Arvode eller lön',
+  autogiro: 'Autogiro enligt avtal', faktura_utanfor: 'En faktura som inte finns i Styrsam', annat: 'Annat',
 }
 
 const BEH: Record<string, string> = {
@@ -140,6 +156,40 @@ export function raknaKontroll(u: Uttag, period: Period): Kontroll {
       .map((b) => ({ namn: namn(b.person_id), typ: BEH[str(b.typ)] ?? 'har en behörighet' })),
   }
 
+  // Avstämningen mot banken, för utbetalningar med datum i perioden.
+  const rader = (u.bankrader ?? []).filter((r) => { const d = str(r.datum); return d >= period.fran && d <= period.till })
+  const allaFakturor = Object.fromEntries(u.fakturor.map((f) => [str(f.id), f]))
+  const allvarlig = (r: Rad) => r.utfall === 'inte_attesterad' || r.utfall === 'fore_attest' || r.utfall === 'dubbel' || r.varnat === true || r.annat_bankgiro != null
+  const vad = (r: Rad) => {
+    const fa = r.faktura_id != null ? allaFakturor[str(r.faktura_id)] : undefined
+    const vem = fa ? `fakturan från ${lev[str(fa.leverantor_id)] ?? 'okänd leverantör'} (nummer ${str(fa.fakturanummer)})` : 'fakturan'
+    const d: string[] = []
+    if (r.utfall === 'inte_attesterad') d.push(fa?.status === 'avvisad' ? `Betald, men ${vem} är avvisad.` : `Betald, men ${vem} är inte attesterad.`)
+    if (r.utfall === 'fore_attest') d.push(`Betald innan ${vem} var attesterad.`)
+    if (r.utfall === 'dubbel') d.push(`Samma belopp som ${vem}, som redan har en betalning.`)
+    if (r.annat_bankgiro != null) d.push(`Bankens text nämner bankgiro ${str(r.annat_bankgiro)}, som inte är fakturans.`)
+    if (r.varnat === true) d.push('Bankgirot finns på listan över bankgiron som andra föreningar har varnat för.')
+    return d.join(' ')
+  }
+  const forklaringText = (r: Rad) => (r.forklarad == null ? null : [FORKLARING[str(r.forklaring_typ)] ?? '', str(r.forklaring)].filter(Boolean).join(': '))
+  const utanF = rader.filter((r) => r.utfall === 'utan_faktura' && !allvarlig(r))
+  const bank = rader.length === 0 ? null : {
+    antal: rader.length, summa: rader.reduce((x, r) => x + tal(r.belopp), 0),
+    stammer: rader.filter((r) => r.utfall === 'attesterad' && !allvarlig(r)).length,
+    avvek: rader.filter(allvarlig).sort((a, b) => str(a.datum).localeCompare(str(b.datum)))
+      .map((r) => ({ dag: str(r.datum), belopp: tal(r.belopp), text: str(r.text), vad: vad(r), forklaring: forklaringText(r), av: r.forklarad_av != null ? namn(r.forklarad_av) : null })),
+    utanFaktura: { ...summera(utanF), oforklarade: utanF.filter((r) => r.forklarad == null).length },
+    oforklarade: rader.filter((r) => (allvarlig(r) || r.utfall === 'utan_faktura') && r.forklarad == null).length,
+  }
+  const mellanMoten = (u.forslag ?? []).filter((x) => x.status === 'beslutat' && x.avgjort != null && sv(str(x.avgjort)) >= period.fran && sv(str(x.avgjort)) <= period.till)
+    .sort((a, b) => str(a.avgjort).localeCompare(str(b.avgjort)))
+    .map((x) => ({ dag: sv(str(x.avgjort)), text: str(x.text), anmalt: x.anmalt_i != null }))
+  // Reservationer: beslut från ett möte i perioden, eller utan känt möte.
+  const motesdag = Object.fromEntries((u.moten ?? []).map((m) => [str(m.id), sv(str(m.datum))]))
+  const reservationer = u.beslut.filter((b) => Array.isArray(b.reservationer) && b.reservationer.length > 0)
+    .filter((b) => { const d = b.mote_id != null ? motesdag[str(b.mote_id)] : undefined; return !d || (d >= period.fran && d <= period.till) })
+    .map((b) => ({ beslut: str(b.beslutstext), vem: (b.reservationer as Rad[]).map((r) => str(r.namn) || 'En ledamot').join(' och ') }))
+
   const perPerson = new Map<string, number>()
   for (const f of fakturor) for (const a of attester(f)) { const n = namn(a.person_id); perPerson.set(n, (perPerson.get(n) ?? 0) + 1) }
   const tva = attesterade.filter((f) => kravs(f, grans) === 2)
@@ -153,7 +203,7 @@ export function raknaKontroll(u: Uttag, period: Period): Kontroll {
     attesterare: [...perPerson].map(([n, antal]) => ({ namn: n, antal })).sort((a, b) => b.antal - a.antal || a.namn.localeCompare(b.namn, 'sv')),
     betalarSjalv: u.forening?.betalar_sjalv == null ? null : u.forening.betalar_sjalv === true,
     betalda: summera(attesterade.filter((f) => f.betald != null)), inteBetalda: summera(attesterade.filter((f) => f.betald == null)),
-    styrning,
+    styrning, bank, mellanMoten, reservationer,
     avvikelser,
   }
 }
@@ -171,6 +221,7 @@ export function sammanfattning(k: Kontroll, foreningNamn: string): string[] {
   const stoppade = k.sparrar.length
   if (stoppade > 0) s.push(`${stoppade === 1 ? 'En faktura stoppades' : `${stoppade} fakturor stoppades`} innan betalning, tills någon i styrelsen hade kontrollerat bankgirot med leverantören.`)
   if (k.misstankta.length > 0) s.push(`${k.misstankta.length === 1 ? 'En faktura avvisades' : `${k.misstankta.length} fakturor avvisades`} som misstänkt bedrägeri och betalades inte.`)
+  if (k.bank) s.push(`Styrelsen har jämfört ${k.bank.antal === 1 ? 'en utbetalning' : `${k.bank.antal} utbetalningar`} från föreningens konto med de attesterade fakturorna. ${k.bank.avvek.length === 0 ? 'Ingen avvek.' : `${k.bank.avvek.length === 1 ? 'En avvek' : `${k.bank.avvek.length} avvek`}, och revisorn har fått ${k.bank.avvek.length === 1 ? 'den' : 'dem'} i kontrollrapporten.`}`)
   const st = k.styrning
   if (st.styrelsen > 0) {
     const j = st.javSaknas.length === 0 ? `Alla ${st.styrelsen} i styrelsen har lämnat en jävsdeklaration för ${st.ar}.` : `${st.javLamnat.length} av ${st.styrelsen} i styrelsen har lämnat en jävsdeklaration för ${st.ar}.`

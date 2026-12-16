@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
+  attAnmala, hamtaForslag, type Forslag,
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
 import { dag, dagarText, dagarTill, felText } from './text'
@@ -10,7 +11,7 @@ import { dag, dagarText, dagarTill, felText } from './text'
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
 
 export const OPPNA_PROTOKOLL = 'valv-oppna-protokoll'
-type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[] }
+type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; fs?: Forslag[] }
 
 const uppraknat = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l[l.length - 1]}`)
 const klockan = (tid: string) => tid.replace(':', '.')
@@ -28,7 +29,14 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
     const sparrade = [...new Set(v.f.filter((f) => f.status === 'sparrad').map((f) => f.leverantor))]
     if (sparrade.length) tillagt.push(sparrade.length <= 3 ? `Spärrade fakturor från ${uppraknat(sparrade)}` : 'Spärrade fakturor')
   }
-  const efterEkonomi = [...tillagt]
+  // Beslut som fattades mellan mötena anmäls på nästa möte, och en fråga där någon sa nej tas upp där.
+  if (v?.fs) {
+    const fore: string[] = []
+    if (attAnmala(v.fs).length > 0) fore.push('Anmälan av beslut mellan möten')
+    for (const x of v.fs.filter((y) => y.status === 'till_mote' && y.avgjort && dagarTill(y.avgjort.slice(0, 10)) >= -60).slice(0, 3)) fore.push(`Fråga från tiden mellan mötena: ${x.text.length > 150 ? `${x.text.slice(0, 147).trimEnd()}…` : x.text}`)
+    ut.splice(4, 0, ...fore); tillagt.push(...fore)
+  }
+  const efterEkonomi = tillagt.filter((t) => !t.startsWith('Anmälan av beslut') && !t.startsWith('Fråga från tiden'))
   ut.push(...efterEkonomi, 'Ärenden från medlemmarna')
   if (v) {
     const fler: string[] = []
@@ -66,8 +74,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
     let borta = false
     hamtaMoten(foreningId).then((m) => { if (!borta) { setMoten(m); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
     // Det som väntar blir förslag på punkter. Går det inte att hämta blir dagordningen bara de vanliga punkterna.
-    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId)])
-      .then(([f, a, b, av, ar]) => { if (!borta) setVantar({ f, a, b, av, ar }) }, () => {})
+    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[])])
+      .then(([f, a, b, av, ar, fs]) => { if (!borta) setVantar({ f, a, b, av, ar, fs }) }, () => {})
     if (farSkriva) hamtaStyrelsensEpost(foreningId).then((l) => { if (!borta) setEpost(l.map((x) => x.epost)) }, () => {})
     return () => { borta = true }
   }, [foreningId, version, farSkriva])

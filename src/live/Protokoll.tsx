@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
-  STYRELSEROLLER, hamtaDokument, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
-  type Dok, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
+  STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
+  type Dok, type Forslag, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
 } from './data'
 import { oppnaFil } from './hjalp'
 import { OPPNA_PROTOKOLL } from './Moten'
-import { dag, datumMedAr, felText } from './text'
+import { dag, datumMedAr, felText, svDatum } from './text'
+
+// Punkten som anmäler beslut som styrelsen har fattat mellan mötena. Rubriken känns igen av databasen också.
+export const ANMALAN = 'Anmälan av beslut mellan möten'
+export const arAnmalan = (rubrik: string) => /^anmälan av beslut mellan möten/i.test(rubrik.trim())
+// Den som har svarat jäv har inte deltagit i beslutet, och det ska stå i protokollet.
+export const anmalanText = (l: Forslag[], namn: (id: string) => string) => `Följande beslut har fattats mellan mötena. Alla ordinarie ledamöter har svarat, och ingen har sagt nej. Besluten anmäls här.\n${l.map((x) => {
+  const jav = x.svar.filter((s) => s.svar === 'jav').map((s) => namn(s.personId)).sort((a, b) => a.localeCompare(b, 'sv'))
+  return `– ${x.text} (${svDatum(x.avgjort ?? x.skapad)})${jav.length ? `. Deltog inte på grund av jäv: ${jav.join(', ')}` : ''}`
+}).join('\n')}`
 
 // Protokollet skrivs i Styrsam, under eller efter mötet. När det är klart blir besluten uppföljningar under Beslut,
 // och protokollet skrivs ut för att skrivas under. Det underskrivna protokollet läggs in under Dokument och kopplas hit.
@@ -32,7 +41,7 @@ function skrivUt(p: Protokoll, forening: string, namn: (id?: string | null) => s
   const i = p.innehall
   const punkter = i.punkter.map((pk, n) => `<section><h2>§ ${n + 1} ${skydda(pk.rubrik)}</h2>
 ${pk.text.trim() ? pk.text.trim().split(/\n+/).map((s) => `<p>${skydda(s)}</p>`).join('') : ''}
-${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text)}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>`).join('')}</section>`).join('')
+${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text)}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>${(b.reservationer ?? []).map((r) => `<p class="beslut"><strong>Reservation:</strong> ${skydda(namn(r.person))} reserverade sig mot beslutet.${r.skal ? ` Skäl: ${skydda(r.skal)}` : ''}</p>`).join('')}`).join('')}</section>`).join('')
   const signatur = (roll: string, id?: string) => `<div class="sign"><div class="linje"></div><p>${skydda(roll)}${id ? `<br>${skydda(namn(id))}` : ''}</p></div>`
   flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Protokoll ${skydda(p.datum)}, ${skydda(forening)}</title>
 <style>body{font:12.5pt/1.55 Georgia,serif;max-width:40em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}
@@ -53,6 +62,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const [lista, setLista] = useState<Protokoll[] | null>(null)
   const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
   const [dok, setDok] = useState<Dok[]>([])
+  const [oanmalda, setOanmalda] = useState<Forslag[]>([])
   const [fel, setFel] = useState('')
   const [redigerar, setRedigerar] = useState<Protokoll | 'ny' | null>(null)
   const [version, setVersion] = useState(0)
@@ -61,8 +71,8 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
 
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaProtokoll(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId)])
-      .then(([p, s, d]) => { if (!borta) { setLista(p); setStyrelsen(s); setDok(d.filter((x) => x.typ === 'protokoll' && !x.borttagen)); setFel('') } },
+    Promise.all([hamtaProtokoll(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[])])
+      .then(([p, s, d, fo]) => { if (!borta) { setLista(p); setStyrelsen(s); setDok(d.filter((x) => x.typ === 'protokoll' && !x.borttagen)); setOanmalda(attAnmala(fo)); setFel('') } },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
@@ -80,7 +90,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const forening = mig.forening?.namn ?? 'Föreningen'
 
   if (redigerar) {
-    return <Skrivare mig={mig} foreningId={foreningId} styrelsen={styrelsen} protokoll={redigerar === 'ny' ? null : redigerar}
+    return <Skrivare mig={mig} foreningId={foreningId} styrelsen={styrelsen} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
       klar={(text) => { setRedigerar(null); setVersion((v) => v + 1); if (text) meddela(text) }} skrivUt={(p) => skrivUt(p, forening, namn, meddela)} />
   }
 
@@ -111,6 +121,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
         ingress="Skriv protokollet under eller efter mötet. När det är klart blir besluten uppföljningar och protokollet skrivs ut för underskrift."
         forklaring={<>
           <p>Mallen har de punkter som de flesta styrelsemöten har. Ändra, ta bort eller lägg till punkter. Ett beslut skrivs under den punkt där det fattades, med vem som ansvarar och när det följs upp.</p>
+          <p>Den som röstar emot ett beslut kan reservera sig. Reservationen skrivs under beslutet, står i protokollet och följer med beslutet till Beslut att följa upp.</p>
           <p>Ett utkast kan alla i styrelsen ändra tills någon trycker Protokollet är klart. Sedan går det inte att ändra, besluten finns under Beslut att följa upp, och protokollet skrivs ut. Ordföranden, den som förde protokollet och justeraren skriver under. Lägg sedan in det underskrivna protokollet under Dokument och koppla det här.</p>
           <p>Revisorn kan läsa protokollen men inte ändra dem.</p>
         </>} />
@@ -213,8 +224,8 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
 }
 
 // ---------------------------------------------------------------- att skriva protokollet
-function Skrivare({ mig, foreningId, styrelsen, protokoll, klar, skrivUt: skrivUtP }: {
-  mig: Mig; foreningId: string; styrelsen: Ledamot[]; protokoll: Protokoll | null
+function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skrivUt: skrivUtP }: {
+  mig: Mig; foreningId: string; styrelsen: Ledamot[]; oanmalda: Forslag[]; protokoll: Protokoll | null
   klar: (text?: string) => void; skrivUt: (p: Protokoll) => void
 }) {
   const { meddelaFel } = useApp()
@@ -245,7 +256,10 @@ function Skrivare({ mig, foreningId, styrelsen, protokoll, klar, skrivUt: skrivU
     setSparar(true)
     try {
       // Ett beslut som lades till men aldrig skrevs tas bort innan det sparas.
-      const ren = { ...inn, punkter: inn.punkter.map((p) => ({ ...p, beslut: p.beslut.filter((b) => b.text.trim() !== '') })) }
+      // En reservation utan namn tas bort. Tas punkten med anmälan bort anmäls inga beslut mellan möten.
+      const ren: ProtokollInnehall = { ...inn, punkter: inn.punkter.map((p) => ({ ...p, beslut: p.beslut.filter((b) => b.text.trim() !== '')
+        .map((b) => ({ ...b, reservationer: (b.reservationer ?? []).filter((r) => r.person) })) })) }
+      if (!ren.punkter.some((p) => arAnmalan(p.rubrik))) delete ren.anmalda
       const nytt = await sparaProtokoll(foreningId, id, datum, plats, ren)
       setInn(ren)
       setId(nytt); setAndrat(false); setSparar(false)
@@ -314,6 +328,27 @@ function Skrivare({ mig, foreningId, styrelsen, protokoll, klar, skrivUt: skrivU
           </div>
         </Kort>
 
+        {(() => {
+          const kvar = oanmalda.filter((x) => !(inn.anmalda ?? []).includes(x.id))
+          if (kvar.length === 0) return null
+          const laggTill = () => satt((i) => {
+            const alla = oanmalda
+            const ny = { rubrik: ANMALAN, text: anmalanText(alla, (id) => styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot'), beslut: [] }
+            const finns = i.punkter.findIndex((p) => arAnmalan(p.rubrik))
+            const sista = i.punkter.length - 1
+            const punkter = finns >= 0 ? i.punkter.map((p, k) => (k === finns ? { ...p, text: ny.text } : p))
+              : sista >= 0 && /avslut/i.test(i.punkter[sista].rubrik) ? [...i.punkter.slice(0, sista), ny, i.punkter[sista]] : [...i.punkter, ny]
+            return { ...i, punkter, anmalda: alla.map((x) => x.id) }
+          })
+          return (
+            <Kort ton="varning">
+              <p className="font-bold" data-test="protokoll-anmal">{kvar.length === 1 ? 'Ett beslut har fattats mellan mötena och ska anmälas i protokollet' : `${kvar.length} beslut har fattats mellan mötena och ska anmälas i protokollet`}</p>
+              <ul className="mt-2 max-w-prose list-disc pl-6">{kvar.map((x) => <li key={x.id}>{x.text}</li>)}</ul>
+              <div className="mt-4"><Knapp onClick={laggTill}>Lägg till punkten i protokollet</Knapp></div>
+            </Kort>
+          )
+        })()}
+
         <ol className="space-y-5">
           {inn.punkter.map((p, n) => (
             <li key={n} className="kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="protokoll-punkt">
@@ -346,7 +381,24 @@ function Skrivare({ mig, foreningId, styrelsen, protokoll, klar, skrivUt: skrivU
                       <input type="date" className={inmatning} value={b.uppfoljning ?? ''} onChange={(e) => beslutet(n, k, (x) => ({ ...x, uppfoljning: e.target.value || null }))} />
                     </Falt>
                   </div>
-                  <div className="mt-2"><Knapp variant="lank" onClick={() => punkt(n, (x) => ({ ...x, beslut: x.beslut.filter((_, j) => j !== k) }))}>Ta bort beslutet</Knapp></div>
+                  {(b.reservationer ?? []).map((r, ri) => (
+                    <div key={ri} className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2" data-test="protokoll-reservation">
+                      <Falt etikett="Vem som reserverar sig">
+                        <select className={inmatning} value={r.person} onChange={(e) => beslutet(n, k, (x) => ({ ...x, reservationer: (x.reservationer ?? []).map((y, j) => (j === ri ? { ...y, person: e.target.value } : y)) }))}>
+                          <option value="">Välj</option>
+                          {valbara.map((l) => <option key={l.personId} value={l.personId}>{l.namn}</option>)}
+                        </select>
+                      </Falt>
+                      <Falt etikett="Skäl, om ledamoten vill ange det">
+                        <input className={inmatning} maxLength={300} value={r.skal ?? ''} onChange={(e) => beslutet(n, k, (x) => ({ ...x, reservationer: (x.reservationer ?? []).map((y, j) => (j === ri ? { ...y, skal: e.target.value } : y)) }))} />
+                      </Falt>
+                      <div className="sm:col-span-2"><Knapp variant="lank" onClick={() => beslutet(n, k, (x) => ({ ...x, reservationer: (x.reservationer ?? []).filter((_, j) => j !== ri) }))}>Ta bort reservationen</Knapp></div>
+                    </div>
+                  ))}
+                  <div className="mt-2 flex flex-wrap gap-x-6">
+                    <Knapp variant="lank" onClick={() => beslutet(n, k, (x) => ({ ...x, reservationer: [...(x.reservationer ?? []), { person: '', skal: '' }] }))}>Någon reserverar sig<span className="sr-only"> mot beslutet under § {n + 1}</span></Knapp>
+                    <Knapp variant="lank" onClick={() => punkt(n, (x) => ({ ...x, beslut: x.beslut.filter((_, j) => j !== k) }))}>Ta bort beslutet</Knapp>
+                  </div>
                 </div>
               ))}
               <div className="mt-3 flex flex-wrap gap-x-6">

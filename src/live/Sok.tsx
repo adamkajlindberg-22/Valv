@@ -2,21 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { inmatning, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag,
 } from './data'
 import { dag, datumMedAr, kr } from './text'
 
 // Sök i allt som står i Styrsam. Allt hämtas en gång och söks i webbläsaren, så att inget extra skickas medan man skriver.
 type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string }
-const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan']
+const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Beslut mellan möten', 'Utbetalningar från banken']
 const FLEST = 6
 const platt = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
 
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
-  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh] = await Promise.all([
+  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank] = await Promise.all([
     tom(hamtaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
+    tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []),
   ])
   const ut: Traff[] = []
   for (const x of fakt) ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: 'ekonomi', titel: `${x.leverantor}, ${kr(x.belopp)}`,
@@ -36,6 +38,13 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const x of aret) ut.push({ id: 'u' + x.id, grupp: 'Årets uppgifter', sida: 'aret', titel: x.text, rad: `Ska vara klart ${dag(x.datum)}.`, text: x.text })
   for (const x of uh) ut.push({ id: 'h' + x.id, grupp: 'Underhållsplan', sida: 'underhall', titel: `${x.del}. ${x.atgard}`,
     rad: `${x.klar ? `Gjort${x.klarAr ? ` ${x.klarAr}` : ''}.` : x.ar ? `Planerat till ${x.ar}.` : 'Utan år.'}${x.kostnad != null ? ` ${kr(x.kostnad)}.` : ''}`, text: `${x.del} ${x.atgard}` })
+  const UTFALL: Record<string, string> = { utan: 'Utan anmärkning', med: 'Med anmärkningar', underkand: 'Inte godkänd' }
+  for (const x of besikt) ut.push({ id: 'i' + x.id, grupp: 'Besiktningar', sida: 'besiktningar', titel: x.namn,
+    rad: `Besiktad ${datumMedAr(x.utford)}. ${UTFALL[x.resultat]}.${x.nasta ? ` Nästa senast ${datumMedAr(x.nasta)}.` : ''}`, text: `${x.namn} ${x.utfordAv ?? ''} ${x.anteckning ?? ''} ${x.anmarkningar.map((a) => `${a.text} ${a.atgard ?? ''}`).join(' ')}` })
+  const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Återkallad.' }
+  for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
+  for (const x of bank) ut.push({ id: 'k' + x.id, grupp: 'Utbetalningar från banken', sida: 'avstamning', titel: `${x.text || 'Utbetalning utan text'}, ${kr(x.belopp)}`,
+    rad: `${datumMedAr(x.datum)}.${x.forklaring ? ` ${x.forklaring}.` : ''}`, text: `${x.text} ${x.belopp} ${x.forklaring ?? ''}` })
   return ut
 }
 
@@ -96,7 +105,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
       </div>
       {allt && delar.length === 0 && (
         <Kort className="mt-8">
-          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter och underhållsplanen. Det som står inne i uppladdade filer söks inte.</p>
+          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, beslut mellan möten och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
         </Kort>
       )}
     </div>
