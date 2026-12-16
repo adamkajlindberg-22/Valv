@@ -103,7 +103,7 @@ export function Visning() {
         <div className="mx-auto max-w-5xl">
           {/* Länken står i meningen, så att rutan inte blir högre på telefonen. */}
           <p data-test="visning-registrera"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
-            <a href="../#registrera" className="font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
+            <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
           <div className="mt-3 md:max-w-xl">
             <Falt etikett="Du ser appen som" hjalp={vem.om}>
               <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>

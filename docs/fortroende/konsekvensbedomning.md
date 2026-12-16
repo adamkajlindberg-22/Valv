@@ -34,6 +34,8 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Vem som har läst rutinen mot bedrägerier och när | Visa att rutinen är känd i styrelsen | Så länge föreningen vill |
 | Bankgironummer som två ordinarie ledamöter i en förening har bekräftat som bedrägeri | Spärra samma bankgiro i andra föreningar i Styrsam. Bara numret, första och senaste dag och hur många föreningar som larmat sparas, aldrig vilken förening, vem eller något om fakturan | Så länge numret kan användas för bedrägerier. Styrsam går igenom listan varje år och tar bort nummer som inte larmats på två år |
 | Protokoll som styrelsen skriver i Styrsam: vilka som var närvarande, vem som förde protokollet, ordförande och justerare, vad som sades och besluten med ansvarig | Föreningens arkiv och uppföljning av besluten | Ett klart protokoll kan inte ändras eller tas bort i Styrsam. Det följer föreningens dokument: så länge föreningen vill, och tolv månader efter att avtalet med Styrsam upphört. Ett utkast tar styrelsen bort själv |
+| Styrelsemöten som planeras i Styrsam: dag, tid, plats, dagordning, vem som bestämde mötet och när kallelsen skickades. Styrelsens e-postadresser visas för de andra i styrelsen, så att kallelsen kan skickas från ledamotens egen e-post. Styrsam skickar inte kallelsen | Att kalla till och förbereda styrelsens möten | Ett möte utan protokoll tar styrelsen bort själv. Ett möte med protokoll följer protokollet |
+| Underhållsplanen: delar av huset, arbeten, år och ungefärlig kostnad. Inga uppgifter om personer | Föreningens planering av underhållet | Så länge föreningen vill. Styrelsen tar bort rader själv. Tolv månader efter att avtalet med Styrsam upphört raderas den |
 
 ### Registreringar från hemsidan
 

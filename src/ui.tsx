@@ -25,6 +25,8 @@ const ikonVagar: Record<string, ReactNode> = {
   mane: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />,
   sol: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2" /></>,
   stang: <path d="M6 6l12 12M18 6 6 18" />,
+  sok: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  verktyg: <><path d="m13.5 4.5 6 6-2.5 2.5-6-6z" /><path d="M12.25 9.75 4.4 17.6a1.4 1.4 0 0 0 2 2l7.85-7.85" /></>,
   inkorg: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19h-17Z" /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" /></>,
   profil: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6Z" /><path d="m8.8 12 2.2 2.2 4.2-4.4" /></>,
   koppling: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
@@ -391,7 +393,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['installningar', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll']
+const SIDOR = ['installningar', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

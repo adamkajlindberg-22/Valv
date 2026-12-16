@@ -16,12 +16,13 @@ import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
+  hamtaMoten, type Mote,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
-import { dag, dagarTill, felText, kr, datumMedAr } from './text'
+import { dag, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
 import { AttBetala } from './Betala'
@@ -31,6 +32,9 @@ import { KomIgangKort } from './KomIgang'
 import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
 import { StammaSida } from './Stamma'
 import { Underlag } from './Underlag'
+import { MotenSida, moteRubrik } from './Moten'
+import { UnderhallSida } from './Underhall'
+import { SokSida } from './Sok'
 import { Kontrollrapport } from './Kontroll'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
@@ -83,7 +87,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -445,6 +449,9 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'jav' ? <JavSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'protokoll' ? <ProtokollSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'rutin' ? <RutinSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'moten' ? <MotenSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'underhall' ? <UnderhallSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'sok' ? <SokSida foreningId={forening.id} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
@@ -461,7 +468,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   // Steg kvar i Kom igång. Så länge något är kvar säger Idag inte att allt är i ordning.
   const [komKvar, setKomKvar] = useState<number | null>(null)
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
-    beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null } | null>(null)
+    beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -470,8 +477,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaRapporter(foreningId).catch(() => [] as Rapport[]), hamtaBehorigheter(foreningId).catch(() => [] as Behorighet[]), hamtaUppdrag(foreningId).catch(() => [] as Uppdrag[]),
       hamtaJav(foreningId).catch(() => null), hamtaRutinLasningar(foreningId).catch(() => null), hamtaAttestregler(foreningId).catch(() => null),
       // Bara den som får bjuda in ser inbjudningarna. Andra får ingen påminnelse.
-      farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null)])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb }) }, (e) => { if (!borta) setFel(felText(e)) })
+      farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -511,6 +518,27 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         text: `${fler ? 'De' : vem.split(' ')[0]} har inte längre något uppdrag i föreningen. Ta bort ${kvar.length === 1 ? 'den' : 'dem'} i banken eller hos förvaltaren och bekräfta här.`,
       })
     }
+    // Styrelsemötet: i dag, en kallelse som inte har gått ut, eller ett protokoll som inte är skrivet.
+    const planerade = data.mo.filter((m) => m.planerat)
+    const klartProtokoll = (m: Mote) => m.protokollStatus === 'for_justering' || m.protokollStatus === 'justerat'
+    const moteIdag = planerade.find((m) => dagarTill(m.datum) === 0 && !klartProtokoll(m))
+    const utanKallelse = farSkriva ? planerade.find((m) => dagarTill(m.datum) > 0 && dagarTill(m.datum) <= 10 && (!m.kallelseSkickad || m.andratEfterKallelse)) : undefined
+    const utanProtokoll = farSkriva ? planerade.filter((m) => dagarTill(m.datum) < 0 && dagarTill(m.datum) >= -30 && !klartProtokoll(m)).pop() : undefined
+    if (moteIdag) uppgifter.push({
+      id: 'mote-idag', sida: 'moten', knapp: 'Gå till mötet',
+      titel: `Styrelsemöte i dag klockan ${moteIdag.tid.replace(':', '.')}`,
+      text: `${moteIdag.plats ? `${moteIdag.plats}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? ', och där börjar du på protokollet' : ''}.`,
+    })
+    if (utanKallelse) uppgifter.push({
+      id: 'mote-kallelse', sida: 'moten', knapp: 'Gå till mötet',
+      titel: utanKallelse.andratEfterKallelse ? `Mötet ${dag(utanKallelse.datum)} har ändrats sedan kallelsen skickades` : `Skicka kallelsen till styrelsemötet ${dag(utanKallelse.datum)}`,
+      text: `Mötet är ${dagarTill(utanKallelse.datum) === 1 ? 'i morgon' : `om ${dagarText(dagarTill(utanKallelse.datum))}`}. Dagordningen är klar att skicka från din egen e-post.`,
+    })
+    if (utanProtokoll) uppgifter.push({
+      id: 'mote-protokoll', sida: 'moten', knapp: 'Gå till mötet',
+      titel: `Protokollet från mötet ${dag(utanProtokoll.datum)} är inte klart`,
+      text: utanProtokoll.protokollId ? 'Det finns ett utkast. När det är klart blir besluten uppföljningar av sig själva.' : 'Dagordningen blir punkterna i protokollet, så att du bara fyller i vad som sades och beslutades.',
+    })
     if (attVanta.length > 0) uppgifter.push({
       id: 'attest', sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
       titel: !farAttestera ? (attVanta.length === 1 ? 'En faktura väntar på attest' : `${attVanta.length} fakturor väntar på attest`)
@@ -594,6 +622,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     })
   }
 
+  // Nästa möte står som en lugn rad under listan, om det inte redan är en uppgift i dag.
+  const nastaMote = data?.mo.find((m) => m.planerat && dagarTill(m.datum) > 0 && m.protokollStatus !== 'for_justering' && m.protokollStatus !== 'justerat')
+
   return (
     <div>
       {/* Kvällsbandet: huset med ett fönster per hushåll. Ett släckt fönster är något som väntar, och när inget
@@ -640,6 +671,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       )}
       {!allt && uppgifter.length > FORST && (
         <div className="mt-4"><Knapp variant="lank" onClick={() => setAllt(true)}>{uppgifter.length - FORST === 1 ? 'En sak till kan vänta. Visa den' : `${uppgifter.length - FORST} saker till kan vänta. Visa dem`}</Knapp></div>
+      )}
+      {nastaMote && (
+        <p className="mt-6 max-w-prose" data-test="idag-mote">
+          Nästa styrelsemöte är {moteRubrik(nastaMote).replace(/^./, (c) => c.toLowerCase())}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.{' '}
+          <button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
+        </p>
       )}
       {data && farSkriva && uppgifter.length > 0 && <KomIgangKort foreningId={foreningId} />}
       {ab && <div className="mt-4"><ProvKort ab={ab} /></div>}
@@ -940,7 +977,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{(f.sparrSkal ?? '').split(/\s(?=Ring )/)[0]}</span></p>
                     {!(f.sparrSkal ?? '').includes(f.bankgiro) && <p className="mt-2">Bankgiro på fakturan: <span className="whitespace-nowrap font-bold tabular-nums">{f.bankgiro}</span></p>}
                     {telefoner[f.leverantorId]
-                      ? <p className="mt-2" data-test="avtalets-nummer">Ring <a href={`tel:${telefoner[f.leverantorId].replace(/[^0-9+]/g, '')}`} className="whitespace-nowrap font-bold underline">{telefoner[f.leverantorId]}</a>, numret från avtalet, och fråga vilket bankgiro de har. Ring aldrig numret på fakturan.</p>
+                      ? <p className="mt-2" data-test="avtalets-nummer">Ring <a href={`tel:${telefoner[f.leverantorId].replace(/[^0-9+]/g, '')}`} className="whitespace-nowrap py-3 font-bold underline">{telefoner[f.leverantorId]}</a>, numret från avtalet, och fråga vilket bankgiro de har. Ring aldrig numret på fakturan.</p>
                       : <p className="mt-2">Ring leverantören på numret i avtalet eller på deras webbplats, aldrig på numret på fakturan, och fråga vilket bankgiro de har. Spara numret under Leverantörer, så står det här nästa gång.</p>}
                     <div className="mt-4">
                       {pagar === 'bankgiro'
@@ -1224,7 +1261,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 <p className="mt-2 text-help text-muted">
                   {a.avsandare}{a.avsandare && a.kontakt ? ', ' : ''}{a.kontakt
                     ? somEpost(a.kontakt) || somTelefon(a.kontakt)
-                      ? <a className="font-bold text-ink underline underline-offset-4" href={somEpost(a.kontakt) ? `mailto:${somEpost(a.kontakt)}` : `tel:${a.kontakt.replace(/[^0-9+]/g, '')}`}>{a.kontakt}</a>
+                      ? <a className="py-3 font-bold text-ink underline underline-offset-4" href={somEpost(a.kontakt) ? `mailto:${somEpost(a.kontakt)}` : `tel:${a.kontakt.replace(/[^0-9+]/g, '')}`}>{a.kontakt}</a>
                       : <span className="break-all">{a.kontakt}</span>
                     : '. Svara med brev i brevlådan.'}
                 </p>

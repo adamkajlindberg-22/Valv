@@ -266,7 +266,7 @@ function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boo
   return (
     <span className="block w-full text-help text-muted" data-test="telefon">
       {l.telefon
-        ? <>Telefon <a href={`tel:${l.telefon.replace(/[^0-9+]/g, '')}`} className="font-bold text-ink underline">{l.telefon}</a>, från avtalet{l.telefonAv ? `, sparat av ${vem(l.telefonAv).toLowerCase() === 'du' ? 'dig' : vem(l.telefonAv)}` : ''}. </>
+        ? <>Telefon <a href={`tel:${l.telefon.replace(/[^0-9+]/g, '')}`} className="py-3 font-bold text-ink underline">{l.telefon}</a>, från avtalet{l.telefonAv ? `, sparat av ${vem(l.telefonAv).toLowerCase() === 'du' ? 'dig' : vem(l.telefonAv)}` : ''}. </>
         : 'Inget telefonnummer sparat. '}
       {farSkriva && <Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp>}
     </span>

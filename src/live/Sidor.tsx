@@ -36,36 +36,48 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
 }
 
 export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
+  const { ga } = useApp()
   return (
     <div>
       <Sidhuvud titel="Meny" ingress="Det som inte behövs varje dag." />
+      <button onClick={() => ga('sok')} data-test="meny-sok"
+        className="mb-10 flex min-h-14 w-full items-center gap-3 rounded-[14px] border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
+        <Ikon namn="sok" className="size-6 shrink-0 text-ink" />
+        <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
+      </button>
       <div className="space-y-10">
-        <section aria-labelledby="m-arbete">
-          <h2 id="m-arbete" className="mb-3 text-h4 text-muted">Styrelsens arbete</h2>
+        <section aria-labelledby="m-moten">
+          <h2 id="m-moten" className="mb-3 text-h4 text-muted">Möten och beslut</h2>
           <ul className="ark">
-            <Menyrad ikon="dokument" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
+            <Menyrad ikon="moten" titel="Styrelsemöten" text="Nästa möte, kallelsen med dagordning och underlaget." till="moten" />
+            <Menyrad ikon="dokument" titel="Protokoll" text="Skriv protokollet på mötet. Besluten blir uppföljningar av sig själva." till="protokoll" />
             <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
-            <Menyrad ikon="moten" titel="Protokoll" text="Skriv protokollet på mötet. Besluten blir uppföljningar av sig själva." till="protokoll" />
-            <Menyrad ikon="inkorg" titel="Underlag till nästa möte" text="Allt som väntar på styrelsen, samlat på en sida att skriva ut eller visa på mötet." till="underlag" />
-            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
             <Menyrad ikon="brev" titel="Stämman" text="Dagen, fristerna före och efter, kallelsen och motionerna." till="stamma" />
           </ul>
         </section>
+        <section aria-labelledby="m-huset">
+          <h2 id="m-huset" className="mb-3 text-h4 text-muted">Huset och pappren</h2>
+          <ul className="ark">
+            <Menyrad ikon="inkorg" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
+            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
+            <Menyrad ikon="verktyg" titel="Underhållsplan" text="Större arbeten i huset, år för år, och ungefär vad de kostar." till="underhall" />
+            <Menyrad ikon="telefon" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
+          </ul>
+        </section>
         <section aria-labelledby="m-kontroll">
-          <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll och förening</h2>
+          <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll</h2>
           <ul className="ark">
             <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
-            <Menyrad ikon="telefon" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
             <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
             <Menyrad ikon="koppling" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
             <Menyrad ikon="nyckel" titel="Behörigheter" text="Vem som kan betala, har kortet, nycklarna eller tecknar firman." till="behorigheter" />
-            <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
-            <Menyrad ikon="huset" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
           </ul>
         </section>
         <section aria-labelledby="m-du">
-          <h2 id="m-du" className="mb-3 text-h4 text-muted">Du</h2>
+          <h2 id="m-du" className="mb-3 text-h4 text-muted">Föreningen och du</h2>
           <ul className="ark">
+            <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
+            <Menyrad ikon="huset" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
             <Menyrad ikon="profil" titel="Inställningar" text={`Textstorlek, kvällsläge${mejl ? ', påminnelser' : ''} och att logga ut. Inloggad som ${namn}.`} till="installningar" />
           </ul>
         </section>

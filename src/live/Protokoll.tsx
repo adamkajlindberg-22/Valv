@@ -5,6 +5,7 @@ import {
   type Dok, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
 } from './data'
 import { oppnaFil } from './hjalp'
+import { OPPNA_PROTOKOLL } from './Moten'
 import { dag, datumMedAr, felText } from './text'
 
 // Protokollet skrivs i Styrsam, under eller efter mötet. När det är klart blir besluten uppföljningar under Beslut,
@@ -65,6 +66,15 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
+
+  // Kommer man från ett möte öppnas utkastet som mötet skapade, med dagordningens punkter.
+  useEffect(() => {
+    if (!lista || !farSkriva) return
+    let id: string | null = null
+    try { id = sessionStorage.getItem(OPPNA_PROTOKOLL); sessionStorage.removeItem(OPPNA_PROTOKOLL) } catch { /* utan lagring visas listan */ }
+    const p = id ? lista.find((x) => x.id === id && x.status === 'utkast') : null
+    if (p) setRedigerar(p)
+  }, [lista, farSkriva])
 
   const namn = (id?: string | null) => (!id ? '' : styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
   const forening = mig.forening?.namn ?? 'Föreningen'

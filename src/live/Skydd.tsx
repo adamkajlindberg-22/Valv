@@ -323,7 +323,7 @@ export function RutinSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
       {regler && (
         <>
           <details className="utskrift-dold mb-10 kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="mejl-om-betalning">
-            <summary className="cursor-pointer font-bold">Jag fick ett mejl om en betalning</summary>
+            <summary className="cursor-pointer py-2.5 font-bold">Jag fick ett mejl om en betalning</summary>
             <ol className="mt-4 list-decimal space-y-2 pl-6">
               {MEJL_OM_BETALNING.map((r) => <li key={r}>{r}</li>)}
             </ol>

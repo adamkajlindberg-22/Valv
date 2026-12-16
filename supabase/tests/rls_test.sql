@@ -3258,6 +3258,167 @@ begin
   raise notice 'ok 58: registreringen kräver organisationsnummer, bara Styrsam godkänner den, och en firmatecknare kan bjuda in hela styrelsen och skicka igen';
 end $$;
 
+-- 59. Styrelsemötet före mötet och underhållsplanen. Styrelsen bestämmer mötet med dagordning, kallelsen märks som
+--     skickad, protokollet börjar med dagordningens punkter, och revisorn och utomstående kan inte ändra något.
+reset role;
+update public.personer set epost = 'ove@exempel.se' where id = '10000000-0000-0000-0000-000000000071';
+update public.personer set epost = 'lo@exempel.se' where id = '10000000-0000-0000-0000-000000000073';
+update public.personer set epost = 'rut@exempel.se' where id = '10000000-0000-0000-0000-000000000075';
+create temp table mt (namn text primary key, id uuid);
+grant all on mt to authenticated, anon;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid; m2 uuid; pr uuid; u uuid; n int;
+begin
+  begin
+    perform public.planera_mote(g, null, current_date - 1, '18:30', 'Lokalen', '["Öppnande"]');
+    raise exception 'FEL: ett möte i går gick att bestämma';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '["", "  "]');
+    raise exception 'FEL: en tom dagordning godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '[{"rubrik":"x"}]');
+    raise exception 'FEL: en dagordning som inte är text godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  m := public.planera_mote(g, null, current_date + 10, '18:30', ' Föreningslokalen ', '["Mötets öppnande", " Ekonomi ", "", "Mötets avslutande"]');
+  insert into mt values ('m', m);
+  if (select jsonb_array_length(dagordning) from public.moten where id = m) <> 3
+     or (select dagordning ->> 1 from public.moten where id = m) <> 'Ekonomi'
+     or (select plats from public.moten where id = m) <> 'Föreningslokalen'
+     or (select to_char(datum at time zone 'Europe/Stockholm', 'HH24:MI') from public.moten where id = m) <> '18:30' then
+    raise exception 'FEL: mötet sparades inte med rensad dagordning, plats och svensk tid';
+  end if;
+  if (select kallelse_skickad from public.moten where id = m) is not null then raise exception 'FEL: kallelsen räknas som skickad direkt'; end if;
+  perform public.markera_kallelse(m);
+  if (select kallelse_skickad from public.moten where id = m) is null then raise exception 'FEL: kallelsen märktes inte som skickad'; end if;
+  perform pg_sleep(0.01);
+  perform public.planera_mote(g, m, current_date + 11, '19:00', 'Föreningslokalen', '["Mötets öppnande", "Ekonomi", "Taket", "Mötets avslutande"]');
+  if (select andrad <= kallelse_skickad from public.moten where id = m) then
+    raise exception 'FEL: det syns inte att mötet ändrades efter kallelsen';
+  end if;
+  begin
+    perform public.protokoll_for_mote(m);
+    raise exception 'FEL: protokollet gick att börja på långt före mötet';
+  exception when invalid_parameter_value then null;
+  end;
+  -- Mötet i dag: protokollet börjar med dagordningen, och ett andra anrop ger samma protokoll.
+  m2 := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande", "Cykelrummet", "Mötets avslutande"]');
+  pr := public.protokoll_for_mote(m2);
+  if public.protokoll_for_mote(m2) <> pr then raise exception 'FEL: mötet fick två protokoll'; end if;
+  if (select innehall #>> '{punkter,1,rubrik}' from public.protokoll where id = pr) <> 'Cykelrummet'
+     or (select innehall #>> '{punkter,0,text}' from public.protokoll where id = pr) <> 'Ordföranden öppnade mötet.'
+     or (select innehall ->> 'ordforande' from public.protokoll where id = pr) <> '10000000-0000-0000-0000-000000000071'
+     or (select innehall ->> 'sekreterare' from public.protokoll where id = pr) <> '10000000-0000-0000-0000-000000000073'
+     or (select jsonb_array_length(innehall -> 'narvarande') from public.protokoll where id = pr) <> 4 then
+    raise exception 'FEL: protokollet börjar inte med dagordningen, ordföranden och de ordinarie ledamöterna';
+  end if;
+  begin
+    perform public.planera_mote(g, m2, current_date + 3, '18:00', '', '["Öppnande"]');
+    raise exception 'FEL: ett möte med protokoll gick att ändra';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ta_bort_mote(m2);
+    raise exception 'FEL: ett möte med protokoll gick att ta bort';
+  exception when insufficient_privilege then null;
+  end;
+  -- Utkastet tas bort, men det bestämda mötet står kvar.
+  perform public.ta_bort_protokollutkast(pr);
+  if not exists (select 1 from public.moten where id = m2) then raise exception 'FEL: det bestämda mötet försvann med utkastet'; end if;
+  perform public.ta_bort_mote(m2);
+  if exists (select 1 from public.moten where id = m2) then raise exception 'FEL: mötet togs inte bort'; end if;
+  n := (select count(*) from public.styrelsens_epost(g));
+  if n <> 2 or exists (select 1 from public.styrelsens_epost(g) where epost = 'rut@exempel.se') then
+    raise exception 'FEL: kallelsen går inte till just styrelsens adresser (%)', n;
+  end if;
+
+  -- Underhållsplanen: styrelsen lägger in, ändrar och tar bort. Orimliga värden stoppas.
+  insert into public.underhall (forening_id, komponent, atgard, planerat_ar, kostnad)
+  values (g, 'Tak', 'Lägga om taket', 2029, 1800000) returning id into u;
+  insert into mt values ('u', u);
+  update public.underhall set genomfort = true, genomfort_ar = 2026 where id = u;
+  begin
+    insert into public.underhall (forening_id, komponent, atgard, planerat_ar) values (g, 'Fasad', 'Måla', 1800);
+    raise exception 'FEL: ett orimligt år godtogs i underhållsplanen';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.underhall (forening_id, komponent, atgard, kostnad) values (g, 'Fasad', 'Måla', -5);
+    raise exception 'FEL: en negativ kostnad godtogs i underhållsplanen';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.underhall (forening_id, komponent, atgard) values (g, ' ', 'Måla');
+    raise exception 'FEL: en rad utan del av huset godtogs';
+  exception when check_violation then null;
+  end;
+end $$;
+-- Revisorn läser men ändrar inte.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid := (select id from mt where namn = 'm'); u uuid := (select id from mt where namn = 'u'); n int;
+begin
+  if not exists (select 1 from public.moten where id = m) or not exists (select 1 from public.underhall where id = u) then
+    raise exception 'FEL: revisorn ser inte mötet och underhållsplanen';
+  end if;
+  begin
+    perform public.planera_mote(g, m, current_date + 12, '18:00', '', '["Öppnande"]');
+    raise exception 'FEL: revisorn ändrade mötet';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.markera_kallelse(m);
+    raise exception 'FEL: revisorn märkte kallelsen som skickad';
+  exception when insufficient_privilege then null;
+  end;
+  if exists (select 1 from public.styrelsens_epost(g)) then raise exception 'FEL: revisorn fick styrelsens e-postadresser'; end if;
+  update public.underhall set atgard = 'Ändrad av revisorn' where id = u;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FEL: revisorn ändrade underhållsplanen'; end if;
+  begin
+    insert into public.underhall (forening_id, komponent, atgard) values (g, 'Fasad', 'Måla');
+    raise exception 'FEL: revisorn lade in en rad i underhållsplanen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- En utomstående ser ingenting och kan inget ändra.
+reset role;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid := (select id from mt where namn = 'm'); u uuid := (select id from mt where namn = 'u');
+  ute uuid := (select auth_user_id from public.personer where id = '10000000-0000-0000-0000-0000000000a1');
+begin
+  if ute is null then raise exception 'FEL: testet hittar ingen utomstående'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', ute)::text, true);
+  set local role authenticated;
+  if exists (select 1 from public.moten where id = m) or exists (select 1 from public.underhall where id = u) then
+    raise exception 'FEL: en utomstående ser mötet eller underhållsplanen';
+  end if;
+  if exists (select 1 from public.styrelsens_epost(g)) then raise exception 'FEL: en utomstående fick styrelsens e-postadresser'; end if;
+  begin
+    perform public.planera_mote(g, null, current_date + 5, '18:00', '', '["Öppnande"]');
+    raise exception 'FEL: en utomstående bestämde ett möte';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ta_bort_mote(m);
+    raise exception 'FEL: en utomstående tog bort mötet';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.protokoll_for_mote(m);
+    raise exception 'FEL: en utomstående började på protokollet';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  raise notice 'ok 59: styrelsen bestämmer mötet med dagordning och kallelse, protokollet börjar med dagordningen, och underhållsplanen skyddas';
+end $$;
+
 rollback;
 
 \echo 'Alla tester av radnivåskyddet gick igenom.'
