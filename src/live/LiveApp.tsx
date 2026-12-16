@@ -141,7 +141,10 @@ export function Styrelsen() {
     const { data } = supabase.auth.onAuthStateChange((_h, s) => { if (!borta) setSession(s) })
     return () => { borta = true; data.subscription.unsubscribe() }
   }, [])
-  useEffect(() => { if (session !== undefined) startKlar() }, [session])
+  useEffect(() => {
+    if (session !== undefined) startKlar()
+    if (session) try { localStorage.setItem('valv-har-loggat-in', '1') } catch { /* utan lagring visas starten nästa gång */ }
+  }, [session])
   if (session === undefined) return <Ram><Skelett rader={3} /></Ram>
   if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} /></Ram>
   return <Inloggad userId={session.user.id} />
@@ -223,7 +226,13 @@ export function LiveFormular({ nyckel }: { nyckel: string }) {
 
 // Kod till e-posten tills BankID är kopplat. Personen måste redan finnas i en styrelse för att se något.
 function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
-  const [steg, setSteg] = useState<'epost' | 'kod'>('epost')
+  // Den som kommer hit första gången får först veta vad Styrsam är. Den som har loggat in förut, kommer från
+  // hemsidans knapp Logga in eller från en inloggningslänk som inte fungerade går direkt till e-postadressen.
+  const [steg, setSteg] = useState<'start' | 'epost' | 'kod'>(() => {
+    if (lankfel || /^#logga-in$/.test(location.hash)) return 'epost'
+    try { if (localStorage.getItem('valv-har-loggat-in')) return 'epost' } catch { /* utan lagring visas starten */ }
+    return 'start'
+  })
   const [epost, setEpost] = useState('')
   const [kod, setKod] = useState('')
   const [fel, setFel] = useState(lankfel)
@@ -266,6 +275,8 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
     if (error) setFel('Koden stämmer inte, eller så är den för gammal. Be om en ny kod.')
   }
 
+  if (steg === 'start') return <Valkommen loggaIn={() => setSteg('epost')} />
+
   return (
     <div className="mx-auto max-w-md">
       <div className="overflow-hidden rounded-[22px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
@@ -307,7 +318,39 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
         <Kontakt />
         <p className="mt-5">
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
-          {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs vad Styrsam är</a></>}.
+          {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// Första bilden för den som inte är inloggad: vad Styrsam är, en knapp till inloggningen och vägar vidare.
+const STARTPUNKTER = [
+  'Ett nytt bankgiro stoppas tills någon i styrelsen har ringt leverantören.',
+  'Fakturor attesteras av rätt personer, och revisorn ser allt i efterhand.',
+  'Ärenden, beslut och dokument sparas hos föreningen och följer med när styrelsen byts.',
+]
+function Valkommen({ loggaIn }: { loggaIn: () => void }) {
+  return (
+    <div className="mx-auto max-w-md" data-test="valkommen">
+      <div className="overflow-hidden rounded-[22px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+        <div className="-mx-5 -mt-6 mb-6 bg-gradient-to-b from-natt to-skymning px-5 pt-8 sm:-mx-8 sm:-mt-8 sm:px-8">
+          <HusBild tanda={FONSTER} className="mx-auto -mb-px w-48" />
+        </div>
+        <Sidhuvud titel="Välkommen till Styrsam" ingress="Styrelsens kansli för bostadsrättsföreningen. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
+        <ul className="mb-7 space-y-3">
+          {STARTPUNKTER.map((t) => (
+            <li key={t} className="flex items-start gap-3"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />{t}</li>
+          ))}
+        </ul>
+        <Knapp variant="primar" full onClick={loggaIn}>Logga in</Knapp>
+        <p className="mt-3 text-center text-help text-muted">Med en kod till din e-post. Inget lösenord att komma ihåg.</p>
+      </div>
+      <div className="mt-8 px-1 text-muted sm:px-8">
+        <p>
+          Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
+          {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
         </p>
       </div>
     </div>
