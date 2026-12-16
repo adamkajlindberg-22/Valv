@@ -3095,15 +3095,15 @@ set local role anon;
 do $$
 declare n int;
 begin
-  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'Ordf@Exempel.se', '', 'Vi vill prova.');
-  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'ordf@exempel.se', '', 'Igen.');
+  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'Ordf@Exempel.se', '', 'Vi vill prova.', '769600-1234');
+  perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'ordf@exempel.se', '', 'Igen.', '769600-1234');
   begin
-    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'inte en adress', '', '');
+    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'ordforande', 'inte en adress', '', '', '769600-1234');
     raise exception 'FEL: en felaktig e-postadress godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'kung', 'a@exempel.se', '', '');
+    perform public.anmal_intresse('Brf Provet', 42, 'Testa Testsson', 'kung', 'a@exempel.se', '', '', '769600-1234');
     raise exception 'FEL: en okänd roll godtogs';
   exception when invalid_parameter_value then null;
   end;
@@ -3132,6 +3132,130 @@ begin
     raise exception 'FEL: samma adress samma dag sparades inte en gång';
   end if;
   raise notice 'ok 57: protokollet skrivs i appen, besluten blir uppföljningar, klara protokoll är låsta, och anmälningar från hemsidan sparas men läses bara av Styrsam';
+end $$;
+
+
+-- 58. Registrering och inbjudan av hela styrelsen. Registreringen kräver organisationsnummer, bara Styrsam kan
+-- godkänna den, och den första personen kan bjuda in resten om hon eller han är firmatecknare.
+reset role;
+set local role anon;
+do $$
+begin
+  begin
+    perform public.anmal_intresse('Brf Kassan', 30, 'Karin Kassör', 'kassor', 'karin@exempel.se', '', '');
+    raise exception 'FEL: en registrering utan organisationsnummer godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.anmal_intresse('Brf Kassan', 30, 'Karin Kassör', 'kassor', 'karin@exempel.se', '', '', '12345');
+    raise exception 'FEL: ett för kort organisationsnummer godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.anmal_intresse('Brf Kassan', 30, 'Karin Kassör', 'kassor', 'Karin@Exempel.se', '', '', '769612 3456');
+end $$;
+reset role;
+do $$
+begin
+  if (select orgnr from public.intresseanmalningar where epost = 'karin@exempel.se') <> '769612-3456' then
+    raise exception 'FEL: organisationsnumret sparades inte som NNNNNN-NNNN';
+  end if;
+  if has_function_privilege('authenticated', 'public.godkann_anmalan(uuid, text, boolean, text, int, text)', 'execute')
+     or has_function_privilege('anon', 'public.godkann_anmalan(uuid, text, boolean, text, int, text)', 'execute') then
+    raise exception 'FEL: appen kan godkänna en registrering';
+  end if;
+end $$;
+create temp table godkand (forening uuid, nyckel text, epost text, mejl text);
+create temp table registrering as select id from public.intresseanmalningar where epost = 'karin@exempel.se';
+grant select, insert on godkand to authenticated, service_role;
+grant select on registrering to service_role;
+set local role service_role;
+do $$
+declare a uuid := (select id from registrering);
+begin
+  begin
+    perform public.godkann_anmalan(a);
+    raise exception 'FEL: en kassör som inte är firmatecknare godkändes som första person';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into godkand select * from public.godkann_anmalan(a, null, true, 'brf', 60);
+  begin
+    perform public.godkann_anmalan(a, null, true);
+    raise exception 'FEL: samma registrering godkändes två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+do $$
+declare g godkand;
+begin
+  select * into g from godkand;
+  if g.epost <> 'karin@exempel.se' or position(g.nyckel in g.mejl) = 0 or position('Brf Kassan' in g.mejl) = 0 then
+    raise exception 'FEL: mejlet saknar länken eller föreningen';
+  end if;
+  if (select orgnr from public.foreningar where id = g.forening) <> '769612-3456'
+     or (select verifierad from public.foreningar where id = g.forening) is null then
+    raise exception 'FEL: föreningen lades inte upp rätt';
+  end if;
+  if (select prov_till from public.abonnemang where forening_id = g.forening) <> current_date + 60 then
+    raise exception 'FEL: provperioden blev fel';
+  end if;
+  if (select hanterad from public.intresseanmalningar where epost = 'karin@exempel.se') is null
+     or (select forening_id from public.intresseanmalningar where epost = 'karin@exempel.se') <> g.forening then
+    raise exception 'FEL: registreringen markerades inte som hanterad';
+  end if;
+end $$;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000005b8', 'karin@exempel.se');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000005b8"}', true) \g /dev/null
+do $$
+declare
+  f uuid := (select forening from godkand);
+  k1 text; k2 text; gammal bytea; i uuid;
+begin
+  if public.tacka_ja((select nyckel from godkand), 'Karin Kassör') <> f then raise exception 'FEL: tacka ja gav fel förening'; end if;
+  if not (select firmatecknare from public.roller where forening_id = f and person_id = public.min_person_id() and roll = 'kassor') then
+    raise exception 'FEL: kassören blev inte firmatecknare';
+  end if;
+  if not public.far_hantera_roller(f) then raise exception 'FEL: firmatecknaren kan inte bjuda in'; end if;
+  k1 := public.bjud_in(f, 'ledamot', 'Lena@exempel.se');
+  k2 := public.bjud_in(f, 'ledamot', 'lena@exempel.se');
+  if (select count(*) from public.inbjudningar where forening_id = f and epost = 'lena@exempel.se' and anvand is null) <> 1 then
+    raise exception 'FEL: samma person och roll bjöds in två gånger';
+  end if;
+  perform public.bjud_in(f, 'sekreterare', 'sven@exempel.se');
+  perform public.bjud_in(f, 'suppleant', 'sara@exempel.se');
+  if (select count(*) from public.inbjudningar where forening_id = f and anvand is null) <> 3 then
+    raise exception 'FEL: hela styrelsen bjöds inte in';
+  end if;
+  select id, nyckel_hash into i, gammal from public.inbjudningar where forening_id = f and epost = 'lena@exempel.se';
+  if public.forny_inbjudan(i) = k2 then raise exception 'FEL: skicka igen gav samma länk'; end if;
+  if (select nyckel_hash from public.inbjudningar where id = i) = gammal then raise exception 'FEL: den gamla länken fungerar fortfarande'; end if;
+  if (select skapad from public.inbjudningar where id = i) < now() - interval '1 minute' then
+    raise exception 'FEL: skicka igen räknas inte som en ny inbjudan';
+  end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare i uuid;
+begin
+  select id into i from public.inbjudningar where epost = 'lena@exempel.se';
+  if i is not null then raise exception 'FEL: en utomstående ser föreningens inbjudningar'; end if;
+end $$;
+reset role;
+do $$
+declare i uuid := (select id from public.inbjudningar where epost = 'lena@exempel.se');
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true);
+  set local role authenticated;
+  begin
+    perform public.forny_inbjudan(i);
+    raise exception 'FEL: en utomstående skickade en inbjudan igen';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  raise notice 'ok 58: registreringen kräver organisationsnummer, bara Styrsam godkänner den, och en firmatecknare kan bjuda in hela styrelsen och skicka igen';
 end $$;
 
 rollback;

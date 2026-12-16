@@ -25,7 +25,7 @@ export function KomIgangKort({ foreningId, onKvar, forst }: { foreningId: string
   if (dold || !k) return null
 
   const steg = [
-    { klar: k.styrelse >= 3, sida: 'styrelsen', titel: 'Bjud in resten av styrelsen', text: 'Attest över beloppsgränsen kräver två ledamöter, så ni behöver vara fler än en.' },
+    { klar: k.styrelse >= 3, sida: 'styrelsen', titel: 'Bjud in hela styrelsen', text: 'Skriv allas e-postadresser på en gång. Varje ledamot får en egen länk, och attest över beloppsgränsen kräver två.' },
     { klar: k.vemBetalar, sida: 'foreningen', titel: 'Säg vem som betalar fakturorna', text: 'Styrelsen själv i banken, eller förvaltaren.' },
     { klar: k.leverantorer, sida: 'leverantorer', titel: 'Lägg in era vanliga leverantörer', text: 'Då spärras inte den första fakturan från el, städning och försäkring.' },
     { klar: k.dokument, sida: 'dokument', titel: 'Lägg in stadgarna och det senaste protokollet', text: 'Fotografera med telefonen eller välj en pdf.' },

@@ -1,33 +1,74 @@
-# Anmälningar från hemsidan
+# Registreringar från hemsidan
 
-Formuläret under Kom igång på hemsidan sparar anmälningar i tabellen `intresseanmalningar`. Ingen kan läsa den från appen eller hemsidan, bara Styrsam i Supabase.
+Formuläret Registrera föreningen på hemsidan sparar registreringar i tabellen `intresseanmalningar`. Ingen kan läsa den från appen eller hemsidan, bara Styrsam i Supabase. Länken Registrera föreningen finns överst på hemsidan, efter priset och i Prova utan konto, och leder till `#registrera`.
 
-## Läsa nya anmälningar
+Hela flödet för en ny förening:
+
+1. Föreningen registrerar sig med namn, organisationsnummer och den registrerandes namn, roll och e-post.
+2. Vi kontrollerar hos Bolagsverket att personen sitter i styrelsen och om hon eller han är firmatecknare.
+3. Vi godkänner med ett kommando, `godkann_anmalan`. Föreningen läggs upp, provperioden startar, och vi får ett färdigt mejl med en länk till personen.
+4. Personen öppnar länken, loggar in med en kod till sin e-post och bjuder in hela styrelsen på en gång under Styrelsen. Varje ledamot får en egen länk.
+5. Idag påminner den som bjöd in om någon inte har tackat ja efter tre dagar. Skicka igen ger en ny länk, och den gamla slutar fungera.
+
+Hemsidan lovar ett mejl inom två arbetsdagar. Titta därför minst varannan vardag.
+
+## Läsa nya registreringar
 
 Öppna SQL Editor i Supabase-projektet och kör:
 
 ```sql
-select skapad, forening, hushall, namn, roll, epost, telefon, meddelande
+select id, skapad, forening, orgnr, hushall, namn, roll, epost, telefon, meddelande
 from public.intresseanmalningar
 where hanterad is null
 order by skapad desc;
 ```
 
-Hemsidan lovar svar inom två arbetsdagar. Titta därför minst varannan vardag.
+## Kontrollera hos Bolagsverket
 
-## Markera en anmälan som hanterad
+Sök på organisationsnumret i Bolagsverkets tjänst för att se föreningens styrelse och firmateckning. Kontrollera:
+
+- att föreningen finns och har det namn som står i registreringen,
+- att personen står som ledamot eller suppleant,
+- om personen är firmatecknare, ensam eller i förening med andra.
+
+Stämmer något inte, ring eller mejla personen innan föreningen läggs upp.
+
+## Godkänna
+
+Är personen ordförande räcker id:t:
 
 ```sql
-update public.intresseanmalningar set hanterad = now() where epost = 'adressen@exempel.se';
+select * from public.godkann_anmalan('id-från-listan');
+```
+
+Är personen kassör, sekreterare eller ledamot och firmatecknare enligt Bolagsverket:
+
+```sql
+select * from public.godkann_anmalan('id-från-listan', p_firmatecknare => true);
+```
+
+Valde personen Förvaltare eller Annat i formuläret anges rollen i styrelsen, till exempel `p_roll => 'ledamot'`. En samfällighet anges med `p_typ => 'samfallighet'`, och provperioden ändras med `p_prov_dagar` (1 till 90, 60 om inget anges).
+
+Kommandot:
+
+- lägger upp föreningen som kontrollerad, med provperiod,
+- skapar en inbjudan till personens e-postadress som gäller i 14 dagar och bara fungerar med den adressen,
+- markerar registreringen som hanterad och kopplar den till föreningen,
+- returnerar ett färdigt mejl i kolumnen `mejl`. Kopiera det och skicka det till adressen i kolumnen `epost`.
+
+Den som inte är ordförande måste vara firmatecknare. Annars kan personen inte bjuda in resten av styrelsen, och kommandot stoppar. Ring i så fall och fråga vem som ska få länken, och be ordföranden registrera föreningen i stället.
+
+När Brevo är kopplat kan mejlet skickas automatiskt. Tills dess skickar vi det själva.
+
+## Markera en registrering som hanterad utan att lägga upp föreningen
+
+```sql
+update public.intresseanmalningar set hanterad = now() where id = 'id-från-listan';
 ```
 
 ## Vad som sparas och hur länge
 
-- Föreningens namn, antal hushåll, namn, roll, e-post och, om personen vill, telefon och ett meddelande.
-- Styrsam är personuppgiftsansvarig för anmälningarna, inte föreningen. Se `docs/fortroende/konsekvensbedomning.md`.
-- En anmälan raderas automatiskt efter tolv månader, nästa gång någon anmäler sig.
-- Samma e-postadress sparas en gång per dag. Högst 30 anmälningar tas emot i timmen, sedan får den som anmäler sig ett meddelande om att försöka igen om en stund.
-
-## När föreningen ska läggas upp
-
-Kontrollera i Bolagsverkets register att den som anmälde sitter i styrelsen, eller ring föreningens ordförande. Lägg sedan upp föreningen som vanligt med `admin_ny_forening`.
+- Föreningens namn och organisationsnummer, antal hushåll, namn, roll, e-post och, om personen vill, telefon och ett meddelande.
+- Styrsam är personuppgiftsansvarig för registreringarna, inte föreningen. Se `docs/fortroende/konsekvensbedomning.md`.
+- En registrering raderas automatiskt efter tolv månader, nästa gång någon registrerar sig.
+- Samma e-postadress sparas en gång per dag. Högst 30 registreringar tas emot i timmen, sedan får den som registrerar sig ett meddelande om att försöka igen om en stund.

@@ -787,7 +787,7 @@ export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string
 /* ---------------------------------------------------------------- styrelsen och inbjudningar */
 
 export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatTill: string | null }
-export type Inbjudan = { id: string; roll: string; epost: string | null; giltigTill: string }
+export type Inbjudan = { id: string; roll: string; epost: string | null; giltigTill: string; skapad: string }
 
 // Alla med en pågående roll i föreningen, ordföranden först.
 export async function hamtaStyrelsen(foreningId: string): Promise<Ledamot[]> {
@@ -814,11 +814,11 @@ export async function farBjudaIn(foreningId: string): Promise<boolean> {
 // Inbjudningar som ingen har tackat ja till än. Bara ordföranden och firmatecknarna ser dem.
 export async function hamtaInbjudningar(foreningId: string): Promise<Inbjudan[]> {
   const { data, error } = await supabase.from('inbjudningar')
-    .select('id, roll, epost, giltig_till')
+    .select('id, roll, epost, giltig_till, skapad')
     .eq('forening_id', foreningId).is('anvand', null).gt('giltig_till', new Date().toISOString())
-    .order('giltig_till')
+    .order('skapad')
   kasta(error)
-  return (data ?? []).map((i) => ({ id: i.id, roll: i.roll, epost: i.epost, giltigTill: i.giltig_till }))
+  return (data ?? []).map((i) => ({ id: i.id, roll: i.roll, epost: i.epost, giltigTill: i.giltig_till, skapad: i.skapad ?? i.giltig_till }))
 }
 
 // Inbjudan gäller bara den adress som skrivs här. Någon annan kan inte tacka ja med länken.
@@ -827,6 +827,16 @@ export async function bjudIn(foreningId: string, roll: string, epost: string): P
   kasta(error)
   return data as string
 }
+
+// Skicka igen: samma person och roll får en ny länk som gäller i 14 dagar. Den gamla slutar fungera.
+export async function fornyInbjudan(id: string): Promise<string> {
+  const { data, error } = await supabase.rpc('forny_inbjudan', { p_inbjudan: id })
+  kasta(error)
+  return data as string
+}
+
+// En inbjudan som ingen har svarat på efter tre dagar visas på Idag.
+export const inbjudanGammal = (i: Inbjudan, nu = Date.now()) => nu - new Date(i.skapad).getTime() > 3 * 864e5
 
 export async function dragTillbaka(id: string) {
   const { error } = await supabase.from('inbjudningar').delete().eq('id', id)

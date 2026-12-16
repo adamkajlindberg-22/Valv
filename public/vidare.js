@@ -14,7 +14,7 @@
     var q = new URLSearchParams(location.search)
     if (!q.has('hem')) {
       var h = location.hash.replace(/^#/, '')
-      var egna = ['', 'topp', 'innehall', 'for-vem', 'ingar', 'film', 'vardag', 'pris', 'sakerhet', 'fragor', 'kontakt', 'sa-fungerar-det', 'inte', 'bedragerier']
+      var egna = ['', 'topp', 'innehall', 'for-vem', 'ingar', 'film', 'vardag', 'pris', 'sakerhet', 'fragor', 'kontakt', 'registrera', 'sa-fungerar-det', 'inte', 'bedragerier']
       var hemskarm = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
       var appen = q.has('visning') || q.has('formular') || q.has('inbjudan') || egna.indexOf(h) === -1 || (hemskarm && inloggad)
       if (appen) {

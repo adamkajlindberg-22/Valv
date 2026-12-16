@@ -35,9 +35,11 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Bankgironummer som två ordinarie ledamöter i en förening har bekräftat som bedrägeri | Spärra samma bankgiro i andra föreningar i Styrsam. Bara numret, första och senaste dag och hur många föreningar som larmat sparas, aldrig vilken förening, vem eller något om fakturan | Så länge numret kan användas för bedrägerier. Styrsam går igenom listan varje år och tar bort nummer som inte larmats på två år |
 | Protokoll som styrelsen skriver i Styrsam: vilka som var närvarande, vem som förde protokollet, ordförande och justerare, vad som sades och besluten med ansvarig | Föreningens arkiv och uppföljning av besluten | Ett klart protokoll kan inte ändras eller tas bort i Styrsam. Det följer föreningens dokument: så länge föreningen vill, och tolv månader efter att avtalet med Styrsam upphört. Ett utkast tar styrelsen bort själv |
 
-### Anmälningar från hemsidan
+### Registreringar från hemsidan
 
-Anmälningsformuläret på hemsidan behandlar Styrsam som egen personuppgiftsansvarig, inte åt en förening. Det sparar föreningens namn, antal hushåll, den anmälandes namn, roll, e-post och, om personen vill, telefon och ett meddelande. Ändamålet är att kontakta föreningen om Styrsam, och den rättsliga grunden är åtgärder på den registrerades begäran innan ett avtal ingås. Anmälningarna kan inte läsas från appen eller hemsidan, bara av Styrsam i databasen, och raderas automatiskt efter tolv månader. Samma e-postadress sparas en gång per dag, och högst 30 anmälningar tas emot i timmen.
+Formuläret Registrera föreningen på hemsidan behandlar Styrsam som egen personuppgiftsansvarig, inte åt en förening. Det sparar föreningens namn och organisationsnummer, antal hushåll, den registrerandes namn, roll, e-post och, om personen vill, telefon och ett meddelande. Ändamålet är att kontrollera hos Bolagsverket att personen sitter i styrelsen, lägga upp föreningen och kontakta den om Styrsam. Den rättsliga grunden är åtgärder på den registrerades begäran innan ett avtal ingås. Registreringarna kan inte läsas från appen eller hemsidan, bara av Styrsam i databasen, och raderas automatiskt efter tolv månader. Samma e-postadress sparas en gång per dag, och högst 30 registreringar tas emot i timmen.
+
+När en registrering godkänns får personen en inbjudan som bara fungerar med den e-postadress som står i registreringen. Om Bolagsverket visar att personen är firmatecknare sparas det med inbjudan, så att personen kan bjuda in resten av styrelsen. Bara Styrsam kan sätta den uppgiften.
 
 ## Risker och åtgärder
 

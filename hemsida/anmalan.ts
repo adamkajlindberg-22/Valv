@@ -1,5 +1,5 @@
-// Anmälan från hemsidan. Skickas direkt till databasen med den publika nyckeln. Funktionen anmal_intresse
-// kontrollerar uppgifterna, begränsar hur många anmälningar som tas emot i timmen och tar bort anmälan efter tolv månader.
+// Registreringen på hemsidan. Skickas direkt till databasen med den publika nyckeln. Funktionen anmal_intresse
+// kontrollerar uppgifterna, begränsar hur många registreringar som tas emot i timmen och tar bort dem efter tolv månader.
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const NYCKEL = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -10,6 +10,7 @@ const felRad = form?.querySelector<HTMLElement>('.hs-anmalan-fel')
 
 const FALTFEL: Record<string, string> = {
   forening: 'Skriv föreningens namn.',
+  orgnr: 'Skriv föreningens organisationsnummer, tio siffror.',
   namn: 'Skriv ditt namn.',
   roll: 'Välj vad du gör i föreningen.',
   epost: 'Skriv en e-postadress vi kan svara till.',
@@ -34,7 +35,7 @@ if (form && klar && felRad) {
       forsta.focus()
       return
     }
-    if (!URL_ || !NYCKEL) { visaFel('Anmälan går inte att skicka just nu. Ring eller mejla oss i stället.'); return }
+    if (!URL_ || !NYCKEL) { visaFel('Registreringen går inte att skicka just nu. Ring eller mejla oss i stället.'); return }
     const d = new FormData(form)
     const text = (k: string) => String(d.get(k) ?? '').trim()
     const knapp = form.querySelector<HTMLButtonElement>('button[type=submit]')!
@@ -46,18 +47,19 @@ if (form && klar && felRad) {
         body: JSON.stringify({
           p_forening: text('forening'), p_hushall: text('hushall') ? Number(text('hushall')) : null, p_namn: text('namn'),
           p_roll: text('roll'), p_epost: text('epost'), p_telefon: text('telefon') || null, p_meddelande: text('meddelande') || null,
+          p_orgnr: text('orgnr'),
         }),
       })
       if (!svar.ok) {
         const j = await svar.json().catch(() => null) as { code?: string; message?: string } | null
-        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? `${j.message}.` : 'Anmälan skickades inte. Försök igen om en stund, eller ring oss.')
+        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? `${j.message}.` : 'Registreringen skickades inte. Försök igen om en stund, eller ring oss.')
       }
       form.hidden = true
       klar.hidden = false
       klar.focus()
     } catch (err) {
-      visaFel(err instanceof Error && !/fetch/i.test(err.message) ? err.message : 'Anmälan skickades inte. Kontrollera anslutningen och försök igen.')
-      knapp.disabled = false; knapp.textContent = 'Skicka anmälan'
+      visaFel(err instanceof Error && !/fetch/i.test(err.message) ? err.message : 'Registreringen skickades inte. Kontrollera anslutningen och försök igen.')
+      knapp.disabled = false; knapp.textContent = 'Skicka registreringen'
     }
   })
 }

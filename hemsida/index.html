@@ -44,6 +44,7 @@
           <a class="hs-lank-ljus hidden xl:inline-flex" href="#bedragerier">Bluffakturor</a>
           <a class="hs-lank-ljus hidden md:inline-flex" href="#pris">Priset</a>
           <a class="hs-lank-ljus hidden md:inline-flex" href="#fragor">Frågor</a>
+          <a class="hs-lank-ljus hidden sm:inline-flex" href="#registrera">Registrera föreningen</a>
           <a class="hs-knapp hs-kontur" href="./app/#logga-in" data-inloggning>Logga in</a>
         </nav>
       </div>
@@ -63,7 +64,7 @@
             </p>
             <div class="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3">
               <a class="hs-knapp hs-ljus" href="./app/?visning">Prova utan konto</a>
-              <a class="hs-lank-ljus hs-rad" href="#ingar">Se vad som ingår</a>
+              <a class="hs-lank-ljus hs-rad" href="#registrera">Registrera föreningen</a>
             </div>
             <ul class="hs-fakta mt-10">
               <li><b>Gratis att prova</b><span>till nästa styrelsemöte</span></li>
@@ -327,6 +328,7 @@
             <p class="mt-4 max-w-md text-muted">Per år, efter hur många hushåll föreningen har. Priset med moms står först, eftersom de flesta föreningar inte kan dra av momsen.</p>
             <p class="mt-6 max-w-md">Ni provar gratis till efter ert nästa styrelsemöte, högst 90 dagar, utan kort. Provperioden går inte över i ett abonnemang av sig själv.</p>
             <p class="mt-3 max-w-md">Säger ni upp kan ni fortfarande logga in, läsa och ladda ner allt.</p>
+            <p class="mt-6"><a class="hs-lank inline-flex min-h-11 items-center" href="#registrera">Registrera föreningen och börja prova</a></p>
           </div>
           <dl class="hs-prislista"><!--PRISER-->
           </dl>
@@ -389,16 +391,18 @@
           <h2 id="r-kontakt" class="hs-rubrik-2">Kom igång</h2>
           <ol class="hs-ordning mt-8">
             <li>Prova appen utan konto, så ser ni om den passar er styrelse.</li>
-            <li>Anmäl föreningen här. Vi ringer eller mejlar inom två arbetsdagar och lägger upp föreningen när vi har kontrollerat att ni sitter i styrelsen.</li>
-            <li>Ordföranden bjuder in resten av styrelsen, och ni lägger in era första fakturor och dokument.</li>
+            <li>Registrera föreningen här. Vi kontrollerar hos Bolagsverket att du sitter i styrelsen och mejlar dig en länk inom två arbetsdagar.</li>
+            <li>Med länken loggar du in och bjuder in hela styrelsen på en gång. Varje ledamot får en egen länk.</li>
+            <li>Ni lägger in era första fakturor och dokument. Provperioden räcker till efter ert nästa styrelsemöte.</li>
           </ol>
         </div>
-        <div>
+        <div id="registrera">
           <form id="anmalan" class="hs-anmalan" novalidate aria-labelledby="r-anmalan">
-            <h3 id="r-anmalan" class="hs-rubrik-3">Anmäl er förening</h3>
+            <h3 id="r-anmalan" class="hs-rubrik-3">Registrera er förening</h3>
             <p class="mt-2 text-help text-pa-natt-svag">Det kostar ingenting och binder er inte till något.</p>
-            <div class="mt-6 grid gap-5 sm:grid-cols-[1fr_9rem]">
-              <label class="hs-falt"><span>Föreningens namn</span><input name="forening" required minlength="2" maxlength="200" autocomplete="organization" /></label>
+            <label class="hs-falt mt-6"><span>Föreningens namn</span><input name="forening" required minlength="2" maxlength="200" autocomplete="organization" /></label>
+            <div class="mt-5 grid gap-5 sm:grid-cols-[1fr_9rem]">
+              <label class="hs-falt"><span>Organisationsnummer <small>(tio siffror)</small></span><input name="orgnr" required inputmode="numeric" maxlength="13" pattern="\s*\d{6}[\s\-]?\d{4}\s*" autocomplete="off" /></label>
               <label class="hs-falt"><span>Antal hushåll</span><input name="hushall" type="number" inputmode="numeric" min="1" max="10000" /></label>
             </div>
             <div class="mt-5 grid gap-5 sm:grid-cols-2">
@@ -420,15 +424,21 @@
             <label class="hs-falt mt-5"><span>Något vi bör veta <small>(valfritt)</small></span><textarea name="meddelande" rows="3" maxlength="2000"></textarea></label>
             <p class="hs-anmalan-fel mt-4" role="alert" hidden></p>
             <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <button type="submit" class="hs-knapp hs-ljus">Skicka anmälan</button>
+              <button type="submit" class="hs-knapp hs-ljus">Skicka registreringen</button>
               <a class="hs-lank-ljus inline-flex min-h-11 items-center" href="./app/?visning">Prova utan konto först</a>
             </div>
-            <p class="mt-4 max-w-md text-help text-pa-natt-svag">Vi använder uppgifterna bara för att kontakta er om Styrsam, och tar bort anmälan efter tolv månader.</p>
-            <noscript><p class="mt-4 text-help">Anmälan behöver JavaScript. Ring eller mejla oss i stället.</p></noscript>
+            <p class="mt-4 max-w-md text-help text-pa-natt-svag">Vi använder uppgifterna bara för att kontrollera styrelsen hos Bolagsverket, lägga upp föreningen och kontakta er om Styrsam. Registreringen tas bort efter tolv månader.</p>
+            <noscript><p class="mt-4 text-help">Registreringen behöver JavaScript. Ring eller mejla oss i stället.</p></noscript>
           </form>
           <div id="anmalan-klar" class="hs-anmalan" tabindex="-1" hidden>
-            <h3 class="hs-rubrik-3">Tack, anmälan är skickad</h3>
-            <p class="mt-3 text-pa-natt-svag">Vi hör av oss inom två arbetsdagar. Under tiden kan ni prova appen utan konto.</p>
+            <h3 class="hs-rubrik-3">Tack, registreringen är skickad</h3>
+            <p class="mt-3 text-pa-natt-svag">Så här går det till nu:</p>
+            <ol class="hs-ordning mt-4">
+              <li>Vi kontrollerar hos Bolagsverket att du sitter i styrelsen.</li>
+              <li>Inom två arbetsdagar får du ett mejl från Styrsam med en länk. Den fungerar bara med e-postadressen du skrev.</li>
+              <li>Med länken loggar du in och bjuder in resten av styrelsen på en gång.</li>
+            </ol>
+            <p class="mt-4 text-pa-natt-svag">Är du varken ordförande eller firmatecknare hör vi av oss och frågar vem som ska få länken. Under tiden kan ni prova appen utan konto.</p>
             <p class="mt-6"><a class="hs-knapp hs-kontur" href="./app/?visning">Prova utan konto</a></p>
           </div>
           <div class="mt-8 text-pa-natt-svag"><!--KONTAKT--></div>

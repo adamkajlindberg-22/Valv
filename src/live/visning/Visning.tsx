@@ -101,7 +101,9 @@ export function Visning() {
     <>
       <section aria-label="Visningsläge" className="utskrift-dold border-b-2 border-brass bg-brass-soft px-5 py-4 md:px-10">
         <div className="mx-auto max-w-5xl">
-          <p><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span></p>
+          {/* Länken står i meningen, så att rutan inte blir högre på telefonen. */}
+          <p data-test="visning-registrera"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
+            <a href="../#registrera" className="font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
           <div className="mt-3 md:max-w-xl">
             <Falt etikett="Du ser appen som" hjalp={vem.om}>
               <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>

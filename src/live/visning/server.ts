@@ -237,7 +237,11 @@ export function borjaOm() {
   ]
   db.stammor = [{ id: 's1', forening_id: F, mote_id: 'm1', form: 'fysisk', stadgarna_tillater_digital: false, motion_sista_dag: dag(90), kallelse_skickad: null, kallelse_veckor: 2 }]
   db.motioner = [{ id: 'mo1', forening_id: F, stamma_id: 's1', medlem_id: null, rubrik: 'Laddplatser för elbil på gården', text: 'Jag föreslår att styrelsen tar in offerter på fyra laddplatser vid parkeringen på gården och redovisar dem på nästa stämma.', inlamnad_av: 'Lena Åberg, lägenhet 1102', inkom: dag(-3), ai_forslag: null, styrelsens_yttrande: null, beslut: null }]
-  db.inbjudningar = [{ id: 'i1', forening_id: F, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null }]
+  db.inbjudningar = [
+    { id: 'i1', forening_id: F, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), skapad: tid(-1), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null },
+    // Skickad för fem dagar sedan utan svar, så att påminnelsen på Idag och Skicka igen går att prova.
+    { id: 'i2', forening_id: F, nyckel: 'b'.repeat(64), roll: 'suppleant', epost: 'mats.wall@exempel.se', giltig_till: tid(9), skapad: tid(-5), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null },
+  ]
   db.abonnemang = [abonnemangsrad()]
   db.logg = [
     { forening_id: F, tid: tid(-1), tabell: 'attester', rad_id: 'at1', handling: 'INSERT', andrade_falt: null, person_id: 'p1' },
@@ -261,9 +265,9 @@ export function forberedInbjudan() {
   const sara = db.personer.filter((p) => p.epost === NY_LEDAMOT_EPOST).map((p) => p.id)
   db.roller = db.roller.filter((r) => !sara.includes(r.person_id))
   db.personer = db.personer.filter((p) => !sara.includes(p.id))
-  const i = db.inbjudningar.find((x) => x.nyckel === INBJUDAN_NYCKEL)
-  if (i) Object.assign(i, { anvand: null, giltig_till: tid(6) })
-  else db.inbjudningar.push({ id: 'i1', forening_id: FORENING, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null })
+  const i = db.inbjudningar.find((x) => x.id === 'i1')
+  if (i) Object.assign(i, { nyckel: INBJUDAN_NYCKEL, anvand: null, giltig_till: tid(6) })
+  else db.inbjudningar.push({ id: 'i1', forening_id: FORENING, nyckel: INBJUDAN_NYCKEL, roll: 'ledamot', epost: NY_LEDAMOT_EPOST, giltig_till: tid(6), skapad: tid(-1), anvand: null, inbjuden_av: 'p1', mandat_fran: dag(0), mandat_till: null })
 }
 
 export function sattLage(l: Abonnemangslage) { lage = l; db.abonnemang = [abonnemangsrad()] }
@@ -1056,8 +1060,19 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
 
     case 'bjud_in': {
       if (!farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan bjuda in', '42501')
+      const e = t(a.p_epost).toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return fel('Skriv e-postadressen till den du bjuder in', '22023')
       const nyckel = (nyttId() + nyttId()).replace(/-/g, '')
-      db.inbjudningar.push({ id: nyttId(), forening_id: FORENING, nyckel, roll: a.p_roll, epost: t(a.p_epost).toLowerCase() || null, giltig_till: tid(14), anvand: null, inbjuden_av: pid, mandat_fran: idag(), mandat_till: null })
+      db.inbjudningar = db.inbjudningar.filter((x) => !(x.epost === e && x.roll === a.p_roll && !x.anvand))
+      db.inbjudningar.push({ id: nyttId(), forening_id: FORENING, nyckel, roll: a.p_roll, epost: e, giltig_till: tid(14), skapad: nu(), anvand: null, inbjuden_av: pid, mandat_fran: idag(), mandat_till: null })
+      return ok(nyckel)
+    }
+    case 'forny_inbjudan': {
+      const i = db.inbjudningar.find((x) => x.id === a.p_inbjudan)
+      if (!i || !farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan skicka en inbjudan igen', '42501')
+      if (i.anvand) return fel('Inbjudan är redan använd', '22023')
+      const nyckel = (nyttId() + nyttId()).replace(/-/g, '')
+      Object.assign(i, { nyckel, giltig_till: tid(14), skapad: nu() })
       return ok(nyckel)
     }
     case 'inbjudan_info': {
