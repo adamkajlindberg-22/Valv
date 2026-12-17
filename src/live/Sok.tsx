@@ -2,23 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { inmatning, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
-  hamtaAvstamning, hamtaBesiktningar, hamtaForslag,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor,
 } from './data'
 import { dag, datumMedAr, kr } from './text'
 
 // Sök i allt som står i Styrsam. Allt hämtas en gång och söks i webbläsaren, så att inget extra skickas medan man skriver.
 type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string }
-const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Beslut mellan möten', 'Utbetalningar från banken']
+const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
 const FLEST = 6
 const platt = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
 
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
-  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank] = await Promise.all([
+  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf] = await Promise.all([
     tom(hamtaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
-    tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []),
+    tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
   ])
   const ut: Traff[] = []
   for (const x of fakt) ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: 'ekonomi', titel: `${x.leverantor}, ${kr(x.belopp)}`,
@@ -43,6 +43,8 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
     rad: `Besiktad ${datumMedAr(x.utford)}. ${UTFALL[x.resultat]}.${x.nasta ? ` Nästa senast ${datumMedAr(x.nasta)}.` : ''}`, text: `${x.namn} ${x.utfordAv ?? ''} ${x.anteckning ?? ''} ${x.anmarkningar.map((a) => `${a.text} ${a.atgard ?? ''}`).join(' ')}` })
   const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Återkallad.' }
   for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
+  for (const x of rf) ut.push({ id: 'r' + x.id, grupp: 'Revisorns frågor', sida: 'revisorsfragor', titel: x.text,
+    rad: `Ställd ${dag(x.stalld.slice(0, 10))}. ${x.svar ? 'Besvarad.' : 'Väntar på svar.'}`, text: `${x.text} ${x.galler ?? ''} ${x.svar ?? ''}` })
   for (const x of bank) ut.push({ id: 'k' + x.id, grupp: 'Utbetalningar från banken', sida: 'avstamning', titel: `${x.text || 'Utbetalning utan text'}, ${kr(x.belopp)}`,
     rad: `${datumMedAr(x.datum)}.${x.forklaring ? ` ${x.forklaring}.` : ''}`, text: `${x.text} ${x.belopp} ${x.forklaring ?? ''}` })
   return ut
@@ -105,7 +107,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
       </div>
       {allt && delar.length === 0 && (
         <Kort className="mt-8">
-          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, beslut mellan möten och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
+          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, beslut mellan möten, revisorns frågor och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
         </Kort>
       )}
     </div>

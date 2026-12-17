@@ -395,7 +395,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['installningar', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning']
+const SIDOR = ['installningar', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

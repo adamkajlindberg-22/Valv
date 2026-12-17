@@ -6,6 +6,17 @@ import { datumMedAr, felText, kr } from './text'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
 
+// Revisorns frågor gäller hela tiden i Styrsam, inte bara den valda perioden.
+function revisornsFragor(rader: { svar?: unknown }[]): string {
+  const alla = rader.length, vantar = rader.filter((r) => !r.svar).length
+  if (alla === 0) return 'Revisorn har inte ställt någon fråga till styrelsen i Styrsam.'
+  const stallt = alla === 1 ? 'Revisorn har ställt en fråga till styrelsen i Styrsam.' : `Revisorn har ställt ${alla} frågor till styrelsen i Styrsam.`
+  const lage = vantar === 0 ? (alla === 1 ? 'Den är besvarad.' : 'Alla är besvarade.')
+    : vantar === alla ? (alla === 1 ? 'Den väntar på svar.' : 'Alla väntar på svar.')
+    : `${alla - vantar === 1 ? 'En är besvarad' : `${alla - vantar} är besvarade`} och ${vantar === 1 ? 'en väntar' : `${vantar} väntar`} på svar.`
+  return `${stallt} ${lage} Frågorna och svaren står under Revisorns frågor.`
+}
+
 function Del({ id, rubrik, children }: { id: string; rubrik: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id}>
@@ -302,6 +313,13 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                   {sammanfattning(k, foreningNamn).map((t) => <p key={t}>{t}</p>)}
                 </div>
                 <Knapp variant="lank" onClick={() => skrivUtSammanfattning(foreningNamn, `Fakturor som kom in ${periodText}.`, sammanfattning(k, foreningNamn), meddela)}>Skriv ut sammanfattningen</Knapp>
+              </div>
+            </Del>
+
+            <Del id="k-fragor" rubrik="Revisorns frågor">
+              <div data-test="k-fragor" className="space-y-3">
+                <p className="max-w-prose">{revisornsFragor(u.revisorsfragor)}</p>
+                <div className="utskrift-dold"><Knapp variant="lank" onClick={() => ga('revisorsfragor')}>Visa frågorna och svaren</Knapp></div>
               </div>
             </Del>
 

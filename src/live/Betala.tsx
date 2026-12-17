@@ -4,6 +4,9 @@ import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, sparaVemBetalar, ty
 import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
 
+// Revisorn frågar styrelsen om en faktura. Sidan Revisorns frågor öppnas med fakturan vald.
+const FRAGA_OM = 'valv-revisor-fraga'
+
 // Beloppet så som det skrivs i banken: utan mellanslag, med komma och två decimaler.
 const bankbelopp = (n: number) => n.toFixed(2).replace('.', ',')
 const fornamn = (namn: Record<string, string>, id: string | null) => (id ? namn[id]?.split(' ')[0] ?? 'en ledamot' : 'en ledamot')
@@ -41,6 +44,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
 }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [visarBetalda, setVisarBetalda] = useState(false)
+  const fragaOm = (id: string) => { try { sessionStorage.setItem(FRAGA_OM, 'faktura:' + id) } catch { /* formuläret öppnas ändå */ } ga('revisorsfragor') }
   const [angrar, setAngrar] = useState('')
   const kopiera = async (text: string, vad: string) => {
     try { await navigator.clipboard.writeText(text); meddela(`${vad} är kopierat.`) }
@@ -104,6 +108,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
                       ? <Stampel ny>Markerad som betald av dig</Stampel>
                       : farBetala ? <Knapp onClick={() => markera(f)}>Markera som betald</Knapp> : null)}
                     {f.underlag && <Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp>}
+                    {mig.roll === 'revisor' && <Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp>}
                   </div>
                 </li>
               )
@@ -127,6 +132,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
                     </div>
                     <p className="text-muted">Faktura {f.fakturanummer}. Markerad som betald {dag(f.betald!)} av {f.betaldAv === mig.personId ? 'dig' : fornamn(namn, f.betaldAv)}.</p>
                     {farAngra(f) && <Knapp variant="lank" disabled={angrar === f.id} onClick={() => inteBetald(f)}>Den är inte betald<span className="sr-only">, fakturan från {f.leverantor}</span></Knapp>}
+                    {mig.roll === 'revisor' && <Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp>}
                   </li>
                 ))}
               </ul>

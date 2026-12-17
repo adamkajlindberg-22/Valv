@@ -34,4 +34,4 @@ export const momsPa = (exkl: number) => Math.round(exkl * MOMS)
 export const inklMoms = (exkl: number) => exkl + momsPa(exkl)
 
 // Den version av villkoren som godkänns vid beställningen. Byts när villkoren ändras.
-export const VILLKOR_VERSION = '2027-01-utkast-6'
+export const VILLKOR_VERSION = '2027-01-utkast-7'

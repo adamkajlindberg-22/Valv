@@ -4089,6 +4089,147 @@ begin
   raise notice 'ok 61: styrelsen svarar på kallelsen och lägger handlingar till punkterna, anteckningarna är den enskildes, och händelseloggen går inte att ändra';
 end $$;
 
-rollback;
+-- 62. Synpunkter till oss och revisorns frågor till styrelsen.
+--     Bara revisorn frågar, bara en ordinarie ledamot svarar, ett svar går inte att ändra,
+--     och synpunkterna kan ingen i föreningen läsa.
+reset role;
+create temp table rf (namn text primary key, id uuid);
+grant all on rf to authenticated, anon;
+insert into public.beslut (forening_id, beslutstext) values ('20000000-0000-0000-0000-0000000000f0', 'Styrelsen beslutar att byta lås i källaren.');
+insert into rf select 'b', id from public.beslut where beslutstext = 'Styrelsen beslutar att byta lås i källaren.';
+insert into rf select 'f', id from public.fakturor where forening_id = '20000000-0000-0000-0000-0000000000f0' order by inkom limit 1;
+insert into rf select 'f_annan', id from public.fakturor where forening_id <> '20000000-0000-0000-0000-0000000000f0' limit 1;
+do $$ begin
+  if (select count(*) from rf where id is not null) <> 3 then raise exception 'FEL: testet saknar en faktura eller ett beslut att fråga om'; end if;
+end $$;
+-- Revisorn frågar.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; f uuid := (select id from rf where namn = 'f'); b uuid := (select id from rf where namn = 'b');
+  fa uuid := (select id from rf where namn = 'f_annan'); q1 uuid; q2 uuid; q3 uuid; q4 uuid;
+begin
+  begin perform public.stall_revisorsfraga(g, f, b, 'Vad gäller det här?'); raise exception 'FEL: en fråga gällde både en faktura och ett beslut';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.stall_revisorsfraga(g, null, null, ' a '); raise exception 'FEL: en för kort fråga godtogs';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.stall_revisorsfraga(g, fa, null, 'Vems faktura är det här?'); raise exception 'FEL: revisorn frågade om en annan förenings faktura';
+  exception when invalid_parameter_value then null; end;
+  q1 := public.stall_revisorsfraga(g, f, null, ' Vem beställde arbetet? ');
+  q2 := public.stall_revisorsfraga(g, null, b, 'Har låsen bytts?');
+  q3 := public.stall_revisorsfraga(g, null, null, 'När hålls stämman?');
+  q4 := public.stall_revisorsfraga(g, null, null, 'En fråga som jag tar tillbaka.');
+  insert into rf values ('q1', q1), ('q2', q2), ('q3', q3), ('q4', q4);
+  if (select galler from public.revisorsfragor where id = q1) not like 'Fakturan från %, nummer %, % kr'
+     or (select galler from public.revisorsfragor where id = q2) <> 'Beslutet: Styrelsen beslutar att byta lås i källaren.'
+     or (select galler from public.revisorsfragor where id = q3) is not null
+     or (select text from public.revisorsfragor where id = q1) <> 'Vem beställde arbetet?' then
+    raise exception 'FEL: frågan fick inte rätt text eller beskrivning: %', (select galler from public.revisorsfragor where id = q1);
+  end if;
+  begin
+    insert into public.revisorsfragor (forening_id, text) values (g, 'Skriven direkt');
+    raise exception 'FEL: en fråga gick att skriva utan funktionen';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.revisorsfragor set svar = 'Eget svar', svarad = now() where id = q1;
+    raise exception 'FEL: revisorn skrev ett svar direkt i tabellen';
+  exception when insufficient_privilege then null; end;
+  begin perform public.svara_revisorsfraga(q1, 'Jag svarar själv'); raise exception 'FEL: revisorn svarade på sin egen fråga';
+  exception when insufficient_privilege then null; end;
+  -- Revisorn kan skriva en synpunkt till oss, men inte läsa synpunkterna.
+  perform public.lamna_synpunkt(g, 'kontroll', ' Rapporten är svår att hitta. ', true);
+  begin
+    perform 1 from public.synpunkter;
+    raise exception 'FEL: synpunkterna gick att läsa';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- En ledamot svarar. Svaret står kvar.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; q1 uuid := (select id from rf where namn = 'q1'); q2 uuid := (select id from rf where namn = 'q2'); i int;
+begin
+  begin perform public.stall_revisorsfraga(g, null, null, 'En fråga från en ledamot'); raise exception 'FEL: en ledamot ställde en fråga som revisor';
+  exception when insufficient_privilege then null; end;
+  begin perform public.svara_revisorsfraga(q2, '   '); raise exception 'FEL: ett tomt svar godtogs';
+  exception when invalid_parameter_value then null; end;
+  perform public.svara_revisorsfraga(q1, ' Ordföranden, efter beslut i mars. ');
+  if (select svar from public.revisorsfragor where id = q1) <> 'Ordföranden, efter beslut i mars.'
+     or (select svarad_av from public.revisorsfragor where id = q1) <> '10000000-0000-0000-0000-000000000073'
+     or (select svarad from public.revisorsfragor where id = q1) is null then
+    raise exception 'FEL: svaret sparades inte med vem som svarade och när';
+  end if;
+  begin perform public.svara_revisorsfraga(q1, 'Ett annat svar'); raise exception 'FEL: ett svar gick att byta ut';
+  exception when unique_violation then null; end;
+  begin
+    update public.revisorsfragor set svar = 'Ändrat' where id = q1;
+    raise exception 'FEL: ett svar gick att ändra direkt i tabellen';
+  exception when insufficient_privilege then null; end;
+  begin
+    delete from public.revisorsfragor where id = q2;
+    raise exception 'FEL: en fråga gick att ta bort direkt i tabellen';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ta_tillbaka_revisorsfraga(q2); raise exception 'FEL: en ledamot tog tillbaka revisorns fråga';
+  exception when insufficient_privilege then null; end;
+  -- Synpunkter: för kort text, och högst tio om dygnet.
+  begin perform public.lamna_synpunkt(g, null, 'ab', false); raise exception 'FEL: en för kort synpunkt godtogs';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.lamna_synpunkt(g, repeat('x', 41), 'En synpunkt', false); raise exception 'FEL: ett för långt namn på sidan godtogs';
+  exception when invalid_parameter_value then null; end;
+  for i in 1..10 loop perform public.lamna_synpunkt(g, 'idag', 'Synpunkt nummer ' || i, false); end loop;
+  begin perform public.lamna_synpunkt(g, 'idag', 'Den elfte', false); raise exception 'FEL: en elfte synpunkt samma dygn godtogs';
+  exception when program_limit_exceeded then null; end;
+end $$;
+-- En suppleant svarar inte revisorn.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000074"}', true) \g /dev/null
+do $$
+declare q2 uuid := (select id from rf where namn = 'q2');
+begin
+  begin perform public.svara_revisorsfraga(q2, 'Från suppleanten'); raise exception 'FEL: en suppleant svarade revisorn';
+  exception when insufficient_privilege then null; end;
+  if (select count(*) from public.revisorsfragor) <> 4 then raise exception 'FEL: suppleanten ser inte revisorns frågor'; end if;
+end $$;
+-- Revisorn tar tillbaka en obesvarad fråga, men inte en besvarad.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare q1 uuid := (select id from rf where namn = 'q1'); q4 uuid := (select id from rf where namn = 'q4');
+begin
+  begin perform public.ta_tillbaka_revisorsfraga(q1); raise exception 'FEL: en besvarad fråga togs tillbaka';
+  exception when unique_violation then null; end;
+  perform public.ta_tillbaka_revisorsfraga(q4);
+  if exists (select 1 from public.revisorsfragor where id = q4) then raise exception 'FEL: frågan står kvar fast den togs tillbaka'; end if;
+  if (select svar from public.revisorsfragor where id = q1) is null then raise exception 'FEL: revisorn ser inte svaret'; end if;
+end $$;
+-- En utomstående ser ingenting och kan inget skriva. Frågan står kvar när beslutet tas bort.
+reset role;
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; q2 uuid := (select id from rf where namn = 'q2'); b uuid := (select id from rf where namn = 'b');
+  ute uuid := (select auth_user_id from public.personer where id = '10000000-0000-0000-0000-0000000000a1');
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', ute)::text, true);
+  set local role authenticated;
+  if exists (select 1 from public.revisorsfragor where forening_id = g) then raise exception 'FEL: en utomstående ser revisorns frågor'; end if;
+  begin perform public.stall_revisorsfraga(g, null, null, 'Utifrån'); raise exception 'FEL: en utomstående ställde en fråga';
+  exception when insufficient_privilege then null; end;
+  begin perform public.svara_revisorsfraga(q2, 'Utifrån'); raise exception 'FEL: en utomstående svarade revisorn';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ta_tillbaka_revisorsfraga(q2); raise exception 'FEL: en utomstående tog bort en fråga';
+  exception when insufficient_privilege then null; end;
+  begin perform public.lamna_synpunkt(g, null, 'Utifrån', false); raise exception 'FEL: en utomstående skrev en synpunkt i föreningens namn';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  if (select count(*) from public.synpunkter where forening_id = g) <> 11
+     or (select roll || '/' || sida || '/' || vill_ha_svar from public.synpunkter where text = 'Rapporten är svår att hitta.') <> 'revisor/kontroll/true'
+     or (select count(*) from public.synpunkter where forening_id = g and roll = 'ledamot') <> 10 then
+    raise exception 'FEL: synpunkterna sparades inte med roll, sida och önskan om svar';
+  end if;
+  if not exists (select 1 from public.logg where tabell = 'revisorsfragor' and forening_id = g) then raise exception 'FEL: revisorns frågor står inte i loggen'; end if;
+  if exists (select 1 from public.logg where tabell = 'synpunkter') then raise exception 'FEL: synpunkterna hamnade i föreningens logg'; end if;
+  delete from public.beslut where id = b;
+  if (select beslut_id from public.revisorsfragor where id = q2) is not null
+     or (select galler from public.revisorsfragor where id = q2) <> 'Beslutet: Styrelsen beslutar att byta lås i källaren.' then
+    raise exception 'FEL: frågan tappade sin beskrivning när beslutet togs bort';
+  end if;
+  raise notice 'ok 62: bara revisorn frågar och bara en ordinarie ledamot svarar, svaret står kvar, och synpunkterna läser ingen i föreningen';
+end $$;
 
-\echo 'Alla tester av radnivåskyddet gick igenom.'
+rollback;

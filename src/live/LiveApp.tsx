@@ -16,7 +16,7 @@ import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
-  hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse,
+  hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
@@ -42,6 +42,9 @@ import { AvstamningSida } from './Avstamning'
 import { ForslagSida } from './Forslag'
 import { BesiktningarSida } from './Besiktningar'
 import { ForvaltningSida } from './Forvaltning'
+import { FRAGA_OM, RevisorSida } from './Revisor'
+import { NySida, nySedd } from './Ny'
+import { TyckTillSida } from './TyckTill'
 import { Kontrollrapport } from './Kontroll'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
@@ -94,7 +97,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning']
+const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -463,6 +466,9 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'forslag' ? <ForslagSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'besiktningar' ? <BesiktningarSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'forvaltning' ? <ForvaltningSida foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'revisorsfragor' ? <RevisorSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las || (!ab && !abOkant)} />
+        : sida === 'ny' ? <NySida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'tycktill' ? <TyckTillSida foreningId={forening.id} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
@@ -480,7 +486,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [komKvar, setKomKvar] = useState<number | null>(null)
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
-    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[] } | null>(null)
+    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -491,8 +497,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       // Bara den som får bjuda in ser inbjudningarna. Andra får ingen påminnelse.
       farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[]),
       hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null),
-      hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[])])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -693,6 +699,29 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       titel: gallra.length === 1 ? 'En gammal ansökan kan gallras' : `${gallra.length} gamla ansökningar kan gallras`,
       text: 'De är äldre än två år och innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem.',
     })
+    // Revisorns frågor: en ordinarie ledamot svarar, och revisorn får veta när svaret har kommit.
+    // Frågan står efter fakturorna och medlemmarna, och svaret står överst hos revisorn, efter varningarna.
+    const efterVarningar = () => { let i = 0; while (i < uppgifter.length && (uppgifter[i].varning || uppgifter[i].id === 'mote-idag')) i++; return i }
+    const efterDetDagliga = () => Math.max(efterVarningar(), ...['attest', 'betala', 'arenden'].map((id) => uppgifter.findIndex((u) => u.id === id) + 1))
+    const obesvaradeFragor = data.rf.filter((q) => !q.svar)
+    if (farSkriva && arOrdinarie(mig.roll) && obesvaradeFragor.length > 0) uppgifter.splice(efterDetDagliga(), 0, {
+      id: 'revisor', sida: 'revisorsfragor', knapp: obesvaradeFragor.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara',
+      titel: obesvaradeFragor.length === 1 ? 'Revisorn har ställt en fråga till styrelsen' : `Revisorn har ställt ${obesvaradeFragor.length} frågor till styrelsen`,
+      text: `${obesvaradeFragor.length === 1 ? 'Frågan' : 'Den äldsta'} ställdes ${dag(obesvaradeFragor[0].stalld)}. En ordinarie ledamot svarar, och svaret sparas vid frågan.`,
+    })
+    const nyaSvar = mig.roll === 'revisor' ? data.rf.filter((q) => q.stalldAv === mig.personId && q.svarad && Date.now() - new Date(q.svarad).getTime() < 14 * 24 * 3600 * 1000) : []
+    if (nyaSvar.length > 0) uppgifter.splice(efterVarningar(), 0, {
+      id: 'revisor-svar', sida: 'revisorsfragor', knapp: nyaSvar.length === 1 ? 'Läs svaret' : 'Läs svaren',
+      titel: nyaSvar.length === 1 ? 'Styrelsen har svarat på din fråga' : `Styrelsen har svarat på ${nyaSvar.length} av dina frågor`,
+      text: `Det senaste svaret kom ${dag(nyaSvar.map((q) => q.svarad!).sort().pop()!)}.`,
+    })
+    // Den som har fått sitt uppdrag den senaste månaden får en genomgång, tills sidan har öppnats en gång.
+    const nyligen = data.sty.some((l) => l.personId === mig.personId && dagarTill(l.mandatFran) >= -30)
+    if (nyligen && !nySedd(mig.personId)) uppgifter.splice(efterVarningar(), 0, {
+      id: 'ny', sida: 'ny', knapp: 'Börja här',
+      titel: 'Ny i styrelsen eller i Styrsam? Börja här',
+      text: 'En kort genomgång av din roll, de andra i styrelsen, det du gör först och hur en faktura går till betalning.',
+    })
   }
 
   // Nästa möte står som en lugn rad under listan, om det inte redan är en uppgift i dag.
@@ -781,7 +810,9 @@ let oppnaFaktura: string | null = null
 const FORST = 3
 
 function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: Mig; foreningId: string; farSkriva: boolean; farAttestera: boolean; farBetala: boolean }) {
-  const { meddela, meddelaFel } = useApp()
+  const { ga, meddela, meddelaFel } = useApp()
+  // Revisorn frågar styrelsen om en faktura. Sidan Revisorns frågor öppnas med fakturan vald.
+  const fragaOm = (id: string) => { try { sessionStorage.setItem(FRAGA_OM, 'faktura:' + id) } catch { /* formuläret öppnas ändå */ } ga('revisorsfragor') }
   const [ny, setNy] = useState(false)
   // En avvisad faktura som läggs in igen med rättade uppgifter.
   const [rattas, setRattas] = useState<LiveFaktura | null>(null)
@@ -964,6 +995,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span> <span className="whitespace-nowrap">Förfaller {dag(f.forfaller)}</span></span>
                     {f.sparrTyp !== 'okand_grund' && <span className="block text-muted" data-test="grund">{grundText(f, listor, namn)}</span>}
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}
+                    {mig.roll === 'revisor' && <span className="block"><Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp></span>}
                   </span>
                   <span className="flex flex-wrap items-center justify-between gap-3 sm:contents">
                   <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
@@ -993,7 +1025,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   <p className="mt-2"><Knapp variant="lank" onClick={() => setSvararGrund(f.id)}>Säg vad fakturan gäller<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
                 ))}
                 {andra.length > 0 && f.status === 'att_attestera' && !jag && (
-                  <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. Din attest är den andra.</p>
+                  <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera ? 'Din attest är den andra.' : 'En attest till behövs.'}</p>
                 )}
                 {farSkriva && (farAttestera || inlagdAvMig) && !pagar && (avvisas?.id === f.id ? (
                   <form className="mt-3 kort space-y-4 rounded-[14px] border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); avvisa(f, false) }}>

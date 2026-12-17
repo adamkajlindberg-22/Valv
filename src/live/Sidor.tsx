@@ -71,6 +71,7 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
           <ul className="ark">
             <Menyrad ikon="ekonomi" titel="Stäm av mot banken" text="Jämför kontoutdraget med de attesterade fakturorna, så syns betalningar som ingen har godkänt." till="avstamning" />
             <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
+            <Menyrad ikon="rost" titel="Revisorns frågor" text="Det revisorn har frågat styrelsen om en faktura eller ett beslut, och vad styrelsen har svarat." till="revisorsfragor" />
             <Menyrad ikon="brev" titel="Underlag till förvaltningsberättelsen" text="Årets styrelse, möten, beslut, underhåll och kontroller, sammanställt till årsredovisningen." till="forvaltning" />
             <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
             <Menyrad ikon="koppling" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
@@ -81,8 +82,10 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
           <h2 id="m-du" className="mb-3 text-h4 text-muted">Föreningen och du</h2>
           <ul className="ark">
             <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
+            <Menyrad ikon="idag" titel="Ny i styrelsen" text="Din roll, de andra i styrelsen, det du gör först och hur en faktura går till betalning." till="ny" />
             <Menyrad ikon="huset" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
             <Menyrad ikon="profil" titel="Inställningar" text={`Textstorlek, kvällsläge${mejl ? ', påminnelser' : ''} och att logga ut. Inloggad som ${namn}.`} till="installningar" />
+            <Menyrad ikon="brev" titel="Tyck till om Styrsam" text="Skriv vad som är krångligt eller saknas. Det går till oss som bygger Styrsam." till="tycktill" />
           </ul>
         </section>
       </div>

@@ -789,7 +789,7 @@ export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string
 
 /* ---------------------------------------------------------------- styrelsen och inbjudningar */
 
-export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatTill: string | null }
+export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatFran: string; mandatTill: string | null }
 export type Inbjudan = { id: string; roll: string; epost: string | null; giltigTill: string; skapad: string }
 
 // Alla med en pågående roll i föreningen, ordföranden först.
@@ -802,7 +802,7 @@ export async function hamtaStyrelsen(foreningId: string): Promise<Ledamot[]> {
   return (data ?? [])
     .filter((r) => r.roll !== 'boende' && r.mandat_fran <= idag && (!r.mandat_till || r.mandat_till >= idag))
     .map((r) => ({
-      rollId: r.id, personId: r.person_id, roll: r.roll, firmatecknare: !!r.firmatecknare, mandatTill: r.mandat_till,
+      rollId: r.id, personId: r.person_id, roll: r.roll, firmatecknare: !!r.firmatecknare, mandatFran: r.mandat_fran, mandatTill: r.mandat_till,
       namn: (r.personer as unknown as { namn: string } | null)?.namn ?? 'Okänd',
     }))
     .sort((a, b) => ordning.indexOf(a.roll) - ordning.indexOf(b.roll) || a.namn.localeCompare(b.namn, 'sv'))
@@ -921,6 +921,8 @@ export type Uttag = {
   moteshandlingar: Rad[]
   // Händelseloggen på ärendena.
   arendehandelser: Rad[]
+  // Revisorns frågor till styrelsen, med svaren.
+  revisorsfragor: Rad[]
   // Behörigheter i banken och annat utanför Styrsam, jäv och vem som har läst rutinen mot bedrägerier.
   behorigheter: Rad[]
   jav: Rad[]
@@ -932,7 +934,7 @@ export type Uttag = {
 
 // Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
 export async function hamtaAllt(foreningId: string): Promise<Uttag> {
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, suppleanter_attesterar, beslutad', foreningId, 'grans'),
@@ -964,6 +966,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     allaRader('motessvar', 'mote_id, person_id, svar, kommentar, svarat', foreningId, 'svarat'),
     allaRader('moteshandlingar', 'id, mote_id, punkt, dokument_id, text, skapad, skapad_av', foreningId, 'skapad'),
     allaRader('arendehandelser', 'id, arende_id, datum, typ, text, dokument_id, skapad, skapad_av', foreningId, 'skapad'),
+    allaRader('revisorsfragor', 'id, faktura_id, beslut_id, galler, text, stalld, stalld_av, svar, svarad, svarad_av', foreningId, 'stalld'),
   ])
   kasta(f.error)
   const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
@@ -973,6 +976,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     ...avstamningar.map((x) => ({ person_id: x.skapad_av })), ...bankrader.map((x) => ({ person_id: x.forklarad_av })), ...forslagSvar,
     ...forslag.flatMap((x) => [{ person_id: x.skapad_av }, { person_id: x.ansvarig_person_id }]), ...besiktningar.map((x) => ({ person_id: x.skapad_av })), ...anmarkningar.map((x) => ({ person_id: x.atgardad_av })),
     ...motessvar, ...moteshandlingar.map((x) => ({ person_id: x.skapad_av })), ...arendehandelser.map((x) => ({ person_id: x.skapad_av })),
+    ...revisorsfragor.flatMap((x) => [{ person_id: x.stalld_av }, { person_id: x.svarad_av }]),
     ...leverantorer.map((x) => ({ person_id: x.foreslaget_av })), ...aret.flatMap((x) => [{ person_id: x.ansvarig_person_id }, { person_id: x.klar_av }]),
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
@@ -980,7 +984,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
@@ -1289,6 +1293,37 @@ export async function nyttArende(foreningId: string, d: { rubrik: string; katego
     avsandare_namn: d.fran.trim() || null, avsandare_kontakt: d.kontakt.trim() || null,
   })
   kasta(error)
+}
+
+/* ---------------------------------------------------------------- revisorns frågor */
+// Revisorn frågar styrelsen om en faktura, ett beslut eller något allmänt. En ordinarie ledamot svarar, och svaret står kvar.
+export type Revisorsfraga = {
+  id: string; fakturaId: string | null; beslutId: string | null; galler: string | null; text: string
+  stalld: string; stalldAv: string | null; svar: string | null; svarad: string | null; svaradAv: string | null
+}
+export async function hamtaRevisorsfragor(foreningId: string): Promise<Revisorsfraga[]> {
+  const { data, error } = await supabase.from('revisorsfragor')
+    .select('id, faktura_id, beslut_id, galler, text, stalld, stalld_av, svar, svarad, svarad_av').eq('forening_id', foreningId).order('stalld')
+  kasta(error)
+  return (data ?? []).map((r) => ({
+    id: r.id, fakturaId: r.faktura_id ?? null, beslutId: r.beslut_id ?? null, galler: r.galler ?? null, text: r.text,
+    stalld: r.stalld, stalldAv: r.stalld_av ?? null, svar: r.svar ?? null, svarad: r.svarad ?? null, svaradAv: r.svarad_av ?? null,
+  }))
+}
+export async function stallRevisorsfraga(foreningId: string, d: { fakturaId: string | null; beslutId: string | null; text: string }) {
+  kasta((await supabase.rpc('stall_revisorsfraga', { p_forening: foreningId, p_faktura: d.fakturaId, p_beslut: d.beslutId, p_text: d.text.trim() })).error)
+}
+export async function svaraRevisorsfraga(id: string, svar: string) {
+  kasta((await supabase.rpc('svara_revisorsfraga', { p_fraga: id, p_svar: svar.trim() })).error)
+}
+export async function taTillbakaRevisorsfraga(id: string) {
+  kasta((await supabase.rpc('ta_tillbaka_revisorsfraga', { p_fraga: id })).error)
+}
+
+/* ---------------------------------------------------------------- synpunkter till oss */
+// Det användaren skriver om Styrsam går till oss som bygger tjänsten. Ingen i föreningen läser det i appen.
+export async function lamnaSynpunkt(foreningId: string, d: { sida: string; text: string; villHaSvar: boolean }) {
+  kasta((await supabase.rpc('lamna_synpunkt', { p_forening: foreningId, p_sida: d.sida || null, p_text: d.text.trim(), p_vill_ha_svar: d.villHaSvar })).error)
 }
 
 /* ---------------------------------------------------------------- underhållsplanen */

@@ -80,7 +80,8 @@ export function borjaOm() {
   const F = FORENING
   db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '021-12 34 56', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 021-10 20 30', betalar_sjalv: true, verifierad: tid(-300) }]
   db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost }))
-  db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(-200), mandat_till: null }))
+  db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(p.id === 'p6' ? -12 : -200), mandat_till: null }))
+  // Per Åström valdes in för tolv dagar sedan, så att genomgången för den som är ny syns på hans Idag.
   db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200), beslut: 'Styrelsemöte i maj, § 7', foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null, historik: [] }]
   db.leverantorer = [
     { id: 'l1', forening_id: F, namn: 'Lindgrens Fastighetsservice', orgnr: '556600-0101', bankgiro: '5050-1234', bankgiro_historik: [] },
@@ -315,6 +316,15 @@ export function borjaOm() {
   ]
 
   // En avstämning mot banken som kassören gjorde i dag. En utbetalning gick till en faktura som inte var attesterad.
+  // Revisorns frågor: en väntar på svar och en är besvarad. Synpunkterna till oss sparas men läses aldrig av någon i föreningen.
+  db.revisorsfragor = [
+    { id: 'rf1', forening_id: F, faktura_id: 'fa6', beslut_id: null, galler: 'Fakturan från Lindgrens Fastighetsservice, nummer 24-1142, 18 750,00 kr',
+      text: 'Fakturan är på samma belopp som månaden innan. Är det den vanliga månadsavgiften för fastighetsskötseln, eller ett extra arbete?', stalld: tid(-2), stalld_av: 'p8', svar: null, svarad: null, svarad_av: null },
+    { id: 'rf2', forening_id: F, faktura_id: null, beslut_id: 'b3', galler: 'Beslutet: Jämföra städavtalet med två andra firmor före uppsägningen',
+      text: 'Är jämförelsen gjord, och finns offerterna sparade?', stalld: tid(-6), stalld_av: 'p8',
+      svar: 'Två offerter har kommit in och ligger under Dokument. Den tredje firman har inte svarat än.', svarad: tid(-3), svarad_av: 'p3' },
+  ]
+  db.synpunkter = []
   db.avstamningar = []; db.bankrader = []
   stamAv(dag(-40), dag(-1), [
     { datum: dag(-38), belopp: 1187, text: 'AUTOGIRO BREDBAND FASTIGHETSNÄT' },
@@ -496,7 +506,7 @@ function rensaProtokoll(p: unknown): Rad | string {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -1267,6 +1277,56 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!t) db.motesanteckningar = db.motesanteckningar.filter((x) => x !== finns)
       else if (finns) Object.assign(finns, { text: t, andrad: nu() })
       else db.motesanteckningar.push({ mote_id: m.id, forening_id: FORENING, person_id: pid, punkt, text: t, andrad: nu() })
+      return ok(undefined, 204)
+    }
+    case 'lamna_synpunkt': {
+      if (!harRoll(pid)) return fel('Du har inget uppdrag i föreningen', '42501')
+      const text = String(a.p_text ?? '').trim(), sida = String(a.p_sida ?? '').trim()
+      if (text.length < 3 || text.length > 2000) return fel('Skriv synpunkten med mellan tre och 2 000 tecken', '22023')
+      if (sida.length > 40) return fel('Välj vad synpunkten gäller i listan', '22023')
+      if (db.synpunkter.filter((x) => x.person_id === pid && String(x.skapad).slice(0, 10) === nu().slice(0, 10)).length >= 10) return fel('Du har skickat tio synpunkter i dag. Skicka fler i morgon.', '54000')
+      // I visningsläget stannar synpunkten här. Ingenting skickas någonstans.
+      db.synpunkter.push({ id: nyttId(), forening_id: FORENING, person_id: pid, roll: aktivaRoller(pid)[0]?.roll ?? null, sida: sida || null, text, vill_ha_svar: !!a.p_vill_ha_svar, skapad: nu() })
+      return ok(undefined, 204)
+    }
+    case 'stall_revisorsfraga': {
+      if (!aktivaRoller(pid).some((r) => r.roll === 'revisor')) return fel('Bara revisorn ställer frågor till styrelsen här', '42501')
+      if (lasLage()) return fel('Föreningen är i läsläge', '42501')
+      if (a.p_faktura && a.p_beslut) return fel('En fråga gäller en faktura eller ett beslut, inte båda', '22023')
+      const text = String(a.p_text ?? '').trim()
+      if (text.length < 3 || text.length > 1000) return fel('Skriv frågan med mellan tre och 1 000 tecken', '22023')
+      let galler: string | null = null
+      if (a.p_faktura) {
+        const fa = db.fakturor.find((x) => x.id === a.p_faktura)
+        if (!fa) return fel('Fakturan finns inte i föreningen', '22023')
+        const lev = db.leverantorer.find((l) => l.id === fa.leverantor_id)
+        const belopp = Number(fa.belopp).toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u00a0|\u202f/g, ' ')
+        galler = `Fakturan från ${lev?.namn ?? 'okänd leverantör'}, nummer ${fa.fakturanummer}, ${belopp} kr`
+      }
+      if (a.p_beslut) {
+        const b = db.beslut.find((x) => x.id === a.p_beslut)
+        if (!b) return fel('Beslutet finns inte i föreningen', '22023')
+        galler = 'Beslutet: ' + String(b.beslutstext).slice(0, 240)
+      }
+      if (db.revisorsfragor.filter((x) => !x.svar).length >= 50) return fel('Det finns redan 50 frågor som väntar på svar', '54000')
+      const rad = { id: nyttId(), forening_id: FORENING, faktura_id: a.p_faktura ?? null, beslut_id: a.p_beslut ?? null, galler, text, stalld: nu(), stalld_av: pid, svar: null, svarad: null, svarad_av: null }
+      db.revisorsfragor.push(rad); logga('revisorsfragor', rad.id, 'INSERT', pid)
+      return ok(rad.id)
+    }
+    case 'svara_revisorsfraga': {
+      const q = db.revisorsfragor.find((x) => x.id === a.p_fraga)
+      if (!q || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar revisorn', '42501')
+      if (q.svar) return fel('Frågan är redan besvarad', '23505')
+      const svar = String(a.p_svar ?? '').trim()
+      if (svar.length < 1 || svar.length > 2000) return fel('Skriv svaret med högst 2 000 tecken', '22023')
+      Object.assign(q, { svar, svarad: nu(), svarad_av: pid }); logga('revisorsfragor', q.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'ta_tillbaka_revisorsfraga': {
+      const q = db.revisorsfragor.find((x) => x.id === a.p_fraga)
+      if (!q || q.stalld_av !== pid || !aktivaRoller(pid).some((r) => r.roll === 'revisor')) return fel('Bara den som ställde frågan tar tillbaka den', '42501')
+      if (q.svar) return fel('Frågan är besvarad och står kvar', '23505')
+      db.revisorsfragor = db.revisorsfragor.filter((x) => x !== q); logga('revisorsfragor', q.id as string, 'DELETE', pid)
       return ok(undefined, 204)
     }
     case 'logga_handelse': {
