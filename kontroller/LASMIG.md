@@ -6,7 +6,7 @@ kontrollerna och visningsläget svarar själva på det appen frågar databasen o
 
 ```bash
 kontroller/kor.sh              # alla, ungefär 25 minuter
-kontroller/kor.sh viktigast    # skydd, live, visning, meny, hemsida och registrering. Körs vid varje publicering
+kontroller/kor.sh viktigast    # skydd, live, visning, meny, foreningar, hemsida och registrering. Körs vid varje publicering
 kontroller/kor.sh moten nytt9  # bara de namngivna
 ```
 
@@ -32,3 +32,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `valkommen`, `nytt4`, `ram` | Första besöket, länkar mellan hemsidan och appen, inbäddning |
 
 När en text eller en knapp ändras i appen ska kontrollen som läser den ändras i samma ändring.
+
+Vid publiceringen på GitHub körs de sju viktigaste. Hittar någon av dem ett fel läggs ingenting upp. Där är
+`KONTROLL_OM=1` satt: en kontroll som stannar körs en gång till innan den räknas som fel, och loggen från första
+försöket sparas som `<namn>-forsta.log`.

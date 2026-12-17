@@ -12,7 +12,7 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Databas med radnivåskydd och loggning | `supabase/migrations/` (trettio migreringar) | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 62 kontroller, alla gröna |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
-| Webbläsarkontrollerna: flödena i appen och på hemsidan, som en användare gör dem | `kontroller/` | Trettiotvå kontroller. De sex viktigaste körs vid varje publicering |
+| Webbläsarkontrollerna: flödena i appen och på hemsidan, som en användare gör dem | `kontroller/` | Trettiotvå kontroller. De sju viktigaste körs vid varje publicering, och ett fel stoppar den |
 | Avläsning av fakturor i webbläsaren | `src/live/avlas/`, `scripts/avlas.test.mjs` | 14 tester av reglerna. Prövad på en pdf och på efterliknade foton, inte på riktiga mobilfoton |
 
 Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Styrsam, Huset, Ekonomi med Bedrägerivakten och attest mot avtalen, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Avtalen med uppsägning och anonym jämförelse, Offerter som jämförs på vad en vanlig vinter kostar, Köp och försäljning med medlemsprövning, pantsättningar och bevakning av avgifter, Kom igång på en kväll, Måndagsbrevet, Årshjulet med överlämning och Meny med instruktion för hemskärmen. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
@@ -96,7 +96,7 @@ npm run test:bank   # reglerna som läser bankens kontoutdrag
 npm run test:forvaltning # reglerna som sammanställer underlaget till förvaltningsberättelsen
 npm run test:infor       # reglerna för vilka som kommer och om mötet blir beslutsfört
 kontroller/kor.sh        # webbläsarkontrollerna mot egna byggen, ungefär 25 minuter. Kräver Playwright och Python 3
-kontroller/kor.sh viktigast   # de sex som körs vid varje publicering
+kontroller/kor.sh viktigast   # de sju som körs vid varje publicering
 ```
 
 ### Skydd mot bluffakturor
@@ -143,7 +143,7 @@ Hemsidans fyra filmer spelas in ur visningsläget med `node scripts/hemsida-film
 - **Typsnitten ligger i appen** (Fontsource), inte hos Google, så inga besökardata lämnar EU. Rubriker, knappar och siffror sätts i Jost och brödtexten i Atkinson Hyperlegible Next.
 - **Formen heter Trapphuset om kvällen.** Färgerna är natt, skymning, kalk, papper, mässing och fönsterljus, och de står som variabler överst i `src/index.css`. Kort och knappar har sex punkters hörn, och huvudknappen har en tunn mässingslinje innanför kanten, som en gravyrskylt. Appen och hemsidan delar typsnitt, färger och huset i `src/huset.ts`.
 - **Menyn följer rollen.** Under Meny står först det som rollen brukar behöva: ordföranden ser 18 rader, revisorn 13 och suppleanten 8. Resten finns bakom knappen Visa hela menyn, och valet sparas på enheten. Det är bara en genväg. Vad var och en får läsa och ändra bestäms som förut i databasen. Vilka rader varje roll ser står i `src/live/Sidor.tsx`.
-- **En förening i taget.** Den som har uppdrag i flera föreningar, till exempel en revisor, ser en förening åt gången. Namnet överst är då en knapp som leder till Dina föreningar under Meny. Efter ett byte töms allt som hörde till den förra föreningen, och rollen är den personen har i den nya. Valet sparas på enheten. Den som tackar ja till en inbjudan hamnar i den föreningen. Visningsläget har bara en förening, så bytet syns inte där.
+- **En förening i taget.** Den som har uppdrag i flera föreningar, till exempel en revisor, ser en förening åt gången. Namnet överst är då en knapp som leder till Dina föreningar under Meny. Efter ett byte töms allt som hörde till den förra föreningen, och rollen är den personen har i den nya. Valet sparas på enheten. Den som tackar ja till en inbjudan hamnar i den föreningen. Idag säger också vad som väntar i de andra föreningarna: fakturor som inte är attesterade och ärenden utan svar, så långt rollen där får läsa. Visningsläget har bara en förening, så bytet syns inte där.
 - **Varje sida säger vilket område den hör till.** Menyns fyra områden står i `src/live/omraden.ts`, och områdets namn och ikon står överst till höger på sidan.
 - **Långa rapporter har avsnitt som fälls ut.** Kontrollrapporten och underlaget till förvaltningsberättelsen visar rubrikerna, och ett avsnitt öppnas när man trycker på det. Visa alla avsnitt öppnar allt, och i utskriften står allt öppet.
 - **Klockslag skrivs med punkt, 18.30,** på sidorna och i kallelserna.

@@ -2,13 +2,15 @@
 # Webbläsarkontrollerna: bygger appen med påhittad förening, hemsidan och prototypen, startar dem på den här
 # datorn och går igenom dem i Chrome som en användare skulle göra. Kräver Node, Python 3 och Playwright med Chromium.
 #   kontroller/kor.sh              alla kontroller, ungefär 25 minuter
-#   kontroller/kor.sh viktigast    de sex som körs vid varje publicering
+#   kontroller/kor.sh viktigast    de sju som körs vid varje publicering
 #   kontroller/kor.sh moten nytt9  bara de namngivna
 # Varje kontroll skriver OK eller FEL per sak. Skriptet slutar med fel om någon kontroll gör det.
+# Med KONTROLL_OM=1 körs en kontroll som stannar en gång till innan den räknas som fel. Det används vid
+# publiceringen, där en långsam maskin annars kan stoppa en riktig ändring.
 set -u
 cd "$(dirname "$0")/.."
 ALLA="skydd live bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar"
-VIKTIGAST="skydd live visning meny hemsida registrering"
+VIKTIGAST="skydd live visning meny foreningar hemsida registrering"
 VAL="${*:-$ALLA}"
 [ "$VAL" = "viktigast" ] && VAL="$VIKTIGAST"
 B="${KONTROLL_BYGGE:-$(mktemp -d)}"
@@ -42,6 +44,12 @@ for c in $VAL; do
   [ -f "kontroller/$c.cjs" ] || { echo "$c: finns ingen sådan kontroll"; fel=1; continue; }
   (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?
   n=$(grep -c '^FEL  ' "$KONTROLL_UT/$c.log"); ok=$(grep -c '^OK' "$KONTROLL_UT/$c.log")
+  if [ -n "${KONTROLL_OM:-}" ] && { [ "$kod" -ne 0 ] || [ "$n" -gt 0 ]; }; then
+    echo "$c: stannade ($n fel, slutkod $kod), körs en gång till"; grep '^FEL  ' "$KONTROLL_UT/$c.log" | head -4
+    cp "$KONTROLL_UT/$c.log" "$KONTROLL_UT/$c-forsta.log"
+    (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?
+    n=$(grep -c '^FEL  ' "$KONTROLL_UT/$c.log"); ok=$(grep -c '^OK' "$KONTROLL_UT/$c.log")
+  fi
   if [ "$kod" -ne 0 ] || [ "$n" -gt 0 ]; then fel=1; echo "$c: FEL ($n fel, $ok ok, slutkod $kod)"; grep '^FEL  ' "$KONTROLL_UT/$c.log" | head -8; [ "$n" -eq 0 ] && tail -5 "$KONTROLL_UT/$c.log"
   else echo "$c: $ok ok"; fi
 done

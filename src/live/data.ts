@@ -92,6 +92,18 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, foreningar }
 }
 
+// Det som väntar i en annan förening där personen har uppdrag: fakturor som inte är attesterade och ärenden
+// utan svar. Databasen lämnar bara det som rollen där får läsa, så en revisor kan få noll ärenden.
+export type VantarDar = { fakturor: number; arenden: number }
+export async function hamtaVantarI(foreningId: string): Promise<VantarDar> {
+  const [f, a] = await Promise.all([
+    supabase.from('fakturor').select('id').eq('forening_id', foreningId).in('status', ['sparrad', 'att_attestera']),
+    supabase.from('arenden').select('id').eq('forening_id', foreningId).neq('status', 'klart').is('besvarad', null),
+  ])
+  kasta(f.error); kasta(a.error)
+  return { fakturor: f.data?.length ?? 0, arenden: a.data?.length ?? 0 }
+}
+
 export async function hamtaAttestgrans(foreningId: string): Promise<number> {
   return (await hamtaAttestregler(foreningId)).grans
 }

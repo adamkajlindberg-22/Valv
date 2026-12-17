@@ -15,7 +15,7 @@ import { HusBild } from '../HusBild'
 import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
-  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaNamn, hamtaStyrelsen,
+  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
@@ -492,7 +492,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
-        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />}
+        : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} bytForening={bytForening} />}
       </OmradeCtx.Provider>
       <Huvudmeny plats="nere" />
     </Ram>
@@ -500,7 +500,7 @@ function Inloggad({ userId }: { userId: string }) {
 }
 
 // Det som behöver någon i styrelsen, i den ordning det brådskar. Bara en knapp är primär.
-function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera, farBetala }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null; las: boolean; farSkriva: boolean; farAttestera: boolean; farBetala: boolean }) {
+function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera, farBetala, bytForening }: { mig: Mig; foreningId: string; foreningNamn: string; ab: Abonnemang | null; las: boolean; farSkriva: boolean; farAttestera: boolean; farBetala: boolean; bytForening: (id: string) => void }) {
   const { ga } = useApp()
   const [allt, setAllt] = useState(false)
   // Steg kvar i Kom igång. Så länge något är kvar säger Idag inte att allt är i ordning.
@@ -806,9 +806,42 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
           <button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
         </p>
       )}
+      <AndraForeningar mig={mig} foreningId={foreningId} byt={bytForening} />
       {data && farSkriva && uppgifter.length > 0 && <KomIgangKort foreningId={foreningId} />}
       {ab && <div className="mt-4"><ProvKort ab={ab} /></div>}
     </div>
+  )
+}
+
+// Den som har uppdrag i flera föreningar ser på Idag vad som väntar i de andra, så att inget blir liggande
+// bara för att en annan förening visas. Räkningen gäller fakturor som inte är attesterade och ärenden utan svar.
+function vantarText(v: VantarDar | undefined): string {
+  if (!v) return ''
+  const f = v.fakturor === 0 ? '' : v.fakturor === 1 ? 'en faktura som inte är attesterad' : `${v.fakturor} fakturor som inte är attesterade`
+  const a = v.arenden === 0 ? '' : v.arenden === 1 ? 'ett ärende utan svar' : `${v.arenden} ärenden utan svar`
+  if (!f && !a) return ' Där finns inga fakturor att attestera och inga ärenden utan svar.'
+  return ` Där finns ${[f, a].filter(Boolean).join(' och ')}.`
+}
+function AndraForeningar({ mig, foreningId, byt }: { mig: Mig; foreningId: string; byt: (id: string) => void }) {
+  const andra = mig.foreningar.filter((f) => f.id !== foreningId)
+  const nyckel = andra.map((f) => f.id).join(',')
+  const [vantar, setVantar] = useState<Record<string, VantarDar>>({})
+  useEffect(() => {
+    let borta = false
+    // Går det inte att räkna står bara föreningens namn och knappen, utan siffror.
+    for (const id of nyckel ? nyckel.split(',') : []) hamtaVantarI(id).then((v) => { if (!borta) setVantar((x) => ({ ...x, [id]: v })) }, () => {})
+    return () => { borta = true }
+  }, [nyckel])
+  if (!andra.length) return null
+  return (
+    <ul className="mt-6 max-w-prose space-y-3" data-test="andra-foreningar">
+      {andra.map((f) => (
+        <li key={f.id}>
+          Du har också uppdrag i {f.namn}.{vantarText(vantar[f.id])}{' '}
+          <button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => byt(f.id)}>Byt till {f.namn}</button>
+        </li>
+      ))}
+    </ul>
   )
 }
 

@@ -14,6 +14,10 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   const faktura = (id, lev, forening) => ({ id, leverantor_id: 'l' + id, fakturanummer: 'T-' + id, belopp: 8200, bankgiro: '111-2222', forfaller: '2027-01-20', status: 'att_attestera', sparr_skal: null,
     bankgiro_bekraftat_av: null, forening_id: forening, leverantorer: { namn: lev }, attester: [] });
   const fakturor = [faktura('1', 'Testgrens Fastighetsservice', 'f1'), faktura('2', 'Testlumen El AB', 'f2')];
+  const arende = (id, forening) => ({ id, forening_id: forening, rubrik: 'Fråga från lägenhet 110' + id, kategori: 'fraga', meddelande: 'Får man sätta upp en markis?', avsandare_namn: 'Prov Andersson',
+    avsandare_kontakt: null, skapad: new Date(Date.now() - 864e5).toISOString(), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null });
+  const arenden = [arende('1', 'f1'), arende('2', 'f1')];
+  let rakneFel = false;
   let roller = [
     { roll: 'revisor', mandat_fran: '2026-01-01', mandat_till: null, foreningar: { id: 'f1', namn: 'Brf Testlinden' } },
     { roll: 'ledamot', mandat_fran: '2026-01-01', mandat_till: null, foreningar: { id: 'f2', namn: 'Brf Testeken' } },
@@ -33,6 +37,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (u.pathname === '/rest/v1/rpc/abonnemang_lage') return svara(route, 200, 'aktiv');
     if (u.pathname === '/rest/v1/abonnemang') return en({ prov_till: '2026-01-01', hushall: 30, betald_till: '2099-01-01', bestalld: '2026-01-01' });
     if (u.pathname === '/rest/v1/attestordning') return en({ grans: 25000 });
+    if (rakneFel && u.search.startsWith('?select=id&')) return svara(route, 500, { message: 'fel' });
+    if (u.pathname === '/rest/v1/arenden' && m === 'GET') return svara(route, 200, arenden.filter((x) => u.search.includes('forening_id=eq.' + x.forening_id)));
     if (u.pathname === '/rest/v1/fakturor') return svara(route, 200, fakturor.filter((f) => u.search.includes('forening_id=eq.' + f.forening_id)));
     if (u.pathname.startsWith('/rest/v1/rpc/')) return svara(route, 200, null);
     if (m !== 'GET') return svara(route, 204);
@@ -65,7 +71,11 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     ok((await knapp.textContent()).includes('Byt förening'), t('knappen säger för skärmläsare att den byter förening'));
     const mått = await knapp.boundingBox();
     ok(mått.height >= 44, t(`knappen är minst 44 punkter hög (${Math.round(mått.height)})`));
+    const andra = p.locator('[data-test=andra-foreningar]');
+    ok(await andra.getByText('Du har också uppdrag i Brf Testlinden. Där finns en faktura som inte är attesterad och 2 ärenden utan svar.').isVisible(), t('Idag säger vad som väntar i den andra föreningen'));
+    ok((await andra.getByRole('button', { name: 'Byt till Brf Testlinden' }).boundingBox()).height >= 44, t('länken Byt till på Idag är minst 44 punkter hög'));
     ok(await bred(p) <= 0, t('inget sticker ut i sidled på Idag'));
+    await andra.scrollIntoViewIfNeeded(); await p.screenshot({ path: UT + `/foreningar-idag-${bredd}.png` });
     await tillFakturor(p, bredd);
     ok(await p.getByText('Testlumen El AB').first().isVisible() && await p.getByText('Testgrens Fastighetsservice').count() === 0, t('Fakturor visar bara den visade föreningens fakturor'));
     ok(await p.getByRole('button', { name: 'Attestera' }).count() === 1, t('som ledamot går fakturan att attestera'));
@@ -89,7 +99,10 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     ok(await p.getByRole('heading', { name: 'Hej Karin' }).isVisible() && (await knapp.innerText()).includes('Brf Testlinden'), t('efter bytet visas Idag, och namnet överst är den nya föreningen'));
     ok(await p.evaluate(() => localStorage.getItem('valv-forening')) === 'f1', t('valet sparas på enheten'));
     const medForening = anrop.filter((a) => a.includes('forening_id=eq.'));
-    ok(medForening.length > 0 && medForening.every((a) => a.includes('forening_id=eq.f1')), t(`allt som hämtas efter bytet gäller den nya föreningen (${medForening.length} anrop)`));
+    const forra = medForening.filter((a) => !a.includes('forening_id=eq.f1'));
+    ok(medForening.length > 2 && forra.length === 2 && forra.every((a) => /^GET \/rest\/v1\/(fakturor|arenden)\?select=id&/.test(a)),
+      t(`allt som hämtas efter bytet gäller den nya föreningen, utom räkningen av vad som väntar i den förra (${medForening.length} anrop, ${forra.length} i den förra)`));
+    ok(await andra.getByText('Du har också uppdrag i Brf Testeken. Där finns en faktura som inte är attesterad.').isVisible(), t('Idag säger nu vad som väntar i den förra föreningen'));
     ok(anrop.some((a) => a.startsWith('GET /rest/v1/abonnemang') && a.includes('f1')), t('abonnemanget läses om för den nya föreningen'));
     await tillFakturor(p, bredd);
     ok(await p.getByText('Testgrens Fastighetsservice').first().isVisible() && await p.getByText('Testlumen El AB').count() === 0, t('Fakturor visar den nya föreningens fakturor och inget från den förra'));
@@ -101,12 +114,20 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     await p.reload(); await p.waitForTimeout(1500);
     ok((await knapp.innerText()).includes('Brf Testlinden'), t('efter omladdning visas samma förening'));
 
+    await p.evaluate(() => { location.hash = 'idag'; }); await p.waitForTimeout(900);
+    await andra.getByRole('button', { name: 'Byt till Brf Testeken' }).click(); await p.waitForTimeout(1200);
+    ok((await knapp.innerText()).includes('Brf Testeken') && await p.getByText('Nu visas Brf Testeken.').isVisible(), t('bytet går också att göra direkt från Idag'));
+    rakneFel = true; await p.reload(); await p.waitForTimeout(1500);
+    ok(await andra.getByText('Du har också uppdrag i Brf Testlinden.').isVisible() && await andra.getByText(/Där finns/).count() === 0 && await andra.getByRole('button', { name: 'Byt till Brf Testlinden' }).isVisible(),
+      t('går det inte att räkna står bara namnet och länken, utan siffror'));
+    rakneFel = false;
+
     await p.evaluate(() => localStorage.setItem('valv-forening', 'f9')); await p.reload(); await p.waitForTimeout(1500);
     ok((await knapp.innerText()).includes('Brf Testeken'), t('finns den sparade föreningen inte kvar bland uppdragen visas den första'));
 
     roller = [roller.find((r) => r.roll === 'revisor')];
     await p.reload(); await p.waitForTimeout(1500);
-    ok(await knapp.count() === 0, t('med ett enda uppdrag finns ingen knapp för att byta'));
+    ok(await knapp.count() === 0 && await andra.count() === 0, t('med ett enda uppdrag finns ingen knapp för att byta och ingen rad om andra föreningar på Idag'));
     await p.evaluate(() => { location.hash = 'meny'; }); await p.waitForTimeout(500);
     ok(await p.locator('[data-test=dina-foreningar]').count() === 0 && await p.getByRole('heading', { name: 'Meny', exact: true }).isVisible(), t('och Meny har inget avsnitt om föreningar'));
     await c.close();
