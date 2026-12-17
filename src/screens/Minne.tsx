@@ -45,7 +45,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
     <div>
       <Sidhuvud titel="Föreningens minne" ingress="Allt föreningen har bestämt, skrivit under och fått, samlat och sökbart. Fråga Styrsam svarar bara utifrån föreningens egna dokument och visar alltid var svaret kommer ifrån." />
 
-      <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+      <form onSubmit={(e) => { e.preventDefault(); fraga_(fraga) }} role="search" className="rounded-card border border-line bg-card p-5 sm:p-6">
         <label htmlFor="fraga" className="font-serif text-h3 font-semibold">Fråga Styrsam</label>
         <Planerat>Fråga Styrsam bygger på AI och finns inte än.</Planerat>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -54,7 +54,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {forslagFragor.map((q) => (
-            <button key={q} type="button" onClick={() => fraga_(q)} className="min-h-12 rounded-full border border-line px-4 text-left text-help hover:border-ink">{q}</button>
+            <button key={q} type="button" onClick={() => fraga_(q)} className="min-h-12 rounded-knapp border border-line px-4 text-left text-help hover:border-ink">{q}</button>
           ))}
         </div>
       </form>
@@ -64,7 +64,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
           {stalld && laddar && <motion.div key="laddar" className="mt-4" exit={{ opacity: 0 }} transition={t('snabb')}><Skelett rader={3} /></motion.div>}
           {stalld && !laddar && (
             <motion.div key={stalld} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal')}
-              className="mt-4 rounded-[12px] border border-line bg-card p-5 sm:p-6" data-ai-genererat={svar ? 'true' : undefined}>
+              className="mt-4 rounded-card border border-line bg-card p-5 sm:p-6" data-ai-genererat={svar ? 'true' : undefined}>
               <Etikett>Du frågade: {stalld}</Etikett>
               {svar ? (
                 <>
@@ -105,7 +105,7 @@ export function Minne({ fokus = false }: { fokus?: boolean }) {
             </motion.li>
           ))}
         </motion.ul>
-        <div className="mt-6 rounded-[12px] border border-dashed border-line p-6">
+        <div className="mt-6 rounded-card border border-dashed border-line p-6">
           <p className="font-bold">Har ni gamla pärmar?</p>
           <p className="mt-1 text-muted">Fotografera eller ladda upp dem. Importhjälpen ska kunna föreslå var varje dokument hör hemma.</p>
           <div className="mt-2"><Lage /></div>

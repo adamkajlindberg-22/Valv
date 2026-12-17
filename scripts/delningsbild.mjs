@@ -20,9 +20,9 @@ await p.evaluate(() => {
       <div style="position:absolute;inset:0;display:grid;grid-template-columns:600px 1fr;align-items:center;padding:0 0 0 72px">
         <div>
           <p style="display:flex;align-items:center;gap:12px;margin:0 0 40px">${logga.replace('class="size-9"', 'style="width:52px;height:52px"')}
-            <span class="font-serif" style="font-size:40px;font-weight:600;color:#EDEFEC">Styrsam</span></p>
-          <p class="font-serif" style="font-size:58px;line-height:1.1;font-weight:600;color:#EDEFEC;margin:0">Styrelsens kansli för bostadsrätts&shy;föreningen</p>
-          <p style="font-size:24px;line-height:1.45;color:#C9D0CD;margin:28px 0 0">Fakturor och attest, ärenden, beslut och dokument. Ett nytt bankgiro stoppas tills någon har ringt.</p>
+            <span style="font-family:var(--font-serif);font-size:40px;font-weight:400;letter-spacing:.02em;color:#F4F3EF">Styrsam</span></p>
+          <p style="font-family:var(--font-serif);font-size:60px;line-height:1.06;font-weight:300;letter-spacing:-.018em;color:#F4F3EF;margin:0">Styrelsens kansli för bostadsrätts&shy;föreningen</p>
+          <p style="font-size:24px;line-height:1.45;color:#BCC2D2;margin:28px 0 0">Fakturor och attest, ärenden, beslut och dokument. Ett nytt bankgiro stoppas tills någon har ringt.</p>
         </div>
         <div style="align-self:end;justify-self:center;width:520px;margin-bottom:-6px">${hus}</div>
       </div>

@@ -141,7 +141,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                     ? <p className="text-muted">Nytt bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span> i stället för <span className="whitespace-nowrap tabular-nums">{l.bankgiro}</span>. {vem(l.foreslagetAv)} ringde leverantören och bekräftade det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}. Till dess spärras fakturor till det nya bankgirot.</p>
                     : <p className="text-muted">Bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span>.{l.orgnr ? ` Organisationsnummer ${l.orgnr}.` : ''} {vem(l.foreslagetAv)} lade in det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}.</p>}
                   {jamfor === l.id ? (
-                    <div className="mt-3 kort rounded-[14px] border border-ink bg-card p-4">
+                    <div className="mt-3 kort rounded-card border border-ink bg-card p-4">
                       <p>Jämför <span className="whitespace-nowrap font-bold tabular-nums">{l.foreslagetBankgiro}</span> med avtalet eller med en faktura från {l.namn} som redan är betald. Är du osäker, ring leverantören på numret i avtalet.</p>
                       <div className="mt-4 flex flex-wrap items-center gap-4">
                         <Knapp disabled={arbetar === l.id} onClick={() => godkann(l)}>Bankgirot stämmer</Knapp>
@@ -218,7 +218,7 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
     }
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en leverantör</h2>
       <p className="text-muted">Lägg in de leverantörer ni redan betalar till, som el, städning och försäkring. Skriv av bankgirot från avtalet eller från en faktura som redan är betald, inte från en ny faktura.</p>
       <Falt etikett="Leverantör"><input value={f.namn} onChange={satt('namn')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>

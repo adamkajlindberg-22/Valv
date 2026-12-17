@@ -20,11 +20,11 @@ export function Huset() {
       <div className="-mt-4 mb-8"><Lage /></div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+        <div className="rounded-card border border-line bg-card p-5 sm:p-6">
           <Etikett>Planerat de kommande tio åren</Etikett>
           <p className="mt-1 font-serif text-h1 font-semibold"><Raknare varde={tioAr} format={(n) => mkr(n)} /></p>
         </div>
-        <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+        <div className="rounded-card border border-line bg-card p-5 sm:p-6">
           <Etikett>Största posten</Etikett>
           <p className="mt-1 font-serif text-h3 font-semibold">Stambyte 2029</p>
           <p className="mt-1 text-muted">14,2 mkr. Inget beslut ännu.</p>
@@ -46,7 +46,7 @@ export function Huset() {
                 <span className="tabular-nums text-muted">{mkr(u.kostnad)}</span>
               </div>
               <div className="ml-[4.5rem] mt-2 h-1.5 rounded-full bg-line" aria-hidden="true">
-                <div className={`h-full rounded-full ${u.klart ? 'bg-ok' : 'bg-brass'}`} style={{ width: `${Math.max(2, (u.kostnad / storst) * 100)}%` }} />
+                <div className={`h-full rounded-knapp ${u.klart ? 'bg-ok' : 'bg-brass'}`} style={{ width: `${Math.max(2, (u.kostnad / storst) * 100)}%` }} />
               </div>
               <div className="ml-[4.5rem] mt-2">
                 {u.klart ? <Markning ton="klar">Genomfört</Markning> : nu ? <Markning ton="mässing">Nästa åtgärd</Markning> : <Markning>Planerat</Markning>}

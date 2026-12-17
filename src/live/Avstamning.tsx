@@ -214,12 +214,12 @@ function Forklara({ ids, forslag, kravText, stang, klar, fel }: { ids: string[];
     catch (err) { fel(`Det sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form onSubmit={spara} noValidate className="utskrift-dold mt-4 rounded-[12px] border border-kontroll p-4" data-test="avst-forklara">
+    <form onSubmit={spara} noValidate className="utskrift-dold mt-4 rounded-card border border-kontroll p-4" data-test="avst-forklara">
       <fieldset>
         <legend className="mb-3 font-bold">Vad gäller {ids.length === 1 ? 'utbetalningen' : `de ${ids.length} utbetalningarna`}?</legend>
         <div className="space-y-2">
           {(Object.keys(FORKLARING) as Forklaringstyp[]).map((t) => (
-            <label key={t} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border bg-card px-4 py-2 ${typ === t ? 'border-ink' : 'border-kontroll'}`}>
+            <label key={t} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${typ === t ? 'border-ink' : 'border-kontroll'}`}>
               <input type="radio" name={`forkl-${ids[0]}`} checked={typ === t} onChange={() => setTyp(t)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
               <span>{FORKLARING[t]}</span>
             </label>
@@ -283,7 +283,7 @@ function Inlasning({ foreningId, klar }: { foreningId: string; klar: (text?: str
       <Kort>
         <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <input ref={input} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={(e) => valj(e.target.files)} className="peer sr-only" />
-          <span className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+          <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
             {filnamn ? 'Välj en annan fil' : 'Välj kontoutdraget'}
           </span>
           {filnamn && <span className="break-all text-muted">{filnamn}</span>}

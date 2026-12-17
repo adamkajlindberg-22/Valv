@@ -72,7 +72,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
         </>
       )}
       {skriver ? (
-        <form className="mt-4 max-w-xl rounded-[12px] border border-line p-4 sm:p-5" onSubmit={spara} noValidate data-test="handelse-form">
+        <form className="mt-4 max-w-xl rounded-card border border-line p-4 sm:p-5" onSubmit={spara} noValidate data-test="handelse-form">
           <p className="font-bold">Skriv i händelseloggen</p>
           <p className="mt-1 text-help text-muted">Skriv vad som hände, inte vad du tror. En rad går inte att ändra eller ta bort i efterhand. Blir något fel skriver du en ny rad som rättar.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -133,7 +133,7 @@ export function NyttArende({ foreningId, klar }: { foreningId: string; klar: (te
     } catch (err) { setFel(`Ärendet sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form className="mb-8 kort max-w-2xl rounded-[14px] border border-line bg-card p-5 sm:p-6" onSubmit={spara} noValidate data-test="nytt-arende">
+    <form className="mb-8 kort max-w-2xl rounded-card border border-line bg-card p-5 sm:p-6" onSubmit={spara} noValidate data-test="nytt-arende">
       <p className="font-bold">Lägg upp ett ärende själv</p>
       <p className="mt-1 text-help text-muted">När någon har ringt eller sagt något i trappan. Ärendet får en händelselogg, där styrelsen skriver vad som sägs och görs.</p>
       <div className="mt-4 space-y-4">

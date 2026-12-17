@@ -135,7 +135,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
     }
   }
   const visaHandling = (h: Handling) => (
-    <li key={h.id} className="rounded-[12px] border border-line bg-bg px-4 py-3" data-test="handling">
+    <li key={h.id} className="rounded-card border border-line bg-bg px-4 py-3" data-test="handling">
       <p className="font-bold">Handling</p>
       {h.titel && (h.filvag
         ? <button type="button" className="flex min-h-11 items-center text-left font-bold underline decoration-line decoration-2 underline-offset-4" onClick={() => oppnaFil(h.filvag!, meddelaFel)}>{h.titel}<span className="sr-only">, öppna dokumentet</span></button>
@@ -149,7 +149,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
     const a = anteckningar.find((x) => x.punkt === punkt)
     if (!a) return null
     return (
-      <li className="rounded-[12px] border border-dashed border-kontroll px-4 py-3" data-test="anteckning">
+      <li className="rounded-card border border-dashed border-kontroll px-4 py-3" data-test="anteckning">
         <p className="font-bold">Din anteckning, som bara du ser</p>
         <p className="whitespace-pre-line">{a.text}</p>
         {farSkriva && <button type="button" className="flex min-h-11 items-center text-muted underline decoration-line decoration-2 underline-offset-4"
@@ -173,7 +173,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
         </div>
       )}
       {farSkriva && (oppen ? (
-        <form className="mt-5 max-w-xl rounded-[12px] border border-line p-4 sm:p-5" onSubmit={spara} data-test={oppen.typ === 'handling' ? 'handling-form' : 'anteckning-form'}>
+        <form className="mt-5 max-w-xl rounded-card border border-line p-4 sm:p-5" onSubmit={spara} data-test={oppen.typ === 'handling' ? 'handling-form' : 'anteckning-form'}>
           <p className="font-bold">{oppen.typ === 'handling' ? 'Lägg en handling vid en punkt' : 'Egen anteckning inför mötet'}</p>
           <p className="mt-1 text-help text-muted">{oppen.typ === 'handling'
             ? 'Ett dokument som redan ligger under Dokument, en kort text eller båda. Hela styrelsen och revisorn ser handlingen.'

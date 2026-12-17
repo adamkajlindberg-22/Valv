@@ -168,7 +168,7 @@ export function Styrelsen() {
 function Ram({ children, hoger, meny, brevhuvud }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode; brevhuvud?: string }) {
   return (
     <div className="min-h-dvh">
-      <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line px-5 py-3 md:px-10">
+      <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line bg-card px-5 py-3 md:min-h-[4.5rem] md:px-10 md:py-0">
         <Logo />
         {meny}
         {hoger}
@@ -189,16 +189,16 @@ function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
   const aktiv = huvudval(sida)
   if (plats === 'uppe') {
     return (
-      <nav aria-label="Huvudmeny" className="hidden flex-1 justify-center gap-1 md:flex">
+      <nav aria-label="Huvudmeny" className="hidden flex-1 justify-center gap-3 self-stretch md:flex">
         {HUVUDVAL.map((v) => (
           <button key={v.id} onClick={() => ga(v.id)} aria-current={aktiv === v.id ? 'page' : undefined}
-            className="min-h-12 rounded-full px-5 font-bold text-muted aria-[current=page]:bg-ink aria-[current=page]:text-card">{v.namn}</button>
+            className="relative min-h-[4.5rem] px-4 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-muted transition-colors duration-200 hover:text-ink aria-[current=page]:text-ink">{v.namn}{aktiv === v.id && <motion.span layoutId="toppenlinje" className="absolute inset-x-3 bottom-[-1px] h-0.5 bg-brass" transition={t('normal')} />}</button>
         ))}
       </nav>
     )
   }
   return (
-    <nav aria-label="Huvudmeny" className="utskrift-dold safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg md:hidden">
+    <nav aria-label="Huvudmeny" className="utskrift-dold safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card md:hidden">
       <ul className="grid grid-cols-4">
         {HUVUDVAL.map((v) => (
           <li key={v.id}>
@@ -294,9 +294,9 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
 
   return (
     <div className="mx-auto max-w-md">
-      <div className="overflow-hidden rounded-[22px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-      <div className="-mx-5 -mt-6 mb-6 bg-gradient-to-b from-natt to-skymning px-5 pt-8 sm:-mx-8 sm:-mt-8 sm:px-8">
-        <HusBild tanda={FONSTER} className="mx-auto -mb-px w-48" />
+      <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+      <div className="-mx-5 -mt-6 mb-6 himmel px-5 pt-10 sm:-mx-8 sm:-mt-8 sm:px-8">
+        <HusBild tanda={FONSTER} className="mx-auto -mb-px w-56" />
       </div>
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
@@ -349,9 +349,9 @@ const STARTPUNKTER = [
 function Valkommen({ loggaIn }: { loggaIn: () => void }) {
   return (
     <div className="mx-auto max-w-md" data-test="valkommen">
-      <div className="overflow-hidden rounded-[22px] border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-        <div className="-mx-5 -mt-6 mb-6 bg-gradient-to-b from-natt to-skymning px-5 pt-8 sm:-mx-8 sm:-mt-8 sm:px-8">
-          <HusBild tanda={FONSTER} className="mx-auto -mb-px w-48" />
+      <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+        <div className="-mx-5 -mt-6 mb-6 himmel px-5 pt-10 sm:-mx-8 sm:-mt-8 sm:px-8">
+          <HusBild tanda={FONSTER} className="mx-auto -mb-px w-56" />
         </div>
         <Sidhuvud titel="Välkommen till Styrsam" ingress="Styrelsens kansli för bostadsrättsföreningen. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
         <ul className="mb-7 space-y-3">
@@ -403,11 +403,11 @@ function Inloggad({ userId }: { userId: string }) {
   }, [foreningId, abVersion])
   useEffect(() => { if (foreningId) registreraBesok(foreningId) }, [foreningId])
   const loggaUt = (
-    <button onClick={() => supabase.auth.signOut()} className="inline-flex min-h-12 items-center rounded-full px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
+    <button onClick={() => supabase.auth.signOut()} className="inline-flex min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
   )
   // På telefonen ligger Logga ut under Meny, så att ingen råkar trycka på den. Överst står föreningens namn i stället.
   const loggaUtBred = (
-    <button onClick={() => supabase.auth.signOut()} className="hidden min-h-12 items-center rounded-full px-3 font-bold underline decoration-1 underline-offset-4 md:inline-flex">Logga ut</button>
+    <button onClick={() => supabase.auth.signOut()} className="hidden min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4 md:inline-flex">Logga ut</button>
   )
 
   if (fel) {
@@ -731,14 +731,16 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     <div>
       {/* Kvällsbandet: huset med ett fönster per hushåll. Ett släckt fönster är något som väntar, och när inget
           väntar lyser alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
-      <header className="relative mb-8 overflow-hidden rounded-[22px] bg-gradient-to-b from-natt to-skymning px-6 pt-6 text-pa-natt md:px-9 md:pt-8">
+      <header className="himmel kvallsband relative -mt-8 mb-10 overflow-hidden text-pa-natt md:-mt-14">
+        <div className="mx-auto max-w-3xl px-5 pt-9 md:px-10 md:pt-12">
         <p className="text-help text-pa-natt-svag">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
-        <h1 className="mt-1 text-[2.125rem] leading-[1.15] md:text-h1">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
+        <h1 className="mt-2 text-[2.5rem] font-light leading-[1.05] md:text-[3.5rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
         <p className="mt-3 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
           : las ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : data && uppgifter.length === 0 && farSkriva && komKvar ? `Börja med att ställa in Styrsam för ${foreningNamn}.` : data && uppgifter.length === 0 ? `Inget i ${foreningNamn} behöver dig i dag.` : `Det här behöver dig i ${foreningNamn} i dag.`}</p>
         <div className="mt-4 flex items-end justify-between gap-4">
-          <p className="pb-6 font-serif text-h4 font-semibold md:text-h3">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
-          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-36 shrink-0 md:w-52" />
+          <p className="pb-7 font-serif text-h3 font-normal md:pb-9 md:text-h2">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-40 shrink-0 md:w-64" />
+        </div>
         </div>
       </header>
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
@@ -1017,7 +1019,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
                 )}
                 {farSkriva && f.status === 'att_attestera' && (f.grund == null || f.grund === 'okand') && !pagar && (svararGrund === f.id ? (
-                  <div className="mt-3 kort rounded-[14px] border border-ink bg-card p-4">
+                  <div className="mt-3 kort rounded-card border border-ink bg-card p-4">
                     <GrundSvarFormular f={f} listor={listor} klar={(text) => { setSvararGrund(null); meddela(text); ladda() }} />
                     <p className="mt-3"><Knapp variant="lank" onClick={() => setSvararGrund(null)}>Avbryt</Knapp></p>
                   </div>
@@ -1028,7 +1030,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera ? 'Din attest är den andra.' : 'En attest till behövs.'}</p>
                 )}
                 {farSkriva && (farAttestera || inlagdAvMig) && !pagar && (avvisas?.id === f.id ? (
-                  <form className="mt-3 kort space-y-4 rounded-[14px] border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); avvisa(f, false) }}>
+                  <form className="mt-3 kort space-y-4 rounded-card border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); avvisa(f, false) }}>
                     <Falt etikett="Varför avvisas fakturan?" hjalp="Till exempel fel belopp, redan betald eller inte vår. Skälet sparas och syns för revisorn.">
                       <input value={avvisas.orsak} onChange={(e) => setAvvisas({ ...avvisas, orsak: e.target.value })} maxLength={300} autoComplete="off" className={inmatning} />
                     </Falt>
@@ -1056,7 +1058,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   const bluff = <Knapp key="falsk" variant="lank" onClick={() => { setProblem(null); setFalsk(f.id) }}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp>
                   if (!fel) return <p className="mt-2">{bluff}</p>
                   if (problem === f.id) return (
-                    <div className="mt-2 rounded-[12px] border border-line bg-bg px-4 py-2" data-test="problem-val">
+                    <div className="mt-2 rounded-card border border-line bg-bg px-4 py-2" data-test="problem-val">
                       <p className="pt-1 text-help text-muted">Vad stämmer inte?</p>
                       <div className="flex flex-wrap gap-x-6">{fel}{bluff}<Knapp variant="lank" onClick={() => setProblem(null)}>Avbryt</Knapp></div>
                     </div>
@@ -1064,20 +1066,20 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   return <p className="mt-2"><Knapp variant="lank" onClick={() => setProblem(f.id)}>Något stämmer inte med fakturan<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
                 })()}
                 {f.status === 'sparrad' && f.sparrTyp === 'okand_grund' && (
-                  <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4" data-test="sparr-grund">
+                  <div className="mt-3 kort rounded-card border border-err/60 bg-card p-4" data-test="sparr-grund">
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
                     {farSkriva && <div className="mt-4"><GrundSvarFormular f={f} listor={listor} klar={(text) => { meddela(text); ladda() }} /></div>}
                   </div>
                 )}
                 {f.status === 'sparrad' && f.sparrTyp === 'blockerad' && (
-                  <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4" data-test="sparr-blockerad">
+                  <div className="mt-3 kort rounded-card border border-err/60 bg-card p-4" data-test="sparr-blockerad">
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
                     <p className="mt-2 text-muted">Spärren hävs under Leverantörer, av en annan ordinarie ledamot än den som spärrade, om det var fel.</p>
                     <div className="mt-4"><Knapp ikon="dokument" onClick={() => skrivUtBestridande(mig.forening?.namn ?? 'Föreningen', f, meddela)}>Skriv ut bestridandet</Knapp></div>
                   </div>
                 )}
                 {f.status === 'sparrad' && f.sparrTyp !== 'okand_grund' && f.sparrTyp !== 'blockerad' && falsk !== f.id && (
-                  <div className="mt-3 kort rounded-[14px] border border-err/60 bg-card p-4">
+                  <div className="mt-3 kort rounded-card border border-err/60 bg-card p-4">
                     {/* Databasens skäl slutar med en uppmaning att ringa. Den står en gång, i stycket under. */}
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{(f.sparrSkal ?? '').split(/\s(?=Ring )/)[0]}</span></p>
                     {!(f.sparrSkal ?? '').includes(f.bankgiro) && <p className="mt-2">Bankgiro på fakturan: <span className="whitespace-nowrap font-bold tabular-nums">{f.bankgiro}</span></p>}
@@ -1224,7 +1226,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
     }
   }
   return (
-    <form ref={formRef} onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
+    <form ref={formRef} onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en faktura</h2>
       <p className="text-muted">Välj fakturan först, så läser Styrsam av det den kan. Styrsam jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
       <Filval etikett="Foto eller pdf av fakturan" val={val} satt={setVal}
@@ -1235,7 +1237,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         {avlasning === 'inget' && <p className="text-muted">Styrsam kunde inte läsa av fakturan. Skriv av uppgifterna för hand.</p>}
       </div>
       {(ord.length > 0 || REGISTERNAMN.test(f.leverantor)) && (
-        <div className="flex items-start gap-2 rounded-[12px] border border-err/60 bg-card p-4" data-test="varningsord">
+        <div className="flex items-start gap-2 rounded-card border border-err/60 bg-card p-4" data-test="varningsord">
           <Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" />
           <p>Läs fakturan noga{ord.length > 0 ? `: ${ord.join(', ')}` : ''}{ord.length === 0 ? '. Namnet låter som ett register, en katalog eller en annons' : ''}. Bluffakturor ser ofta ut så. Betala bara om någon i styrelsen vet att föreningen har beställt det.</p>
         </div>
@@ -1382,7 +1384,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 </p>
               )}
               {a.svar && (
-                <div className="mt-4 max-w-prose rounded-[12px] border border-line bg-bg p-4">
+                <div className="mt-4 max-w-prose rounded-card border border-line bg-bg p-4">
                   <p className="text-help font-bold">{svarRubrik(a, a.besvaradAv ? (a.besvaradAv === mig.personId ? 'dig' : namn[a.besvaradAv] ?? 'en ledamot') : null)}</p>
                   <p className="mt-2 whitespace-pre-line">{a.svar}</p>
                   {a.svarVia === 'brev' && (
@@ -1435,7 +1437,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           )}
       </section>
       {nyckel && (
-        <div className="mt-10 kort rounded-[14px] border border-line bg-card p-5">
+        <div className="mt-10 kort rounded-card border border-line bg-card p-5">
           <p className="font-bold">Medlemmarnas formulär</p>
           <p className="mt-1 text-help text-muted">Medlemmarna skriver till styrelsen här, utan att logga in. Skriv ut anslaget med QR-koden och sätt upp det i trapphuset, eller kopiera länken till utskicken.</p>
           <details className="mt-2">
@@ -1516,12 +1518,12 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
   }
 
   return (
-    <form onSubmit={spara} className="mt-4 max-w-prose space-y-5 kort rounded-[14px] border border-ink bg-card p-5">
+    <form onSubmit={spara} className="mt-4 max-w-prose space-y-5 kort rounded-card border border-ink bg-card p-5">
       <fieldset>
         <legend className="mb-3 font-bold">Hur svaret når medlemmen</legend>
         <div className="space-y-2">
           {satt.map((v) => (
-            <label key={v} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border bg-card px-4 py-2 ${via === v ? 'border-ink' : 'border-kontroll'}`}>
+            <label key={v} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${via === v ? 'border-ink' : 'border-kontroll'}`}>
               <input type="radio" name={`via-${a.id}`} checked={via === v} onChange={() => byt(v)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
               <span className="break-all">{VAL[v]}</span>
             </label>

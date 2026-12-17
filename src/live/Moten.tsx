@@ -172,9 +172,9 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                   {kallar === m.id ? (
                     <div className="mt-6 border-t border-line pt-5" data-test="kallelse">
                       <h3 className="font-bold">Kallelsen</h3>
-                      <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-[12px] border border-line bg-bg p-4 font-sans text-body">{text}</pre>
+                      <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-card border border-line bg-bg p-4 font-sans text-body">{text}</pre>
                       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 font-bold text-on-primary hover:opacity-90"
+                        <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-knapp bg-primary px-6 font-bold text-on-primary hover:opacity-90"
                           href={`mailto:${epost.join(',')}?subject=${encodeURIComponent(amne)}&body=${encodeURIComponent(text)}`}>
                           <Ikon namn="brev" className="size-5" />Öppna ett mejl till styrelsen</a>
                         <Knapp variant="lank" onClick={() => kopiera(text)}>Kopiera kallelsen</Knapp>
@@ -214,7 +214,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
           {attSkriva.length > 0 && (
             <section aria-labelledby="mote-skriv">
               <h2 id="mote-skriv" className="mb-3 text-h3">Protokoll att skriva</h2>
-              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+              <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {attSkriva.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="mote-skriv">
                     <span className="min-w-0">

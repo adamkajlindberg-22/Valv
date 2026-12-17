@@ -202,7 +202,7 @@ function Forslag({ forslag, primar, spara, annat, stang }: {
     try { await spara(ut) } catch (err) { setFel(`Uppgifterna sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form onSubmit={skicka} className="mb-10 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={skicka} className="mb-10 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Ett förslag att börja med</h2>
       <p className="mt-1 text-muted">Det här gör de flesta bostadsrättsföreningar, varje år eller oftare. Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
       <ul className="mt-4 ark">
@@ -245,7 +245,7 @@ function UppgiftForm({ mig, personer, rubrik, start, spara, avbryt }: {
     catch (err) { setFel(`Uppgiften sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form onSubmit={skicka} className={`space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6 ${start ? '' : 'mb-10'}`}>
+    <form onSubmit={skicka} className={`space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6 ${start ? '' : 'mb-10'}`}>
       <h2 className="text-h3">{rubrik}</h2>
       <Falt etikett="Vad som ska göras" hjalp="Till exempel Hissbesiktning eller Gå igenom försäkringen.">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" className={inmatning} />

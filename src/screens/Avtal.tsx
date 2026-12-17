@@ -22,13 +22,13 @@ function Spridning({ j, egen }: { j: Jamforelse; egen: number }) {
       <div role="img" aria-label={`Hälften av ${j.foreningar} liknande föreningar betalar mellan ${j.kvartil1} och ${j.kvartil3} kronor per kvadratmeter. Mitten ligger på ${j.median}. Ni betalar ${egen}.`}
         className="relative h-14">
         <div className="absolute inset-x-0 top-6 h-2 rounded-full bg-line" />
-        <div className="absolute top-5 h-4 rounded-full bg-ok-soft ring-1 ring-ok/40" style={{ left: x(j.kvartil1), width: `calc(${x(j.kvartil3)} - ${x(j.kvartil1)})` }} />
+        <div className="absolute top-5 h-4 rounded-knapp bg-ok-soft ring-1 ring-ok/40" style={{ left: x(j.kvartil1), width: `calc(${x(j.kvartil3)} - ${x(j.kvartil1)})` }} />
         <div className="absolute top-4 h-6 w-0.5 bg-ok" style={{ left: x(j.median) }} />
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={t('normal', { delay: 0.2 })}
           className="absolute top-[18px] size-5 -translate-x-1/2 rounded-full border-2 border-card bg-ink" style={{ left: x(egen) }} />
       </div>
       <figcaption className="flex flex-wrap gap-x-5 gap-y-1 text-help text-muted">
-        <span className="flex items-center gap-2"><span className="inline-block h-3 w-5 rounded-full bg-ok-soft ring-1 ring-ok/40" />Hälften av föreningarna</span>
+        <span className="flex items-center gap-2"><span className="inline-block h-3 w-5 rounded-knapp bg-ok-soft ring-1 ring-ok/40" />Hälften av föreningarna</span>
         <span className="flex items-center gap-2"><span className="inline-block h-4 w-0.5 bg-ok" />Mitten, {j.median} kr</span>
         <span className="flex items-center gap-2"><span className="inline-block size-3 rounded-full bg-ink" />Ni, {egen} kr</span>
       </figcaption>
@@ -58,7 +58,7 @@ export function AvtalSida() {
         ingress="Alla föreningens avtal och när de senast måste sägas upp. Styrsam påminner er i god tid." />
       <div className="-mt-4 mb-8"><Lage finns /></div>
 
-      <section aria-labelledby="stad" className="rounded-[12px] border border-brass/60 bg-card p-5 sm:p-6">
+      <section aria-labelledby="stad" className="rounded-card border border-brass/60 bg-card p-5 sm:p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Sista dag om {dagar} dagar</Markning>
         <h2 id="stad" className="mt-3 text-h3">Städavtalet måste sägas upp senast {datumText(stad.sagUppSenast!)}</h2>
         <p className="mt-2">Annars förlängs avtalet med {stad.motpart} ett år till, för {kr(stad.kostnad!)}.</p>
@@ -79,7 +79,7 @@ export function AvtalSida() {
             )}
             {lageBrev === 'utkast' && (
               <motion.div key="utkast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}>
-                <div data-ai-genererat="true" className="rounded-[12px] border border-line bg-bg p-6">
+                <div data-ai-genererat="true" className="rounded-card border border-line bg-bg p-6">
                   <div className="flex flex-wrap gap-2"><Markning ton="mässing">Skrivet av AI. Granska innan du skickar</Markning><Lage /></div>
                   <p className="mt-4 text-help text-muted">Till {uppsagningsbrev.till}</p>
                   <p className="mt-2 font-serif text-h4 font-semibold">{uppsagningsbrev.rubrik}</p>
@@ -130,7 +130,7 @@ export function AvtalSida() {
         </motion.ul>
       </section>
 
-      <section aria-labelledby="dela" className="mt-12 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+      <section aria-labelledby="dela" className="mt-12 rounded-card border border-line bg-card p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 id="dela" className="text-h4">Jämför med andra föreningar</h2>
@@ -138,7 +138,7 @@ export function AvtalSida() {
             <Planerat>Jämförelsen byggs när tillräckligt många föreningar är med för att den ska stämma.</Planerat>
           </div>
           <button role="switch" aria-checked={delar} aria-labelledby="dela" onClick={vaxlaDelning}
-            className={`relative mt-1 h-12 w-[4.5rem] shrink-0 rounded-full border-2 transition-colors duration-[220ms] ${delar ? 'border-ok bg-ok' : 'border-kontroll bg-card'}`}>
+            className={`relative mt-1 h-12 w-[4.5rem] shrink-0 rounded-knapp border-2 transition-colors duration-[220ms] ${delar ? 'border-ok bg-ok' : 'border-kontroll bg-card'}`}>
             <motion.span layout transition={t('normal')} className={`absolute top-1 size-8 rounded-full ${delar ? 'right-1 bg-card' : 'left-1 bg-kontroll'}`} />
           </button>
         </div>

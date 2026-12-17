@@ -22,7 +22,7 @@ function QrKod({ fro }: { fro: number }) {
     </g>
   )
   return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="size-56 rounded-[12px] bg-white" role="img" aria-label="QR-kod för BankID. Den byts varje sekund.">
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="size-56 rounded-card bg-white" role="img" aria-label="QR-kod för BankID. Den byts varje sekund.">
       {celler.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width={1.02} height={1.02} fill="#15212B" />)}
       {horn(0, 0)}{horn(n - 7, 0)}{horn(0, n - 7)}
     </svg>
@@ -59,7 +59,7 @@ export function LoggaIn() {
         <AnimatePresence mode="wait">
           {lage === 'start' && (
             <motion.div key="start" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')} className="mt-8 space-y-4">
-              <div className="rounded-[12px] border border-line bg-card p-5 text-left">
+              <div className="rounded-card border border-line bg-card p-5 text-left">
                 <p className="font-bold">Det här är en visning</p>
                 <p className="mt-1">Brf Linden är en påhittad förening. Ingen riktig inloggning görs, och inget du gör sparas.</p>
                 <p className="mt-2 text-help text-muted">I den riktiga appen loggar ni i dag in med en kod som kommer med e-post. BankID är planerat.</p>

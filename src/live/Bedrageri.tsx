@@ -67,7 +67,7 @@ export function GrundVal({ listor, varde, satt, namn = 'grund', medVetInte = tru
       <div className="space-y-2">
         {val.map(([id, rubrik, hjalp]) => (
           <div key={id}>
-            <label className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-[12px] border bg-card p-4 ${varde?.grund === id ? 'border-ink' : 'border-kontroll'}`}>
+            <label className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-card border bg-card p-4 ${varde?.grund === id ? 'border-ink' : 'border-kontroll'}`}>
               <input type="radio" name={namn} checked={varde?.grund === id} onChange={() => satt({ grund: id })} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
               <span><span className="block font-bold">{rubrik}</span><span className="block text-help text-muted">{hjalp}</span></span>
             </label>
@@ -166,7 +166,7 @@ export function FalskFaktura({ f, klar, avbryt }: { f: LiveFaktura; klar: () => 
     catch (err) { setFel(`Det sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form className="mt-3 kort space-y-4 rounded-[14px] border border-err/60 bg-card p-4" onSubmit={spara}>
+    <form className="mt-3 kort space-y-4 rounded-card border border-err/60 bg-card p-4" onSubmit={spara}>
       <p>Fakturan avvisas och attesteras inte. {f.leverantor} spärras, så att nästa faktura från dem också stoppas. Har någon använt ett okänt bankgiro i en känd leverantörs namn spärras bara det bankgirot.</p>
       <Falt etikett="Varför tror ni att den är falsk?" hjalp="Till exempel att ingen har beställt det, att arbetet aldrig gjordes eller att leverantören säger att den inte är från dem.">
         <input value={skal} onChange={(e) => setSkal(e.target.value)} maxLength={300} autoComplete="off" className={inmatning} />
@@ -191,7 +191,7 @@ export function skrivUtBestridande(forening: string, f: { leverantor: string; fa
 // Vad styrelsen gör nu, i den ordning det är bråttom.
 export function RadVidBedrageri({ forening, f, meddela }: { forening: string; f: { leverantor: string; fakturanummer: string; belopp: number; bankgiro: string }; meddela: (t: string) => void }) {
   return (
-    <div className="kort rounded-[14px] border border-err/60 bg-card p-5" data-test="rad-vid-bedrageri">
+    <div className="kort rounded-card border border-err/60 bg-card p-5" data-test="rad-vid-bedrageri">
       <h2 className="text-h3">Så gör ni nu</h2>
       <ol className="mt-3 list-decimal space-y-2 pl-6">
         {RAD_VID_BEDRAGERI.map((r) => <li key={r}>{r}</li>)}

@@ -51,7 +51,7 @@ export function Arsredovisning() {
         <h2 id="k3" className="text-h3">Huset i komponenter</h2>
         <p className="mt-1 text-muted">K3 kräver att varje del av huset skrivs av efter sin egen livslängd. Styrsam har tagit fram delarna ur underhållsplanen som underlag. Avskrivningarna bestäms av förvaltaren och revisorn, inte av Styrsam.</p>
         <div className="mt-3"><Markning ton="mässing">Underlag skrivet av AI. Förvaltaren och revisorn bestämmer</Markning></div>
-        <div className="mt-4 overflow-x-auto rounded-[12px] border border-line bg-card">
+        <div className="mt-4 overflow-x-auto rounded-card border border-line bg-card">
           <table className="w-full min-w-[34rem] text-left">
             <caption className="sr-only">Komponenter, värde och avskrivning per år</caption>
             <thead className="text-help text-muted">

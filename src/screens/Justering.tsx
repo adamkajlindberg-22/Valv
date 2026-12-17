@@ -18,7 +18,7 @@ function Sigill() {
         <path d="M60 6c9 0 12 6 20 8s15 0 20 8 2 13 6 20 7 11 4 19-9 9-11 17 2 14-5 20-13 3-20 7-9 10-14 10-9-6-14-10-13-1-20-7-3-12-5-20-8-9-11-17 0-12 4-19 1-12 6-20 12-6 20-8 11-8 20-8Z" fill="var(--c-brass)" />
         <circle cx="60" cy="60" r="38" fill="none" stroke="var(--c-card)" strokeOpacity="0.55" strokeWidth="1.2" />
         <circle cx="60" cy="60" r="33" fill="none" stroke="var(--c-card)" strokeOpacity="0.35" strokeWidth="0.8" />
-        <text x="60" y="61" textAnchor="middle" dominantBaseline="central" fontFamily="Source Serif 4, serif" fontWeight="600" fontSize="30" fill="#FFFFFF">{forening.monogram}</text>
+        <text x="60" y="61" textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-serif)" fontWeight="400" fontSize="30" fill="#FFFFFF">{forening.monogram}</text>
       </motion.svg>
       <motion.p className="mt-6 font-serif text-h3 font-semibold" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal', { delay: 0.4 })}>
         Klart, protokollet är justerat
@@ -64,7 +64,7 @@ export function Justering() {
                 ))}
               </ul>
             </Kort>
-            <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+            <div className="rounded-card border border-line bg-card p-5 sm:p-6">
               <p className="text-muted">När du justerar går protokollet inte att ändra. Det signeras med BankID och sparas i arkivet.</p>
               <div className="mt-4"><Knapp variant="primar" onClick={() => setLage('bankid')}>Justera med BankID</Knapp></div>
             </div>

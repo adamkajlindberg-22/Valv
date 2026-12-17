@@ -16,7 +16,7 @@ export class Felgrans extends Component<{ children: ReactNode }, { fel: boolean 
       <main className="mx-auto max-w-xl px-5 py-16">
         <h1 className="font-serif text-h2">Något gick fel i Styrsam</h1>
         <p className="mt-4">Det du redan har sparat finns kvar. Ladda om sidan och försök igen. Händer det igen, skriv ner vad du gjorde och säg till oss.</p>
-        <button onClick={() => location.reload()} className="mt-8 min-h-12 rounded-full bg-primary px-6 font-bold text-on-primary">Ladda om sidan</button>
+        <button onClick={() => location.reload()} className="mt-8 min-h-12 rounded-knapp bg-primary px-6 font-bold text-on-primary">Ladda om sidan</button>
       </main>
     )
   }

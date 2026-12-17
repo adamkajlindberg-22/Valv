@@ -25,7 +25,7 @@ export function Medlemmar() {
     <div>
       <Sidhuvud titel="Medlemmar" ingress={`${medlemmar.length} lägenheter. Var och en får utskick på det sätt de valt: e-post, SMS eller brev.`} />
 
-      <button onClick={() => ga('arenden')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
+      <button onClick={() => ga('arenden')} className="mb-4 flex w-full items-center gap-4 rounded-card border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
         <Ikon namn="inkorg" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="mb-1 block"><Lage finns /></span>
@@ -35,7 +35,7 @@ export function Medlemmar() {
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
 
-      <button onClick={() => ga('forsaljning')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
+      <button onClick={() => ga('forsaljning')} className="mb-4 flex w-full items-center gap-4 rounded-card border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
         <Ikon namn="nyckel" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="mb-1 block"><Lage /></span>
@@ -45,7 +45,7 @@ export function Medlemmar() {
         <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
       </button>
 
-      <button onClick={() => ga('registret')} className="mb-4 flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
+      <button onClick={() => ga('registret')} className="mb-4 flex w-full items-center gap-4 rounded-card border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40">
         <Ikon namn="profil" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="mb-1 block"><Lage /></span>
@@ -58,7 +58,7 @@ export function Medlemmar() {
       <section aria-labelledby="utskick-titel">
         <AnimatePresence mode="wait">
           {!utskick ? (
-            <motion.div key="knapp" exit={{ opacity: 0 }} transition={t('snabb')} className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
+            <motion.div key="knapp" exit={{ opacity: 0 }} transition={t('snabb')} className="flex flex-col gap-3 rounded-card border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <div className="mb-1"><Lage /></div>
                 <h2 id="utskick-titel" className="text-h4">Nytt utskick till alla</h2>
@@ -75,7 +75,7 @@ export function Medlemmar() {
               </Kort>
             </motion.div>
           ) : (
-            <motion.div key="form" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal')} className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+            <motion.div key="form" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('normal')} className="rounded-card border border-line bg-card p-5 sm:p-6">
               <h2 id="utskick-titel" className="text-h3">Nytt utskick</h2>
               <div className="mt-6 space-y-6">
                 <Falt etikett="Mall">
@@ -95,7 +95,7 @@ export function Medlemmar() {
                   <p className="mb-2 font-bold">Så når det fram</p>
                   <ul className="grid gap-2 sm:grid-cols-3">
                     {['E-post', 'SMS', 'Brev'].map((k) => (
-                      <li key={k} className="rounded-[12px] border border-line p-4">
+                      <li key={k} className="rounded-card border border-line p-4">
                         <p className="font-serif text-h3 font-semibold"><Raknare varde={antal(k)} /></p>
                         <p className="text-muted">{k === 'Brev' ? 'brev att skriva ut' : `får ${k === 'SMS' ? 'SMS' : 'e-post'}`}</p>
                       </li>

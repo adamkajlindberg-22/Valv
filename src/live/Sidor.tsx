@@ -41,7 +41,7 @@ export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
     <div>
       <Sidhuvud titel="Meny" ingress="Det som inte behövs varje dag." />
       <button onClick={() => ga('sok')} data-test="meny-sok"
-        className="mb-10 flex min-h-14 w-full items-center gap-3 rounded-[14px] border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
+        className="mb-10 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
         <Ikon namn="sok" className="size-6 shrink-0 text-ink" />
         <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
       </button>
@@ -656,7 +656,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
   }
 
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Filval etikett="Filen" val={val} satt={valj}
         hjalp="En pdf, eller ett foto av varje sida. Flera foton blir en pdf. På telefonen kan du fotografera direkt. Högst 20 MB." />
@@ -829,7 +829,7 @@ function AndraBeslut({ b, ledamoter, mig, klar }: { b: LiveBeslut; ledamoter: Le
     }
   }
   return (
-    <form onSubmit={spara} className="mt-3 space-y-5 kort rounded-[14px] border border-ink bg-card p-4">
+    <form onSubmit={spara} className="mt-3 space-y-5 kort rounded-card border border-ink bg-card p-4">
       <Falt etikett="Vad styrelsen beslutade">
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
       </Falt>
@@ -885,7 +885,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Skriv in ett beslut</h2>
       {antal > 0 && <p role="status" className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{antal === 1 ? 'Ett beslut sparat' : `${antal} beslut sparade`}</p>}
       {protokoll.length > 0 && (

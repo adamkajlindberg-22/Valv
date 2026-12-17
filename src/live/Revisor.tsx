@@ -79,12 +79,12 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
   }
 
   const kortet = (q: Revisorsfraga) => (
-    <li key={q.id} className="kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="revisorsfraga">
+    <li key={q.id} className="kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="revisorsfraga">
       {q.galler && <p className="text-muted" data-test="fraga-galler">{q.galler}</p>}
       <p className="mt-1 max-w-prose whitespace-pre-line font-serif text-h4 font-semibold">{q.text}</p>
       <p className="mt-2 text-muted">Ställd {datumMedAr(q.stalld)} av {namn(q.stalldAv)}{q.stalldAv === mig.personId ? ' (du)' : ''}.</p>
       {q.svar ? (
-        <div className="mt-4 rounded-[12px] border border-line bg-bg px-4 py-3" data-test="fraga-svar">
+        <div className="mt-4 rounded-card border border-line bg-bg px-4 py-3" data-test="fraga-svar">
           <p className="font-bold">Styrelsens svar</p>
           <p className="max-w-prose whitespace-pre-line">{q.svar}</p>
           <p className="mt-1 text-muted">Besvarad {datumMedAr(q.svarad ?? '')} av {namn(q.svaradAv)}.</p>

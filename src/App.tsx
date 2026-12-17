@@ -121,7 +121,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <AppProvider>
         <button onClick={() => { const m = document.getElementById('innehall'); m?.focus(); m?.scrollIntoView() }}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-card focus:p-3">Hoppa till innehållet</button>
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-knapp focus:bg-card focus:p-3">Hoppa till innehållet</button>
         <Innehall />
       </AppProvider>
     </MotionConfig>

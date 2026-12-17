@@ -253,7 +253,7 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
             <legend className="mb-3 font-bold">Hur det gick</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {(Object.keys(RESULTAT) as Besiktning['resultat'][]).map((r) => (
-                <label key={r} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border bg-card px-4 py-2 ${resultat === r ? 'border-ink' : 'border-kontroll'}`}>
+                <label key={r} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${resultat === r ? 'border-ink' : 'border-kontroll'}`}>
                   <input type="radio" name="bes-resultat" checked={resultat === r} onChange={() => setResultat(r)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
                   <span>{RESULTAT[r]}</span>
                 </label>

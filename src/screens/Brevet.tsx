@@ -64,7 +64,7 @@ export function Brevet() {
         <fieldset className="mt-4 space-y-3">
           <legend className="sr-only">Hur vill du få brevet?</legend>
           {kanaler.map((k) => (
-            <label key={k.v} className={`flex min-h-16 cursor-pointer items-start gap-4 rounded-[12px] border-2 bg-card p-5 ${kanal === k.v ? 'border-ink' : 'border-line hover:border-ink/40'}`}>
+            <label key={k.v} className={`flex min-h-16 cursor-pointer items-start gap-4 rounded-card border-2 bg-card p-5 ${kanal === k.v ? 'border-ink' : 'border-line hover:border-ink/40'}`}>
               <input type="radio" name="kanal" value={k.v} checked={kanal === k.v} onChange={() => valj(k.v)} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{k.v}</span>

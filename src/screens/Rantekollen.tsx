@@ -15,7 +15,7 @@ export function Nyckeltal() {
       <p className="mt-1 text-muted">Samma tal som står i årsredovisningen. Köpare och banker jämför dem mellan föreningar.</p>
       <motion.dl variants={lista} initial="dold" animate="synlig" className="mt-4 grid gap-3 sm:grid-cols-2">
         {nyckeltal.map((n) => (
-          <motion.div key={n.namn} variants={kort} className="rounded-[12px] border border-line bg-card p-5">
+          <motion.div key={n.namn} variants={kort} className="rounded-card border border-line bg-card p-5">
             <dt className="text-help text-muted">{n.namn}</dt>
             <dd className="mt-1 font-serif text-h3 font-semibold tabular-nums">{n.enhet === '%' ? procent(n.varde, 1) : kr(n.varde)}</dd>
             <dd className="mt-1 text-help">{n.forklaring}</dd>
@@ -44,7 +44,7 @@ export function Rantekollen() {
       <p className="mt-1 text-muted">Föreningen lånar {kr(skuld)} till en snittränta på cirka {procent(idag)}. Pröva vad en annan ränta skulle betyda för avgiften.</p>
       <Planerat>Räntekollen är ett räkneexempel, aldrig ett råd om lån.</Planerat>
 
-      <div className="mt-4 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+      <div className="mt-4 rounded-card border border-line bg-card p-5 sm:p-6">
         <label htmlFor="ranta" className="font-bold">Om snitträntan blir</label>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <Knapp onClick={() => andra(-0.25)}>Lägre</Knapp>
@@ -87,7 +87,7 @@ export function Rantekollen() {
         ))}
       </ul>
       {narmast && (
-        <p className="mt-4 flex items-start gap-2 rounded-[12px] border border-brass/50 bg-brass-soft p-4">
+        <p className="mt-4 flex items-start gap-2 rounded-card border border-brass/50 bg-brass-soft p-4">
           <Ikon namn="hjul" className="mt-0.5 size-5 shrink-0 text-brass" />
           <span>{narmast.namn} ska förhandlas om {datumText(narmast.omforhandlas!)}. Styrsam påminner 1 februari, så att ni hinner be minst två banker om offert. Det står i årshjulet.</span>
         </p>

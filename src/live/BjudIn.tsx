@@ -88,7 +88,7 @@ export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: strin
       <p className="max-w-prose text-muted">Skriv e-postadressen till var och en. Rader du lämnar tomma hoppas över, och du kan bjuda in fler senare.</p>
       <ol className="mt-5 space-y-3">
         {rader.map((r, i) => (
-          <li key={r.id} className={`rounded-[14px] border bg-card p-4 ${r.fel ? 'border-err' : 'border-line'}`}>
+          <li key={r.id} className={`rounded-card border bg-card p-4 ${r.fel ? 'border-err' : 'border-line'}`}>
             <fieldset className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:items-end">
               <legend className="sr-only">Person {i + 1}</legend>
               <label className="block">
@@ -144,7 +144,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
   }
 
   return (
-    <div className="mt-4 kort rounded-[14px] border border-ink bg-card p-5" role="status" data-test="nya-lankar">
+    <div className="mt-4 kort rounded-card border border-ink bg-card p-5" role="status" data-test="nya-lankar">
       <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />
         {igen ? 'En ny länk är skapad' : en ? `Inbjudan som ${rollnamn(lankar[0].roll).toLowerCase()} är skapad` : `${lankar.length} inbjudningar är skapade`}
       </p>
@@ -154,7 +154,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={mejl(lankar.map((l) => encodeURIComponent(l.epost)).join(','), text)}
-          className="inline-flex min-h-12 items-center rounded-full bg-primary px-5 font-bold text-on-primary">
+          className="inline-flex min-h-12 items-center rounded-knapp bg-primary px-5 font-bold text-on-primary">
           {en ? 'Skicka med e-post' : 'Skicka ett mejl till alla'}
         </a>
         <Knapp onClick={() => kopiera(en ? inbjudanLank(lankar[0].nyckel) : text, en ? 'Länken' : 'Texten med alla länkar')}>{en ? 'Kopiera länken' : 'Kopiera alla länkar'}</Knapp>

@@ -108,7 +108,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                   const ute = f.svaraSenast < idag
                   const kvar = ordinarie.filter((l) => !f.svar.some((s) => s.personId === l.personId)).length
                   return (
-                    <li key={f.id} className="kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="forslag-kort">
+                    <li key={f.id} className="kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="forslag-kort">
                       <p className="max-w-prose font-serif text-h4 font-semibold">{f.text}</p>
                       {f.bakgrund && <p className="mt-2 max-w-prose whitespace-pre-line">{f.bakgrund}</p>}
                       <p className="mt-2 text-muted">Frågan ställdes {datumMedAr(f.skapad)} av {namn(f.skapadAv)}. {ute ? `Svarstiden gick ut ${datumMedAr(f.svaraSenast)}.` : `Svara senast ${datumMedAr(f.svaraSenast)}.`}{f.ansvarigId ? ` Ansvarig om det blir ett beslut: ${namn(f.ansvarigId)}.` : ''}</p>
@@ -194,12 +194,12 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
   }
   if (!oppen) return <div className="mt-3"><Knapp variant="lank" onClick={() => setOppen(true)}>Ändra mitt svar</Knapp></div>
   return (
-    <form onSubmit={skicka} noValidate className="mt-4 rounded-[12px] border border-kontroll p-4" data-test="forslag-svara">
+    <form onSubmit={skicka} noValidate className="mt-4 rounded-card border border-kontroll p-4" data-test="forslag-svara">
       <fieldset>
         <legend className="mb-3 font-bold">Ditt svar</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {(['ja', 'nej', 'jav'] as const).map((s) => (
-            <label key={s} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[12px] border bg-card px-4 py-2 ${svar === s ? 'border-ink' : 'border-kontroll'}`}>
+            <label key={s} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${svar === s ? 'border-ink' : 'border-kontroll'}`}>
               <input type="radio" name={`svar-${f.id}`} checked={svar === s} onChange={() => setSvar(s)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
               <span>{SVAR[s]}</span>
             </label>

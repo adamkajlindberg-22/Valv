@@ -1,9 +1,9 @@
-// Hemsidans rörelser: huset överst som lever, och filmen man scrollar genom i sex steg, från fakturan som kommer in
-// till rapporten till revisorn.
-// Skriptet räknar bara ut hur långt man har kommit och sätter klasser. Allt som rör sig står i hemsida.css.
-// Har man bett om minskade rörelser gör skriptet ingenting av det, och stegen står som en vanlig lista.
+// Hemsidans rörelser: kvarteret överst som lever, och filmerna ur appen som man scrollar genom, en film per skärm.
+// Skriptet räknar bara ut hur långt man har kommit, sätter klasser och startar rätt film. Allt som rör sig står
+// i hemsida.css. Har man bett om minskade rörelser står avsnittet som en vanlig lista: man väljer film genom att
+// trycka på den, och filmen startar först när man själv trycker på spela.
 
-const STEG = 6
+const STEG = 4
 const html = document.documentElement
 html.classList.add('js')
 
@@ -11,55 +11,82 @@ const film = document.querySelector<HTMLElement>('.film')
 const lugn = matchMedia('(prefers-reduced-motion: reduce)')
 
 function start() {
-  if (!film || lugn.matches) return
-  html.classList.add('rorlig')
+  if (!film) return
+  const filmer = [...film.querySelectorAll<HTMLVideoElement>('.film-video')]
   const prickar = [...film.querySelectorAll<HTMLButtonElement>('.film-prickar button')]
-  const tal = [...film.querySelectorAll<HTMLElement>('[data-rakna]')]
+  const kapitel = [...film.querySelectorAll<HTMLElement>('.film-steg li')]
+  const rorlig = !lugn.matches
+  let vald = 1
+  let syns = false
+
+  // Väljer film. Den valda spelas från början, de andra står stilla.
+  function valj(nr: number, spela: boolean) {
+    vald = nr
+    film!.dataset.film = String(nr)
+    filmer.forEach((v, i) => {
+      if (i + 1 === nr) {
+        if (spela && syns) { v.preload = 'auto'; if (v.paused) { try { v.currentTime = 0 } catch { /* inte laddad än */ } v.play().catch(() => {}) } }
+      } else if (!v.paused) v.pause()
+    })
+    // Nästa film hämtas i förväg, så att bytet går mjukt.
+    const nasta = filmer[nr]
+    if (nasta && spela && nasta.preload === 'none') nasta.preload = 'metadata'
+    prickar.forEach((b, i) => {
+      b.classList.toggle('nadd', i + 1 < nr)
+      b.style.setProperty('--spelat', '0')
+      if (i + 1 === nr) b.setAttribute('aria-current', 'step')
+      else b.removeAttribute('aria-current')
+    })
+  }
+
+  // Strecket under telefonen fylls medan filmen spelas.
+  filmer.forEach((v, i) => v.addEventListener('timeupdate', () => {
+    if (i + 1 === vald && v.duration) prickar[i]?.style.setProperty('--spelat', (v.currentTime / v.duration).toFixed(3))
+  }))
+
+  if (!rorlig) {
+    // Stilla läge: tryck på ett kapitel eller ett streck för att byta film. Reglagen är kvar på filmen.
+    kapitel.forEach((li, i) => li.addEventListener('click', () => valj(i + 1, false)))
+    prickar.forEach((b, i) => b.addEventListener('click', () => valj(i + 1, false)))
+    valj(1, false)
+    return
+  }
+
+  html.classList.add('rorlig')
+  for (const v of filmer) v.controls = false
   let nu = -1
   let vantar = false
-
   const langd = () => film.offsetHeight - innerHeight
 
   function rita() {
     vantar = false
     const p = Math.min(1, Math.max(0, -film!.getBoundingClientRect().top / Math.max(1, langd())))
-    const del = p * (STEG + 1)
-    // Första delen är huset som man zoomar in i. Sedan ett steg per del.
-    film!.style.setProperty('--zoom', Math.min(1, del).toFixed(3))
-    const steg = Math.min(STEG, Math.floor(del))
+    // Första skärmen är rubriken. Sedan en skärm per film.
+    const steg = Math.min(STEG, Math.floor(p * (STEG + 1)))
     if (steg === nu) return
     nu = steg
     film!.dataset.steg = String(steg)
     for (let i = 1; i <= STEG; i++) film!.classList.toggle('e' + i, i <= steg)
-    prickar.forEach((b, i) => {
-      b.classList.toggle('nadd', i + 1 <= steg)
-      if (i + 1 === steg) b.setAttribute('aria-current', 'step')
-      else b.removeAttribute('aria-current')
-    })
-    if (steg === STEG) rakna()
-  }
-
-  // Siffrorna i rapporten räknas upp från noll när man kommer fram till sista steget.
-  function rakna() {
-    const borjan = performance.now()
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - borjan - 900) / 900)
-      for (const el of tal) el.textContent = String(Math.round(Number(el.dataset.rakna) * Math.max(0, 1 - (1 - k) ** 3)))
-      if (k < 1) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
+    valj(Math.max(1, steg), steg >= 1)
   }
 
   const begar = () => { if (!vantar) { vantar = true; requestAnimationFrame(rita) } }
   addEventListener('scroll', begar, { passive: true })
   addEventListener('resize', begar)
+
+  // Filmen spelas bara medan avsnittet syns.
+  new IntersectionObserver(([post]) => {
+    syns = post.isIntersecting
+    if (!syns) filmer.forEach((v) => v.pause())
+    else if (nu >= 1) valj(vald, true)
+  }, { threshold: 0.15 }).observe(film)
   rita()
 
-  // Prickarna hoppar till mitten av ett steg.
+  // Strecken hoppar till mitten av en film.
   for (const b of prickar) {
     b.addEventListener('click', () => {
       const s = Number(b.dataset.till)
-      scrollTo({ top: film!.offsetTop + ((s + 0.5) / (STEG + 1)) * langd(), behavior: 'smooth' })
+      scrollTo({ top: film.offsetTop + ((s + 0.5) / (STEG + 1)) * langd(), behavior: 'smooth' })
     })
   }
 }
@@ -84,7 +111,7 @@ function levandeHus() {
   const scen = hero?.querySelector<HTMLElement>('.hs-scen')
   const etikett = scen?.querySelector<HTMLElement>('.hs-etikett')
   const text = etikett?.querySelector<HTMLElement>('.hs-etikett-text')
-  const fonster = [...(scen?.querySelectorAll<SVGGElement>('.hus .hus-f') ?? [])]
+  const fonster = [...(scen?.querySelectorAll<SVGGElement>('.hus.pa-vag .hus-f') ?? [])]
   if (!hero || !scen || !etikett || !text || !fonster.length || lugn.matches) return
   html.classList.add('levande')
 
@@ -99,7 +126,7 @@ function levandeHus() {
       if (morka.length && ljusa.length) {
         const pa = morka[Math.floor(Math.random() * morka.length)]
         const av = ljusa[Math.floor(Math.random() * ljusa.length)]
-        for (const f of [pa, av]) { const r = f.querySelector('rect'); if (r) { r.style.animation = 'none'; r.style.transitionDelay = '0s' } }
+        for (const f of [pa, av]) f.querySelectorAll<SVGElement>('rect, .hus-inne, .hus-lampa').forEach((r) => { r.style.animation = 'none'; r.style.transitionDelay = '0s' })
         av.classList.remove('tand')
         pa.classList.add('tand')
         visaEtikett(pa)
@@ -131,7 +158,7 @@ function levandeHus() {
   timer = window.setTimeout(nasta, 3400)
   void timer
 
-  // Himlen och huset rör sig lite olika fort när man scrollar, så att scenen får djup.
+  // Kvarteret sjunker lite långsammare än sidan när man scrollar, så att scenen får djup.
   let vantar = false
   const rulla = () => {
     vantar = false

@@ -135,7 +135,7 @@ function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp:
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 kort rounded-[14px] border border-ink bg-card p-5 sm:p-6" data-test="ny-behorighet">
+    <form onSubmit={spara} className="mb-10 kort rounded-card border border-ink bg-card p-5 sm:p-6" data-test="ny-behorighet">
       <h2 className="text-h3">Lägg in en behörighet</h2>
       <div className="mt-5 space-y-5">
         <Falt etikett="Vem">
@@ -322,7 +322,7 @@ export function RutinSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
 
       {regler && (
         <>
-          <details className="utskrift-dold mb-10 kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="mejl-om-betalning">
+          <details className="utskrift-dold mb-10 kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="mejl-om-betalning">
             <summary className="cursor-pointer py-2.5 font-bold">Jag fick ett mejl om en betalning</summary>
             <ol className="mt-4 list-decimal space-y-2 pl-6">
               {MEJL_OM_BETALNING.map((r) => <li key={r}>{r}</li>)}

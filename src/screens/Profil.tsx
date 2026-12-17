@@ -17,7 +17,7 @@ export function Profil() {
       <div className="-mt-4 mb-8"><Lage /></div>
 
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}
-        className="rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8">
+        className="rounded-card border border-line bg-card p-5 sm:p-6 md:p-8">
         <div className="flex items-start gap-4">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full border-2 border-brass font-serif text-h4 font-semibold">{forening.monogram}</span>
           <div className="min-w-0 flex-1">
@@ -25,7 +25,7 @@ export function Profil() {
             <p className="text-muted">{forening.adress}. Byggt {forening.byggar}, {forening.lagenheter} lägenheter. Org.nr {forening.orgnr}.</p>
           </div>
         </div>
-        <p className="mt-5 flex items-start gap-2 rounded-[12px] bg-ok-soft p-4 text-ok">
+        <p className="mt-5 flex items-start gap-2 rounded-card bg-ok-soft p-4 text-ok">
           <Ikon namn="profil" className="mt-0.5 size-5 shrink-0" />
           <span><strong>Godkänd av styrelsen {profil.verifierad}</strong><br /><span className="text-ink">{profil.verifieradAv}. Bygger på {profil.kalla}.</span></span>
         </p>
@@ -64,7 +64,7 @@ export function Profil() {
         </ul>
       </motion.div>
 
-      <section aria-labelledby="dela" data-utskrift="dold" className="mt-8 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+      <section aria-labelledby="dela" data-utskrift="dold" className="mt-8 rounded-card border border-line bg-card p-5 sm:p-6">
         <h2 id="dela" className="text-h3">Dela med en mäklare eller bank</h2>
         <p className="mt-2">Mottagaren får en egen länk och ser bara den här sidan. Aldrig protokoll, medlemsregister eller ekonomi utöver nyckeltalen. Varje gång länken öppnas syns det i loggen.</p>
         <div className="mt-5 flex flex-wrap gap-3">

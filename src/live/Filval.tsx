@@ -64,7 +64,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
       {val.sidor.length > 0 && (
         <ol className="mb-4 space-y-3">
           {val.sidor.map((s, i) => (
-            <li key={s.id} className="flex items-start gap-4 rounded-[12px] border border-line p-3">
+            <li key={s.id} className="flex items-start gap-4 rounded-card border border-line p-3">
               <img src={s.url} alt="" className="h-20 w-16 shrink-0 rounded-[6px] border border-line bg-bg object-cover" />
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Sida {i + 1}</span>
@@ -77,7 +77,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
       )}
       <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <input ref={input} type="file" multiple accept="application/pdf,image/*" disabled={laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
-        <span className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+        <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
           {knapptext}
         </span>
         <span className="min-w-0 break-all text-muted">

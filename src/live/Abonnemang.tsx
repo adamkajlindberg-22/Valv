@@ -198,7 +198,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
               <div className="space-y-2">
                 {([['pdf', 'Som PDF med e-post', 'Till kassören eller förvaltaren, som betalar den som vanligt.'],
                    ['peppol', 'Som e-faktura', 'Om föreningen tar emot e-faktura. Adressen står hos banken eller förvaltaren.']] as const).map(([id, namn, hjalp]) => (
-                  <label key={id} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-[12px] border bg-card p-4 ${u.leverans === id ? 'border-ink' : 'border-kontroll'}`}>
+                  <label key={id} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-card border bg-card p-4 ${u.leverans === id ? 'border-ink' : 'border-kontroll'}`}>
                     <input type="radio" name="leverans" checked={u.leverans === id} onChange={() => satt('leverans', id)} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
                     <span><span className="block font-bold">{namn}</span><span className="block text-help text-muted">{hjalp}</span></span>
                   </label>
@@ -222,7 +222,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
                 <span className="mt-2 block text-help text-muted">Till exempel: Styrelsemöte 12 januari 2027, paragraf 5. Ordföranden eller en firmatecknare kan beställa utan att skriva det här.</span>
               </label>
             )}
-            <div className="kort rounded-[14px] border border-line bg-card p-5">
+            <div className="kort rounded-card border border-line bg-card p-5">
               <p className="font-bold">Det viktigaste i villkoren</p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>Ett år i taget, med en faktura i förskott. 30 dagar att betala.</li>

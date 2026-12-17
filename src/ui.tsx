@@ -71,7 +71,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-2">
       <Bagar className="size-9" linje={2.6} />
-      <span className="font-serif text-h3 font-semibold tracking-tight">Styrsam</span>
+      <span className="font-serif text-[1.625rem] font-normal tracking-[0.02em]">Styrsam</span>
     </span>
   )
 }
@@ -79,11 +79,11 @@ export function Logo() {
 /* ---------- Knappar: helt rundade, minst 48 px, högst en primär per skärm ---------- */
 type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean }
 export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled }: KnappProps) {
-  const bas = 'utskrift-dold inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-body font-bold transition-colors duration-[120ms] disabled:opacity-50'
+  const bas = 'knapp utskrift-dold inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp font-serif text-[1.1875rem] font-semibold tracking-[0.01em] transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-50'
   const stil = {
-    primar: 'px-6 bg-primary text-on-primary hover:opacity-90',
+    primar: 'knapp-primar px-7 bg-primary text-on-primary',
     sekundar: 'px-6 border border-kontroll bg-card text-ink hover:border-ink',
-    lank: '-mx-2 px-2 text-ink underline decoration-brass decoration-1 underline-offset-4 hover:decoration-2',
+    lank: '-mx-2 px-2 !font-sans !text-body !font-bold !tracking-normal text-ink underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2',
     fara: 'px-6 border border-err bg-card text-err hover:bg-err-soft',
   }[variant]
   return (
@@ -97,7 +97,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
 /* ---------- Kort: vita kort på kalksten, tunna linjer, inga skuggor ---------- */
 export function Kort({ children, className = '', ton }: { children: ReactNode; className?: string; ton?: 'varning' | 'klar' }) {
   const kant = ton === 'varning' ? 'border-err/60' : ton === 'klar' ? 'border-ok/60' : 'border-line'
-  return <div className={`kort rounded-[14px] border ${kant} bg-card p-5 sm:p-6 ${className}`}>{children}</div>
+  return <div className={`kort rounded-card border ${kant} bg-card p-5 sm:p-6 ${className}`}>{children}</div>
 }
 
 export function Markning({ children, ton = 'neutral' }: { children: ReactNode; ton?: 'neutral' | 'klar' | 'varning' | 'mässing' }) {
@@ -107,7 +107,7 @@ export function Markning({ children, ton = 'neutral' }: { children: ReactNode; t
     varning: 'bg-err-soft text-err border-err/30',
     mässing: 'bg-brass-soft text-ink border-brass/40',
   }[ton]
-  return <span className={`inline-flex max-w-full items-center gap-1.5 rounded-[14px] border px-3 py-0.5 text-help font-bold ${stil}`}>{children}</span>
+  return <span className={`inline-flex max-w-full items-center gap-1.5 rounded-[4px] border px-2.5 py-0.5 text-help font-bold ${stil}`}>{children}</span>
 }
 
 /* Stämpeln används bara för det som är avgjort: attesterat, betalt eller spärrat. `ny` låter den slå ner
@@ -131,7 +131,7 @@ export function Sigill({ className = 'size-16' }: { className?: string }) {
 export function Mer({ om, children }: { om?: string; children: ReactNode }) {
   return (
     <details className="mer utskrift-dold">
-      <summary className="-ml-3 inline-flex min-h-12 min-w-12 cursor-pointer items-center rounded-full px-3 font-bold text-muted underline decoration-line decoration-2 underline-offset-4">Mer{om && <span className="sr-only">, {om}</span>}</summary>
+      <summary className="-ml-3 inline-flex min-h-12 min-w-12 cursor-pointer items-center rounded-knapp px-3 font-bold text-muted underline decoration-line decoration-2 underline-offset-4">Mer{om && <span className="sr-only">, {om}</span>}</summary>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">{children}</div>
     </details>
   )
@@ -140,7 +140,7 @@ export function Mer({ om, children }: { om?: string; children: ReactNode }) {
 // Ett helt kort som leder vidare till en annan sida.
 export function Lankkort({ ikon, titel, text, onClick, className = '' }: { ikon: string; titel: string; text: ReactNode; onClick: () => void; className?: string }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40 ${className}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-4 rounded-card border border-line bg-card p-5 sm:p-6 text-left hover:border-ink/40 ${className}`}>
       <Ikon namn={ikon} className="size-8 shrink-0 text-brass" />
       <span className="min-w-0 flex-1">
         <span className="block font-serif text-h4 font-semibold">{titel}</span>
@@ -171,7 +171,7 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
   return (
     <header className="mb-8 pt-1 md:pt-4">
       {tillbaka && (
-        <button onClick={tillbaka} className="utskrift-dold -ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-full px-2 text-body font-bold">
+        <button onClick={tillbaka} className="utskrift-dold -ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
           <Ikon namn="tillbaka" className="size-5" />
           Tillbaka
         </button>
@@ -213,7 +213,7 @@ export function Falt({ etikett, hjalp, children }: { etikett: string; hjalp?: st
     </label>
   )
 }
-export const inmatning = 'w-full min-h-12 rounded-[12px] border border-kontroll bg-card px-4 py-3 text-body placeholder:text-muted/80 focus:border-ink focus:outline-none'
+export const inmatning = 'w-full min-h-12 rounded-card border border-kontroll bg-card px-4 py-3 text-body placeholder:text-muted/80 focus:border-ink focus:outline-none'
 
 /* ---------- Siffror räknar upp på en halv sekund första gången de visas ---------- */
 export function Raknare({ varde, format = (n: number) => Math.round(n).toLocaleString('sv-SE') }: { varde: number; format?: (n: number) => string }) {
@@ -232,7 +232,7 @@ export function Raknare({ varde, format = (n: number) => Math.round(n).toLocaleS
 /* ---------- Laddning som konturer ---------- */
 export function Skelett({ rader = 3 }: { rader?: number }) {
   return (
-    <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6" aria-label="Laddar" role="status">
+    <div className="rounded-card border border-line bg-card p-5 sm:p-6" aria-label="Laddar" role="status">
       <div className="skeleton mb-4 h-6 w-1/2" />
       {Array.from({ length: rader }, (_, i) => <div key={i} className="skeleton mb-2 h-4" style={{ width: `${90 - i * 15}%` }} />)}
     </div>
@@ -279,7 +279,7 @@ export function Dialog({ oppen, stang, titelId, children, bred = false }: { oppe
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t('normal')} onClick={stang}>
           <motion.div ref={ruta} role="dialog" aria-modal="true" aria-labelledby={titelId} tabIndex={-1} onClick={(e) => e.stopPropagation()}
             initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={t('lugn')}
-            className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8 ${bred ? 'max-w-xl' : 'max-w-md'}`}>
+            className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-card border border-line bg-card p-5 sm:p-6 md:p-8 ${bred ? 'max-w-xl' : 'max-w-md'}`}>
             {children}
           </motion.div>
         </motion.div>
@@ -349,7 +349,7 @@ export function Installningar({ stor = false }: { stor?: boolean }) {
           }}>
           {steg.map((s) => (
             <button key={s.n} role="radio" aria-checked={storlek === s.n} aria-label={s.namn} tabIndex={storlek === s.n ? 0 : -1} onClick={() => setStorlek(s.n)}
-              className={`flex min-h-12 flex-1 items-center justify-center rounded-full border font-serif font-semibold transition-colors duration-[120ms] ${s.klass} ${storlek === s.n ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>
+              className={`flex min-h-12 flex-1 items-center justify-center rounded-knapp border font-serif font-semibold transition-colors duration-[120ms] ${s.klass} ${storlek === s.n ? 'border-ink bg-primary text-on-primary' : 'border-line bg-card'}`}>
               A
             </button>
           ))}
@@ -365,7 +365,7 @@ export function Installningar({ stor = false }: { stor?: boolean }) {
 export function Vaxel({ pa, vaxla, ikon, namn, hjalp }: { pa: boolean; vaxla: () => void; ikon: string; namn: string; hjalp?: string }) {
   return (
     <button role="switch" aria-checked={pa} onClick={vaxla}
-      className="flex min-h-12 w-full items-center gap-3 rounded-full border border-line bg-card px-4 py-2 text-left">
+      className="flex min-h-12 w-full items-center gap-3 rounded-knapp border border-line bg-card px-4 py-2 text-left">
       <Ikon namn={ikon} className="size-5 shrink-0" />
       <span className="min-w-0 flex-1">{namn}{hjalp && <span className="block text-help text-muted">{hjalp}</span>}</span>
       <span className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-[120ms] ${pa ? 'border-ok bg-ok' : 'border-kontroll bg-line'}`}>
@@ -507,15 +507,15 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
       <AnimatePresence>
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}
-            className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-[12px] bg-primary p-4 pl-6 text-on-primary">
+            className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-card bg-primary p-4 pl-6 text-on-primary">
             <div className="flex items-center gap-4">
               <Ikon namn={angra.fel ? 'varning' : 'klar'} className="size-6 shrink-0 text-brass" />
               <p className="min-w-0 flex-1">{angra.text}</p>
               {angra.fel && (
-                <button onClick={stang} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Stäng</button>
+                <button onClick={stang} className="min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Stäng</button>
               )}
               {angra.angra && (
-                <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="min-h-12 rounded-full border border-on-primary/40 px-5 font-bold">Ångra</button>
+                <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Ångra</button>
               )}
             </div>
             {angra.angra && (

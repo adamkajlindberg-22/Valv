@@ -55,7 +55,7 @@ function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
   const s = RUNDTUR[steg]
   const sist = steg === RUNDTUR.length - 1
   return (
-    <div data-test="rundtur" className="basis-full rounded-[14px] border border-line bg-card p-4 md:max-w-xl">
+    <div data-test="rundtur" className="basis-full rounded-card border border-line bg-card p-4 md:max-w-xl">
       <p className="text-help text-muted">Rundtur, steg {steg + 1} av {RUNDTUR.length}</p>
       <h2 className="mt-1 text-h3">{s.rubrik}</h2>
       <p className="mt-2">{s.text}</p>

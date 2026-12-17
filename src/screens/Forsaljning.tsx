@@ -28,7 +28,7 @@ export function Forsaljning() {
         ingress="När en lägenhet säljs prövar styrelsen köparna som medlemmar. Styrsam går igenom underlaget och skriver ett utkast till beskedet. Styrelsen beslutar och skickar." />
       <div className="-mt-4 mb-8"><Lage /></div>
 
-      <section aria-labelledby="salt" className="rounded-[12px] border border-brass/60 bg-card p-5 sm:p-6">
+      <section aria-labelledby="salt" className="rounded-card border border-brass/60 bg-card p-5 sm:p-6">
         <Markning ton="mässing"><Ikon namn="hjul" className="size-4" />Besked senast {datumText(f.beskedSenast)}, om {dagar} dagar</Markning>
         <h2 id="salt" className="mt-3 text-h3">Lägenhet {f.lgh} är såld</h2>
         <p className="mt-2">{f.saljare} säljer till {kopareText} för {kr(f.pris)}. Tillträdet är {datumText(f.tilltrade)}. Mäklaren, {f.maklare}, vill ha styrelsens besked senast {datumText(f.beskedSenast)}.</p>
@@ -43,7 +43,7 @@ export function Forsaljning() {
           ))}
         </ul>
 
-        <div data-ai-genererat="true" className="mt-6 rounded-[12px] border border-brass/50 bg-brass-soft p-4 sm:p-5">
+        <div data-ai-genererat="true" className="mt-6 rounded-card border border-brass/50 bg-brass-soft p-4 sm:p-5">
           <Markning ton="mässing">Bedömning skriven av AI. Styrelsen beslutar</Markning>
           <p className="mt-3">{f.bedomning}</p>
           <div className="mt-4 border-t border-brass/30 pt-4"><Kallor kallor={f.kallor} rubrik="Det här bygger bedömningen på" /></div>

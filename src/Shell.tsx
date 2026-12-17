@@ -46,7 +46,7 @@ const tillhor: Record<string, string> = { justering: 'moten', arshjulet: 'idag',
 function RingOssKnapp() {
   const { ringOss } = useApp()
   return (
-    <button onClick={ringOss} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-brass/60 bg-card px-4 font-bold">
+    <button onClick={ringOss} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-knapp border border-brass/60 bg-card px-4 font-bold">
       <Ikon namn="telefon" className="size-5 text-brass" />
       Ring oss
     </button>
@@ -61,8 +61,8 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
     return (
       <li key={v.id}>
         <button onClick={() => ga(v.id)} aria-current={ar ? 'page' : undefined} title={hopfalld ? v.namn : undefined}
-          className={`relative flex w-full items-center gap-3 rounded-[12px] px-4 text-left transition-colors duration-[120ms] hover:bg-card ${liten ? 'min-h-12' : 'min-h-14'} ${ar ? 'bg-card font-bold' : ''} ${hopfalld ? 'justify-center' : ''}`}>
-          {ar && <motion.span layoutId="aktivlinje" className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-brass" transition={t('normal')} />}
+          className={`relative flex w-full items-center gap-3 rounded-card px-4 text-left transition-colors duration-[120ms] hover:bg-card ${liten ? 'min-h-12' : 'min-h-14'} ${ar ? 'bg-card font-bold' : ''} ${hopfalld ? 'justify-center' : ''}`}>
+          {ar && <motion.span layoutId="aktivlinje" className="absolute inset-y-3 left-0 w-0.5 rounded-knapp bg-brass" transition={t('normal')} />}
           <Ikon namn={v.ikon} className={`${liten ? 'size-5' : 'size-6'} shrink-0`} />
           <span className={hopfalld ? 'sr-only' : liten ? 'text-help' : ''}>{v.namn}</span>
         </button>
@@ -80,7 +80,7 @@ function Sidomeny({ hopfalld, vaxla }: { hopfalld: boolean; vaxla: () => void })
       </div>
       <div className={`shrink-0 space-y-2 border-t border-line p-4 ${hopfalld ? 'px-3' : ''}`}>
         <RingOssKnapp />
-        <button onClick={vaxla} className="hidden min-h-12 w-full items-center justify-center gap-2 rounded-full text-help text-muted md:flex lg:hidden">
+        <button onClick={vaxla} className="hidden min-h-12 w-full items-center justify-center gap-2 rounded-knapp text-help text-muted md:flex lg:hidden">
           <Ikon namn={hopfalld ? 'pil' : 'tillbaka'} className="size-4" />
           {hopfalld ? 'Visa menyn' : 'Fäll ihop menyn'}
         </button>
@@ -151,7 +151,7 @@ export function Skal({ children }: { children: ReactNode }) {
 function Hemskarm() {
   const [oppen, setOppen] = useState(false)
   return (
-    <div className="mt-10 rounded-[12px] border border-line bg-card">
+    <div className="mt-10 rounded-card border border-line bg-card">
       <button onClick={() => setOppen(!oppen)} aria-expanded={oppen} className="flex min-h-16 w-full items-center gap-4 p-5 text-left">
         <Ikon namn="idag" className="size-8 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ export function Meny() {
       <ul className="space-y-3">
         {HUVUDVAL.map((v) => (
           <li key={v.id}>
-            <button onClick={() => ga(v.id)} className="flex min-h-20 w-full items-center gap-4 rounded-[12px] border border-line bg-card px-5 py-4 text-left">
+            <button onClick={() => ga(v.id)} className="flex min-h-20 w-full items-center gap-4 rounded-card border border-line bg-card px-5 py-4 text-left">
               <Ikon namn={v.ikon} className="size-8 shrink-0 text-brass" />
               <span className="min-w-0 flex-1">
                 <span className="block font-serif text-h4 font-semibold">{v.namn}</span>

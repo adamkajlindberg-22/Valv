@@ -93,7 +93,7 @@ function Planera({ spara, avbryt }: {
   }
 
   return (
-    <form onSubmit={skicka} className="kort rounded-[14px] border border-ink bg-card p-5 sm:p-6" noValidate>
+    <form onSubmit={skicka} className="kort rounded-card border border-ink bg-card p-5 sm:p-6" noValidate>
       <h2 className="text-h3">Planera stämman</h2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         <Falt etikett="Dag"><input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
@@ -275,7 +275,7 @@ function NyMotion({ spara, avbryt }: { spara: (m: { rubrik: string; text: string
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   return (
-    <form className="kort mt-4 rounded-[14px] border border-line bg-card p-5 sm:p-6" noValidate onSubmit={async (e) => {
+    <form className="kort mt-4 rounded-card border border-line bg-card p-5 sm:p-6" noValidate onSubmit={async (e) => {
       e.preventDefault()
       if (rubrik.trim().length < 3) { setFel('Skriv vad motionen handlar om.'); return }
       if (text.trim().length < 3) { setFel('Skriv av motionen eller det viktigaste i den.'); return }

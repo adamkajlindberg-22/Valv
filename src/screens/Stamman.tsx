@@ -99,7 +99,7 @@ export function Stamman() {
           {stamma.motioner.map((m) => {
             const visas = oppen === m.id
             return (
-              <motion.li key={m.id} variants={kort} className="rounded-[12px] border border-line bg-card">
+              <motion.li key={m.id} variants={kort} className="rounded-card border border-line bg-card">
                 <button onClick={() => setOppen(visas ? null : m.id)} aria-expanded={visas} className="flex min-h-16 w-full items-start gap-3 p-5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="block font-serif text-h4 font-semibold">{m.rubrik}</span>
@@ -112,7 +112,7 @@ export function Stamman() {
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={t('normal')} className="overflow-hidden">
                       <div className="px-5 pb-5">
                         <p className="font-serif text-h4">”{m.text}”</p>
-                        <div data-ai-genererat="true" className="mt-4 rounded-[12px] border border-brass/50 bg-brass-soft p-5">
+                        <div data-ai-genererat="true" className="mt-4 rounded-card border border-brass/50 bg-brass-soft p-5">
                           <Markning ton="mässing">Förslag till svar skrivet av AI. Granska innan styrelsen beslutar</Markning>
                           <p className="mt-3">{m.forslag}</p>
                           <div className="mt-4 border-t border-brass/30 pt-4"><Kallor kallor={m.kallor} rubrik="Det här bygger förslaget på" /></div>

@@ -24,7 +24,7 @@ function Utkast({ klart }: { klart: () => void }) {
   }, [stycke, tecken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="rounded-[12px] border border-line bg-card p-5 sm:p-6 md:p-8" data-ai-genererat="true">
+    <div className="rounded-card border border-line bg-card p-5 sm:p-6 md:p-8" data-ai-genererat="true">
       <Markning ton="mässing">Skrivet av AI. Granska innan du godkänner</Markning>
       <h3 className="mt-4 text-h3">Protokoll, styrelsemöte {datumText(nastaMote.datum)}</h3>
       <p className="mt-1 text-help text-muted">Brf Linden, {nastaMote.plats}. Skrivet från ljudinspelningen.</p>
@@ -73,11 +73,11 @@ export function Moten() {
           <p className="mt-1 text-muted">{nastaMote.plats}. Kallelsen skickades 1 december.</p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-[12px] border border-ok/40 bg-ok-soft p-4">
+            <div className="rounded-card border border-ok/40 bg-ok-soft p-4">
               <p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Styrelsen är beslutsför</p>
               <p className="mt-1 text-help">{nastaMote.svar.kommer} av {nastaMote.svar.ledamoter} ledamöter kommer. Minst {nastaMote.svar.kravs} behövs enligt stadgarna.</p>
             </div>
-            <div className="rounded-[12px] border border-brass/50 bg-brass-soft p-4">
+            <div className="rounded-card border border-brass/50 bg-brass-soft p-4">
               <p className="flex items-center gap-2 font-bold"><Ikon namn="varning" className="size-5 text-brass" />Jäv i punkt {nastaMote.jav.punkt}</p>
               <p className="mt-1 text-help">{nastaMote.jav.person} deltar inte i beslutet. {nastaMote.jav.skal} Det antecknas i protokollet.</p>
             </div>
@@ -103,7 +103,7 @@ export function Moten() {
         <AnimatePresence mode="wait">
           {lage === 'fore' && (
             <motion.div key="fore" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
-              className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
+              className="flex flex-col gap-3 rounded-card border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-muted">Lägg telefonen på bordet och tryck. Styrsam skriver ett utkast till protokoll när mötet är slut. Alla på mötet ska veta att det spelas in.</p>
                 <Planerat>Inspelning och protokoll med AI finns inte än.</Planerat>
@@ -113,7 +113,7 @@ export function Moten() {
           )}
           {lage === 'spelar' && (
             <motion.div key="spelar" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={t('normal')}
-              className="flex flex-col gap-4 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
+              className="flex flex-col gap-4 rounded-card border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
               <span className="flex items-center gap-3">
                 <motion.span className="size-3 rounded-full bg-err" animate={lugn ? { opacity: 1 } : { opacity: [1, 0.35, 1] }} transition={lugn ? { duration: 0 } : { duration: 2, repeat: Infinity }} />
                 <span className="font-serif text-h3 tabular-nums" role="timer" aria-label={`Inspelningen har pågått ${mmss}`}>{mmss}</span>
@@ -129,7 +129,7 @@ export function Moten() {
             <Utkast klart={() => setLage((l) => (l === 'skriver' ? 'utkast' : l))} />
             {lage === 'utkast' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={t('normal')}
-                className="flex flex-col gap-3 rounded-[12px] border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
+                className="flex flex-col gap-3 rounded-card border border-line bg-card p-5 sm:p-6 sm:flex-row sm:items-center">
                 <p className="flex-1 text-muted">Läs igenom och ändra det som inte stämmer. När du skickar går det till Anna Ek och dig för justering med BankID.</p>
                 <Knapp variant="primar" onClick={() => { setLage('skickat'); meddela('Protokollet är skickat till Anna och dig för justering. Styrsam påminner Anna om två dagar.', () => setLage('utkast')) }}>Skicka för justering</Knapp>
               </motion.div>

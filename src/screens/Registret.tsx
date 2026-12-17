@@ -35,7 +35,7 @@ export function Registret() {
 
       <motion.ul variants={lista} initial="dold" animate="synlig" className="mt-6 space-y-3">
         {registerkontroller.map((k) => (
-          <motion.li key={k.id} variants={kort} className="rounded-[12px] border border-line bg-card p-5">
+          <motion.li key={k.id} variants={kort} className="rounded-card border border-line bg-card p-5">
             <p className="flex items-start gap-3">
               <Ikon namn={k.klara === k.av ? 'klar' : 'varning'} className={`mt-0.5 size-5 shrink-0 ${k.klara === k.av ? 'text-ok' : 'text-brass'}`} />
               <span className="min-w-0 flex-1">

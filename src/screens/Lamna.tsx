@@ -85,7 +85,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
               <p className="mt-4">{svarar
                 ? `Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det${kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.`
                 : 'Ditt meddelande är sparat hos styrelsen. Styrelsen kan just nu inte svara härifrån, så lägg också en lapp i styrelsens brevlåda om du behöver ett svar.'}</p>
-              <div className="mt-6 rounded-[12px] border border-line bg-card p-5 sm:p-6">
+              <div className="mt-6 rounded-card border border-line bg-card p-5 sm:p-6">
                 <p className="text-help text-muted">Ditt ärendenummer</p>
                 <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
                 <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>
@@ -105,7 +105,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
                 ? 'Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.'
                 : 'Styrelsen kan just nu inte svara via det här formuläret. Behöver du ett svar, lägg en lapp i styrelsens brevlåda.'}</p>
 
-              <div className="mt-6 flex items-start gap-3 rounded-[12px] border border-err/50 bg-card p-5">
+              <div className="mt-6 flex items-start gap-3 rounded-card border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
                 <p><strong>Är det akut?</strong> {samfallighet ? 'Vid vattenläcka eller ett stopp i avloppet' : 'Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen'}: ring jouren dygnet runt{jour
                   ? <> på <a href={`tel:${jour.tel}`} className="font-bold underline underline-offset-4">{jour.visas}</a>.</>
@@ -117,7 +117,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
                   <legend className="mb-3 font-bold">Vad gäller det?</legend>
                   <div className="space-y-2">
                     {typer.map((ty, i) => (
-                      <label key={ty.id} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-[12px] border bg-card p-4 ${typ === ty.id ? 'border-ink' : 'border-kontroll'}`}>
+                      <label key={ty.id} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-card border bg-card p-4 ${typ === ty.id ? 'border-ink' : 'border-kontroll'}`}>
                         <input type="radio" name="typ" value={ty.id} checked={typ === ty.id} onChange={() => setTyp(ty.id)}
                           aria-invalid={i === 0 && !!fel.typ ? true : undefined}
                           className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />

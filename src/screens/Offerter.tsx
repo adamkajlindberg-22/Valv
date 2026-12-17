@@ -47,7 +47,7 @@ export function Offerter() {
         <motion.ul variants={lista} initial="dold" animate="synlig" className="mt-4 space-y-4">
           {ordning.map((o) => (
             <motion.li key={o.id} variants={kort}
-              className={`rounded-[12px] border bg-card p-5 sm:p-6 ${o === basta ? 'border-2 border-ink' : 'border-line'}`}>
+              className={`rounded-card border bg-card p-5 sm:p-6 ${o === basta ? 'border-2 border-ink' : 'border-line'}`}>
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <h3 className="min-w-0 flex-[1_1_12rem] font-serif text-h4 font-semibold">{o.firma}</h3>
                 {o === basta && <Markning ton="klar"><Ikon namn="klar" className="size-4" />Lägst kostnad en vanlig vinter</Markning>}
@@ -80,7 +80,7 @@ export function Offerter() {
 
       <section aria-labelledby="forslag" className="mt-12">
         <h2 id="forslag" className="sr-only">Förslag till beslut</h2>
-        <div data-ai-genererat="true" className="rounded-[12px] border border-brass/50 bg-brass-soft p-4 sm:p-5">
+        <div data-ai-genererat="true" className="rounded-card border border-brass/50 bg-brass-soft p-4 sm:p-5">
           <Markning ton="mässing">Jämförelse skriven av AI. Styrelsen beslutar</Markning>
           <p className="mt-3">{offertBedomning}</p>
           <div className="mt-4 border-t border-brass/30 pt-4"><Kallor kallor={offertKallor} rubrik="Det här bygger jämförelsen på" /></div>

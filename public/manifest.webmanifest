@@ -6,8 +6,8 @@
   "start_url": "./#idag",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EDEFEC",
-  "theme_color": "#15212B",
+  "background_color": "#F4F3EF",
+  "theme_color": "#0F1626",
   "icons": [
     { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png" },

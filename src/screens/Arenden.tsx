@@ -29,12 +29,12 @@ export function Arenden() {
         <Sidhuvud tillbaka={() => setVald(null)} titel={`${arende.typ} från lägenhet ${arende.lgh}`}
           ingress={`${arende.fran}. ${kanalMening(arende)}`} />
 
-        <blockquote className="rounded-[12px] border border-line bg-card p-5 sm:p-6">
+        <blockquote className="rounded-card border border-line bg-card p-5 sm:p-6">
           <Etikett>Det här skrev {arende.fran.split(' ')[0]}</Etikett>
           <p className="mt-2 font-serif text-h4">”{arende.meddelande}”</p>
         </blockquote>
 
-        <section aria-labelledby="forslag" data-ai-genererat="true" className="mt-4 rounded-[12px] border border-brass/50 bg-brass-soft p-6">
+        <section aria-labelledby="forslag" data-ai-genererat="true" className="mt-4 rounded-card border border-brass/50 bg-brass-soft p-6">
           <div className="flex flex-wrap gap-2"><Markning ton="mässing">Förslag skrivet av AI. Granska innan du skickar</Markning><Lage /></div>
           <h2 id="forslag" className="sr-only">Styrsams förslag</h2>
           <p className="mt-3">{arende.bedomning}</p>
@@ -78,7 +78,7 @@ export function Arenden() {
           const klar = klara.includes(a.id)
           return (
             <motion.li key={a.id} variants={kort}>
-              <button onClick={() => setVald(a.id)} className="flex w-full items-start gap-4 rounded-[12px] border border-line bg-card p-5 text-left hover:border-ink/40">
+              <button onClick={() => setVald(a.id)} className="flex w-full items-start gap-4 rounded-card border border-line bg-card p-5 text-left hover:border-ink/40">
                 <Ikon namn={a.typ === 'Felanmälan' ? 'huset' : a.typ === 'Fråga' ? 'fraga' : a.typ === 'Renovering' ? 'nyckel' : 'medlemmar'} className="mt-1 size-6 shrink-0 text-brass" />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ export function Arenden() {
         })}
       </motion.ul>
 
-      <div className="mt-8 rounded-[12px] border border-dashed border-line p-6">
+      <div className="mt-8 rounded-card border border-dashed border-line p-6">
         <p className="font-bold">Så kommer ärendena in</p>
         <p className="mt-1 text-muted">Medlemmarna fyller i formuläret på föreningens sida.</p>
         <div className="mt-2"><Lage finns /></div>

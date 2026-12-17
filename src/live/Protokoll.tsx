@@ -134,7 +134,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
           {utkast.length > 0 && (
             <section aria-labelledby="p-utkast">
               <h2 id="p-utkast" className="mb-3 text-h3">Utkast</h2>
-              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+              <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {utkast.map((p) => (
                   <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
                     <p className="font-bold">{rubrik(p)}</p>
@@ -154,7 +154,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
           {vantar.length > 0 && (
             <section aria-labelledby="p-vantar">
               <h2 id="p-vantar" className="mb-3 text-h3">Väntar på underskrift</h2>
-              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+              <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {vantar.map((p) => (
                   <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-vantar">
                     <p className="font-bold">{rubrik(p)}</p>
@@ -191,7 +191,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
           {klara.length > 0 && (
             <section aria-labelledby="p-klara">
               <h2 id="p-klara" className="mb-3 text-h3">Underskrivna</h2>
-              <ul className="kort divide-y divide-line rounded-[14px] border border-line bg-card">
+              <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {klara.map((p) => {
                   const d = dok.find((x) => x.id === p.underskrivet)
                   return (
@@ -247,7 +247,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
     const a = infor.anteckningar.find((x) => x.moteId === moteId && x.punkt === rubrik)
     if (!hs.length && !a) return null
     return (
-      <div className="mt-3 space-y-1 rounded-[12px] border border-dashed border-kontroll px-4 py-3 text-help" data-test="protokoll-stod">
+      <div className="mt-3 space-y-1 rounded-card border border-dashed border-kontroll px-4 py-3 text-help" data-test="protokoll-stod">
         {hs.map((h) => <p key={h.id}><span className="font-bold">Handling: </span>{[h.titel, h.text].filter(Boolean).join('. ')}</p>)}
         {a && <p><span className="font-bold">Din anteckning inför mötet, som bara du ser: </span><span className="whitespace-pre-line">{a.text}</span></p>}
       </div>
@@ -372,7 +372,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
 
         <ol className="space-y-5">
           {inn.punkter.map((p, n) => (
-            <li key={n} className="kort rounded-[14px] border border-line bg-card p-5 sm:p-6" data-test="protokoll-punkt">
+            <li key={n} className="kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="protokoll-punkt">
               <div className="flex items-baseline gap-3">
                 <span className="shrink-0 font-serif text-h3 tabular-nums" aria-hidden="true">§ {n + 1}</span>
                 <label className="block min-w-0 flex-1">
@@ -387,7 +387,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
                   onChange={(e) => punkt(n, (x) => ({ ...x, text: e.target.value }))} />
               </label>
               {p.beslut.map((b, k) => (
-                <div key={k} className="mt-4 rounded-[12px] border border-line bg-bg p-4" data-test="protokoll-beslut">
+                <div key={k} className="mt-4 rounded-card border border-line bg-bg p-4" data-test="protokoll-beslut">
                   <Falt etikett={`Beslut under § ${n + 1}`}>
                     <input className={inmatning} maxLength={500} value={b.text} placeholder="Till exempel: Byta lås till cykelrummet"
                       onChange={(e) => beslutet(n, k, (x) => ({ ...x, text: e.target.value }))} />

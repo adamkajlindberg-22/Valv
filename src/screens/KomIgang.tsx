@@ -94,7 +94,7 @@ export function KomIgang() {
               <p className="mt-2 text-muted">Lägg in allt ni har: stadgar, protokoll, avtal, årsredovisningar och underhållsplanen. Papper fotograferar ni med telefonen. Styrsam föreslår var varje dokument hör hemma.</p>
               <input ref={filer} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={() => setLast(lugn ? alla : 0)} />
               {last < 0 ? (
-                <div className="mt-5 rounded-[12px] border-2 border-dashed border-kontroll p-8 text-center">
+                <div className="mt-5 rounded-card border-2 border-dashed border-kontroll p-8 text-center">
                   <Ikon namn="dokument" className="mx-auto size-10 text-brass" />
                   <p className="mt-3">Välj filerna, eller dra hit dem.</p>
                   <div className="mt-5"><Knapp variant="primar" onClick={() => filer.current?.click()}>Välj filer</Knapp></div>
@@ -103,10 +103,10 @@ export function KomIgang() {
               ) : (
                 <div className="mt-5">
                   <p className="font-bold" role="status">{klar ? `Styrsam har läst ${alla} dokument` : `Styrsam läser ${last} av ${alla} dokument`}</p>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-ok transition-[width] duration-[120ms]" style={{ width: `${(last / alla) * 100}%` }} /></div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-knapp bg-ok transition-[width] duration-[120ms]" style={{ width: `${(last / alla) * 100}%` }} /></div>
                   <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                     {fordelning.map((s) => (
-                      <li key={s.namn} className="flex items-center justify-between rounded-[12px] border border-line bg-card px-5 py-4">
+                      <li key={s.namn} className="flex items-center justify-between rounded-card border border-line bg-card px-5 py-4">
                         <span>{s.namn}</span>
                         <span className="font-serif text-h4 font-semibold tabular-nums">{s.n}</span>
                       </li>
@@ -125,7 +125,7 @@ export function KomIgang() {
               <motion.ul variants={lista} initial="dold" animate="synlig" className="mt-4 space-y-3" data-ai-genererat="true">
                 {fynd.map((f) => (
                   <motion.li key={f.text} variants={kort}>
-                    <button onClick={() => ga(f.mal)} className="flex min-h-16 w-full items-start gap-4 rounded-[12px] border border-line bg-card p-5 text-left hover:border-ink/40">
+                    <button onClick={() => ga(f.mal)} className="flex min-h-16 w-full items-start gap-4 rounded-card border border-line bg-card p-5 text-left hover:border-ink/40">
                       <Ikon namn={f.ikon} className="mt-0.5 size-6 shrink-0 text-brass" />
                       <span className="min-w-0 flex-1">{f.text}</span>
                       <Ikon namn="pil" className="mt-1 size-5 shrink-0 text-muted" />

@@ -136,7 +136,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                 <p className="mt-3">Visa rapporten för revisorn.</p>
               </Kort>
             ) : (
-              <div className="flex items-center gap-5 rounded-[14px] border border-line bg-card p-5 sm:p-6">
+              <div className="flex items-center gap-5 rounded-card border border-line bg-card p-5 sm:p-6">
                 <Sigill className="size-16 shrink-0" />
                 <div>
                   <h2 className="text-h3" data-test="utslag">Inga avvikelser mot attestreglerna</h2>
@@ -309,7 +309,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
             <Del id="k-medlemmar" rubrik="Till medlemmarna">
               <div data-test="k-sammanfattning" className="space-y-3">
                 <p className="max-w-prose text-muted">En kort sammanfattning att lägga i kallelsen till stämman eller sätta upp i trapphuset. Den nämner inga leverantörer eller ledamöter.</p>
-                <div className="kort max-w-prose space-y-3 rounded-[14px] border border-line bg-card p-5">
+                <div className="kort max-w-prose space-y-3 rounded-card border border-line bg-card p-5">
                   {sammanfattning(k, foreningNamn).map((t) => <p key={t}>{t}</p>)}
                 </div>
                 <Knapp variant="lank" onClick={() => skrivUtSammanfattning(foreningNamn, `Fakturor som kom in ${periodText}.`, sammanfattning(k, foreningNamn), meddela)}>Skriv ut sammanfattningen</Knapp>
