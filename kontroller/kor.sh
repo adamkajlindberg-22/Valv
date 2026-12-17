@@ -7,7 +7,7 @@
 # Varje kontroll skriver OK eller FEL per sak. Skriptet slutar med fel om någon kontroll gör det.
 set -u
 cd "$(dirname "$0")/.."
-ALLA="skydd live bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny"
+ALLA="skydd live bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar"
 VIKTIGAST="skydd live visning meny hemsida registrering"
 VAL="${*:-$ALLA}"
 [ "$VAL" = "viktigast" ] && VAL="$VIKTIGAST"

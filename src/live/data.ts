@@ -8,7 +8,12 @@ export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone
 export const dagarFran = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 export const BETALDA_DAGAR = 90
 
-export type Mig = { personId: string; namn: string; forening: { id: string; namn: string } | null; roll: string | null }
+// En person kan ha uppdrag i flera föreningar, till exempel en revisor. Appen visar en förening i taget.
+export type MinForening = { id: string; namn: string; roll: string }
+export type Mig = { personId: string; namn: string; forening: { id: string; namn: string } | null; roll: string | null; foreningar: MinForening[] }
+// Föreningen som visades senast på den här enheten. Finns den inte kvar bland uppdragen visas den första.
+const VALD_FORENING = 'valv-forening'
+export function sparaValdForening(id: string) { try { localStorage.setItem(VALD_FORENING, id) } catch { /* valet gäller då bara tills sidan laddas om */ } }
 export type LiveFaktura = {
   id: string
   leverantorId: string
@@ -75,9 +80,16 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   const aktiva = (r ?? [])
     .filter((x) => x.mandat_fran <= idag && (!x.mandat_till || x.mandat_till >= idag))
     .sort((a, b) => ordning.indexOf(a.roll) - ordning.indexOf(b.roll))
-  const forsta = aktiva[0]
-  const f = forsta?.foreningar as unknown as { id: string; namn: string } | null | undefined
-  return { personId: p.id, namn: p.namn, forening: f ?? null, roll: forsta?.roll ?? null }
+  // En förening per rad, med personens främsta roll där.
+  const foreningar: MinForening[] = []
+  for (const x of aktiva) {
+    const f = x.foreningar as unknown as { id: string; namn: string } | null | undefined
+    if (f && !foreningar.some((y) => y.id === f.id)) foreningar.push({ id: f.id, namn: f.namn, roll: x.roll })
+  }
+  let vald: string | null = null
+  try { vald = localStorage.getItem(VALD_FORENING) } catch { /* utan lagring visas den första */ }
+  const nu = foreningar.find((x) => x.id === vald) ?? foreningar[0]
+  return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, foreningar }
 }
 
 export async function hamtaAttestgrans(foreningId: string): Promise<number> {

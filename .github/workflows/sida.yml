@@ -99,7 +99,7 @@ jobs:
           path: sajt
 
   # De sex viktigaste webbläsarkontrollerna: skyddet runt fakturor, den riktiga appen, visningsläget, menyn och
-  # utseendet, hemsidan och registreringen. Alla trettioen körs för hand med kontroller/kor.sh. Jobbet stoppar inte publiceringen än,
+  # utseendet, hemsidan och registreringen. Alla trettiotvå körs för hand med kontroller/kor.sh. Jobbet stoppar inte publiceringen än,
   # eftersom kontrollerna är nya på GitHubs maskiner. När de har gått igenom stabilt läggs det till under needs.
   kontroller:
     name: Webbläsarkontroller

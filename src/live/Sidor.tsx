@@ -3,7 +3,7 @@ import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatn
 import {
   STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
-  type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig,
+  type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
   avvisaAttestregler, foreslaAttestregler, godkannAttestregler, hamtaAttestreglerHela, type AttestReglerHela,
 } from './data'
@@ -77,7 +77,7 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   ] },
 ]
 
-export function Meny({ namn, mejl, roll }: { namn: string; mejl: boolean; roll: string | null }) {
+export function Meny({ namn, mejl, roll, foreningar = [], nu, byt }: { namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void }) {
   const { ga } = useApp()
   const [hela, setHela] = useState(() => { try { return localStorage.getItem(HELA_MENYN) === '1' } catch { return false } })
   const kand = !!roll && ALLA.includes(roll)
@@ -87,6 +87,24 @@ export function Meny({ namn, mejl, roll }: { namn: string; mejl: boolean; roll: 
   return (
     <div>
       <Sidhuvud titel="Meny" ingress={hela || !dolda ? 'Det som inte behövs varje dag.' : `Det du som ${rollnamn(roll!).toLowerCase()} brukar behöva. Resten finns längst ned.`} />
+      {foreningar.length > 1 && byt && (
+        <section aria-labelledby="dina-foreningar" data-test="dina-foreningar" className="mb-8 scroll-mt-24">
+          <h2 id="dina-foreningar" className="mb-3 text-h4 text-muted">Dina föreningar</h2>
+          <ul className="ark">
+            {foreningar.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <span className="min-w-0">
+                  <span className="block font-serif text-h4 font-semibold">{f.namn}</span>
+                  <span className="block text-muted">Du är {rollnamn(f.roll).toLowerCase()} här.</span>
+                </span>
+                {f.id === nu
+                  ? <span className="inline-flex items-center gap-2 font-bold"><Ikon namn="klar" className="size-5 shrink-0 text-ok" />Visas nu</span>
+                  : <Knapp onClick={() => byt(f.id)}>Byt till {f.namn}</Knapp>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <button onClick={() => ga('sok')} data-test="meny-sok"
         className="mb-8 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
         <Ikon namn="sok" className="size-6 shrink-0 text-ink" />

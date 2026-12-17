@@ -15,7 +15,7 @@ import { HusBild } from '../HusBild'
 import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
-  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
+  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
@@ -376,7 +376,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 /* ---------------------------------------------------------------- inloggad */
 
 function Inloggad({ userId }: { userId: string }) {
-  const { sida } = useApp()
+  const { sida, ga, meddela } = useApp()
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
   const [fel, setFel] = useState('')
   const [forsok, setForsok] = useState(0)
@@ -403,6 +403,17 @@ function Inloggad({ userId }: { userId: string }) {
     return () => { borta = true }
   }, [foreningId, abVersion])
   useEffect(() => { if (foreningId) registreraBesok(foreningId) }, [foreningId])
+  // Den som har uppdrag i flera föreningar byter här. Allt som hör till den förra föreningen töms, så att
+  // inget från den visas eller går att trycka på medan den nya läses in.
+  const bytForening = (id: string) => {
+    const ny = mig?.foreningar.find((f) => f.id === id)
+    if (!mig || !ny || ny.id === mig.forening?.id) return
+    sparaValdForening(ny.id)
+    setAb(null); setAbOkant(false); setFarHantera(false); setSuppleanterAttesterar(false)
+    setMig({ ...mig, forening: { id: ny.id, namn: ny.namn }, roll: ny.roll })
+    ga('idag')
+    meddela(`Nu visas ${ny.namn}.`)
+  }
   const loggaUt = (
     <button onClick={() => supabase.auth.signOut()} className="inline-flex min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
   )
@@ -442,12 +453,19 @@ function Inloggad({ userId }: { userId: string }) {
   const ordinarie = !!mig.roll && ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(mig.roll)
   const bestallRatt: BestallRatt = farHantera ? 'fri' : ordinarie ? 'beslut' : 'nej'
   return (
-    <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>{loggaUtBred}</span>}>
+    <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2">
+      {mig.foreningar.length > 1
+        ? <button data-test="byt-forening" onClick={() => { ga('meny'); setTimeout(() => document.getElementById('dina-foreningar')?.scrollIntoView({ block: 'start' }), 60) }}
+            className="inline-flex min-h-12 min-w-0 items-center gap-1.5 rounded-knapp px-2 text-help font-bold underline decoration-1 underline-offset-4">
+            <span className="min-w-0 truncate">{forening.namn}</span><span className="sr-only">. Byt förening</span><Ikon namn="pil" className="size-4 shrink-0" />
+          </button>
+        : <span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>}
+      {loggaUtBred}</span>}>
       {ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}
-      <OmradeCtx.Provider value={omradeFor(sida)}>
+      <OmradeCtx.Provider key={forening.id} value={omradeFor(sida)}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
-        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} />
+        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} />
         : sida === 'installningar' ? <Installningssida loggaUt={() => supabase.auth.signOut()} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
         : sida === 'aret' ? <AretSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
@@ -1789,8 +1807,16 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
     if (efterJa) { efterJa(); return }
     location.replace(location.pathname + '#idag')
   }
+  // Den som redan är med i en annan förening ska hamna i den nya efter sitt ja, inte i den som visades sist.
+  const mina = async () => {
+    const { data } = await supabase.auth.getSession()
+    return data.session ? (await hamtaMig(data.session.user.id).catch(() => null))?.foreningar ?? [] : []
+  }
   const fortsatt = async (namnet: string | null) => {
+    const fore = (await mina()).map((f) => f.id)
     await tackaJa(nyckel, namnet)
+    const ny = (await mina()).find((f) => !fore.includes(f.id))
+    if (ny) sparaValdForening(ny.id)
     klar()
   }
 

@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettioen kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Trettiotvå kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -28,6 +28,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |
+| `foreningar` | Den som har uppdrag i flera föreningar: byte, rollen i varje förening och att inget från den förra följer med |
 | `valkommen`, `nytt4`, `ram` | Första besöket, länkar mellan hemsidan och appen, inbäddning |
 
 När en text eller en knapp ändras i appen ska kontrollen som läser den ändras i samma ändring.
