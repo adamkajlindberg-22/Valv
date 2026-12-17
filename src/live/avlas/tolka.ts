@@ -1,5 +1,5 @@
 // Hittar fakturans uppgifter i dess text. Texten kommer ur en pdf eller ur ett foto som har lästs av i
-// webbläsaren. Allt här är ett förslag som ledamoten kontrollerar mot pappret: hellre ett tomt fält än ett
+// webbläsaren. Allt här är ett förslag som ledamoten kontrollerar mot fakturan: hellre ett tomt fält än ett
 // felaktigt. Bankgiro, OCR-nummer och organisationsnummer tas därför bara med när kontrollsiffran stämmer.
 
 export type Avlast = {

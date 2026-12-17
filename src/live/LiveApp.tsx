@@ -1242,7 +1242,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
     }, () => { if (!avbruten) setAvlasning('inget') })
     return () => { avbruten = true }
   }, [filnyckel, foreningId])
-  const koll = (k: Falt, annars?: string) => (avlast.has(k) ? `Avläst från fakturan. Kontrollera mot pappret.${annars ? ' ' + annars : ''}` : annars)
+  const koll = (k: Falt, annars?: string) => (avlast.has(k) ? `Avläst från fakturan. Kontrollera att det stämmer.${annars ? ' ' + annars : ''}` : annars)
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     const belopp = beloppTal(f.belopp)
