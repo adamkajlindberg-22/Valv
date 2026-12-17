@@ -84,7 +84,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
       {data && (
         <div className="space-y-10">
           <div className="utskrift-dold flex flex-wrap items-center gap-x-6 gap-y-3">
-            {farSkriva && <Knapp variant="primar" ikon="dokument" onClick={() => setLaser(true)}>Läs in ett kontoutdrag</Knapp>}
+            {farSkriva && <Knapp variant="primar" onClick={() => setLaser(true)}>Läs in ett kontoutdrag</Knapp>}
             {senast && <p className="text-muted" data-test="avst-senast">Avstämt till och med {datumMedAr(senast)}.</p>}
           </div>
 

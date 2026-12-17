@@ -1,4 +1,4 @@
-# Styrsam på GitHub Pages: testar databasen och texterna, bygger hemsidan och den riktiga appen
+# Styrsam på GitHub Pages: testar databasen, texterna och de viktigaste flödena i en webbläsare, bygger hemsidan och den riktiga appen
 # och lägger upp dem. Hemsidan på roten, appen under /app/. Prototypen byggs för språkvakten men läggs
 # inte upp: den visar mycket som inte finns. Den gamla adressen /prototyp/ leder till visningsläget.
 # Körs vid varje push till main och kan startas för hand under Actions.
@@ -97,6 +97,36 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: sajt
+
+  # De sex viktigaste webbläsarkontrollerna: skyddet runt fakturor, den riktiga appen, visningsläget, menyn och
+  # utseendet, hemsidan och registreringen. Alla trettioen körs för hand med kontroller/kor.sh. Jobbet stoppar inte publiceringen än,
+  # eftersom kontrollerna är nya på GitHubs maskiner. När de har gått igenom stabilt läggs det till under needs.
+  kontroller:
+    name: Webbläsarkontroller
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium
+        run: |
+          npm i --no-save playwright
+          sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete || true
+          npx playwright install --with-deps chromium
+      - name: De sex viktigaste kontrollerna
+        run: kontroller/kor.sh viktigast
+        env:
+          KONTROLL_UT: ${{ runner.temp }}/kontroller
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: kontroller
+          path: ${{ runner.temp }}/kontroller
+          retention-days: 7
 
   publicera:
     name: Lägg upp på GitHub Pages

@@ -2,8 +2,9 @@
 # till en lagringsplats hos en annan leverantör (Hetzner i Helsingfors), där kopiorna är låsta i 90 dagar.
 # Supabases egna säkerhetskopior tar inte med filerna, och gratisabonnemanget ger ingen kopia att hämta.
 #
-# Så länge nycklarna inte är inlagda gör körningen ingenting och säger vad som saknas.
-# Vad som ska läggas in och var står i docs/drift/sakerhetskopia.md.
+# Så länge nycklarna inte är inlagda misslyckas körningen och säger vad som saknas, så att ingen tror
+# att det finns en kopia. GitHub mejlar då den som äger repot. Vad som ska läggas in och var står i
+# docs/drift/sakerhetskopia.md.
 name: Säkerhetskopia
 
 on:
@@ -38,28 +39,22 @@ jobs:
       SPARA_DAGAR: '90'
     steps:
       - name: Är kopian inställd?
-        id: koll
         run: |
           saknas=""
           for n in KALLA_KEY_ID KALLA_SECRET SUPABASE_DB_URL KOPIA_ENDPOINT KOPIA_REGION KOPIA_BUCKET KOPIA_KEY_ID KOPIA_SECRET; do
             if [ -z "${!n}" ]; then saknas="$saknas $n"; fi
           done
           if [ -n "$saknas" ]; then
-            echo "Kopian är inte inställd ännu, så ingenting kopierades. Det här saknas:$saknas. Se docs/drift/sakerhetskopia.md." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "klar=nej" >> "$GITHUB_OUTPUT"
-          else
-            echo "klar=ja" >> "$GITHUB_OUTPUT"
+            echo "Ingen säkerhetskopia togs i natt, för kopian är inte inställd. Det här saknas:$saknas. Se docs/drift/sakerhetskopia.md." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
       - uses: actions/checkout@v5
-        if: steps.koll.outputs.klar == 'ja'
       - uses: actions/setup-node@v5
-        if: steps.koll.outputs.klar == 'ja'
         with:
           node-version: 22
           cache: npm
       - name: Installera
-        if: steps.koll.outputs.klar == 'ja'
         run: |
           npm ci --ignore-scripts
           # pg_dump måste vara minst lika ny som databasen, som är Postgres 17.
@@ -68,7 +63,6 @@ jobs:
           sudo apt-get install -y -q postgresql-client-17
 
       - name: Kopiera databasen
-        if: steps.koll.outputs.klar == 'ja'
         run: |
           umask 077
           # Inloggningar och engångskoder tas inte med: de behövs inte för att återställa och ska inte ligga kvar i 90 dagar.
@@ -83,11 +77,10 @@ jobs:
           done
 
       - name: Kopiera filerna och spara databasen
-        if: steps.koll.outputs.klar == 'ja'
         run: node scripts/sakerhetskopia.mjs
         env:
           DUMP_FIL: ${{ runner.temp }}/styrsam.dump
 
       - name: Städa
-        if: always() && steps.koll.outputs.klar == 'ja'
+        if: always()
         run: rm -f "$RUNNER_TEMP/styrsam.dump" "$RUNNER_TEMP/innehall.txt"

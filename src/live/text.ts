@@ -16,3 +16,6 @@ export const dagarTill = (iso: string) => {
   return Math.round((new Date(svDatum(iso) + 'T12:00:00').getTime() - idag) / 864e5)
 }
 export const dagarText = (n: number) => (n === 1 ? 'en dag' : `${n} dagar`)
+
+// Klockslag skrivs med punkt, 18.30, på alla sidor och i kallelserna.
+export const klockan = (tid: string) => tid.replace(':', '.')

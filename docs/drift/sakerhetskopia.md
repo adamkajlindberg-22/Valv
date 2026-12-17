@@ -20,7 +20,7 @@ Varför det behövs:
 - Om körningen misslyckas skickar GitHub ett mejl till den som senast ändrade filen med körschemat.
 - Inga filnamn och inget innehåll skrivs i loggen, bara antal.
 
-Så länge nycklarna inte är inlagda gör körningen ingenting. Den säger då vad som saknas och slutar utan fel.
+Så länge nycklarna inte är inlagda misslyckas körningen varje natt och säger vad som saknas. GitHub mejlar då den som äger repot. Det är avsiktligt: en grön körning ska betyda att det finns en kopia.
 
 ## Att ställa in, en gång (ungefär 15 minuter)
 

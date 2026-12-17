@@ -5,7 +5,7 @@ import {
   attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaStyrelsen, type Dok, type Handling, type InforMotet, type Ledamot,
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
-import { dag, dagarText, dagarTill, felText } from './text'
+import { dag, dagarText, dagarTill, felText, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 
 // Styrelsemötet före mötet: dag, tid och plats, dagordningen och kallelsen. Styrsam skickar inte kallelsen.
@@ -15,7 +15,6 @@ export const OPPNA_PROTOKOLL = 'valv-oppna-protokoll'
 type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; fs?: Forslag[] }
 
 const uppraknat = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l[l.length - 1]}`)
-const klockan = (tid: string) => tid.replace(':', '.')
 const veckodag = (datum: string, ar = false) => new Date(datum + 'T12:00:00')
   .toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', ...(ar ? { year: 'numeric' } : {}) })
 const stor = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
@@ -143,7 +142,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
             <Kort>
               <p className="font-bold">Inget styrelsemöte är bestämt</p>
               <p className="mt-1 max-w-prose text-muted">{farSkriva ? 'Bestäm dag, tid och plats. Styrsam föreslår en dagordning med det som väntar på styrelsen.' : 'Här syns nästa möte när styrelsen har bestämt det.'}</p>
-              {farSkriva && <div className="mt-5"><Knapp variant="primar" ikon="moten" onClick={() => setRedigerar('nytt')}>Bestäm nästa möte</Knapp></div>}
+              {farSkriva && <div className="mt-5"><Knapp variant="primar" onClick={() => setRedigerar('nytt')}>Bestäm nästa möte</Knapp></div>}
             </Kort>
           )}
 
@@ -198,8 +197,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                     </div>
                   ) : (
                     <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-                      {farSkriva && idagEllerSen && <Knapp variant="primar" ikon="dokument" disabled={arbetar} onClick={() => skrivProtokoll(m)}>{m.protokollId ? 'Fortsätt på protokollet' : 'Skriv protokollet'}</Knapp>}
-                      {farSkriva && !idagEllerSen && (!m.kallelseSkickad || m.andratEfterKallelse) && <Knapp variant="primar" ikon="brev" onClick={() => setKallar(m.id)}>Skicka kallelsen</Knapp>}
+                      {farSkriva && idagEllerSen && <Knapp variant="primar" disabled={arbetar} onClick={() => skrivProtokoll(m)}>{m.protokollId ? 'Fortsätt på protokollet' : 'Skriv protokollet'}</Knapp>}
+                      {farSkriva && !idagEllerSen && (!m.kallelseSkickad || m.andratEfterKallelse) && <Knapp variant="primar" onClick={() => setKallar(m.id)}>Skicka kallelsen</Knapp>}
                       {farSkriva && !idagEllerSen && m.kallelseSkickad && !m.andratEfterKallelse && <Knapp onClick={() => setKallar(m.id)}>Visa kallelsen</Knapp>}
                       <Knapp variant={farSkriva ? 'lank' : 'sekundar'} onClick={() => ga('underlag')}>Se underlaget till mötet</Knapp>
                       {farSkriva && !m.protokollId && <Knapp variant="lank" onClick={() => setRedigerar(m)}>Ändra mötet</Knapp>}

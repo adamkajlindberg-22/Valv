@@ -274,3 +274,8 @@ input::-webkit-datetime-edit { padding: 0; }
 /* Kvällsbandet går över hela bredden, också när sidans innehåll är smalt. */
 .kvallsband { margin-inline: calc(50% - 50vw); }
 @media print { .kvallsband { margin-inline: 0; background: none; color: #000; } }
+
+/* Avsnitten på långa sidor ligger tätt när de är stängda. I utskriften står de öppna med luft emellan. */
+.avsnitt { margin-block: 0 !important; }
+.avsnitt:last-child { border-bottom: 1px solid var(--c-line); }
+@media print { .avsnitt { margin-bottom: 1.25rem !important; } .avsnitt:last-child { border-bottom: 0; } .avsnitt h2 button { min-height: 0; padding: 0; } }

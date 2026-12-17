@@ -34,6 +34,7 @@ const ikonVagar: Record<string, ReactNode> = {
   koppling: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   procent: <><path d="M18.5 5.5 5.5 18.5" /><circle cx="7" cy="7" r="2.2" /><circle cx="17" cy="17" r="2.2" /></>,
   sigill: <><circle cx="12" cy="12" r="8.5" /><path d="m8.2 12.3 2.6 2.6 5-5.6" /></>,
+  faktura: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
   nyckel: <><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2" /></>,
 }
 export function Ikon({ namn, className = 'size-6' }: { namn: string; className?: string }) {
@@ -167,25 +168,69 @@ export function Etikett({ children }: { children: ReactNode }) {
 
 /* Sidans rubrik. En kort ingress syns direkt. Längre förklaringar läggs i `forklaring` och visas först
    när man trycker på "Så fungerar det", så att sidan börjar med det man ska göra. */
+// Området sidan hör till, till exempel Möten och beslut. Appen sätter det, och då står det överst på sidan.
+export const OmradeCtx = createContext<{ namn: string; ikon: string } | null>(null)
+
 export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: string; ingress?: ReactNode; tillbaka?: () => void; forklaring?: ReactNode }) {
+  const omrade = useContext(OmradeCtx)
+  const [oppen, setOppen] = useState(false)
+  // Förklaringen öppnas med en länk i slutet av ingressen, så att den inte tar en egen rad på varje sida.
+  const lank = forklaring && (
+    <button type="button" aria-expanded={oppen} onClick={() => setOppen(!oppen)} data-test="sa-fungerar-det"
+      className="utskrift-dold -my-3.5 inline rounded-knapp py-3.5 font-bold text-ink underline decoration-line decoration-2 underline-offset-4">Så fungerar det</button>
+  )
   return (
     <header className="mb-8 pt-1 md:pt-4">
-      {tillbaka && (
-        <button onClick={tillbaka} className="utskrift-dold -ml-2 mb-4 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
-          <Ikon namn="tillbaka" className="size-5" />
-          Tillbaka
-        </button>
+      {(tillbaka || omrade) && (
+        <div className="utskrift-dold mb-4 flex min-h-12 items-center justify-between gap-3">
+          {tillbaka ? (
+            <button onClick={tillbaka} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
+              <Ikon namn="tillbaka" className="size-5" />
+              Tillbaka
+            </button>
+          ) : <span />}
+          {omrade && (
+            <span data-test="omrade" className="inline-flex items-center gap-2 border-b-2 border-brass pb-1 text-body text-muted">
+              <Ikon namn={omrade.ikon} className="size-5 shrink-0 text-brass" />{omrade.namn}
+            </span>
+          )}
+        </div>
       )}
       <h1 className="text-[2.125rem] leading-[1.15] md:text-h1">{titel}</h1>
-      {ingress && <p className="mt-3 max-w-[60ch] text-body text-muted">{ingress}</p>}
-      {forklaring && (
-        <details className="utskrift-dold mt-2 max-w-[60ch]">
-          <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Så fungerar det</summary>
-          <div className="space-y-3 pb-2 text-body text-muted">{forklaring}</div>
-        </details>
-      )}
+      {ingress ? <p className="mt-3 max-w-[60ch] text-body text-muted">{ingress}{lank && <>{' '}{lank}</>}</p>
+        : lank ? <p className="mt-3 text-body">{lank}</p> : null}
+      {forklaring && oppen && <div className="utskrift-dold mt-2 max-w-[60ch] space-y-3 pb-2 text-body text-muted">{forklaring}</div>}
     </header>
   )
+}
+
+// Ett avsnitt på en lång sida. Det är stängt tills man trycker på rubriken, så att sidan går att överblicka
+// på en telefon. I utskriften står alla avsnitt öppna. AllaAvsnitt öppnar eller stänger alla på sidan.
+const AVSNITT = 'styrsam-avsnitt'
+export function Avsnitt({ id, rubrik, antal, test, forst, children }: { id: string; rubrik: string; antal?: number; test?: string; forst?: boolean; children: ReactNode }) {
+  const [oppen, setOppen] = useState(!!forst)
+  useEffect(() => {
+    const h = (e: Event) => setOppen((e as CustomEvent<boolean>).detail)
+    window.addEventListener(AVSNITT, h)
+    return () => window.removeEventListener(AVSNITT, h)
+  }, [])
+  return (
+    <section aria-labelledby={id} data-test={test} className="avsnitt border-t border-line print:border-t-0">
+      <h2 id={id} className="text-h3">
+        <button type="button" aria-expanded={oppen} aria-controls={`${id}-innehall`} onClick={() => setOppen(!oppen)}
+          className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left">
+          <span>{rubrik}{antal != null && antal > 0 && <span className="ml-2 font-sans text-body font-normal text-muted tabular-nums">{antal}</span>}</span>
+          <Ikon namn="pil" className={`utskrift-dold size-5 shrink-0 text-muted transition-transform ${oppen ? '-rotate-90' : 'rotate-90'}`} />
+        </button>
+      </h2>
+      <div id={`${id}-innehall`} className={`space-y-3 ${oppen ? 'pb-6' : 'hidden print:block print:pb-4'}`}>{children}</div>
+    </section>
+  )
+}
+export function AllaAvsnitt() {
+  const [alla, setAlla] = useState(false)
+  const vaxla = () => { const ny = !alla; setAlla(ny); window.dispatchEvent(new CustomEvent(AVSNITT, { detail: ny })) }
+  return <Knapp variant="lank" onClick={vaxla}>{alla ? 'Stäng alla avsnitt' : 'Visa alla avsnitt'}</Knapp>
 }
 
 // Orden som en ny ledamot inte alltid kan. Står under Så fungerar det på de sidor där de används.

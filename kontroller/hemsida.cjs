@@ -1,0 +1,99 @@
+const UT = require('./ut.cjs');
+const { chromium } = require('playwright')
+const B = 'http://127.0.0.1:4190/'
+let ok = 0, fel = 0
+const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++; console.log('FEL ' + t) } }
+;(async () => {
+  const b = await chromium.launch()
+  // 1. Hemsidan i telefon- och datorbredd
+  for (const [namn, w, h, dsf] of [['mobil', 390, 844, 2], ['dator', 1280, 900, 1], ['smal', 320, 640, 1]]) {
+    const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf })
+    const p = await c.newPage()
+    const konsol = []
+    p.on('console', (m) => { if (m.type() === 'error') konsol.push(m.text()) })
+    p.on('pageerror', (e) => konsol.push(String(e)))
+    await p.goto(B)
+    await p.waitForLoadState('networkidle')
+    kolla(await p.getByRole('heading', { level: 1 }).isVisible(), `${namn}: rubriken syns`)
+    kolla(/127\.0\.0\.1:4190\/$/.test(p.url()), `${namn}: ny besökare stannar på hemsidan`)
+    const bredd = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    kolla(bredd <= 0, `${namn}: inget sticker ut i sidled (${bredd})`)
+    const sma = await p.evaluate(() => [...document.querySelectorAll('a')].filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height < 44 }).map((a) => a.textContent.trim() + ' ' + Math.round(a.getBoundingClientRect().height)))
+    kolla(sma.length === 0, `${namn}: alla länkar är minst 44 punkter höga ${sma.join(' | ')}`)
+    const liten = await p.evaluate(() => [...document.querySelectorAll('main *, header *, footer *')].filter((e) => e.children.length === 0 && !e.closest('[aria-hidden="true"]') && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.textContent.trim().slice(0, 30)))
+    kolla(liten.length === 0, `${namn}: ingen text under 16 punkter ${liten.join(' | ')}`)
+    kolla(await p.locator('main .hs-primar, main .hs-ljus').count() === 1, `${namn}: en huvudknapp`)
+    kolla((await p.locator('#pris dl > div').count()) === 6, `${namn}: sex prisrader`)
+    kolla(konsol.length === 0, `${namn}: inga fel i konsolen ${konsol.join(' | ').slice(0, 200)}`)
+    const text = await p.locator('body').innerText()
+    kolla(!/!/.test(text), `${namn}: inga utropstecken`)
+    kolla(!/dashboard|workflow|synka|notifikation/i.test(text), `${namn}: inga förbjudna ord`)
+    await p.screenshot({ path: `${UT}hs/${namn}.png`, fullPage: true })
+    if (namn === 'mobil') await p.screenshot({ path: `${UT}hs/mobil-topp.png` })
+    await c.close()
+  }
+  // 2. Kvällsläge
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+    await c.addInitScript(() => { try { localStorage.setItem('valv-kvall', '1') } catch {} })
+    const p = await c.newPage(); await p.goto(B); await p.waitForLoadState('networkidle')
+    kolla(await p.evaluate(() => document.documentElement.dataset.theme === 'kvall'), 'kvällsläget följer med till hemsidan')
+    await p.screenshot({ path: `${UT}hs/kvall.png` })
+    await c.close()
+  }
+  // 3. Gamla länkar skickas vidare till appen
+  const vidare = async (till, vantat, t, init) => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } })
+    if (init) await c.addInitScript(init)
+    const p = await c.newPage(); await p.goto(B + till); await p.waitForTimeout(900)
+    const u = p.url().replace(B, '/')
+    kolla(u === vantat, `${t}: ${u}`)
+    await c.close(); return p
+  }
+  await vidare('?visning', '/app/?visning', 'visningsläget skickas vidare')
+  await vidare('?formular=abc123', '/app/?formular=abc123', 'formulärlänken skickas vidare')
+  await vidare('?inbjudan=xyz', '/app/?inbjudan=xyz', 'inbjudan skickas vidare')
+  await vidare('#idag', '/app/#idag', 'ikonen på hemskärmen (#idag) skickas vidare')
+  await vidare('#access_token=a&refresh_token=b', '/app/', 'inloggningslänk skickas vidare, och appen tar hand om den')
+  await vidare('#pris', '/#pris', 'ankaret Pris stannar på hemsidan')
+  await vidare('#bedragerier', '/#bedragerier', 'ankaret Bluffakturor stannar på hemsidan')
+  {
+    const p = await vidare('', '/', 'hemsidan visas först också för den som är inloggad', () => { try { localStorage.setItem('sb-test-auth-token', '{}') } catch {} })
+  }
+  {
+    const c = await b.newContext({ viewport: { width: 1280, height: 900 } })
+    await c.addInitScript(() => { try { localStorage.setItem('sb-test-auth-token', '{}') } catch {} })
+    const p = await c.newPage(); await p.goto(B); await p.waitForTimeout(900)
+    const knapp = p.getByRole('banner').getByRole('link', { name: 'Öppna Styrsam' })
+    kolla(await knapp.isVisible() && (await knapp.getAttribute('href')) === './app/', 'för den som är inloggad heter knappen överst Öppna Styrsam och leder till appen')
+    kolla((await p.getByRole('link', { name: 'Logga in' }).count()) === 0, 'ingen knapp heter Logga in för den som är inloggad')
+    await c.close()
+  }
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } })
+    const p = await c.newPage(); await p.goto(B); await p.waitForTimeout(700)
+    kolla(await p.getByRole('banner').getByRole('link', { name: 'Logga in' }).isVisible(), 'på telefonen syns Logga in överst på hemsidan')
+    await c.close()
+  }
+  await vidare('?hem', '/?hem', 'med ?hem visas hemsidan också för den som är inloggad', () => { try { localStorage.setItem('sb-test-auth-token', '{}') } catch {} })
+  // 4. Knapparna leder rätt
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } })
+    const p = await c.newPage(); await p.goto(B)
+    await p.getByRole('link', { name: 'Prova utan konto' }).first().click()
+    await p.waitForURL(/app\/\?visning/)
+    await p.waitForTimeout(1500)
+    kolla(await p.getByText(/Du ser appen som|Välj vem du vill vara|visningsläge/i).first().isVisible().catch(() => false), 'Prova utan konto öppnar visningsläget')
+    await p.screenshot({ path: `${UT}hs/visning.png` })
+    await p.goto(B); await p.getByRole('link', { name: 'Logga in' }).first().click()
+    await p.waitForURL(/app\/#logga-in$/); await p.waitForTimeout(1200)
+    kolla(await p.getByRole('heading', { name: /Logga in/ }).isVisible().catch(() => false) && await p.getByLabel('E-postadress').isVisible(), 'Logga in öppnar appens inloggning direkt, utan välkomsten')
+    for (const f of ['villkor.txt', 'bitradesavtal.txt', 'app/manifest.webmanifest', 'manifest.webmanifest']) {
+      const r = await p.request.get(B + f); kolla(r.ok(), `${f} finns`)
+    }
+    await c.close()
+  }
+  await b.close()
+  console.log(`\n${ok} ok, ${fel} fel`)
+  process.exit(fel ? 1 : 0)
+})()

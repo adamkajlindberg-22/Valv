@@ -151,7 +151,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
       {!lista && !fel && <Skelett rader={4} />}
       {lista && (
         <div className="space-y-10">
-          {farSkriva && <div className="utskrift-dold"><Knapp variant="primar" ikon="besiktning" onClick={() => setRedigerar({ rad: null })}>Lägg till en besiktning</Knapp></div>}
+          {farSkriva && <div className="utskrift-dold"><Knapp variant="primar" onClick={() => setRedigerar({ rad: null })}>Lägg till en besiktning</Knapp></div>}
 
           {lista.length === 0 && (
             <Kort>

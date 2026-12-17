@@ -129,7 +129,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
       {!lista && !fel && <Skelett rader={3} />}
       {lista && (
         <div className="space-y-10">
-          {farSkriva && <Knapp variant="primar" ikon="dokument" onClick={() => setRedigerar('ny')}>Skriv ett nytt protokoll</Knapp>}
+          {farSkriva && <Knapp variant="primar" onClick={() => setRedigerar('ny')}>Skriv ett nytt protokoll</Knapp>}
 
           {utkast.length > 0 && (
             <section aria-labelledby="p-utkast">
@@ -305,7 +305,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
         <Kort>
           <p>Skriv ut protokollet. Den som förde protokollet, ordföranden och justeraren skriver under. Lägg sedan in det underskrivna under Dokument och koppla det under Protokoll.</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Knapp variant="primar" ikon="dokument" onClick={() => skrivUtP(klartMed.p)}>Skriv ut protokollet</Knapp>
+            <Knapp variant="primar" onClick={() => skrivUtP(klartMed.p)}>Skriv ut protokollet</Knapp>
             <Knapp variant="lank" onClick={() => klar()}>Till protokollen</Knapp>
           </div>
         </Kort>

@@ -12,18 +12,22 @@ import { dag, dagarTill, felText, kr } from './text'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
+import { OMRADEN } from './omraden'
+import { ROLLNAMN } from './BjudIn'
+
+const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
 
 export const FelRad = ({ text }: { text: string }) =>
   text ? <p role="alert" className="mt-4 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{text}</p> : null
 
 /* ---------------------------------------------------------------- meny */
 
-// En rad i menyn. Raderna ligger på samma vita ark, så att menyn läses som två korta listor.
+// En rad i menyn. Raderna ligger på samma vita ark och har en kort rad text, så att menyn går att läsa av på en skärm.
 function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; text: string; till: string }) {
   const { ga } = useApp()
   return (
     <li className="!p-0">
-      <button onClick={() => ga(till)} className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-bg/60 sm:px-6 sm:py-5">
+      <button onClick={() => ga(till)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-bg/60 sm:px-6 sm:py-4">
         <Ikon namn={ikon} className="size-7 shrink-0 text-brass" />
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">{titel}</span>
@@ -35,60 +39,79 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
   )
 }
 
-export function Meny({ namn, mejl }: { namn: string; mejl: boolean }) {
+// Menyn visar först det som rollen brukar använda. Resten finns kvar bakom en knapp längst ned, och valet
+// sparas på enheten. Ingenting blir oåtkomligt: vad var och en får läsa och ändra bestäms i databasen.
+const HELA_MENYN = 'valv-hela-menyn'
+const ALLA = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant', 'revisor']
+type Rad = { till: string; ikon: string; titel: string; text: string; roller: string[] }
+const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
+  { id: 'm-moten', rubrik: OMRADEN.moten.namn, rader: [
+    { till: 'moten', ikon: 'moten', titel: 'Styrelsemöten', text: 'Nästa möte, kallelsen och underlaget.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
+    { till: 'protokoll', ikon: 'dokument', titel: 'Protokoll', text: 'Skriv protokollet under eller efter mötet.', roller: ALLA },
+    { till: 'beslut', ikon: 'klocka', titel: 'Beslut att följa upp', text: 'Vem som gör vad, och när.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
+    { till: 'forslag', ikon: 'rost', titel: 'Beslut mellan möten', text: 'En fråga som inte kan vänta till nästa möte.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot'] },
+    { till: 'stamma', ikon: 'brev', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
+  ] },
+  { id: 'm-huset', rubrik: OMRADEN.huset.namn, rader: [
+    { till: 'dokument', ikon: 'inkorg', titel: 'Dokument och avtal', text: 'Stadgar, försäkring, avtal och uppsägningstider.', roller: ALLA },
+    { till: 'aret', ikon: 'hjul', titel: 'Årets uppgifter', text: 'Det som kommer tillbaka varje år.', roller: ['ordforande', 'sekreterare', 'kassor'] },
+    { till: 'underhall', ikon: 'verktyg', titel: 'Underhållsplan', text: 'Större arbeten i huset, år för år.', roller: ['ordforande', 'kassor', 'ledamot'] },
+    { till: 'besiktningar', ikon: 'besiktning', titel: 'Besiktningar', text: 'Ventilation, hiss, brandskydd och annat.', roller: ['ordforande', 'ledamot'] },
+    { till: 'leverantorer', ikon: 'telefon', titel: 'Leverantörer', text: 'De styrelsen litar på, och deras bankgiron.', roller: ['ordforande', 'kassor', 'ledamot', 'revisor'] },
+  ] },
+  { id: 'm-kontroll', rubrik: OMRADEN.kontroll.namn, rader: [
+    { till: 'avstamning', ikon: 'ekonomi', titel: 'Stäm av mot banken', text: 'Jämför kontoutdraget med attesterna.', roller: ['ordforande', 'kassor', 'revisor'] },
+    { till: 'kontroll', ikon: 'sigill', titel: 'Kontrollrapport', text: 'Till revisorn och stämman.', roller: ['ordforande', 'kassor', 'revisor'] },
+    { till: 'revisorsfragor', ikon: 'rost', titel: 'Revisorns frågor', text: 'Frågor om en faktura eller ett beslut, och svaren.', roller: ['ordforande', 'kassor', 'revisor'] },
+    { till: 'forvaltning', ikon: 'brev', titel: 'Underlag till förvaltningsberättelsen', text: 'Året sammanställt till årsredovisningen.', roller: ['kassor', 'revisor'] },
+    { till: 'rutin', ikon: 'varning', titel: 'Rutin mot bedrägerier', text: 'Så hanterar styrelsen fakturor och bankgiron.', roller: ['revisor'] },
+    { till: 'jav', ikon: 'koppling', titel: 'Jävsdeklaration', text: 'Kopplingar till leverantörer, en gång om året.', roller: [] },
+    { till: 'behorigheter', ikon: 'nyckel', titel: 'Behörigheter', text: 'Bank, kort, nycklar och firmateckning.', roller: ['ordforande', 'kassor', 'revisor'] },
+  ] },
+  { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
+    { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
+    { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },
+    { till: 'foreningen', ikon: 'huset', titel: 'Föreningen', text: 'Abonnemang, överlämning och att ta ut uppgifterna.', roller: ['ordforande', 'kassor'] },
+    { till: 'installningar', ikon: 'profil', titel: 'Inställningar', text: '', roller: ALLA },
+    { till: 'tycktill', ikon: 'brev', titel: 'Tyck till om Styrsam', text: 'Skriv vad som är krångligt eller saknas.', roller: ALLA },
+  ] },
+]
+
+export function Meny({ namn, mejl, roll }: { namn: string; mejl: boolean; roll: string | null }) {
   const { ga } = useApp()
+  const [hela, setHela] = useState(() => { try { return localStorage.getItem(HELA_MENYN) === '1' } catch { return false } })
+  const kand = !!roll && ALLA.includes(roll)
+  const syns = (r: Rad) => hela || !kand || r.roller.includes(roll!)
+  const dolda = kand ? MENY.reduce((n, g) => n + g.rader.filter((r) => !r.roller.includes(roll!)).length, 0) : 0
+  const vaxla = () => { const ny = !hela; setHela(ny); try { localStorage.setItem(HELA_MENYN, ny ? '1' : '0') } catch { /* valet gäller då bara nu */ } }
   return (
     <div>
-      <Sidhuvud titel="Meny" ingress="Det som inte behövs varje dag." />
+      <Sidhuvud titel="Meny" ingress={hela || !dolda ? 'Det som inte behövs varje dag.' : `Det du som ${rollnamn(roll!).toLowerCase()} brukar behöva. Resten finns längst ned.`} />
       <button onClick={() => ga('sok')} data-test="meny-sok"
-        className="mb-10 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
+        className="mb-8 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
         <Ikon namn="sok" className="size-6 shrink-0 text-ink" />
         <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
       </button>
-      <div className="space-y-10">
-        <section aria-labelledby="m-moten">
-          <h2 id="m-moten" className="mb-3 text-h4 text-muted">Möten och beslut</h2>
-          <ul className="ark">
-            <Menyrad ikon="moten" titel="Styrelsemöten" text="Nästa möte, kallelsen med dagordning och underlaget." till="moten" />
-            <Menyrad ikon="dokument" titel="Protokoll" text="Skriv protokollet på mötet. Besluten blir uppföljningar av sig själva." till="protokoll" />
-            <Menyrad ikon="klocka" titel="Beslut att följa upp" text="Det styrelsen har bestämt, vem som gör det och när." till="beslut" />
-            <Menyrad ikon="rost" titel="Beslut mellan möten" text="En fråga som inte kan vänta. Alla ordinarie ledamöter svarar, och beslutet anmäls på nästa möte." till="forslag" />
-            <Menyrad ikon="brev" titel="Stämman" text="Dagen, fristerna före och efter, kallelsen och motionerna." till="stamma" />
-          </ul>
-        </section>
-        <section aria-labelledby="m-huset">
-          <h2 id="m-huset" className="mb-3 text-h4 text-muted">Huset och pappren</h2>
-          <ul className="ark">
-            <Menyrad ikon="inkorg" titel="Dokument och avtal" text="Protokoll, stadgar, försäkring och avtal, och när avtalen ska sägas upp." till="dokument" />
-            <Menyrad ikon="hjul" titel="Årets uppgifter" text="Det som kommer tillbaka varje månad, år eller med några års mellanrum, som budgeten och besiktningarna." till="aret" />
-            <Menyrad ikon="verktyg" titel="Underhållsplan" text="Större arbeten i huset, år för år, och ungefär vad de kostar." till="underhall" />
-            <Menyrad ikon="besiktning" titel="Besiktningar" text="Ventilation, hiss, brandskydd och annat: när det gjordes, när det ska göras igen och vad som ska åtgärdas." till="besiktningar" />
-            <Menyrad ikon="telefon" titel="Leverantörer" text="De leverantörer styrelsen litar på och deras bankgiron." till="leverantorer" />
-          </ul>
-        </section>
-        <section aria-labelledby="m-kontroll">
-          <h2 id="m-kontroll" className="mb-3 text-h4 text-muted">Kontroll</h2>
-          <ul className="ark">
-            <Menyrad ikon="ekonomi" titel="Stäm av mot banken" text="Jämför kontoutdraget med de attesterade fakturorna, så syns betalningar som ingen har godkänt." till="avstamning" />
-            <Menyrad ikon="sigill" titel="Kontrollrapport" text="Hur fakturorna har kontrollerats under året. Till revisorn och stämman." till="kontroll" />
-            <Menyrad ikon="rost" titel="Revisorns frågor" text="Det revisorn har frågat styrelsen om en faktura eller ett beslut, och vad styrelsen har svarat." till="revisorsfragor" />
-            <Menyrad ikon="brev" titel="Underlag till förvaltningsberättelsen" text="Årets styrelse, möten, beslut, underhåll och kontroller, sammanställt till årsredovisningen." till="forvaltning" />
-            <Menyrad ikon="varning" titel="Rutin mot bedrägerier" text="Hur styrelsen hanterar fakturor, bankgiron och mejl om betalningar, och vilka som har läst den." till="rutin" />
-            <Menyrad ikon="koppling" titel="Jävsdeklaration" text="Kopplingar mellan ledamöter och leverantörer, en gång om året." till="jav" />
-            <Menyrad ikon="nyckel" titel="Behörigheter" text="Vem som kan betala, har kortet, nycklarna eller tecknar firman." till="behorigheter" />
-          </ul>
-        </section>
-        <section aria-labelledby="m-du">
-          <h2 id="m-du" className="mb-3 text-h4 text-muted">Föreningen och du</h2>
-          <ul className="ark">
-            <Menyrad ikon="medlemmar" titel="Styrelsen" text="Vilka som sitter i styrelsen, och att bjuda in nya." till="styrelsen" />
-            <Menyrad ikon="idag" titel="Ny i styrelsen" text="Din roll, de andra i styrelsen, det du gör först och hur en faktura går till betalning." till="ny" />
-            <Menyrad ikon="huset" titel="Föreningen" text="Abonnemanget, överlämningen vid styrelsebyte och att ta ut uppgifterna." till="foreningen" />
-            <Menyrad ikon="profil" titel="Inställningar" text={`Textstorlek, kvällsläge${mejl ? ', påminnelser' : ''} och att logga ut. Inloggad som ${namn}.`} till="installningar" />
-            <Menyrad ikon="brev" titel="Tyck till om Styrsam" text="Skriv vad som är krångligt eller saknas. Det går till oss som bygger Styrsam." till="tycktill" />
-          </ul>
-        </section>
+      <div className="space-y-8">
+        {MENY.map((g) => {
+          const rader = g.rader.filter(syns)
+          if (!rader.length) return null
+          return (
+            <section key={g.id} aria-labelledby={g.id}>
+              <h2 id={g.id} className="mb-3 text-h4 text-muted">{g.rubrik}</h2>
+              <ul className="ark">
+                {rader.map((r) => <Menyrad key={r.till} ikon={r.ikon} titel={r.titel} till={r.till}
+                  text={r.till === 'installningar' ? `Textstorlek, kvällsläge${mejl ? ', påminnelser' : ''} och att logga ut. Inloggad som ${namn}.` : r.text} />)}
+              </ul>
+            </section>
+          )
+        })}
       </div>
+      {dolda > 0 && (
+        <div className="mt-6" data-test="meny-hela">
+          <Knapp onClick={vaxla}>{hela ? 'Visa bara det jag brukar behöva' : `Visa hela menyn, ${dolda} rader till`}</Knapp>
+        </div>
+      )}
     </div>
   )
 }
@@ -487,7 +510,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       {dok && farSkriva && (
         ny
           ? <NyttDokument foreningId={foreningId} klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
-          : <div className="mb-10"><Knapp variant="primar" ikon="dokument" onClick={() => setNy(true)}>Lägg till ett dokument</Knapp></div>
+          : <div className="mb-10"><Knapp variant="primar" onClick={() => setNy(true)}>Lägg till ett dokument</Knapp></div>
       )}
 
       {dok && farSkriva && attGallra.length > 0 && (

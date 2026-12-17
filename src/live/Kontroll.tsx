@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
+import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, lokalIdag, type Uttag } from './data'
 import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
 import { datumMedAr, felText, kr } from './text'
@@ -17,14 +17,7 @@ function revisornsFragor(rader: { svar?: unknown }[]): string {
   return `${stallt} ${lage} Frågorna och svaren står under Revisorns frågor.`
 }
 
-function Del({ id, rubrik, children }: { id: string; rubrik: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="text-h3">{rubrik}</h2>
-      <div className="mt-3 space-y-3">{children}</div>
-    </section>
-  )
-}
+const Del = ({ id, rubrik, forst, children }: { id: string; rubrik: string; forst?: boolean; children: ReactNode }) => <Avsnitt id={id} rubrik={rubrik} forst={forst}>{children}</Avsnitt>
 
 // En rad i en uppställning: vad det gäller till vänster, antal och summa till höger.
 function Rad({ namn, s, stark }: { namn: string; s: Summa; stark?: boolean }) {
@@ -124,7 +117,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
             </Falt>
           </div>
           <p className="mb-6 font-bold" data-test="period">Fakturor som kom in {periodText}.</p>
-          <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut rapporten</Knapp></div>
+          <div className="utskrift-dold mb-10 flex flex-wrap items-center gap-x-6 gap-y-3"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut rapporten</Knapp><AllaAvsnitt /></div>
 
           <div className="space-y-10">
             {k.alla.antal === 0 ? (
@@ -148,7 +141,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               </div>
             )}
 
-            <Del id="k-fakturor" rubrik="Fakturor">
+            <Del id="k-fakturor" rubrik="Fakturor" forst>
               <ul className="ark">
                 <Rad namn="Kom in" s={k.alla} stark />
                 <Rad namn="Attesterade" s={k.attesterade} />

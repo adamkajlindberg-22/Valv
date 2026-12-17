@@ -1,0 +1,33 @@
+# Webbläsarkontrollerna
+
+Trettioen kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
+kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
+
+```bash
+kontroller/kor.sh              # alla, ungefär 25 minuter
+kontroller/kor.sh viktigast    # skydd, live, visning, meny, hemsida och registrering. Körs vid varje publicering
+kontroller/kor.sh moten nytt9  # bara de namngivna
+```
+
+Det behövs Node, Python 3 och Playwright med Chromium. Kontrollen `dokument` behöver också `pdfinfo`.
+Portarna 4180 (appen), 4190 (hemsidan med appen under /app/) och 4174 (prototypen) ska vara lediga.
+
+Varje kontroll skriver OK eller FEL per sak. Loggar, skärmbilder och nedladdade filer hamnar i mappen som
+skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
+
+## Vad de går igenom
+
+| Kontroll | Vad |
+| --- | --- |
+| `skydd`, `bedrageri` | Skyddet mot bluffakturor: varningstecken, spärrar, jäv, rutin, behörigheter |
+| `live`, `nytt`, `nytt3`, `nytt5`, `nytt6` | Den riktiga appen: inloggning, Idag, fakturor, ärenden, avläsning, kontrollrapport |
+| `visning`, `visning2`, `granskning` | Visningsläget som varje roll |
+| `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |
+| `stamma`, `stamma2`, `moten`, `protokoll` | Stämman, styrelsemöten och protokoll |
+| `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |
+| `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
+| `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |
+| `valkommen`, `nytt4`, `ram` | Första besöket, länkar mellan hemsidan och appen, inbäddning |
+
+När en text eller en knapp ändras i appen ska kontrollen som läser den ändras i samma ändring.

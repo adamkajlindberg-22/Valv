@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
+import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, hamtaProtokoll, lokalIdag, type Protokoll, type Uttag } from './data'
 import { langDag, raknaUnderlag, underlagPerioder, underlagText } from './forvaltning'
 import { felText } from './text'
@@ -69,20 +69,20 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
               <p className="max-w-prose text-muted" data-test="forv-period">Perioden {langDag(period.fran)} till {langDag(period.till)}. {fyllda === 0 ? 'Styrsam har inget sparat för perioden.' : 'Siffrorna i årsredovisningen kommer ur bokföringen. Det här är det styrelsen har gjort i Styrsam.'}</p>
               {fyllda > 0 && (
                 <div className="utskrift-dold flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <Knapp variant="primar" ikon="dokument" onClick={kopiera}>Kopiera underlaget</Knapp>
+                  <Knapp variant="primar" onClick={kopiera}>Kopiera underlaget</Knapp>
                   <Knapp variant="lank" onClick={() => window.print()}>Skriv ut</Knapp>
+                  <AllaAvsnitt />
                 </div>
               )}
               {underlag.avsnitt.map((a) => (
-                <section key={a.id} aria-labelledby={`forv-${a.id}`} data-test={`forv-${a.id}`}>
-                  <h2 id={`forv-${a.id}`} className="text-h3">{a.rubrik}</h2>
-                  {a.rader.length === 0 ? <p className="mt-2 max-w-prose text-muted">{a.tomt}</p> : (
+                <Avsnitt key={a.id} id={`forv-${a.id}`} test={`forv-${a.id}`} rubrik={a.rubrik} antal={a.rader.length}>
+                  {a.rader.length === 0 ? <p className="max-w-prose text-muted">{a.tomt}</p> : (
                     <>
-                      {a.inledning && <p className="utskrift-dold mt-2 max-w-prose text-muted">{a.inledning}</p>}
-                      <ul className="ark mt-3">{a.rader.map((r, i) => <li key={i}><p className="max-w-prose">{r}</p></li>)}</ul>
+                      {a.inledning && <p className="utskrift-dold max-w-prose text-muted">{a.inledning}</p>}
+                      <ul className="ark">{a.rader.map((r, i) => <li key={i}><p className="max-w-prose">{r}</p></li>)}</ul>
                     </>
                   )}
-                </section>
+                </Avsnitt>
               ))}
               <section aria-labelledby="forv-saknas">
                 <h2 id="forv-saknas" className="text-h3">Det här får ni lägga till själva</h2>

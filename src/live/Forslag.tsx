@@ -90,7 +90,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
       {!lista && !fel && <Skelett rader={4} />}
       {lista && (
         <div className="space-y-10">
-          {jagOrdinarie && <div><Knapp variant="primar" ikon="rost" onClick={() => setNy(true)}>Ställ en fråga till styrelsen</Knapp></div>}
+          {jagOrdinarie && <div><Knapp variant="primar" onClick={() => setNy(true)}>Ställ en fråga till styrelsen</Knapp></div>}
 
           {lista.length === 0 && (
             <Kort>

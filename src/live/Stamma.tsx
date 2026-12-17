@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
-import { dagarText, dagarTill, datumMedAr, felText } from './text'
+import { dagarText, dagarTill, datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
 import { FelRad } from './Sidor'
 
@@ -19,7 +19,7 @@ const narText = (datum: string) => {
 /* Stämman: dagen, fristerna som följer av den, kallelsen och motionerna. Styrsam skickar inget och röstar inte:
    kallelsen skrivs ut eller mejlas av styrelsen, och stämman hålls som föreningen brukar. */
 export function StammaSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
-  const { meddela } = useApp()
+  const { meddela, ga } = useApp()
   const [stamma, setStamma] = useState<Stamma | null | undefined>(undefined)
   const [fel, setFel] = useState('')
   const [ny, setNy] = useState(false)
@@ -34,7 +34,7 @@ export function StammaSida({ foreningId, foreningNamn, farSkriva }: { foreningId
   const forbi = stamma ? dagarTill(stamma.datum) < 0 : false
   return (
     <>
-      <Sidhuvud titel="Stämman" ingress="Dagen, fristerna, kallelsen och motionerna."
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Stämman" ingress="Dagen, fristerna, kallelsen och motionerna."
         forklaring={<>
           <p>När ni har bestämt dagen räknar Styrsam ut när årsredovisningen ska till revisorn, när kallelsen ska ut och när protokollet och årsredovisningen ska vara klara efter stämman. Fristerna läggs i Årets uppgifter och syns på Idag.</p>
           <p className="mt-3">Fristerna i lagen gäller alla bostadsrättsföreningar. Kallelsetiden och sista dag för motioner står i era stadgar, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
@@ -88,7 +88,7 @@ function Planera({ spara, avbryt }: {
     setFel(''); setSparar(true)
     try {
       await spara({ datum, tid, plats, kallelseVeckor: veckor, motionSistaDag: motion || null, dagordning: DAGORDNING },
-        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `Föreningsstämma ${tid}${plats.trim() ? `, ${plats.trim()}` : ''}` : f.text, datum: f.datum, typ: f.typ })))
+        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `Föreningsstämma ${klockan(tid)}${plats.trim() ? `, ${plats.trim()}` : ''}` : f.text, datum: f.datum, typ: f.typ })))
     } catch (err) { setFel(`Stämman sparades inte. ${felText(err)}`); setSparar(false) }
   }
 
@@ -167,7 +167,7 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
     flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Kallelse till föreningsstämma</title>
 <style>body{font:13pt/1.5 Georgia,serif;max-width:40em;margin:3em auto;padding:0 1em;color:#111}h1{font-size:20pt;margin:0 0 .3em}ol{padding-left:1.4em}li{margin:.2em 0}.liten{font-size:10.5pt;color:#444}</style></head>
 <body><p class="liten">${skydda(foreningNamn)}</p><h1>Kallelse till ordinarie föreningsstämma</h1>
-<p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma<br><strong>${skydda(datumMedAr(stamma.datum))} klockan ${skydda(stamma.tid)}</strong>${stamma.plats ? `<br>${skydda(stamma.plats)}` : ''}</p>
+<p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma<br><strong>${skydda(datumMedAr(stamma.datum))} klockan ${skydda(klockan(stamma.tid))}</strong>${stamma.plats ? `<br>${skydda(stamma.plats)}` : ''}</p>
 <h2 style="font-size:14pt">Dagordning</h2><ol>${punkter}</ol>
 <p>Årsredovisningen och revisionsberättelsen finns hos styrelsen senast ${skydda(datumMedAr(handlingar.datum))}.</p>
 <p class="liten">Styrelsen</p></body></html>`)
@@ -178,7 +178,7 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
     <div className="grid gap-10">
       <Kort>
         <p className="text-help text-muted">Nästa stämma</p>
-        <p className="mt-1 font-serif text-h2 font-semibold">{datumMedAr(stamma.datum)}, klockan {stamma.tid}</p>
+        <p className="mt-1 font-serif text-h3">{datumMedAr(stamma.datum)} klockan {klockan(stamma.tid)}</p>
         {stamma.plats && <p className="mt-1">{stamma.plats}</p>}
         <p className="mt-2 text-muted">{dagarTill(stamma.datum) < 0 ? `Stämman var ${narText(stamma.datum)}.` : `Stämman är ${narText(stamma.datum)}.`}</p>
       </Kort>

@@ -89,7 +89,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
       {!lista && !fel && <Skelett rader={4} />}
       {lista && (
         <div className="space-y-10">
-          {farSkriva && <div className="utskrift-dold"><Knapp variant="primar" ikon="verktyg" onClick={() => setRedigerar('ny')}>Lägg till ett arbete</Knapp></div>}
+          {farSkriva && <div className="utskrift-dold"><Knapp variant="primar" onClick={() => setRedigerar('ny')}>Lägg till ett arbete</Knapp></div>}
 
           {lista.length === 0 && (
             <Kort>

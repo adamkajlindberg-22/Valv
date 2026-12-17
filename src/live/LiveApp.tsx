@@ -6,7 +6,7 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Logo, Markning, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Logo, Markning, OmradeCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
@@ -32,6 +32,7 @@ import { AretSida } from './Aret'
 import { KomIgangKort } from './KomIgang'
 import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
 import { StammaSida } from './Stamma'
+import { omradeFor } from './omraden'
 import { Underlag } from './Underlag'
 import { MotenSida, moteRubrik } from './Moten'
 import { beslutsforText, svarslage } from './infor'
@@ -101,7 +102,7 @@ const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styr
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
-  { id: 'ekonomi', namn: 'Fakturor', ikon: 'ekonomi' },
+  { id: 'ekonomi', namn: 'Fakturor', ikon: 'faktura' },
   { id: 'arenden', namn: 'Ärenden', ikon: 'inkorg' },
   { id: 'meny', namn: 'Meny', ikon: 'meny' },
 ]
@@ -443,9 +444,10 @@ function Inloggad({ userId }: { userId: string }) {
   return (
     <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>{loggaUtBred}</span>}>
       {ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}
+      <OmradeCtx.Provider value={omradeFor(sida)}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
-        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
+        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} />
         : sida === 'installningar' ? <Installningssida loggaUt={() => supabase.auth.signOut()} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
         : sida === 'aret' ? <AretSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
@@ -473,6 +475,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
         : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />}
+      </OmradeCtx.Provider>
       <Huvudmeny plats="nere" />
     </Ram>
   )
@@ -731,16 +734,19 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     <div>
       {/* Kvällsbandet: huset med ett fönster per hushåll. Ett släckt fönster är något som väntar, och när inget
           väntar lyser alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
-      <header className="himmel kvallsband relative -mt-8 mb-10 overflow-hidden text-pa-natt md:-mt-14">
-        <div className="mx-auto max-w-3xl px-5 pt-9 md:px-10 md:pt-12">
-        <p className="text-help text-pa-natt-svag">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
-        <h1 className="mt-2 text-[2.5rem] font-light leading-[1.05] md:text-[3.5rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
-        <p className="mt-3 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
-          : las ? `Det här väntar i ${foreningNamn}. Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : data && uppgifter.length === 0 && farSkriva && komKvar ? `Börja med att ställa in Styrsam för ${foreningNamn}.` : data && uppgifter.length === 0 ? `Inget i ${foreningNamn} behöver dig i dag.` : `Det här behöver dig i ${foreningNamn} i dag.`}</p>
-        <div className="mt-4 flex items-end justify-between gap-4">
-          <p className="pb-7 font-serif text-h3 font-normal md:pb-9 md:text-h2">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
-          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-40 shrink-0 md:w-64" />
-        </div>
+      <header className="himmel kvallsband relative -mt-8 mb-8 overflow-hidden text-pa-natt md:-mt-14">
+        <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-5 pt-6 md:px-10 md:pt-9">
+          <div className="min-w-0 pb-6 md:pb-8">
+            <p className="text-help text-pa-natt-svag">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
+            <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
+            <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+            {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
+            {(las || (data && uppgifter.length === 0 && farSkriva && !!komKvar)) && (
+              <p className="mt-2 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
+                : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
+            )}
+          </div>
+          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-32 shrink-0 md:w-56" />
         </div>
       </header>
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
@@ -761,9 +767,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
             <li key={u.id}>
               <Kort ton={u.varning ? 'varning' : undefined}>
                 <div className="flex gap-4">
-                  <span aria-hidden="true" className="font-serif text-h3 font-semibold text-muted tabular-nums">{i + 1}</span>
+                  <span aria-hidden="true" className={`font-serif text-h3 font-semibold tabular-nums ${u.varning ? 'text-err' : 'text-muted'}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
-                    <p className={`font-bold ${u.varning ? 'text-err' : ''}`}>{u.titel}</p>
+                    <p className="font-bold">{u.varning && <span className="sr-only">Varning: </span>}{u.titel}</p>
                     <p className="mt-1 text-muted">{u.text}</p>
                     <div className="mt-4"><Knapp variant={i === 0 && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => { if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null; ga(u.sida) }}>{u.knapp}</Knapp></div>
                   </div>
@@ -991,23 +997,24 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
             const pagar = vantar[f.id]
             return (
               <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <span className="sm:min-w-40 sm:flex-1">
-                    <span className="block font-bold">{f.leverantor}</span>
-                    <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span> <span className="whitespace-nowrap">Förfaller {dag(f.forfaller)}</span></span>
+                <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-x-6">
+                  <span className="font-bold">{f.leverantor}</span>
+                  <span className="text-right font-serif text-h3 font-semibold tabular-nums sm:row-span-2">{kr(f.belopp)}</span>
+                  <span className="col-span-2 sm:col-span-1 sm:col-start-1 sm:row-start-2">
+                    <span className="block whitespace-nowrap">Förfaller {dag(f.forfaller)}</span>
+                    <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span></span>
                     {f.sparrTyp !== 'okand_grund' && <span className="block text-muted" data-test="grund">{grundText(f, listor, namn)}</span>}
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}
                     {mig.roll === 'revisor' && <span className="block"><Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp></span>}
                   </span>
-                  <span className="flex flex-wrap items-center justify-between gap-3 sm:contents">
-                  <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
+                  <span className="col-span-2 mt-3 flex [&>button]:w-full sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-end sm:[&>button]:w-auto">
                   {pagar === 'attest' ? <Stampel ny>Attesterad av dig</Stampel>
                     : f.status === 'sparrad' ? <Stampel ton="varning">Spärrad</Stampel>
                     : jag ? <Markning ton="mässing">Väntar på en attest till</Markning>
                     : !farAttestera ? <Markning>Väntar på attest</Markning>
                     : inlagdAvMig ? <Markning>Du lade in den</Markning>
                     : mittJav.has(f.leverantorId) ? <Markning>Du har anmält jäv</Markning>
-                    : <Knapp onClick={() => borja(f, 'attest', andra.length > 0
+                    : <Knapp variant="primar" onClick={() => borja(f, 'attest', andra.length > 0
                         ? `Fakturan från ${f.leverantor} är attesterad av ${andra.join(' och ')} och dig, och sparas om ${angraTid()}.${sedan}`
                         : tvaKravs(f)
                           ? `Din attest på fakturan från ${f.leverantor} sparas om ${angraTid()}. Sedan behövs en ledamot till.`
