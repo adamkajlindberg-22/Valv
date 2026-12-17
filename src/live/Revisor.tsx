@@ -68,8 +68,8 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
 
   const taTillbaka = async (q: Revisorsfraga) => {
     setArbetar(q.id)
-    try { await taTillbakaRevisorsfraga(q.id); meddela('Frågan är tillbakatagen.'); setVersion((v) => v + 1) }
-    catch (e) { meddelaFel(`Det gick inte. ${felText(e)}`) }
+    try { await taTillbakaRevisorsfraga(q.id); meddela('Frågan är tagen tillbaka.'); setVersion((v) => v + 1) }
+    catch (e) { meddelaFel(`Det gick inte att ta tillbaka frågan. ${felText(e)}`) }
     setArbetar('')
   }
 

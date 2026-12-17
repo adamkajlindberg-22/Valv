@@ -130,7 +130,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
         ingress="Bestäm nästa möte, skicka kallelsen med dagordningen och skriv protokollet efteråt."
         forklaring={<>
           <p>När ni bestämmer ett möte föreslår Styrsam en dagordning: de punkter varje styrelsemöte har, och det som väntar på styrelsen just nu. Ändra den som ni vill.</p>
-          <p>Styrsam skickar inte kallelsen. Du skickar den från din egen e-post, eller skriver ut den, och trycker sedan Kallelsen är skickad. Då ser alla i styrelsen att den har gått ut.</p>
+          <p>Styrsam skickar inte kallelsen. Du skickar den från din egen e-post, eller skriver ut den, och trycker sedan på ”Kallelsen är skickad”. Då ser alla i styrelsen att den har gått ut.</p>
           <p>Var och en svarar här om den kommer, så att ni ser i god tid om mötet blir beslutsfört. Lägg handlingar vid punkterna, och skriv egna anteckningar som bara du ser.</p>
           <p>På mötesdagen blir dagordningen punkterna i protokollet. Revisorn kan läsa mötena men inte ändra dem.</p>
         </>} />
@@ -179,7 +179,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                         <Knapp variant="lank" onClick={() => kopiera(text)}>Kopiera kallelsen</Knapp>
                       </div>
                       <p className="mt-3 max-w-prose text-help text-muted">{epost.length
-                        ? `Mejlet öppnas i ditt eget e-postprogram med ${epost.length === 1 ? 'en mottagare' : `${epost.length} mottagare`} ifyllda. Styrsam skickar ingenting.`
+                        ? `Mejlet öppnas i ditt eget mejlprogram med ${epost.length === 1 ? 'en mottagare ifylld' : `${epost.length} mottagare ifyllda`}. Styrsam skickar ingenting.`
                         : 'Mejlet öppnas i ditt eget e-postprogram. Fyll i mottagarna själv. Styrsam skickar ingenting.'}</p>
                       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5">
                         <Knapp disabled={arbetar} onClick={() => skickad(m)}>Kallelsen är skickad</Knapp>

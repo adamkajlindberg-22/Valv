@@ -130,7 +130,7 @@ function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp:
     try {
       await laggTillBehorighet(foreningId, person, typ, besk)
       const vem = personer.find(([id]) => id === person)?.[1] ?? 'personen'
-      klar(`Det är sparat att ${person === mig.personId ? 'du' : vem}: ${BEHORIGHET[typ].toLowerCase()}.`)
+      klar(`Sparat för ${person === mig.personId ? 'dig' : vem}: ${BEHORIGHET[typ]}.`)
     } catch (e) { setFel(felText(e)) }
     setSparar(false)
   }
@@ -220,7 +220,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
 
       {lev && jav && minDekl && !andrar && (
         <Kort ton="klar" className="mb-10">
-          <p className="flex items-center gap-2 font-bold"><Ikon namn="klar" className="size-5 text-ok" />Du lämnade din deklaration för {ar} {dag(minDekl.lamnad)}</p>
+          <p className="flex items-center gap-2 font-bold"><Ikon namn="klar" className="size-5 text-ok" />Du lämnade din deklaration för {ar} den {dag(minDekl.lamnad)}.</p>
           <p className="mt-1 text-muted">{Object.keys(val).length === 0 ? 'Du har ingen koppling till någon leverantör.' : `Du har jäv mot ${Object.keys(val).map(levNamn).join(' och ')}.`}</p>
           {farSkriva && <div className="mt-3"><Knapp variant="lank" onClick={() => setAndrar(true)}>Ändra deklarationen</Knapp></div>}
         </Kort>

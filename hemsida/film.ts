@@ -104,7 +104,7 @@ function tandVidSyn() {
 // Huset överst lever: efter att fönstren har tänts släcks ett och ett annat tänds, med jämna mellanrum.
 // Varje gång visas en etikett vid fönstret som tändes, med något som blev klart i en styrelse.
 const KLART = ['Fakturan är attesterad', 'Ärendet är besvarat', 'Protokollet är sparat', 'Beslutet är uppföljt',
-  'Avtalet sades upp i tid', 'Den nya ledamoten är inbjuden', 'Fakturan är betald', 'Ett falskt bankgiro stoppades']
+  'Avtalet är uppsagt i tid', 'Den nya ledamoten är inbjuden', 'Fakturan är betald', 'Ett falskt bankgiro är stoppat']
 
 function levandeHus() {
   const hero = document.querySelector<HTMLElement>('.hs-hero')

@@ -97,7 +97,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
         ingress={`${foreningNamn}. Så har fakturorna i Styrsam kontrollerats.`}
         forklaring={<>
           <p>Rapporten är till för revisorn och föreningsstämman. Den räknar på fakturorna som har lagts in i Styrsam: hur många som attesterades, av vilka, och vilka bankgiron som stoppades tills någon hade ringt leverantören.</p>
-          <p>Styrsam ser inte föreningens bankkonto. Har styrelsen laddat upp kontoutdrag under Stäm av mot banken står resultatet i rapporten. Jämför ändå rapporten med kontoutdraget.</p>
+          <p>Styrsam ser inte föreningens bankkonto. Har styrelsen läst in kontoutdrag under Stäm av mot banken står resultatet i rapporten. Jämför ändå rapporten med kontoutdraget.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!u && !fel && <Skelett rader={4} />}
@@ -253,9 +253,9 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
 
             <Del id="k-bank" rubrik="Avstämning mot banken">
               <div data-test="k-bank" className="space-y-3">
-                {!k.bank ? <p className="max-w-prose">Styrelsen har inte laddat upp något kontoutdrag för perioden. Utbetalningarna är därför inte jämförda med de attesterade fakturorna.</p> : (
+                {!k.bank ? <p className="max-w-prose">Styrelsen har inte läst in något kontoutdrag för perioden. Utbetalningarna är därför inte jämförda med de attesterade fakturorna.</p> : (
                   <>
-                    <p className="max-w-prose">{antalText(k.bank.antal, 'utbetalning', 'utbetalningar')} på sammanlagt {kr(k.bank.summa)} ur kontoutdrag som styrelsen har laddat upp. {k.bank.stammer === k.bank.antal ? 'Alla hör till en attesterad faktura.' : `${k.bank.stammer} hör till en attesterad faktura.`}</p>
+                    <p className="max-w-prose">{antalText(k.bank.antal, 'utbetalning', 'utbetalningar')} på sammanlagt {kr(k.bank.summa)} ur kontoutdrag som styrelsen har läst in. {k.bank.stammer === k.bank.antal ? 'Alla hör till en attesterad faktura.' : `${k.bank.stammer} hör till en attesterad faktura.`}</p>
                     {k.bank.utanFaktura.antal > 0 && <p className="max-w-prose">{antalText(k.bank.utanFaktura.antal, 'utbetalning', 'utbetalningar')} på {kr(k.bank.utanFaktura.summa)} har ingen faktura i Styrsam, till exempel räntor, skatt och autogiron. {k.bank.utanFaktura.oforklarade === 0 ? 'Styrelsen har skrivit vad alla gäller.' : `${k.bank.utanFaktura.oforklarade} saknar förklaring.`}</p>}
                     {k.bank.avvek.length === 0 ? <p className="max-w-prose">Ingen utbetalning gick till en faktura som inte var attesterad, till ett annat bankgiro än fakturans eller ser ut att vara betald två gånger.</p> : (
                       <>
@@ -271,7 +271,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                         </ul>
                       </>
                     )}
-                    <p className="max-w-prose text-muted">Styrsam ser inte kontot. Avstämningen gäller de utdrag som styrelsen själv har hämtat från banken och laddat upp. Jämför perioderna med kontoutdraget.</p>
+                    <p className="max-w-prose text-muted">Styrsam ser inte kontot. Avstämningen gäller de utdrag som styrelsen själv har hämtat från banken och läst in. Jämför perioderna med kontoutdraget.</p>
                   </>
                 )}
               </div>
@@ -317,7 +317,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
             </Del>
 
             <Del id="k-inte" rubrik="Det rapporten inte visar">
-              <p className="max-w-prose">Rapporten gäller bara fakturor som har lagts in i Styrsam. Styrsam ser inte föreningens bankkonto. {k.bank ? 'Avstämningen mot banken gäller bara de utdrag som styrelsen har laddat upp. En betalning som inte finns i de utdragen syns inte här.' : 'En betalning på kontoutdraget som saknas här har gått förbi attesten.'}</p>
+              <p className="max-w-prose">Rapporten gäller bara fakturor som har lagts in i Styrsam. Styrsam ser inte föreningens bankkonto. {k.bank ? 'Avstämningen mot banken gäller bara de utdrag som styrelsen har läst in. En betalning som inte finns i de utdragen syns inte här.' : 'En betalning på kontoutdraget som saknas här har gått förbi attesten.'}</p>
             </Del>
           </div>
           <p className="mt-10 max-w-prose text-help text-muted">Framtagen ur Styrsam {datumMedAr(idag)} av {mittNamn}.</p>

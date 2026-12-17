@@ -141,7 +141,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
       )}
       <section aria-labelledby="stam-av" className="mt-12" data-test="betala-stam-av">
         <h2 id="stam-av" className="text-h3">Stämmer det som har lämnat kontot?</h2>
-        <p className="mt-1 max-w-prose text-muted">Ladda upp kontoutdraget från banken, så jämför Styrsam varje utbetalning med de attesterade fakturorna. Då syns en betalning som ingen har godkänt.</p>
+        <p className="mt-1 max-w-prose text-muted">Läs in kontoutdraget från banken, så jämför Styrsam varje utbetalning med de attesterade fakturorna. Då syns en betalning som ingen har attesterat.</p>
         <div className="mt-2"><Knapp variant="lank" onClick={() => ga('avstamning')}>Stäm av mot banken</Knapp></div>
       </section>
     </>

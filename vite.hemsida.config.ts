@@ -32,7 +32,7 @@ function innehall(mode: string): Plugin {
   const kontakt = rader || '<p class="mt-3">Telefonnummer och e-postadress står här före lansering.</p>'
   return {
     name: 'styrsam-hemsida',
-    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress))
+    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress))
       .replace('<!--KVARTER-->', kvarterSvg({ tanda: FONSTER - 4, titel: 'Ett kvarter i skymningen. I huset i mitten tänds fönstren ett efter ett, och ljuset speglas i gatan.' }))
       .replace('<!--HUS:slut-->', husSvg({ tanda: FONSTER, klass: 'vid-syn', titel: 'Huset med alla fönster tända' })),
   }

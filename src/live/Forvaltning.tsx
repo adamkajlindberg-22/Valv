@@ -84,7 +84,7 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
                   )}
                 </Avsnitt>
               ))}
-              <section aria-labelledby="forv-saknas">
+              <section aria-labelledby="forv-saknas" className="mt-10">
                 <h2 id="forv-saknas" className="text-h3">Det här får ni lägga till själva</h2>
                 <p className="mt-2 max-w-prose">Uppgifter om fastigheten och lägenheterna, medlemmar och överlåtelser, avgifter, lån och räntor, väsentliga händelser som inte finns i protokollen, och flerårsöversikten med nyckeltal. De kommer ur bokföringen och lägenhetsförteckningen.</p>
               </section>

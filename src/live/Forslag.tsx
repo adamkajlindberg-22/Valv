@@ -50,7 +50,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
     } catch (e) { meddelaFel(`Det gick inte. ${felText(e)}`) }
     setArbetar('')
   }
-  const mejltext = (f: Forslag) => `Hej,\n\nJag har ställt en fråga till styrelsen i Styrsam som behöver ett svar senast ${datumMedAr(f.svaraSenast)}:\n\n${f.text}\n${f.bakgrund ? `\n${f.bakgrund}\n` : ''}\nSvara ja, nej eller jäv i Styrsam, under Meny och Beslut mellan möten:\n${location.origin}${location.pathname}#forslag\n\nFrågan är avgjord först när alla ordinarie ledamöter har svarat ja. Säger någon nej tar vi den på nästa möte.\n\n${mig.namn}`
+  const mejltext = (f: Forslag) => `Hej,\n\nJag har ställt en fråga till styrelsen i Styrsam som behöver ett svar senast ${datumMedAr(f.svaraSenast)}:\n\n${f.text}\n${f.bakgrund ? `\n${f.bakgrund}\n` : ''}\nSvara ja, nej eller jäv i Styrsam, under Meny och Beslut mellan möten:\n${location.origin}${location.pathname}#forslag\n\nFrågan är avgjord först när alla ordinarie ledamöter har svarat och ingen har sagt nej. Säger någon nej tar vi den på nästa möte.\n\n${mig.namn}`
   const kopiera = async (text: string) => {
     try { await navigator.clipboard.writeText(text); meddela('Texten är kopierad. Klistra in den i ett mejl eller ett sms.') }
     catch { meddelaFel('Det gick inte att kopiera. Markera texten och kopiera den för hand.') }
@@ -140,7 +140,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                 {tillMote.map((f) => (
                   <li key={f.id}>
                     <p className="max-w-prose font-bold">{f.text}</p>
-                    <p className="mt-1 max-w-prose text-muted">{f.svar.some((s) => s.svar === 'nej') ? `${namn(f.svar.find((s) => s.svar === 'nej')!.personId)} svarade nej ${datumMedAr(f.avgjort ?? f.skapad)}, så frågan avgörs på mötet.` : `Flyttad till mötet ${datumMedAr(f.avgjort ?? f.skapad)}.`} Styrsam föreslår den i dagordningen.</p>
+                    <p className="mt-1 max-w-prose text-muted">{f.svar.some((s) => s.svar === 'nej') ? `${namn(f.svar.find((s) => s.svar === 'nej')!.personId)} svarade nej ${datumMedAr(f.avgjort ?? f.skapad)}, så frågan avgörs på mötet.` : `Flyttad till nästa möte ${datumMedAr(f.avgjort ?? f.skapad)}.`} Styrsam föreslår den i dagordningen.</p>
                     {svarslista(f)}
                   </li>
                 ))}
@@ -234,7 +234,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
     e.preventDefault()
     if (text.trim().length < 3) { setFel('Skriv vad styrelsen ska besluta.'); return }
     if (!senast || senast < idag || senast > dagarFran(30)) { setFel('Välj en sista dag att svara, från i dag och högst 30 dagar framåt.'); return }
-    if (uppfoljning && uppfoljning < idag) { setFel('Dagen för uppföljning kan inte ha varit.'); return }
+    if (uppfoljning && uppfoljning < idag) { setFel('Välj en dag för uppföljningen som inte redan har varit.'); return }
     setFel(''); setSparar(true)
     try {
       await foreslaBeslut(foreningId, { text, bakgrund, svaraSenast: senast, ansvarigId: ansvarig || null, uppfoljning: uppfoljning || null })

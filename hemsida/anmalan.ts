@@ -14,7 +14,7 @@ const FALTFEL: Record<string, string> = {
   namn: 'Skriv ditt namn.',
   roll: 'Välj vad du gör i föreningen.',
   epost: 'Skriv en e-postadress vi kan svara till.',
-  hushall: 'Skriv antalet hushåll som en siffra.',
+  hushall: 'Skriv antalet hushåll med siffror.',
 }
 
 function visaFel(text: string) {
@@ -52,7 +52,7 @@ if (form && klar && felRad) {
       })
       if (!svar.ok) {
         const j = await svar.json().catch(() => null) as { code?: string; message?: string } | null
-        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? `${j.message}.` : 'Registreringen skickades inte. Försök igen om en stund, eller ring oss.')
+        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Försök igen om en stund, eller ring oss.')
       }
       form.hidden = true
       klar.hidden = false

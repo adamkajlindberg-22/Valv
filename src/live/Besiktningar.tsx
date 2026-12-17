@@ -92,7 +92,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
     return (
       <li key={b.id} data-test="besiktning-rad">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <p className="min-w-0"><span className="font-bold">{b.namn}.</span> {BESIKTNING[b.typ].namn}</p>
+          <p className="min-w-0"><span className="font-bold">{b.namn}.</span>{b.namn.toLowerCase().startsWith(BESIKTNING[b.typ].namn.toLowerCase().split(/[ (]/)[0].slice(0, 5)) ? '' : ` ${BESIKTNING[b.typ].namn}`}</p>
           {!historik && b.nasta && <p className={`shrink-0 font-bold ${lage === 'sen' ? 'text-err' : ''}`}>{lage === 'sen' ? `Skulle ha gjorts senast ${datumMedAr(b.nasta)}` : `Nästa senast ${datumMedAr(b.nasta)}`}</p>}
         </div>
         <p className="mt-1 max-w-prose text-muted">Besiktad {datumMedAr(b.utford)}{b.utfordAv ? ` av ${b.utfordAv}` : ''}. {RESULTAT[b.resultat]}.{!historik && !b.nasta ? ' Ingen dag är satt för nästa besiktning.' : ''}</p>
@@ -101,7 +101,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
         {klara.length > 0 && (
           <ul className="mt-2 max-w-prose list-disc space-y-1 pl-6 text-muted">
             {klara.map((a) => (
-              <li key={a.id}>{a.text}. Åtgärdat {datumMedAr(a.atgardad!)}{a.atgard ? `: ${a.atgard}` : ''}.{farSkriva && <> <button type="button" className="inline-flex min-h-11 items-center font-bold underline decoration-line decoration-2 underline-offset-4 utskrift-dold" disabled={arbetar === a.id}
+              <li key={a.id}>{a.text}. Åtgärdat {datumMedAr(a.atgardad!)}{a.atgard ? `: ${a.atgard}` : ''}.{farSkriva && <> <button type="button" className="flex min-h-11 items-center font-bold underline decoration-line decoration-2 underline-offset-4 utskrift-dold" disabled={arbetar === a.id}
                 onClick={() => gor(a.id, () => anmarkningAtgardad(a.id, false, ''), 'Anmärkningen står som inte åtgärdad igen.')}>Ångra<span className="sr-only">: {a.text} är inte åtgärdat</span></button></>}</li>
             ))}
           </ul>
@@ -143,8 +143,8 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
         ingress={`Husets återkommande besiktningar i ${foreningNamn}: när de gjordes, när de ska göras igen och vad som ska åtgärdas.`}
         forklaring={<>
           <p>Lagen kräver att ventilationen kontrolleras (OVK), att hissar besiktas och att huset har en energideklaration som gäller. Annat är klokt att göra regelbundet, till exempel att gå igenom brandskyddet, mäta radon och besikta lekplatsen.</p>
-          <p>Intervallen som Styrsam föreslår är de vanliga. Era kan vara andra. Hur ofta ventilationen ska kontrolleras beror till exempel på vilken sorts ventilation huset har. Titta i protokollet från den senaste besiktningen.</p>
-          <p>Spara protokollet eller intyget under Dokument och välj det här. Då finns det när försäkringsbolaget, kommunen eller en köpare frågar.</p>
+          <p>Intervallen som Styrsam föreslår är de vanliga. Era intervall kan vara andra. Hur ofta ventilationen ska kontrolleras beror till exempel på vilken sorts ventilation huset har. Titta i protokollet från den senaste besiktningen.</p>
+          <p>Spara protokollet eller intyget under Dokument och avtal och välj det här. Då finns det när försäkringsbolaget, kommunen eller en köpare frågar.</p>
           <p>En anmärkning står kvar tills någon i styrelsen märker den som åtgärdad. Revisorn kan läsa sidan men inte ändra den.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}

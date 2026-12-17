@@ -66,14 +66,14 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
     await p.goto(B); await p.waitForTimeout(800);
     await (async () => { const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
     await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(400);
-    await p.getByLabel('Koden från e-posten').fill('123456');
+    await p.getByLabel('Koden från mejlet').fill('123456');
     await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1400);
     return p;
   };
 
   // 1. Provperioden på Idag
   const p = await ny();
-  ok(await p.getByText(/Ni provar Styrsam till .*\. 10 dagar kvar\./).isVisible(), 'Idag visar provperioden och dagarna som är kvar');
+  ok(await p.getByText(/Ni provar Styrsam till .*, 10 dagar kvar\./).isVisible(), 'Idag visar provperioden och dagarna som är kvar');
   ok(await p.getByRole('button', { name: 'Beställ Styrsam' }).isVisible(), 'två veckor före slutet erbjuds beställningen');
   ok(anrop.filter((a) => a.startsWith('POST /rest/v1/rpc/registrera_besok')).length === 1, 'besöket registreras en gång');
   ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1' })), 'besöket gäller föreningen');
@@ -108,12 +108,12 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByRole('button', { name: 'Beställ Styrsam' }).click(); await p.waitForTimeout(500);
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/rpc/bestall')), 'inget skickas under ångra-tiden');
   await p.waitForTimeout(10800);
-  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-7', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
+  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-8', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
   ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000 kr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
-  ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Godkänt av').isVisible(), 'det syns vem som godkände');
+  ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Beställt av').isVisible(), 'det syns vem som godkände');
   ok(!(await p.getByLabel('Antal hushåll i föreningen').count()), 'formuläret är borta efter beställningen');
   ok(await p.getByText(/5\s000 kr med moms \(4\s000 kr plus moms\)/).isVisible(), 'beställningen visar priset med och utan moms');
-  ok(await p.getByText('Det fakturan blir, med 25 procent moms', { exact: false }).isVisible() && await p.getByText(/^9\s600 kr utan moms$/).isVisible() && (await p.locator('li', { hasText: 'Fler än 120 hushåll' }).innerText()).replace(/\s/g, ' ').includes('12 000 kr'), 'prislistan visar priset med moms först');
+  ok(await p.getByText('Så mycket blir fakturan, med 25 procent moms', { exact: false }).isVisible() && await p.getByText(/^9\s600 kr utan moms$/).isVisible() && (await p.locator('li', { hasText: 'Fler än 120 hushåll' }).innerText()).replace(/\s/g, ' ').includes('12 000 kr'), 'prislistan visar priset med moms först');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sidan får plats på mobilen');
   if (process.env.BILD) await p.screenshot({ path: UT + 'abonnemang.png', fullPage: true });
 
@@ -161,7 +161,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   // 5. En ledamot som inte får beställa, och en samfällighet
   far = false; typ = 'samfallighet'; lage = 'prov'; rad = { ...rad, prov_till: iso(40) };
   const m = await ny();
-  ok(await m.getByText(/Ni provar Styrsam till .*\. 40 dagar kvar\./).isVisible(), 'långt kvar: provperioden står på Idag');
+  ok(await m.getByText(/Ni provar Styrsam till .*, 40 dagar kvar\./).isVisible(), 'långt kvar: provperioden står på Idag');
   await m.getByRole('button', { name: 'Läs om abonnemanget' }).click(); await m.waitForTimeout(800);
   ok(await m.getByText('Styrelsebeslutet om att beställa').isVisible() && await m.getByText(/Ordföranden eller en firmatecknare kan beställa utan att skriva det här/).isVisible(), 'en annan ordinarie ledamot beställer med hänvisning till ett styrelsebeslut');
   ok(!(await m.getByLabel('Antal hushåll i föreningen').count()), 'och ser inget formulär');
@@ -171,7 +171,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   far = true; typ = 'brf'; lage = 'obetald'; rad = { ...rad, hushall: 32, pris_per_ar: 4000, bestalld: iso(-50), faktura_belopp: 5000, faktura_forfaller: iso(-20) };
   const o = await ny();
   ok(await o.getByText('Fakturan för Styrsam är inte betald').isVisible(), 'en obetald faktura står på Idag');
-  ok(await o.getByText(/Är den inte betald om 40 dagar blir Styrsam läsläge\. Ingenting raderas\./).isVisible(), 'det står när läsläget börjar');
+  ok(await o.getByText(/Är den inte betald om 40 dagar går Styrsam över till läsläge\. Ingenting raderas\./).isVisible(), 'det står när läsläget börjar');
   await o.close();
 
   console.log('sidfel:', fel);

@@ -81,7 +81,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(500);
   ok(await p.getByText(/Om karin@exempel.se är inbjuden till en styrelse/).isVisible(), 'koden skickas');
   ok(anrop.some((a) => a.startsWith('POST /auth/v1/otp') && a.includes('redirect_to=' + encodeURIComponent(B))), 'appen ber Supabase om en kod, och länken i mejlet leder tillbaka till appen');
-  await p.getByLabel('Koden från e-posten').fill('123 456');
+  await p.getByLabel('Koden från mejlet').fill('123 456');
   await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1200);
   ok(await p.getByRole('heading', { name: 'Hej Karin' }).isVisible(), 'inloggad: Idag hälsar med förnamn');
   ok(await p.getByText('Fakturan från Testkraft Hiss AB är spärrad').isVisible(), 'Idag visar den spärrade fakturan');

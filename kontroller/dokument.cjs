@@ -93,7 +93,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
     await p.goto(B); await p.waitForTimeout(700);
     await (async () => { const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
     await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(400);
-    await p.getByLabel('Koden från e-posten').fill('123456');
+    await p.getByLabel('Koden från mejlet').fill('123456');
     await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1300);
     return p;
   };
@@ -197,7 +197,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   const bb = anrop.find((a) => a.startsWith('BODY /rest/v1/beslut')) || '';
   ok(bb.includes('"dokument_id":"d1"') && bb.includes('"paragraf":"§ 7"') && bb.includes('Måla trapphuset'), 'beslutet sparas med protokoll och paragraf');
   ok(await p.getByText('Ett beslut sparat').isVisible() && await p.getByLabel('Vad styrelsen beslutade').inputValue() === '' && await p.getByRole('combobox', { name: /^Står i protokollet/ }).inputValue() === 'd1', 'formuläret står kvar för nästa beslut ur samma protokoll');
-  ok(await rad(p, 'Måla trapphuset').getByText('Står i Protokoll styrelsemöte oktober, § 7.').isVisible() && await rad(p, 'Måla trapphuset').getByRole('button', { name: 'Öppna protokollet' }).isVisible(), 'beslutet visar protokollet och kan öppna det');
+  ok(await rad(p, 'Måla trapphuset').getByText('Står i protokollet från styrelsemöte oktober, § 7.').isVisible() && await rad(p, 'Måla trapphuset').getByRole('button', { name: 'Öppna protokollet' }).isVisible(), 'beslutet visar protokollet och kan öppna det');
   await p.getByRole('button', { name: 'Klar', exact: true }).click(); await p.waitForTimeout(300);
   ok(!(await p.getByRole('heading', { name: 'Skriv in ett beslut' }).count()) && await p.getByRole('button', { name: 'Skriv in ett beslut' }).isVisible(), 'Klar stänger formuläret');
   ok(await ryms(p), 'beslutssidan ryms på mobilen');

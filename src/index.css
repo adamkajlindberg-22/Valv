@@ -184,6 +184,11 @@ input::-webkit-datetime-edit { padding: 0; }
   .mer > summary { list-style: none; }
   .mer > summary::-webkit-details-marker { display: none; }
   .mer[open] { flex-basis: 100%; }
+  /* Det som fälls ut får samma vinkel som resten av appen, inte webbläsarens triangel. */
+  details:not(.mer) > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  details:not(.mer) > summary::-webkit-details-marker { display: none; }
+  details:not(.mer) > summary::after { content: ""; flex-shrink: 0; width: 0.55rem; height: 0.55rem; margin: 0 0.375rem 0.25rem 0; border-right: 2px solid var(--c-muted); border-bottom: 2px solid var(--c-muted); transform: rotate(45deg); transition: transform 200ms var(--ease-valv); }
+  details[open]:not(.mer) > summary::after { transform: rotate(-135deg); margin-bottom: -0.25rem; }
   /* Flikar: ett streck i mässing under den som är vald. */
   .flikar { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-bottom: 1px solid var(--c-line); }
   .flik { position: relative; min-height: 3rem; padding: 0 0.125rem; font-family: var(--font-serif); font-size: 1.1875rem; font-weight: 500; letter-spacing: 0.01em; color: var(--c-muted); }

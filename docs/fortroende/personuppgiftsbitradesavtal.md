@@ -2,7 +2,7 @@
 
 **Utkast. Ska granskas av jurist innan det används.**
 
-Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolagets namn] (”Styrsam”), som är personuppgiftsbiträde. Det följer artikel 28 i dataskyddsförordningen (GDPR) och accepteras av föreningen när avtalet om Styrsam börjar gälla.
+Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolagets namn] (”Styrsam”), som är personuppgiftsbiträde. Det följer artikel 28 i dataskyddsförordningen (GDPR) och accepteras av föreningen när pilotavtalet skrivs under eller när avtalet om Styrsam börjar gälla.
 
 ## 1. Vem gör vad
 

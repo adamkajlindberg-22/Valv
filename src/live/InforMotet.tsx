@@ -168,7 +168,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
       <ol className="mt-2 list-decimal space-y-1 pl-6" data-test="dagordning">{m.dagordning.map((p, i) => <li key={i}>{p}{m.dagordning.indexOf(p) === i && under(p)}</li>)}</ol>
       {losa.length > 0 && (
         <div className="mt-4" data-test="handlingar-losa">
-          <p className="font-bold">Hör till punkter som har ändrats</p>
+          <p className="font-bold">Hör till en punkt som har ändrats</p>
           {[...new Set(losa)].map((p) => <div key={p} className="mt-2"><p className="text-help text-muted">{p}</p>{under(p)}</div>)}
         </div>
       )}
@@ -185,7 +185,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
               </select>
             </Falt>
             {oppen.typ === 'handling' && (
-              <Falt etikett="Dokument" hjalp={valbara.length ? undefined : 'Det finns inga dokument än. Ladda upp det under Dokument först, eller skriv en text här.'}>
+              <Falt etikett="Dokument" hjalp={valbara.length ? undefined : 'Det finns inga dokument än. Lägg in dokumentet under Dokument och avtal först, eller skriv en text här.'}>
                 <select className={inmatning} value={dokId} onChange={(e) => setDokId(e.target.value)}>
                   <option value="">Inget dokument</option>
                   {valbara.map((d) => <option key={d.id} value={d.id}>{d.titel}</option>)}

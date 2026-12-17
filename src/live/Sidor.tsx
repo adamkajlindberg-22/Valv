@@ -53,7 +53,7 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
     { till: 'stamma', ikon: 'brev', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
   ] },
   { id: 'm-huset', rubrik: OMRADEN.huset.namn, rader: [
-    { till: 'dokument', ikon: 'inkorg', titel: 'Dokument och avtal', text: 'Stadgar, försäkring, avtal och uppsägningstider.', roller: ALLA },
+    { till: 'dokument', ikon: 'mapp', titel: 'Dokument och avtal', text: 'Stadgar, försäkring, avtal och uppsägningstider.', roller: ALLA },
     { till: 'aret', ikon: 'hjul', titel: 'Årets uppgifter', text: 'Det som kommer tillbaka varje år.', roller: ['ordforande', 'sekreterare', 'kassor'] },
     { till: 'underhall', ikon: 'verktyg', titel: 'Underhållsplan', text: 'Större arbeten i huset, år för år.', roller: ['ordforande', 'kassor', 'ledamot'] },
     { till: 'besiktningar', ikon: 'besiktning', titel: 'Besiktningar', text: 'Ventilation, hiss, brandskydd och annat.', roller: ['ordforande', 'ledamot'] },
@@ -127,7 +127,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt }: { namn: str
       </div>
       {dolda > 0 && (
         <div className="mt-6" data-test="meny-hela">
-          <Knapp onClick={vaxla}>{hela ? 'Visa bara det jag brukar behöva' : `Visa hela menyn, ${dolda} rader till`}</Knapp>
+          <Knapp onClick={vaxla}>{hela ? 'Visa bara det jag brukar behöva' : (dolda === 1 ? 'Visa hela menyn, en rad till' : `Visa hela menyn, ${dolda} rader till`)}</Knapp>
         </div>
       )}
     </div>
@@ -139,7 +139,7 @@ export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void;
   const { ga } = useApp()
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('meny')} titel="Inställningar" ingress={`Inloggad som ${namn}.`} />
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Inställningar" />
       <section aria-labelledby="visning" className="max-w-md">
         <h2 id="visning" className="text-h3">Så visas Styrsam för dig</h2>
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
@@ -154,7 +154,7 @@ export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void;
       )}
       <section aria-labelledby="konto" className="mt-10 max-w-md border-t border-line pt-6">
         <h2 id="konto" className="text-h3">Inloggad som {namn}</h2>
-        <p className="mt-1 mb-4 text-help text-muted">När du loggar ut behöver du en ny kod från e-posten för att komma in igen.</p>
+        <p className="mt-1 mb-4 text-help text-muted">När du loggar ut behöver du en ny kod från mejlet för att komma in igen.</p>
         <Knapp onClick={loggaUt}>Logga ut</Knapp>
       </section>
     </div>
@@ -179,7 +179,7 @@ function Paminnelser() {
   }
   return (
     <section aria-labelledby="paminnelser" className="mt-12 max-w-md border-t border-line pt-6">
-      <h2 id="paminnelser" className="text-h3">Påminnelser med e-post</h2>
+      <h2 id="paminnelser" className="text-h3">Påminnelser med mejl</h2>
       <p className="mt-1 mb-4 text-help text-muted">
         Med påminnelserna på mejlar Styrsam dig på måndagar när något väntar på dig, och samma dag som en faktura spärras.
         Mejlet säger bara hur mycket som väntar. Det går till adressen du loggar in med.
@@ -363,7 +363,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
     try {
       const u = await hamtaAllt(foreningId)
       laddaNer(filnamn('-attestlista.csv'), attestlista(u), 'text/csv;charset=utf-8')
-      meddela(`Attestlistan med ${u.fakturor.length} fakturor är nedladdad. Den öppnas i ett kalkylprogram och kan skickas till revisorn.`)
+      meddela(`Attestlistan med ${u.fakturor.length === 1 ? 'en faktura' : `${u.fakturor.length} fakturor`} är nedladdad. Den öppnas i ett kalkylprogram och kan skickas till revisorn.`)
     } catch (e) {
       setFel(`Det gick inte att hämta uppgifterna. ${felText(e)}`)
     }
@@ -413,7 +413,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',
-        ...(saknas.length ? ['', 'Dessa filer gick inte att hämta. Försök igen, eller öppna dem en och en i Styrsam:', ...saknas.map((s) => `- ${s}`)] : []),
+        ...(saknas.length ? ['', 'Dessa filer gick inte att hämta. Försök igen, eller öppna dem en och en i Styrsam:', ...saknas.map((s) => `– ${s}`)] : []),
       ].join('\r\n')
       const zipfil = zip([
         { namn: 'LÄS MIG.txt', data: kod.encode(lasmig) },
@@ -812,7 +812,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                 <p className={`mt-1 text-help ${d !== null && d < 0 ? 'font-bold text-err' : 'text-muted'}`}>
                   {namn(b.ansvarigId) ? `${namn(b.ansvarigId)}${b.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig. ` : 'Ingen är ansvarig. '}{uppfoljText(b)}
                 </p>
-                {prot && <p className="mt-1 text-help text-muted">Står i {prot.titel}{b.paragraf ? `, ${b.paragraf}` : ''}.</p>}
+                {prot && <p className="mt-1 text-help text-muted">Står i protokollet från {prot.titel.replace(/^protokoll\s+(från\s+)?/i, '').replace(/^./, (c) => c.toLowerCase())}{b.paragraf ? `, ${b.paragraf}` : ''}.</p>}
                 {!prot && b.paragraf === 'Mellan möten' && <p className="mt-1 text-help text-muted">Beslutat mellan möten. Alla ordinarie ledamöter svarade, och ingen sa nej.</p>}
                 {(b.reservationer ?? []).map((r, i) => <p key={i} className="mt-1 text-help text-muted" data-test="beslut-reservation">{r.namn} reserverade sig mot beslutet.{r.skal ? ` Skäl: ${r.skal}` : ''}</p>)}
                 {andras === b.id ? (

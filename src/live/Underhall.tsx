@@ -82,7 +82,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
         ingress={`Större arbeten i huset i ${foreningNamn}, år för år, och ungefär vad de kostar.`}
         forklaring={<>
           <p>Planen visar vad som kommer, så att styrelsen kan spara i tid och ta in offerter innan det är bråttom. Skriv in det som står i föreningens underhållsplan, eller börja med det ni vet: taket, fasaden, stammarna, fönstren och hissen.</p>
-          <p>Kostnaden är er egen uppskattning. Styrsam räknar inte ut avgifter eller avsättningar och ersätter inte en besiktning av huset. Har ni en plan från en besiktningsfirma, lägg in den under Dokument också.</p>
+          <p>Kostnaden är er egen uppskattning. Styrsam räknar inte ut avgifter eller avsättningar och ersätter inte en besiktning av huset. Har ni en plan från en besiktningsfirma, lägg in den under Dokument och avtal också.</p>
           <p>Revisorn kan läsa planen men inte ändra den.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
@@ -131,7 +131,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
               <ul className="ark mt-3">
                 {gjort.map((u) => (
                   <li key={u.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <p className="min-w-0 max-w-prose"><span className="font-bold">{u.del}.</span> {u.atgard}{u.klarAr ? `. Gjort ${u.klarAr}` : ''}{u.kostnad != null ? `, planerat till ${kr(u.kostnad)}` : ''}.</p>
+                    <p className="min-w-0 max-w-prose"><span className="font-bold">{u.del}.</span> {u.atgard}{u.klarAr ? `. Gjort ${u.klarAr}` : ''}{u.kostnad != null ? `, beräknad kostnad ${kr(u.kostnad)}` : ''}.</p>
                     {farSkriva && <Knapp variant="lank" disabled={arbetar === u.id} onClick={() => klar(u, false)}>Inte gjort<span className="sr-only">: {u.del}, {u.atgard}</span></Knapp>}
                   </li>
                 ))}

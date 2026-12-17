@@ -245,7 +245,7 @@ export function borjaOm() {
     { id: 'uh2', forening_id: F, komponent: 'Tak', atgard: 'Lägga om taket och byta plåtdetaljer', planerat_ar: iAr + 3, kostnad: 1850000, genomfort: false, genomfort_ar: null, kalla: null },
     { id: 'uh3', forening_id: F, komponent: 'Tvättstuga', atgard: 'Byta två tvättmaskiner och en torktumlare', planerat_ar: iAr + 3, kostnad: 140000, genomfort: false, genomfort_ar: null, kalla: null },
     { id: 'uh4', forening_id: F, komponent: 'Fönster', atgard: 'Måla och kitta om fönstren mot gården', planerat_ar: iAr + 5, kostnad: 420000, genomfort: false, genomfort_ar: null, kalla: null },
-    { id: 'uh5', forening_id: F, komponent: 'Stammar', atgard: 'Filma avloppsstammarna och bestämma om de ska relinas', planerat_ar: iAr + 8, kostnad: null, genomfort: false, genomfort_ar: null, kalla: null },
+    { id: 'uh5', forening_id: F, komponent: 'Stammar', atgard: 'Filma avloppsstammarna och bestämma om de ska få nya rör inuti de gamla', planerat_ar: iAr + 8, kostnad: null, genomfort: false, genomfort_ar: null, kalla: null },
     { id: 'uh6', forening_id: F, komponent: 'Hiss', atgard: 'Byta styrsystem i hissen', planerat_ar: iAr - 2, kostnad: 310000, genomfort: true, genomfort_ar: iAr - 2, kalla: null },
   ]
   // Protokollen: det från 17 november är underskrivet och kopplat, det från i förrgår skriver Erik på.

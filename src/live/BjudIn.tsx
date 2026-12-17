@@ -77,7 +77,7 @@ export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: strin
     if (kvar.length > 0) {
       setRader(kvar)
       meddelaFel(klara.length > 0
-        ? `${klara.length} inbjudningar är skapade, men ${kvar.length} gick inte. De står kvar i formuläret.`
+        ? `${klara.length === 1 ? 'En inbjudan är skapad' : `${klara.length} inbjudningar är skapade`}, men ${kvar.length === 1 ? 'en gick' : `${kvar.length} gick`} inte. ${kvar.length === 1 ? 'Den står' : 'De står'} kvar i formuläret.`
         : 'Inbjudningarna kunde inte skapas. Försök igen om en stund.')
     }
     if (klara.length > 0) klar(klara)
@@ -155,7 +155,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={mejl(lankar.map((l) => encodeURIComponent(l.epost)).join(','), text)}
           className="inline-flex min-h-12 items-center rounded-knapp bg-primary px-5 font-bold text-on-primary">
-          {en ? 'Skicka med e-post' : 'Skicka ett mejl till alla'}
+          {en ? 'Skicka med mejl' : 'Skicka ett mejl till alla'}
         </a>
         <Knapp onClick={() => kopiera(en ? inbjudanLank(lankar[0].nyckel) : text, en ? 'Länken' : 'Texten med alla länkar')}>{en ? 'Kopiera länken' : 'Kopiera alla länkar'}</Knapp>
       </div>

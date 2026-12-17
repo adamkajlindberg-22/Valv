@@ -29,6 +29,7 @@ const ikonVagar: Record<string, ReactNode> = {
   stang: <path d="M6 6l12 12M18 6 6 18" />,
   sok: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
   verktyg: <><path d="m13.5 4.5 6 6-2.5 2.5-6-6z" /><path d="M12.25 9.75 4.4 17.6a1.4 1.4 0 0 0 2 2l7.85-7.85" /></>,
+  mapp: <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />,
   inkorg: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19h-17Z" /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" /></>,
   profil: <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6Z" /><path d="m8.8 12 2.2 2.2 4.2-4.4" /></>,
   koppling: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
@@ -350,7 +351,7 @@ export function Kallor({ kallor, rubrik = 'Källor' }: { kallor: { namn: string;
                     <Ikon namn="dokument" className="mt-0.5 size-5 shrink-0 text-brass" />
                     <span className="min-w-0 underline decoration-brass decoration-1 underline-offset-4">{k.namn}</span>
                   </span>
-                  <span className="ml-7 shrink-0 text-help text-muted">{oppen === k.namn ? 'Dölj' : 'Visa stycket'}</span>
+                  <span className="ml-7 shrink-0 text-help text-muted">{oppen === k.namn ? 'Dölj stycket' : 'Visa stycket'}</span>
                 </button>
                 <AnimatePresence initial={false}>
                   {oppen === k.namn && (

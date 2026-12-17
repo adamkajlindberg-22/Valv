@@ -96,7 +96,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     // Ta tillbaka den allmänna frågan.
     await sida('revisorsfragor');
     await p.locator('[data-test=revisorsfraga]', { hasText: 'Hur ofta stämmer kassören av mot banken?' }).getByRole('button', { name: /^Ta tillbaka frågan/ }).click(); await vanta(p, 1200);
-    ok((await hela()).includes('Frågan är tillbakatagen.'), t('revisorn får veta att frågan är tillbakatagen'));
+    ok((await hela()).includes('Frågan är tagen tillbaka.'), t('revisorn får veta att frågan är tagen tillbaka'));
     ok(await vantar().count() === 3 && !(await main()).includes('Hur ofta stämmer kassören'), t('den tillbakatagna frågan är borta'));
     const [utskrift] = await Promise.all([ctx.waitForEvent('page'), knapp('Skriv ut frågorna och svaren').click()]);
     await utskrift.waitForLoadState(); const ut = (await utskrift.locator('body').innerText()).replace(/\u00a0|\u202f/g, ' ');

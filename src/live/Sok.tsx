@@ -30,7 +30,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const x of prot) ut.push({ id: 'p' + x.id, grupp: 'Protokoll', sida: 'protokoll', titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
     rad: x.status === 'utkast' ? 'Utkast.' : `${x.innehall.punkter.length} punkter.`, text: x.innehall.punkter.map((p) => `${p.rubrik} ${p.text} ${p.beslut.map((b) => b.text).join(' ')}`).join(' ') })
   for (const x of moten.filter((m) => m.planerat)) ut.push({ id: 'm' + x.id, grupp: 'Styrelsemöten', sida: 'moten', titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
-    rad: `${x.plats ? `${x.plats}. ` : ''}${x.dagordning.length} punkter på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
+    rad: `${x.plats ? `${x.plats}. ` : ''}${x.dagordning.length === 1 ? 'En punkt' : `${x.dagordning.length} punkter`} på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
   for (const x of dok.filter((d) => !d.borttagen)) ut.push({ id: 'd' + x.id, grupp: 'Dokument', sida: 'dokument', titel: x.titel, rad: x.datum ? `${datumMedAr(x.datum)}.` : 'Utan datum.', text: `${x.titel} ${x.typ}` })
   for (const x of avtal) ut.push({ id: 'v' + x.id, grupp: 'Avtal', sida: 'dokument', titel: `Avtalet med ${x.motpart}`, rad: x.sagUppSenast ? `Säg upp senast ${dag(x.sagUppSenast)}.` : 'Ingen dag för uppsägning.', text: x.motpart })
   for (const x of lev) ut.push({ id: 'l' + x.id, grupp: 'Leverantörer', sida: 'leverantorer', titel: x.namn,
@@ -41,7 +41,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const UTFALL: Record<string, string> = { utan: 'Utan anmärkning', med: 'Med anmärkningar', underkand: 'Inte godkänd' }
   for (const x of besikt) ut.push({ id: 'i' + x.id, grupp: 'Besiktningar', sida: 'besiktningar', titel: x.namn,
     rad: `Besiktad ${datumMedAr(x.utford)}. ${UTFALL[x.resultat]}.${x.nasta ? ` Nästa senast ${datumMedAr(x.nasta)}.` : ''}`, text: `${x.namn} ${x.utfordAv ?? ''} ${x.anteckning ?? ''} ${x.anmarkningar.map((a) => `${a.text} ${a.atgard ?? ''}`).join(' ')}` })
-  const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Återkallad.' }
+  const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Tagen tillbaka.' }
   for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
   for (const x of rf) ut.push({ id: 'r' + x.id, grupp: 'Revisorns frågor', sida: 'revisorsfragor', titel: x.text,
     rad: `Ställd ${dag(x.stalld.slice(0, 10))}. ${x.svar ? 'Besvarad.' : 'Väntar på svar.'}`, text: `${x.text} ${x.galler ?? ''} ${x.svar ?? ''}` })
@@ -74,7 +74,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
       <Sidhuvud tillbaka={() => ga('meny')} titel="Sök i Styrsam" ingress="Sök efter ett beslut, en faktura, ett ärende, ett dokument eller en leverantör." />
       <label className="block">
         <span className="mb-2 block font-bold">Vad letar du efter?</span>
-        <input type="search" className={inmatning} value={ord} autoFocus enterKeyHint="search" placeholder="Till exempel taket, Lindgrens eller cykelrum"
+        <input type="search" className={inmatning} value={ord} autoFocus enterKeyHint="search" placeholder="Till exempel taket eller cykelrum"
           onChange={(e) => { setOrd(e.target.value); setVisaAlla(null) }} data-test="sok-falt" />
       </label>
       <p className="mt-3 text-help text-muted" role="status" aria-live="polite" data-test="sok-status">

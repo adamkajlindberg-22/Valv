@@ -60,7 +60,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(/LH-5521[\s\S]*Spärrad\. Ingen har bekräftat bankgirot än\./.test(t), 'Rapport: den spärrade fakturan står som spärrad');
   ok(/Birgitta Holm\s*5 attester[\s\S]*Johan Nilsson\s*4 attester[\s\S]*Leila Haddad\s*2 attester/.test(t), 'Rapport: vem som har attesterat, flest först');
   ok(/^Markerade som betalda 7 fakturor, 134 250 kr$/.test(await rad('Markerade som betalda')), 'Rapport: 7 markerade som betalda');
-  ok(/Styrsam ser inte föreningens bankkonto/.test(t) && (/har gått förbi attesten/.test(t) || /gäller bara de utdrag som styrelsen har laddat upp/.test(t)), 'Rapport: säger vad den inte visar');
+  ok(/Styrsam ser inte föreningens bankkonto/.test(t) && (/har gått förbi attesten/.test(t) || /gäller bara de utdrag som styrelsen har läst in/.test(t)), 'Rapport: säger vad den inte visar');
   ok(/Framtagen ur Styrsam .* av Birgitta Holm\./.test(t), 'Rapport: vem som tog fram den och när');
   ok(await p.getByRole('button', { name: 'Skriv ut rapporten' }).count() === 1 && await p.locator('main button.bg-ink, main a.bg-ink').count() <= 1, 'Rapport: en huvudknapp');
   ok(!/!/.test(t) && !/dashboard|workflow|synka|notifikation/i.test(t), 'Rapport: inga utropstecken och inga förbjudna ord');

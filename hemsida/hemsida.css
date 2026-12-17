@@ -129,7 +129,8 @@ html.levande .hs-etikett { display: inline-flex; }
 /* Gatan under husen bär tre fakta. */
 .hs-gata { position: relative; z-index: 3; background: #0A0E1D; }
 .hs-fakta { list-style: none; margin: 0 auto; display: grid; gap: 1.125rem; padding-block: 1.5rem 2.25rem; }
-@media (min-width: 700px) { .hs-fakta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-block: 1.25rem 2.75rem; } }
+@media (min-width: 700px) { .hs-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0; padding-block: 1.25rem 2.75rem; } }
+@media (min-width: 1000px) { .hs-fakta { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; } }
 .hs-fakta li { display: grid; gap: .1rem; }
 @media (min-width: 700px) { .hs-fakta li { padding-left: 1.5rem; border-left: 1px solid rgb(168 133 63 / .6); } }
 .hs-fakta b { font-family: var(--font-serif); font-weight: 400; font-size: 1.375rem; letter-spacing: .005em; color: var(--c-pa-natt); }

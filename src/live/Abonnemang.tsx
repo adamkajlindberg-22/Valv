@@ -58,9 +58,9 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     const snart = n <= 14
     return (
       <Kort>
-        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag' : `Ni provar Styrsam till ${dag(ab.provTill)}. ${dagarText(n)} kvar.`}</p>
+        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag' : `Ni provar Styrsam till ${dag(ab.provTill)}, ${dagarText(n)} kvar.`}</p>
         <p className="mt-1 text-muted">{snart
-          ? 'Vill ni fortsätta beställer ordföranden Styrsam i appen. Det tar fem minuter. Gör ni inget kan ni fortfarande läsa och ta ut allt efteråt.'
+          ? 'Vill ni fortsätta beställer en ordinarie ledamot Styrsam i appen. Det tar fem minuter. Gör ni inget kan ni fortfarande läsa och ta ut allt efteråt.'
           : 'Det kostar ingenting att prova. Inget betalas om ni inte beställer.'}</p>
         <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>{snart ? 'Beställ Styrsam' : 'Läs om abonnemanget'}</Knapp></div>
       </Kort>
@@ -71,7 +71,7 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     return (
       <Kort ton="varning">
         <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Fakturan för Styrsam är inte betald</p>
-        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. Är den inte betald om {dagarText(kvar)} blir Styrsam läsläge. Ingenting raderas.</p>
+        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. Är den inte betald om {dagarText(kvar)} går Styrsam över till läsläge. Ingenting raderas.</p>
         <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>Se fakturan</Knapp></div>
       </Kort>
     )
@@ -90,7 +90,7 @@ function lageText(ab: Abonnemang): string {
       ? `Styrsam var betalt till ${dag(ab.betaldTill)}. Fakturan för nästa år kommer inom en vecka.`
       : `Beställt ${dag(ab.bestalld ?? '')}${ab.bestalldAv ? ` av ${ab.bestalldAv}` : ''}. Fakturan på ${kr(inklMoms(ab.prisPerAr ?? 0))} med moms kommer inom en vecka.`
     case 'fakturerad': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} är skickad och förfaller ${dag(ab.fakturaForfaller ?? '')}.`
-    case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar blir Styrsam läsläge.`
+    case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar går Styrsam över till läsläge.`
     case 'last': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Styrsam är i läsläge tills den är betald.`
     case 'aktiv': return `Styrsam är betalt till ${datumMedAr(ab.betaldTill ?? '')}. Fakturan för nästa år kommer en månad innan.`
   }
@@ -157,14 +157,14 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
           <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(inklMoms(ab.prisPerAr ?? 0))} med moms ({kr(ab.prisPerAr ?? 0)} plus moms)</dd>
           <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som PDF till '}{ab.mottagare}</dd>
           <dt className="text-muted">Fakturaadress</dt><dd className="whitespace-pre-line font-bold">{ab.fakturaadress}</dd>
-          {ab.bestalldAv && <><dt className="text-muted">Godkänt av</dt><dd className="font-bold">{ab.bestalldAv}, {dag(ab.bestalld ?? '')}</dd></>}
+          {ab.bestalldAv && <><dt className="text-muted">Beställt av</dt><dd className="font-bold">{ab.bestalldAv}, {dag(ab.bestalld ?? '')}</dd></>}
           {ab.bestalltEnligt && <><dt className="text-muted">Enligt beslut</dt><dd className="font-bold">{ab.bestalltEnligt}</dd></>}
         </dl>
       )}
 
       <section aria-labelledby="priser">
         <h2 id="priser" className="text-h3">Pris per år</h2>
-        <p className="mt-1 text-help text-muted">Det fakturan blir, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
+        <p className="mt-1 text-help text-muted">Så mycket blir fakturan, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
         <ul className="mt-4 ark">
           {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
             <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 ${niva === p ? 'font-bold' : ''}`}>
@@ -243,7 +243,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
               <span>Jag godkänner villkoren och biträdesavtalet för styrelsens räkning i {foreningNamn}.</span>
             </label>
             <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Beställningen skickas' : 'Beställ Styrsam'}</Knapp>
-            <Etikett>Styrsam sparar att du godkände, när och vilken version av villkoren. Det syns för hela styrelsen här.</Etikett>
+            <Etikett>Styrsam sparar att du godkände villkoren, när du gjorde det och vilken version det var. Det syns för hela styrelsen här.</Etikett>
           </form>
           {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
         </section>

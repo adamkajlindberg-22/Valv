@@ -100,7 +100,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
           {avvikelser.length > 0 && (
             <section aria-labelledby="avst-avv" data-test="avst-avvikelser">
               <h2 id="avst-avv" className="text-h3">Behöver förklaras: {antalText(avvikelser.length, 'en utbetalning', 'utbetalningar')}</h2>
-              <p className="mt-1 max-w-prose text-muted">De här betalningarna stämmer inte med fakturorna i Styrsam. Ta reda på vad som har hänt och skriv en förklaring. Den syns för revisorn.</p>
+              <p className="mt-1 max-w-prose text-muted">{avvikelser.length === 1 ? 'Den här betalningen stämmer' : 'De här betalningarna stämmer'} inte med fakturorna i Styrsam. Ta reda på vad som har hänt och skriv en förklaring. Den syns för revisorn.</p>
               <ul className="ark mt-3">
                 {avvikelser.map((r) => (
                   <li key={r.id} data-test="avst-avvikelse">
@@ -184,7 +184,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
               <ul className="ark mt-3">
                 {data.avstamningar.map((a) => (
                   <li key={a.id} data-test="avst-fil">
-                    <p><span className="font-bold">{datumMedAr(a.fran)} till {datumMedAr(a.till)}.</span> {antalText(a.antal, 'En utbetalning', 'utbetalningar')}, {kr(a.summa)}{a.nya < a.antal ? `. ${antalText(a.antal - a.nya, 'En', '')} fanns redan` : ''}.</p>
+                    <p><span className="font-bold">{datumMedAr(a.fran)} till {datumMedAr(a.till)}.</span> {antalText(a.antal, 'En utbetalning', 'utbetalningar')}, {kr(a.summa)}{a.nya < a.antal ? `. ${a.antal - a.nya === 1 ? 'En av dem fanns redan inläst' : `${a.antal - a.nya} av dem fanns redan inlästa`}` : ''}.</p>
                     <p className="text-muted">Inläst {datumMedAr(a.skapad)} av {a.skapadAv ? namn[a.skapadAv] ?? 'en ledamot' : 'en ledamot'}.</p>
                   </li>
                 ))}
@@ -262,7 +262,7 @@ function Inlasning({ foreningId, klar }: { foreningId: string; klar: (text?: str
     if (/\.(xlsx?|pdf|ods|numbers)$/i.test(fil.name)) {
       setFel('Styrsam läser kontoutdrag som textfil, till exempel CSV. Välj det formatet när du tar ut filen i internetbanken.'); return
     }
-    if (fil.size > 5 * 1024 * 1024) { setFel('Filen är större än 5 megabyte. Ta ut en kortare period från banken.'); return }
+    if (fil.size > 5 * 1024 * 1024) { setFel('Filen är större än 5 MB. Ta ut en kortare period från banken.'); return }
     const t = lasTabell(avkoda(new Uint8Array(await fil.arrayBuffer())))
     if (!t) { setFel('Styrsam kan inte läsa filen. Kontrollera att det är kontoutdraget från banken, sparat som CSV eller textfil.'); return }
     setTabell(t); setVal(t.val); setValjer(!t.val)

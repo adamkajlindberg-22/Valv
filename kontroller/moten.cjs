@@ -137,11 +137,11 @@ const idag = (() => { const d = new Date(); return `${d.getFullYear()}-${String(
     await p.locator('[data-test=sok-falt]').fill('qqzz'); await vanta(p, 500);
     ok((await p.locator('[data-test=sok-status]').innerText()).includes('Inget i Styrsam innehåller ”qqzz”'), t('utan träff säger söket det'));
     ok(!(await bredare()), t('söket sticker inte ut åt sidan'));
-    await p.locator('[data-test=sok-falt]').fill('relinas'); await vanta(p, 500);
+    await p.locator('[data-test=sok-falt]').fill('nya rör'); await vanta(p, 500);
     await p.locator('[data-test=sok-grupp] button').first().click(); await vanta(p, 1300);
     ok((await main()).includes('Underhållsplan'), t('en träff leder till sin sida'));
     await p.goto(B + '#sok'); await vanta(p, 1300);
-    ok((await p.locator('[data-test=sok-falt]').inputValue()) === 'relinas', t('sökordet står kvar när man går tillbaka'));
+    ok((await p.locator('[data-test=sok-falt]').inputValue()) === 'nya rör', t('sökordet står kvar när man går tillbaka'));
 
     // Tryckytor: telefonnummer och länkar i löptext.
     await som('Birgitta Holm, ordförande');

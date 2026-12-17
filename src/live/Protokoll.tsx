@@ -138,7 +138,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                 {utkast.map((p) => (
                   <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
                     <p className="font-bold">{rubrik(p)}</p>
-                    <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length} punkter och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
+                    <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length === 1 ? 'en punkt' : `${p.innehall.punkter.length} punkter`} och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
                     {farSkriva && (
                       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Knapp onClick={() => setRedigerar(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>

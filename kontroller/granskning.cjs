@@ -87,7 +87,7 @@ const S = UT;
     await p.goto(B); await p.waitForTimeout(700);
     await (async () => { const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
     await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(400);
-    await p.getByLabel('Koden från e-posten').fill('123456');
+    await p.getByLabel('Koden från mejlet').fill('123456');
     await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1300);
     return p;
   };

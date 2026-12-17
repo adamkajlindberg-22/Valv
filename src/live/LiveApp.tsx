@@ -309,19 +309,19 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
             <input type="email" required autoComplete="email" value={epost} onChange={(e) => setEpost(e.target.value)}
               className="mt-2 min-h-12 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 text-body" />
           </label>
-          <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Skickar koden' : 'Skicka kod'}</Knapp>
+          <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Skickar koden' : 'Skicka koden'}</Knapp>
         </form>
       ) : (
         <form onSubmit={loggaIn} className="space-y-5">
           <label className="block">
-            <span className="block font-bold">Koden från e-posten</span>
+            <span className="block font-bold">Koden från mejlet</span>
             <input inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
               className="mt-2 min-h-12 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 text-body tracking-[0.3em] tabular-nums" />
           </label>
           <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Loggar in' : 'Logga in'}</Knapp>
           <div className="flex flex-wrap gap-x-6">
             <Knapp variant="lank" disabled={skickar || nyKodOm > 0} onClick={() => { setKod(''); begarKod() }}>
-              {nyKodOm > 0 ? `Skicka ny kod om ${nyKodOm} s` : 'Skicka ny kod'}
+              {nyKodOm > 0 ? `Skicka ny kod om ${nyKodOm} sekunder` : 'Skicka ny kod'}
             </Knapp>
             <Knapp variant="lank" onClick={() => { setSteg('epost'); setKod(''); setFel('') }}>Skriv en annan adress</Knapp>
           </div>
@@ -706,7 +706,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (vantarJa.length > 0) uppgifter.push({
       id: 'radera', sida: 'dokument', knapp: 'Gå till papperskorgen',
       titel: vantarJa.length === 1 ? `Ska ”${vantarJa[0].titel}” raderas för gott?` : `${vantarJa.length} dokument väntar på ditt ja eller nej`,
-      text: 'En annan i styrelsen har bett om att radera ur papperskorgen. Det raderas bara om två säger ja. Lägg tillbaka det om det ska sparas.',
+      text: 'En annan i styrelsen har bett om att radera ett dokument ur papperskorgen. Dokumentet raderas bara om två säger ja. Lägg tillbaka det om det ska sparas.',
     })
     const utanSvar = farSkriva ? (data.inb ?? []).filter((i) => inbjudanGammal(i)) : []
     if (utanSvar.length > 0) uppgifter.push({
@@ -802,8 +802,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       )}
       {nastaMote && (
         <p className="mt-6 max-w-prose" data-test="idag-mote">
-          Nästa styrelsemöte är {moteRubrik(nastaMote).replace(/^./, (c) => c.toLowerCase())}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.{' '}
-          <button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
+          Nästa styrelsemöte är {moteRubrik(nastaMote).replace(/^./, (c) => c.toLowerCase())}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.
+          <br /><button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
         </p>
       )}
       <AndraForeningar mig={mig} foreningId={foreningId} byt={bytForening} />
@@ -1291,7 +1291,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         hjalp="På telefonen kan du fotografera direkt. Har fakturan flera sidor, ta ett foto av varje. De blir en pdf. Högst 20 MB." />
       <div role="status" aria-live="polite">
         {avlasning === 'laser' && <p className="flex items-start gap-2 text-muted"><Ikon namn="klocka" className="mt-1 size-5 shrink-0" />Styrsam läser av fakturan. Ett foto kan ta upp till en minut. Du kan fylla i själv under tiden.</p>}
-        {avlasning === 'klar' && avlast.size > 0 && <p className="flex items-start gap-2 font-bold"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />Styrsam har fyllt i {avlast.size === 1 ? 'en uppgift' : `${avlast.size} uppgifter`} från fakturan. Kontrollera {avlast.size === 1 ? 'den' : 'dem'} mot pappret innan du sparar.</p>}
+        {avlasning === 'klar' && avlast.size > 0 && <p className="flex items-start gap-2 font-bold"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />Styrsam har fyllt i {avlast.size === 1 ? 'en uppgift' : `${avlast.size} uppgifter`} från fakturan. Kontrollera {avlast.size === 1 ? 'den' : 'dem'} mot fakturan innan du sparar.</p>}
         {avlasning === 'inget' && <p className="text-muted">Styrsam kunde inte läsa av fakturan. Skriv av uppgifterna för hand.</p>}
       </div>
       {(ord.length > 0 || REGISTERNAMN.test(f.leverantor)) && (
@@ -1331,7 +1331,7 @@ const VIA: Record<string, string> = { epost: 'med e-post', telefon: 'i telefon',
 const svarRubrik = (a: LiveArende, vem: string | null) => {
   const nar = a.besvarad ? ` ${dag(a.besvarad)}` : ''
   const av = vem ? ` av ${vem}` : ''
-  return a.svarVia === 'epost' ? `Svar skrivet för e-post${nar}${av}` : `Besvarat ${VIA[a.svarVia ?? 'brev']}${nar}${av}`
+  return a.svarVia === 'epost' ? `Svaret skrevs som mejl${nar}${av}` : `Besvarat ${VIA[a.svarVia ?? 'brev']}${nar}${av}`
 }
 
 function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean; farSkriva: boolean }) {
@@ -1564,7 +1564,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
       if (!kort) kopierat = await navigator.clipboard?.writeText(text.trim()).then(() => true, () => false) ?? false
       location.href = `mailto:${epost}?subject=${encodeURIComponent(`Svar från styrelsen: ${a.rubrik}`)}${kort ? `&body=${kropp}` : ''}`
       klar(kort ? 'Svaret är sparat, och e-posten öppnas med svaret ifyllt. Skicka det därifrån.'
-        : kopierat ? 'Svaret är sparat och kopierat. E-posten öppnas, klistra in svaret där och skicka det.'
+        : kopierat ? 'Svaret är sparat och kopierat. Mejlprogrammet öppnas. Klistra in svaret där och skicka det.'
         : 'Svaret är sparat. E-posten öppnas. Svaret är för långt för att fyllas i, så kopiera det från ärendet och klistra in det.')
     } else if (via === 'brev') {
       klar(skrivUtBrev(flik, foreningNamn, a, text)
@@ -1747,8 +1747,8 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
         <ul className="ark">
           {ledamoter.map((l) => (
             <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="min-w-40 flex-1 font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
-              <span className="text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
+              <span className="w-full font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
+              <span className="flex-1 text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
               {andra && farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
                 ? <Markning>Avslutas</Markning>
                 : l.roll === 'revisor' && bekraftaRevisor !== l.rollId
@@ -1915,7 +1915,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
           <form onSubmit={tackaJaInloggad} className="space-y-5">
             <p>Du är inloggad som <span className="font-bold">{session.user.email}</span>. När du tackar ja ser du föreningen direkt.</p>
             {!harNamn && namnfalt}
-            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Sparar' : 'Tacka ja'}</Knapp>
+            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Tackar ja' : 'Tacka ja'}</Knapp>
             <Knapp variant="lank" onClick={() => supabase.auth.signOut().then(() => location.reload())}>Det är inte jag. Logga ut</Knapp>
           </form>
         ) : steg === 'uppgifter' ? (
@@ -1926,13 +1926,13 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
               <input type="email" required autoComplete="email" value={epost} onChange={(e) => setEpost(e.target.value)} className={falt} />
               <span className="mt-2 block text-help text-muted">Du får ett mejl med en kod eller en länk. Kontrollera adressen noga: inbjudan låses till den, och det är den du loggar in med.</span>
             </label>
-            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Skickar koden' : 'Skicka kod'}</Knapp>
+            <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Skickar koden' : 'Skicka koden'}</Knapp>
           </form>
         ) : (
           <form onSubmit={loggaIn} className="space-y-5">
             <p role="status">{skickadIgen ? 'Ett nytt mejl är skickat' : 'Mejlet är skickat'} till {epost.trim()}. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den och tackar ja på sidan som öppnas. Båda gäller i en timme.</p>
             <label className="block">
-              <span className="block font-bold">Koden från e-posten</span>
+              <span className="block font-bold">Koden från mejlet</span>
               <input inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
                 className={falt + ' tracking-[0.3em] tabular-nums'} />
             </label>

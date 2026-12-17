@@ -33,7 +33,7 @@ function rollen(roll: string, suppleanterAttesterar: boolean, betalarSjalv: bool
     case 'kassor': return [
       'Du attesterar fakturor, som de andra ordinarie ledamöterna.',
       betalarSjalv === false ? 'Förvaltaren betalar fakturorna. Under Fakturor ser du vad som är attesterat.' : 'Under Fakturor ser du vad som är attesterat och ska betalas, och markerar det som betalt.',
-      'Under Stäm av mot banken läser du in kontoutdraget, så syns betalningar som ingen har godkänt.',
+      'Under Stäm av mot banken läser du in kontoutdraget, så syns betalningar som ingen har attesterat.',
       'Lägger du in ett nytt bankgiro för en leverantör gäller det först när en annan ledamot har godkänt det.',
     ]
     case 'sekreterare': return [
@@ -130,9 +130,9 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
           <h2 id="ny-styrelsen" className="text-h3">De andra i {foreningNamn}</h2>
           <ul className="ark mt-3">
             {personer.map((l) => (
-              <li key={l.personId} className="flex flex-wrap items-baseline gap-x-3">
-                <span className="font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
-                <span className="text-muted">{l.roller.join(' och ').replace(/^./, (c) => c.toUpperCase())}{l.firmatecknare ? ', firmatecknare' : ''}</span>
+              <li key={l.personId}>
+                <span className="block font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
+                <span className="block text-muted">{l.roller.join(' och ').replace(/^./, (c) => c.toUpperCase())}{l.firmatecknare ? ', firmatecknare' : ''}</span>
               </li>
             ))}
           </ul>

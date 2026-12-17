@@ -66,7 +66,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     <div>
       <Sidhuvud tillbaka={() => ga('moten')} titel="Underlag till nästa möte"
         ingress={`${foreningNamn}, ${datumMedAr(lokalIdag())}. Det som väntar på styrelsen just nu.`}
-        forklaring={<p>Sidan samlar det som står i Styrsam i dag: fakturor, ärenden, beslut, avtal och årets uppgifter. Den föreslår inga beslut. Skriv ut den eller visa den på mötet, och skriv in besluten under Beslut efteråt.</p>} />
+        forklaring={<p>Sidan samlar det som står i Styrsam i dag: fakturor, ärenden, beslut, avtal och årets uppgifter. Den föreslår inga beslut. Skriv ut den eller visa den på mötet, och skriv in besluten under Beslut att följa upp efteråt.</p>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!d && !fel && <Skelett rader={4} />}
       {d && (

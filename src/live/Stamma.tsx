@@ -83,7 +83,7 @@ function Planera({ spara, avbryt }: {
     e.preventDefault()
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) { setFel('Skriv stämmans dag.'); return }
     if (datum < lokalIdag()) { setFel('Dagen har redan varit. Skriv dagen för nästa stämma.'); return }
-    if (!/^\d{2}:\d{2}$/.test(tid)) { setFel('Skriv när stämman börjar, till exempel 18:30.'); return }
+    if (!/^\d{2}:\d{2}$/.test(tid)) { setFel('Skriv när stämman börjar, till exempel 18.30.'); return }
     if (motion && motion >= datum) { setFel('Sista dag för motioner måste vara före stämman.'); return }
     setFel(''); setSparar(true)
     try {
@@ -204,7 +204,7 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
           )}
         </div>
         <details className="mer mt-4">
-          <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Dagordningen, {dagordning.length} punkter</summary>
+          <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Dagordningen, {dagordning.length === 1 ? 'en punkt' : `${dagordning.length} punkter`}</summary>
           <ol className="mt-2 list-decimal pl-6">{dagordning.map((p) => <li key={p} className="py-1">{p}</li>)}</ol>
           <p className="mt-2 text-help text-muted">Efter normalstadgarna. Jämför med era egna stadgar.</p>
         </details>
@@ -238,7 +238,7 @@ function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean;
   return (
     <li className="py-4">
       <p className="font-bold">{m.rubrik}</p>
-      <p className="text-help text-muted">{m.inlamnadAv ? `Från ${m.inlamnadAv}, ` : ''}inkom {datumMedAr(m.inkom)}</p>
+      <p className="text-help text-muted">{m.inlamnadAv ? `Från ${m.inlamnadAv}, ` : ''}kom in {datumMedAr(m.inkom)}</p>
       <details className="mer mt-1">
         <summary className="inline-flex min-h-12 cursor-pointer items-center underline decoration-line decoration-2 underline-offset-4">Läs motionen</summary>
         <p className="whitespace-pre-line">{m.text}</p>

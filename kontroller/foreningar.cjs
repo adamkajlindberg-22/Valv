@@ -63,7 +63,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click();
     await p.getByLabel('E-postadress').fill('karin@exempel.se');
     await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(500);
-    await p.getByLabel('Koden från e-posten').fill('123 456');
+    await p.getByLabel('Koden från mejlet').fill('123 456');
     await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1500);
     return { c, p };
   };

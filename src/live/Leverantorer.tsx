@@ -117,7 +117,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                 <p className="font-bold">{l.namn}</p>
                 <p className="text-muted">{vem(l.blockeradAv)} spärrade {dag(l.blockerad!)}{l.blockeradSkal ? `: ${l.blockeradSkal}` : ''}.</p>
                 <div className="mt-3">
-                  {l.blockeradAv === mig.personId ? <Markning>Du spärrade, en annan ordinarie ledamot kan häva det</Markning>
+                  {l.blockeradAv === mig.personId ? <Markning>Du spärrade bankgirot. En annan ordinarie ledamot kan häva spärren</Markning>
                     : ordinarie && farSkriva ? <Knapp variant="lank" disabled={arbetar === l.id} onClick={() => hav(l)}>Häv spärren<span className="sr-only"> för {l.namn}</span></Knapp>
                     : null}
                 </div>
@@ -188,7 +188,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
       {utan.length > 0 && (
         <section aria-labelledby="utan" className="mt-12">
           <h2 id="utan" className="text-h3">Utan bekräftat bankgiro</h2>
-          <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Attest när någon har ringt.</p>
+          <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Fakturor när någon har ringt leverantören.</p>
           <ul className="mt-4 ark">
             {utan.map((l) => <li key={l.id} className="font-bold">{l.namn}</li>)}
           </ul>
@@ -268,7 +268,7 @@ function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boo
       {l.telefon
         ? <>Telefon <a href={`tel:${l.telefon.replace(/[^0-9+]/g, '')}`} className="py-3 font-bold text-ink underline">{l.telefon}</a>, från avtalet{l.telefonAv ? `, sparat av ${vem(l.telefonAv).toLowerCase() === 'du' ? 'dig' : vem(l.telefonAv)}` : ''}. </>
         : 'Inget telefonnummer sparat. '}
-      {farSkriva && <Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp>}
+      {farSkriva && <span className="block"><Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp></span>}
     </span>
   )
 }
