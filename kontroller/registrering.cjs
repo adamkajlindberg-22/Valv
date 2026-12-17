@@ -1,5 +1,6 @@
 // Inbjudan av hela styrelsen, påminnelsen på Idag och Skicka igen, i Prova utan konto.
 const { chromium } = require('playwright')
+const UT = require('./ut.cjs')
 require('./hela-menyn.cjs');
 const B = 'http://localhost:4180/'
 let ok = 0, fel = 0
@@ -48,7 +49,7 @@ const kolla = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); v ? ok++ : f
     kolla((urklipp.match(/\?inbjudan=[0-9a-f]{64}/g) || []).length === 3 && urklipp.includes('Sekreterare, eva@exempel.se'), `${namn}: alla länkar kopieras med uppdrag och adress`)
     const bredd1 = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     kolla(bredd1 <= 0, `${namn}: inget sticker ut i sidled med länkarna (${bredd1})`)
-    if (namn === 'mobil') await nya.screenshot({ path: `${__dirname}/nya-lankar.png` })
+    if (namn === 'mobil') await nya.screenshot({ path: UT + 'nya-lankar.png' })
     await nya.getByRole('button', { name: 'Bjud in fler' }).click(); await p.waitForTimeout(600)
     kolla(await p.locator('li', { hasText: 'eva@exempel.se' }).count() === 1, `${namn}: de nya inbjudningarna väntar i listan`)
     const mats = p.locator('li', { hasText: 'mats.wall@exempel.se' })
@@ -63,7 +64,7 @@ const kolla = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); v ? ok++ : f
     if (namn === 'mobil') {
       await p.evaluate(() => { location.hash = 'styrelsen' }); await p.waitForTimeout(1200)
       await p.locator('#bjud-in').scrollIntoViewIfNeeded()
-      await p.screenshot({ path: `${__dirname}/bjud-in.png` })
+      await p.screenshot({ path: UT + 'bjud-in.png' })
     }
     const bredd2 = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     kolla(bredd2 <= 0, `${namn}: inget sticker ut i sidled (${bredd2})`)

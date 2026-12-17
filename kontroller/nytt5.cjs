@@ -35,7 +35,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await p.evaluate(() => { window.__utskrift = 0; window.print = () => { window.__utskrift++ } });
   await p.getByRole('button', { name: 'Skriv ut underlaget' }).click(); await vanta(p, 200);
   ok(await p.evaluate(() => window.__utskrift) === 1, 'knappen öppnar utskriften');
-  await p.screenshot({ path: 'ny5-underlag.png', fullPage: true });
+  await p.screenshot({ path: UT + 'ny5-underlag.png', fullPage: true });
   await p.setViewportSize({ width: 320, height: 700 }); await vanta(p, 300);
   ok(await ryms(), 'underlaget ryms på 320 punkter');
   await p.setViewportSize({ width: 390, height: 844 });
