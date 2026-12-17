@@ -89,3 +89,6 @@ export const bankgiroForm = (v: string) => {
   if (d.length === 8) return `${d.slice(0, 4)}-${d.slice(4)}`
   return v.trim()
 }
+
+// Text som ska in i ett utskrivet dokument.
+export const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)

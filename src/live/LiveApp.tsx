@@ -16,7 +16,7 @@ import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, hamtaNamn, hamtaStyrelsen,
-  hamtaMoten, type Mote,
+  hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
@@ -34,6 +34,8 @@ import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
 import { StammaSida } from './Stamma'
 import { Underlag } from './Underlag'
 import { MotenSida, moteRubrik } from './Moten'
+import { beslutsforText, svarslage } from './infor'
+import { Handelselogg, NyttArende } from './Handelselogg'
 import { UnderhallSida } from './Underhall'
 import { SokSida } from './Sok'
 import { AvstamningSida } from './Avstamning'
@@ -478,7 +480,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [komKvar, setKomKvar] = useState<number | null>(null)
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
-    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null } | null>(null)
+    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -488,8 +490,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaJav(foreningId).catch(() => null), hamtaRutinLasningar(foreningId).catch(() => null), hamtaAttestregler(foreningId).catch(() => null),
       // Bara den som får bjuda in ser inbjudningarna. Andra får ingen påminnelse.
       farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[]),
-      hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null)])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null),
+      hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -563,6 +566,24 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       titel: utanKallelse.andratEfterKallelse ? `Mötet ${dag(utanKallelse.datum)} har ändrats sedan kallelsen skickades` : `Skicka kallelsen till styrelsemötet ${dag(utanKallelse.datum)}`,
       text: `Mötet är ${dagarTill(utanKallelse.datum) === 1 ? 'i morgon' : `om ${dagarText(dagarTill(utanKallelse.datum))}`}. Dagordningen är klar att skicka från din egen e-post.`,
     })
+    // Svar på kallelsen: den som inte har svarat påminns, och ordföranden och sekreteraren ser om för få kommer.
+    const kallat = data.infor ? planerade.find((m) => !!m.kallelseSkickad && new Date(`${m.datum}T${m.tid}`).getTime() > Date.now() && !klartProtokoll(m)) : undefined
+    if (kallat && data.infor) {
+      const svaren = data.infor.svar.filter((x) => x.moteId === kallat.id)
+      const n = dagarTill(kallat.datum)
+      const nar = n === 0 ? 'i dag' : n === 1 ? 'i morgon' : `om ${dagarText(n)}`
+      if (farSkriva && !svaren.some((x) => x.personId === mig.personId)) uppgifter.push({
+        id: 'mote-svar', sida: 'moten', knapp: 'Svara',
+        titel: `Svara om du kommer på styrelsemötet ${dag(kallat.datum)}`,
+        text: `Mötet är ${nar}${kallat.plats ? `, ${kallat.plats}` : ''}. Hela styrelsen ser svaret, så att ni vet i god tid om mötet blir beslutsfört.`,
+      })
+      const lage = svarslage(data.sty, svaren)
+      if (farSkriva && (mig.roll === 'ordforande' || mig.roll === 'sekreterare') && n <= 3 && lage.ordinarie > 0 && !lage.beslutsfort) uppgifter.push({
+        id: 'mote-beslutsfort', sida: 'moten', knapp: 'Gå till mötet',
+        titel: lage.allaSvarat ? `Styrelsemötet ${dag(kallat.datum)} blir inte beslutsfört` : `För få har svarat att de kommer på mötet ${dag(kallat.datum)}`,
+        text: `${beslutsforText(lage)}${lage.allaSvarat ? ' Flytta mötet eller kalla in en suppleant.' : ` Har inte svarat: ${uppraknat(lage.inteSvarat.map((l) => l.namn))}.`}`,
+      })
+    }
     if (utanProtokoll) uppgifter.push({
       id: 'mote-protokoll', sida: 'moten', knapp: 'Gå till mötet',
       titel: `Protokollet från mötet ${dag(utanProtokoll.datum)} är inte klart`,
@@ -1230,15 +1251,19 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const [fel, setFel] = useState('')
   const [klara, setKlara] = useState<Set<string>>(new Set())
   const [sok, setSok] = useState('')
+  const [handelser, setHandelser] = useState<Handelse[]>([])
+  const [dokument, setDokument] = useState<Dok[]>([])
+  const [lagger, setLagger] = useState(false)
+  const vem = (id: string | null) => (id ? (id === mig.personId ? mig.namn : namn[id] ?? 'en ledamot') : 'en tidigare ledamot')
   const timers = useRef(new Map<string, number>())
 
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId)])
-      .then(async ([a, k]) => {
-        const n = await hamtaNamn([...new Set(a.map((x) => x.besvaradAv).filter((x): x is string => !!x))]).catch(() => ({}))
-        if (!borta) { setArenden(a); setNyckel(k); setNamn(n); setFel('') }
+    Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId), hamtaHandelser(foreningId).catch(() => [] as Handelse[]), hamtaDokument(foreningId).catch(() => [] as Dok[])])
+      .then(async ([a, k, h, d]) => {
+        const n = await hamtaNamn([...new Set([...a.map((x) => x.besvaradAv), ...h.map((x) => x.av)].filter((x): x is string => !!x))]).catch(() => ({}))
+        if (!borta) { setArenden(a); setNyckel(k); setHandelser(h); setDokument(d); setNamn((m) => ({ ...m, ...n })); setFel('') }
       })
       .catch((e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
@@ -1288,7 +1313,13 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
     <div>
       <Sidhuvud titel="Ärenden från medlemmarna"
         ingress="Det äldsta står först."
-        forklaring={<p>Det här har kommit in via formuläret på anslagstavlan. Svara medlemmen och markera ärendet som klart när det är löst. Styrsam skickar inget själv: e-posten öppnas i ditt eget mejlprogram och brevet skrivs ut.</p>} />
+        forklaring={<>
+          <p>Det här har kommit in via formuläret på anslagstavlan, eller lagts upp av styrelsen. Svara medlemmen och markera ärendet som klart när det är löst. Styrsam skickar inget själv: e-posten öppnas i ditt eget mejlprogram och brevet skrivs ut.</p>
+          <p>I händelseloggen skriver styrelsen vad som sägs och görs, dag för dag. En rad går inte att ändra i efterhand, så loggen visar vad styrelsen har gjort om ett ärende drar ut på tiden. Styrsam ger inga juridiska råd.</p>
+        </>} />
+      {farSkriva && !las && (lagger
+        ? <NyttArende foreningId={foreningId} klar={(text) => { setLagger(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+        : <div className="mb-6"><Knapp onClick={() => setLagger(true)}>Lägg upp ett ärende själv</Knapp></div>)}
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!arenden && !fel && <Skelett rader={3} />}
       {arenden && arenden.length === 0 && (
@@ -1340,6 +1371,8 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                         </>}
                   </div>
                 )}
+              <Handelselogg a={a} nr={arendeNr(a.id)} rader={handelser.filter((h) => h.arendeId === a.id)} dokument={dokument} namn={vem} foreningNamn={foreningNamn}
+                farSkriva={farSkriva && !las && !klara.has(a.id)} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
             </li>
           ))}
         </ul>
@@ -1362,6 +1395,8 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                       <p className="max-w-prose whitespace-pre-line">{a.svar}</p>
                     </details>
                   )}
+                  <Handelselogg a={a} nr={arendeNr(a.id)} rader={handelser.filter((h) => h.arendeId === a.id)} dokument={dokument} namn={vem} foreningNamn={foreningNamn}
+                    farSkriva={false} klar={() => {}} />
                 </li>
               ))}
             </ul>

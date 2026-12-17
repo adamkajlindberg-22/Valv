@@ -916,6 +916,11 @@ export type Uttag = {
   forslagSvar: Rad[]
   besiktningar: Rad[]
   anmarkningar: Rad[]
+  // Inför mötena: svaren på kallelsen och handlingarna till punkterna. De egna anteckningarna är den enskildes och följer inte med.
+  motessvar: Rad[]
+  moteshandlingar: Rad[]
+  // Händelseloggen på ärendena.
+  arendehandelser: Rad[]
   // Behörigheter i banken och annat utanför Styrsam, jäv och vem som har läst rutinen mot bedrägerier.
   behorigheter: Rad[]
   jav: Rad[]
@@ -927,7 +932,7 @@ export type Uttag = {
 
 // Allt styrelsen kan läsa om föreningen, för revisorn eller för att flytta till ett annat system.
 export async function hamtaAllt(foreningId: string): Promise<Uttag> {
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, suppleanter_attesterar, beslutad', foreningId, 'grans'),
@@ -956,6 +961,9 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     allaRader('forslag_svar', 'forslag_id, person_id, svar, kommentar, svarat', foreningId, 'svarat'),
     allaRader('besiktningar', 'id, typ, namn, utford, utford_av, resultat, nasta, dokument_id, anteckning, skapad, skapad_av', foreningId, 'utford'),
     allaRader('besiktningsanmarkningar', 'id, besiktning_id, text, skapad, atgardad, atgardad_av, atgard', foreningId, 'skapad'),
+    allaRader('motessvar', 'mote_id, person_id, svar, kommentar, svarat', foreningId, 'svarat'),
+    allaRader('moteshandlingar', 'id, mote_id, punkt, dokument_id, text, skapad, skapad_av', foreningId, 'skapad'),
+    allaRader('arendehandelser', 'id, arende_id, datum, typ, text, dokument_id, skapad, skapad_av', foreningId, 'skapad'),
   ])
   kasta(f.error)
   const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
@@ -964,6 +972,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
     ...jav, ...javsdeklarationer, ...rutin, ...leverantorer.map((x) => ({ person_id: x.telefon_av })),
     ...avstamningar.map((x) => ({ person_id: x.skapad_av })), ...bankrader.map((x) => ({ person_id: x.forklarad_av })), ...forslagSvar,
     ...forslag.flatMap((x) => [{ person_id: x.skapad_av }, { person_id: x.ansvarig_person_id }]), ...besiktningar.map((x) => ({ person_id: x.skapad_av })), ...anmarkningar.map((x) => ({ person_id: x.atgardad_av })),
+    ...motessvar, ...moteshandlingar.map((x) => ({ person_id: x.skapad_av })), ...arendehandelser.map((x) => ({ person_id: x.skapad_av })),
     ...leverantorer.map((x) => ({ person_id: x.foreslaget_av })), ...aret.flatMap((x) => [{ person_id: x.ansvarig_person_id }, { person_id: x.klar_av }]),
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
@@ -971,7 +980,7 @@ export async function hamtaAllt(foreningId: string): Promise<Uttag> {
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
@@ -1111,21 +1120,21 @@ export type ProtokollPunkt = { rubrik: string; text: string; beslut: ProtokollBe
 export type ProtokollInnehall = { narvarande: string[]; ordforande?: string; sekreterare?: string; justerare?: string; punkter: ProtokollPunkt[]; anmalda?: string[] }
 export type Protokoll = {
   id: string; datum: string; plats: string; status: 'utkast' | 'for_justering' | 'justerat'
-  innehall: ProtokollInnehall; underskrivet: string | null; andrad: string; skapadAv: string | null
+  innehall: ProtokollInnehall; underskrivet: string | null; andrad: string; skapadAv: string | null; moteId: string | null
 }
 
 export async function hamtaProtokoll(foreningId: string): Promise<Protokoll[]> {
   const { data, error } = await supabase.from('protokoll')
-    .select('id, status, innehall, underskrivet, andrad, skapad_av, moten(datum, plats)')
+    .select('id, status, innehall, underskrivet, andrad, skapad_av, mote_id, moten(datum, plats)')
     .eq('forening_id', foreningId)
   kasta(error)
-  type Rad = { id: string; status: Protokoll['status']; innehall: Partial<ProtokollInnehall> | null; underskrivet: string | null; andrad: string; skapad_av: string | null
+  type Rad = { id: string; status: Protokoll['status']; innehall: Partial<ProtokollInnehall> | null; underskrivet: string | null; andrad: string; skapad_av: string | null; mote_id: string | null
     moten: { datum: string; plats: string | null } | { datum: string; plats: string | null }[] | null }
   return ((data ?? []) as unknown as Rad[]).map((r) => {
     const m = Array.isArray(r.moten) ? r.moten[0] : r.moten
     const i = r.innehall ?? {}
     return {
-      id: r.id, status: r.status, underskrivet: r.underskrivet, andrad: r.andrad, skapadAv: r.skapad_av,
+      id: r.id, status: r.status, underskrivet: r.underskrivet, andrad: r.andrad, skapadAv: r.skapad_av, moteId: r.mote_id ?? null,
       datum: m?.datum ? new Date(m.datum).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) : '',
       plats: m?.plats ?? '',
       innehall: {
@@ -1208,6 +1217,78 @@ export async function hamtaStyrelsensEpost(foreningId: string): Promise<{ namn: 
   const { data, error } = await supabase.rpc('styrelsens_epost', { p_forening: foreningId })
   kasta(error)
   return (data ?? []) as { namn: string; epost: string }[]
+}
+
+/* ---------------------------------------------------------------- inför mötet */
+// Svar på kallelsen, handlingar till punkterna och egna anteckningar. Anteckningarna lämnar databasen bara till den som skrev dem.
+export type Motessvar = { moteId: string; personId: string; svar: 'kommer' | 'kommer_inte'; kommentar: string | null }
+export type Handling = { id: string; moteId: string; punkt: string; dokumentId: string | null; titel: string | null; filvag: string | null; text: string | null; av: string | null }
+export type Anteckning = { moteId: string; punkt: string; text: string }
+export type InforMotet = { svar: Motessvar[]; handlingar: Handling[]; anteckningar: Anteckning[] }
+
+export async function hamtaInforMotet(foreningId: string): Promise<InforMotet> {
+  const [s, h, a] = await Promise.all([
+    supabase.from('motessvar').select('mote_id, person_id, svar, kommentar').eq('forening_id', foreningId),
+    supabase.from('moteshandlingar').select('id, mote_id, punkt, dokument_id, text, skapad_av, dokument(titel, filvag, borttagen)').eq('forening_id', foreningId).order('skapad'),
+    supabase.from('motesanteckningar').select('mote_id, punkt, text').eq('forening_id', foreningId),
+  ])
+  kasta(s.error); kasta(h.error); kasta(a.error)
+  type Dokrad = { titel: string; filvag: string; borttagen: string | null }
+  type Hrad = { id: string; mote_id: string; punkt: string; dokument_id: string | null; text: string | null; skapad_av: string | null; dokument: Dokrad | Dokrad[] | null }
+  return {
+    svar: ((s.data ?? []) as { mote_id: string; person_id: string; svar: Motessvar['svar']; kommentar: string | null }[])
+      .map((r) => ({ moteId: r.mote_id, personId: r.person_id, svar: r.svar, kommentar: r.kommentar })),
+    handlingar: ((h.data ?? []) as unknown as Hrad[]).map((r) => {
+      const d = Array.isArray(r.dokument) ? r.dokument[0] : r.dokument
+      const finns = d && !d.borttagen
+      return { id: r.id, moteId: r.mote_id, punkt: r.punkt, dokumentId: r.dokument_id, titel: d?.titel ?? null, filvag: finns ? d.filvag : null, text: r.text, av: r.skapad_av }
+    }),
+    anteckningar: ((a.data ?? []) as { mote_id: string; punkt: string; text: string }[]).map((r) => ({ moteId: r.mote_id, punkt: r.punkt, text: r.text })),
+  }
+}
+export async function svaraMote(id: string, svar: Motessvar['svar'], kommentar: string) {
+  kasta((await supabase.rpc('svara_mote', { p_mote: id, p_svar: svar, p_kommentar: kommentar.trim() || null })).error)
+}
+export async function laggTillHandling(moteId: string, punkt: string, dokumentId: string | null, text: string) {
+  kasta((await supabase.rpc('lagg_till_handling', { p_mote: moteId, p_punkt: punkt, p_dokument: dokumentId, p_text: text.trim() || null })).error)
+}
+export async function taBortHandling(id: string) {
+  kasta((await supabase.rpc('ta_bort_handling', { p_handling: id })).error)
+}
+// Tom text tar bort anteckningen.
+export async function sparaAnteckning(moteId: string, punkt: string, text: string) {
+  kasta((await supabase.rpc('spara_anteckning', { p_mote: moteId, p_punkt: punkt, p_text: text })).error)
+}
+
+/* ---------------------------------------------------------------- händelseloggen på ärenden */
+// Vad som hände, när och vem som skrev det. En rad går inte att ändra: en rättelse skrivs som en ny rad.
+export const HANDELSETYPER: Record<string, string> = {
+  samtal: 'Samtal', brev: 'Brev', mejl: 'Mejl', besok: 'Besök', iakttagelse: 'Iakttagelse', beslut: 'Beslut', annat: 'Annat',
+}
+export type Handelse = { id: string; arendeId: string; datum: string; typ: string; text: string; dokumentId: string | null; titel: string | null; filvag: string | null; skapad: string; av: string | null }
+
+export async function hamtaHandelser(foreningId: string): Promise<Handelse[]> {
+  const { data, error } = await supabase.from('arendehandelser')
+    .select('id, arende_id, datum, typ, text, dokument_id, skapad, skapad_av, dokument(titel, filvag, borttagen)')
+    .eq('forening_id', foreningId).order('datum').order('skapad')
+  kasta(error)
+  type Dokrad = { titel: string; filvag: string; borttagen: string | null }
+  type Rad = { id: string; arende_id: string; datum: string; typ: string; text: string; dokument_id: string | null; skapad: string; skapad_av: string | null; dokument: Dokrad | Dokrad[] | null }
+  return ((data ?? []) as unknown as Rad[]).map((r) => {
+    const d = Array.isArray(r.dokument) ? r.dokument[0] : r.dokument
+    return { id: r.id, arendeId: r.arende_id, datum: r.datum, typ: r.typ, text: r.text, dokumentId: r.dokument_id, titel: d?.titel ?? null, filvag: d && !d.borttagen ? d.filvag : null, skapad: r.skapad, av: r.skapad_av }
+  })
+}
+export async function loggaHandelse(arendeId: string, d: { datum: string; typ: string; text: string; dokumentId: string | null }) {
+  kasta((await supabase.rpc('logga_handelse', { p_arende: arendeId, p_datum: d.datum, p_typ: d.typ, p_text: d.text.trim(), p_dokument: d.dokumentId })).error)
+}
+// Styrelsen lägger upp ett ärende själv, till exempel efter ett samtal i trappan.
+export async function nyttArende(foreningId: string, d: { rubrik: string; kategori: string; text: string; fran: string; kontakt: string }) {
+  const { error } = await supabase.from('arenden').insert({
+    forening_id: foreningId, rubrik: d.rubrik.trim(), kategori: d.kategori, kanal: 'telefon', meddelande: d.text.trim() || null,
+    avsandare_namn: d.fran.trim() || null, avsandare_kontakt: d.kontakt.trim() || null,
+  })
+  kasta(error)
 }
 
 /* ---------------------------------------------------------------- underhållsplanen */

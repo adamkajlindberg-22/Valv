@@ -62,6 +62,8 @@ jobs:
         run: npm run test:bank
       - name: Underlaget till förvaltningsberättelsen
         run: npm run test:forvaltning
+      - name: Svar på kallelsen och beslutsförhet
+        run: npm run test:infor
       - name: Språkvakten
         run: |
           npm i --no-save playwright

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
-  STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
-  type Dok, type Forslag, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
+  STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaInforMotet, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
+  type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
 } from './data'
 import { oppnaFil } from './hjalp'
 import { OPPNA_PROTOKOLL } from './Moten'
@@ -232,6 +232,27 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
   const ledamoter = styrelsen.filter((l) => STYRELSEROLLER.includes(l.roll))
   const forslag = (roll: string) => ledamoter.find((l) => l.roll === roll)?.personId
   const [id, setId] = useState<string | null>(protokoll?.id ?? null)
+  // Handlingarna till punkterna och den egna anteckningen inför mötet, som stöd när protokollet skrivs.
+  const [infor, setInfor] = useState<InforMotet | null>(null)
+  const moteId = protokoll?.moteId ?? null
+  useEffect(() => {
+    if (!moteId) return
+    let borta = false
+    hamtaInforMotet(foreningId).then((i) => { if (!borta) setInfor(i) }, () => {})
+    return () => { borta = true }
+  }, [foreningId, moteId])
+  const stod = (rubrik: string) => {
+    if (!infor || !moteId) return null
+    const hs = infor.handlingar.filter((h) => h.moteId === moteId && h.punkt === rubrik)
+    const a = infor.anteckningar.find((x) => x.moteId === moteId && x.punkt === rubrik)
+    if (!hs.length && !a) return null
+    return (
+      <div className="mt-3 space-y-1 rounded-[12px] border border-dashed border-kontroll px-4 py-3 text-help" data-test="protokoll-stod">
+        {hs.map((h) => <p key={h.id}><span className="font-bold">Handling: </span>{[h.titel, h.text].filter(Boolean).join('. ')}</p>)}
+        {a && <p><span className="font-bold">Din anteckning inför mötet, som bara du ser: </span><span className="whitespace-pre-line">{a.text}</span></p>}
+      </div>
+    )
+  }
   const [datum, setDatum] = useState(protokoll?.datum || lokalIdag())
   const [plats, setPlats] = useState(protokoll?.plats ?? '')
   const [inn, setInn] = useState<ProtokollInnehall>(() => protokoll?.innehall ?? {
@@ -272,7 +293,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
     setSparar(true)
     try {
       const n = await protokollKlart(pid)
-      setKlartMed({ p: { id: pid, datum, plats, status: 'for_justering', innehall: inn, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId }, antal: n })
+      setKlartMed({ p: { id: pid, datum, plats, status: 'for_justering', innehall: inn, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId, moteId }, antal: n })
     } catch (e) { meddelaFel(`Protokollet blev inte klart. ${felText(e)}`) }
     setSparar(false); setFraga(false)
   }
@@ -359,6 +380,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
                   <input className={`${inmatning} font-bold`} maxLength={200} value={p.rubrik} onChange={(e) => punkt(n, (x) => ({ ...x, rubrik: e.target.value }))} />
                 </label>
               </div>
+              {stod(p.rubrik)}
               <label className="mt-4 block">
                 <span className="sr-only">Vad som sades under paragraf {n + 1}</span>
                 <textarea rows={p.text ? 3 : 2} maxLength={6000} className={inmatning} placeholder="Vad som togs upp" value={p.text}

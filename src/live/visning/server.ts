@@ -217,6 +217,27 @@ export function borjaOm() {
       kallelse_skickad: null, andrad: tid(-1), planerat_av: 'p1', dagordning: ['Mötets öppnande', 'Val av justerare', 'Godkännande av dagordningen', 'Föregående protokoll', 'Ekonomi',
         'Spärrade fakturor från Nordiska Fastighetsregistret och Lyftkraft Hiss AB', 'Ärenden från medlemmarna', 'Uppföljning av tidigare beslut',
         'Avtalet med Lindgrens Fastighetsservice: säga upp eller låta löpa', 'Budget och årsavgifter för nästa år', 'Övriga frågor', 'Nästa möte', 'Mötets avslutande'] }]
+  // Inför mötet: tre har svarat, två handlingar ligger vid sina punkter, och ordföranden har en egen anteckning.
+  db.motessvar = [
+    { id: 'ms1', mote_id: 'm3', forening_id: F, person_id: 'p3', svar: 'kommer', kommentar: null, svarat: tid(-1) },
+    { id: 'ms2', mote_id: 'm3', forening_id: F, person_id: 'p5', svar: 'kommer_inte', kommentar: 'Bortrest den veckan.', svarat: tid(-1) },
+    { id: 'ms3', mote_id: 'm3', forening_id: F, person_id: 'p6', svar: 'kommer', kommentar: null, svarat: tid(0, 7) },
+  ]
+  db.moteshandlingar = [
+    { id: 'mh1', forening_id: F, mote_id: 'm3', punkt: 'Budget och årsavgifter för nästa år', dokument_id: null, skapad: tid(-1), skapad_av: 'p3',
+      text: 'Förslaget är att höja årsavgiften med 3 procent från april. Kassören går igenom siffrorna på mötet.' },
+    { id: 'mh2', forening_id: F, mote_id: 'm3', punkt: 'Avtalet med Lindgrens Fastighetsservice: säga upp eller låta löpa', dokument_id: 'd2', skapad: tid(-1), skapad_av: 'p1', text: null },
+  ]
+  db.motesanteckningar = [
+    { mote_id: 'm3', forening_id: F, person_id: 'p1', punkt: 'Ekonomi', text: 'Fråga Anna om elkostnaden i november.', andrad: tid(-1) },
+  ]
+  // Händelseloggen på felanmälan om kranen: vad som sades och gjordes, dag för dag.
+  db.arendehandelser = [
+    { id: 'ah1', forening_id: F, arende_id: 'a4', datum: dag(-2), typ: 'samtal', dokument_id: null, skapad: tid(-2), skapad_av: 'p4',
+      text: 'Ringde Lars Berg. Lovade att fastighetsskötaren byter packningen på torsdag.' },
+    { id: 'ah2', forening_id: F, arende_id: 'a4', datum: dag(-1), typ: 'besok', dokument_id: null, skapad: tid(-1), skapad_av: 'p4',
+      text: 'Fastighetsskötaren var på plats. Packningen måste beställas, så bytet görs nästa vecka.' },
+  ]
   const iAr = Number(idag().slice(0, 4))
   db.underhall = [
     { id: 'uh1', forening_id: F, komponent: 'Trapphus', atgard: 'Byta belysningen till LED med närvarostyrning', planerat_ar: iAr + 1, kostnad: 46000, genomfort: false, genomfort_ar: null, kalla: null },
@@ -474,7 +495,8 @@ function rensaProtokoll(p: unknown): Rad | string {
 }
 
 // Tabeller som bara den med en roll i föreningen får läsa.
-const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar'])
+const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -550,6 +572,8 @@ const RELATIONER: Record<string, { tabell: string; nyckel: string; flera?: boole
   'stammor.moten': { tabell: 'moten', nyckel: 'mote_id' },
   'protokoll.moten': { tabell: 'moten', nyckel: 'mote_id' },
   'bedrageri_rapporter.fakturor': { tabell: 'fakturor', nyckel: 'faktura_id' },
+  'moteshandlingar.dokument': { tabell: 'dokument', nyckel: 'dokument_id' },
+  'arendehandelser.dokument': { tabell: 'dokument', nyckel: 'dokument_id' },
 }
 function badda(namn: string, rader: Rad[], select: string | null): Rad[] {
   const inbaddat = [...(select ?? '').matchAll(/([a-z_]+)\(/g)].map((m) => m[1])
@@ -575,6 +599,8 @@ function las(namn: string, q: URLSearchParams, pid: string | null): Svar {
   else if (namn === 'roller') rader = rader.filter((r) => harRoll(pid) || r.person_id === pid)
   else if (!harRoll(pid)) rader = []
   if (namn === 'inbjudningar' && !farHantera(pid)) rader = []
+  // De egna anteckningarna inför mötet läser bara den som skrev dem.
+  if (namn === 'motesanteckningar') rader = rader.filter((r) => r.person_id === pid)
   rader = sortera(filtrera(rader, q), q.get('order'))
   const fran = Number(q.get('offset') ?? 0), antal = q.get('limit') ? Number(q.get('limit')) : undefined
   rader = rader.slice(fran, antal != null ? fran + antal : undefined)
@@ -610,6 +636,14 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       if (!farSkriva(pid)) return ingenRatt(namn)
       const rad = { id: nyttId(), ...in_, kontrollerad: nu(), kontrollerad_av: pid }
       db.leverantorskontroller.push(rad); sparade.push(rad)
+      continue
+    }
+    if (namn === 'arenden') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      if (!String(in_.rubrik ?? '').trim() || String(in_.avsandare_namn ?? '').length > 100 || String(in_.avsandare_kontakt ?? '').length > 200) return fel('new row for relation "arenden" violates check constraint', '23514')
+      const rad = { id: nyttId(), kategori: 'ovrigt', kanal: null, meddelande: null, avsandare_namn: null, avsandare_kontakt: null, kalla: null, ...in_, forening_id: FORENING,
+        skapad: nu(), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null }
+      db.arenden.push(rad); sparade.push(rad); logga('arenden', rad.id as string, 'INSERT', pid)
       continue
     }
     if (namn === 'beslut') {
@@ -1146,6 +1180,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       }
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
       if (!m || db.protokoll.some((x) => x.mote_id === m.id)) return fel('Mötet finns inte, eller har redan ett protokoll', '42501')
+      // Flyttas mötet till en annan dag eller tid gäller svaren inte längre.
+      if (m.datum !== svenskKlocka(datum, klocka)) db.motessvar = db.motessvar.filter((x) => x.mote_id !== m.id)
       Object.assign(m, { datum: svenskKlocka(datum, klocka), plats: plats || null, dagordning: punkter, andrad: nu() })
       logga('moten', m.id as string, 'UPDATE', pid)
       return ok(m.id)
@@ -1160,6 +1196,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
       if (!m || !farSkriva(pid) || db.protokoll.some((x) => x.mote_id === m.id) || db.beslut.some((b) => b.mote_id === m.id)) return fel('Mötet finns inte, eller har redan ett protokoll', '42501')
       db.moten = db.moten.filter((x) => x !== m); logga('moten', m.id as string, 'DELETE', pid)
+      for (const t of ['motessvar', 'moteshandlingar', 'motesanteckningar']) db[t] = db[t].filter((x) => x.mote_id !== m.id)
       return ok(undefined, 204)
     }
     case 'protokoll_for_mote': {
@@ -1171,8 +1208,12 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const fast: [RegExp, string][] = [[/^mötets öppnande/i, 'Ordföranden öppnade mötet.'], [/^godkännande av dagordningen/i, 'Dagordningen godkändes.'],
         [/^föregående protokoll/i, 'Föregående protokoll lades till handlingarna.'], [/^mötets avslutande/i, 'Ordföranden avslutade mötet.']]
       const ordinarie = db.roller.filter((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag()))
+      // De som har svarat att de kommer står som närvarande, också en suppleant. Den som har svarat nej står inte med.
+      const svaret = (p: unknown) => db.motessvar.find((x) => x.mote_id === m.id && x.person_id === p)?.svar
+      const suppleanter = db.roller.filter((r) => r.roll === 'suppleant' && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag()))
+      const narvarande = [...new Set([...ordinarie.filter((r) => svaret(r.person_id) !== 'kommer_inte'), ...suppleanter.filter((r) => svaret(r.person_id) === 'kommer')].map((r) => r.person_id))]
       const pr = { id: nyttId(), forening_id: FORENING, mote_id: m.id, status: 'utkast', underskrivet: null, skapad: nu(), andrad: nu(), skapad_av: pid, text: '', innehall: {
-        narvarande: [...new Set(ordinarie.map((r) => r.person_id))], ordforande: ordinarie.find((r) => r.roll === 'ordforande')?.person_id, sekreterare: pid,
+        narvarande: narvarande, ordforande: ordinarie.find((r) => r.roll === 'ordforande')?.person_id, sekreterare: pid,
         punkter: (m.dagordning as string[]).map((rubrik) => ({ rubrik, text: fast.find(([re]) => re.test(rubrik))?.[1] ?? '', beslut: [] })) } as Rad }
       const oanmalda = (db.forslag ?? []).filter((fo) => fo.status === 'beslutat' && !fo.anmalt_i).sort((x, y) => String(x.avgjort).localeCompare(String(y.avgjort)))
       const anmPunkt = (pr.innehall.punkter as Rad[]).find((x) => /^anmälan av beslut mellan möten/i.test(String(x.rubrik)))
@@ -1183,6 +1224,63 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       }
       db.protokoll.push(pr); logga('protokoll', pr.id, 'INSERT', pid)
       return ok(pr.id)
+    }
+    case 'svara_mote': {
+      const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote' && x.planerat_av)
+      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen svarar på kallelsen', '42501')
+      if (new Date(m.datum as string).getTime() < Date.now()) return fel('Mötet har redan börjat', '22023')
+      if (!['kommer', 'kommer_inte'].includes(String(a.p_svar))) return fel('Välj om du kommer eller inte', '22023')
+      const k = String(a.p_kommentar ?? '').trim()
+      if (k.length > 200) return fel('Kommentaren får vara högst 200 tecken', '22023')
+      const finns = db.motessvar.find((x) => x.mote_id === m.id && x.person_id === pid)
+      if (finns) { Object.assign(finns, { svar: a.p_svar, kommentar: k || null, svarat: nu() }); logga('motessvar', finns.id as string, 'UPDATE', pid) }
+      else { const rad = { id: nyttId(), mote_id: m.id, forening_id: FORENING, person_id: pid, svar: a.p_svar, kommentar: k || null, svarat: nu() }; db.motessvar.push(rad); logga('motessvar', rad.id, 'INSERT', pid) }
+      return ok(undefined, 204)
+    }
+    case 'lagg_till_handling': {
+      const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote' && x.planerat_av)
+      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen lägger till handlingar', '42501')
+      if (!(m.dagordning as string[]).includes(String(a.p_punkt))) return fel('Punkten finns inte i dagordningen', '22023')
+      const t = String(a.p_text ?? '').trim()
+      if (!a.p_dokument && !t) return fel('Välj ett dokument eller skriv en kort text', '22023')
+      if (t.length > 1000) return fel('Texten får vara högst 1 000 tecken', '22023')
+      if (a.p_dokument && !db.dokument.some((d) => d.id === a.p_dokument && !d.borttagen)) return fel('Dokumentet finns inte bland föreningens dokument', '22023')
+      if (db.moteshandlingar.filter((h) => h.mote_id === m.id).length >= 40) return fel('Mötet har redan 40 handlingar. Ta bort någon först.', '54000')
+      const rad = { id: nyttId(), forening_id: FORENING, mote_id: m.id, punkt: String(a.p_punkt), dokument_id: a.p_dokument ?? null, text: t || null, skapad: nu(), skapad_av: pid }
+      db.moteshandlingar.push(rad); logga('moteshandlingar', rad.id, 'INSERT', pid)
+      return ok(rad.id)
+    }
+    case 'ta_bort_handling': {
+      const h = db.moteshandlingar.find((x) => x.id === a.p_handling)
+      if (!h || !farSkriva(pid)) return fel('Handlingen finns inte', '42501')
+      db.moteshandlingar = db.moteshandlingar.filter((x) => x !== h); logga('moteshandlingar', h.id as string, 'DELETE', pid)
+      return ok(undefined, 204)
+    }
+    case 'spara_anteckning': {
+      const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
+      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen antecknar inför mötet', '42501')
+      const punkt = String(a.p_punkt ?? ''), t = String(a.p_text ?? '').trim()
+      if (!punkt.trim() || punkt.length > 200) return fel('Punkten kunde inte läsas', '22023')
+      if (t.length > 2000) return fel('Anteckningen får vara högst 2 000 tecken', '22023')
+      const finns = db.motesanteckningar.find((x) => x.mote_id === m.id && x.person_id === pid && x.punkt === punkt)
+      // Anteckningarna loggas inte: de är den enskildes.
+      if (!t) db.motesanteckningar = db.motesanteckningar.filter((x) => x !== finns)
+      else if (finns) Object.assign(finns, { text: t, andrad: nu() })
+      else db.motesanteckningar.push({ mote_id: m.id, forening_id: FORENING, person_id: pid, punkt, text: t, andrad: nu() })
+      return ok(undefined, 204)
+    }
+    case 'logga_handelse': {
+      const ar = db.arenden.find((x) => x.id === a.p_arende)
+      if (!ar || !pid || !farSkriva(pid)) return fel('Bara styrelsen skriver i händelseloggen', '42501')
+      const datum = String(a.p_datum ?? ''), t = String(a.p_text ?? '').trim()
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || datum > idag() || datum < dag(-1830)) return fel('Välj dagen då det hände. Den kan inte ligga i framtiden.', '22023')
+      if (!['samtal', 'brev', 'mejl', 'besok', 'iakttagelse', 'beslut', 'annat'].includes(String(a.p_typ))) return fel('Välj vad som hände', '22023')
+      if (t.length < 3 || t.length > 1000) return fel('Skriv vad som hände, med mellan tre och 1 000 tecken', '22023')
+      if (a.p_dokument && !db.dokument.some((d) => d.id === a.p_dokument && !d.borttagen)) return fel('Dokumentet finns inte bland föreningens dokument', '22023')
+      if (db.arendehandelser.filter((h) => h.arende_id === ar.id).length >= 200) return fel('Ärendet har redan 200 händelser', '54000')
+      const rad = { id: nyttId(), forening_id: FORENING, arende_id: ar.id, datum, typ: a.p_typ, text: t, dokument_id: a.p_dokument ?? null, skapad: nu(), skapad_av: pid }
+      db.arendehandelser.push(rad); logga('arendehandelser', rad.id, 'INSERT', pid)
+      return ok(rad.id)
     }
     case 'spara_avstamning': {
       if (!farSkriva(pid)) return fel('Bara styrelsen stämmer av mot banken', '42501')

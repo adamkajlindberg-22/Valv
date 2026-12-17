@@ -3861,6 +3861,234 @@ begin
   raise notice 'ok 60: kontoutdraget jämförs med fakturorna, beslut mellan möten kräver att alla svarar och ingen säger nej, reservationen följer beslutet, och besiktningarna skyddas';
 end $$;
 
+-- 61. Svar på kallelsen, handlingar till punkterna, egna anteckningar och händelseloggen på ärenden.
+--     Styrelsen svarar och skriver genom funktionerna, anteckningarna läser bara den som skrev dem,
+--     en rad i händelseloggen går inte att ändra, och revisorn och utomstående kan inte skriva något.
+reset role;
+create temp table hl (namn text primary key, id uuid);
+grant all on hl to authenticated, anon;
+insert into public.dokument (forening_id, filvag, typ, titel)
+values ('20000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0/budget.pdf', 'ekonomi', 'Budget 2027');
+insert into hl select 'd', id from public.dokument where titel = 'Budget 2027' and forening_id = '20000000-0000-0000-0000-0000000000f0';
+insert into hl select 'd_annan', id from public.dokument where forening_id <> '20000000-0000-0000-0000-0000000000f0' limit 1;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; jag uuid := '10000000-0000-0000-0000-000000000073';
+  m uuid; m0 uuid; h uuid; a uuid; e uuid; d uuid := (select id from hl where namn = 'd'); da uuid := (select id from hl where namn = 'd_annan');
+begin
+  m := public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
+  insert into hl values ('m', m);
+  -- Svar på kallelsen
+  begin
+    perform public.svara_mote(m, 'kanske', null);
+    raise exception 'FEL: ett svar som inte finns godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.svara_mote(m, 'kommer', repeat('x', 201));
+    raise exception 'FEL: en för lång kommentar godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.svara_mote(m, 'kommer', null);
+  perform public.svara_mote(m, 'kommer_inte', ' Bortrest ');
+  if (select count(*) from public.motessvar where mote_id = m) <> 1
+     or (select svar || '/' || kommentar from public.motessvar where mote_id = m and person_id = jag) <> 'kommer_inte/Bortrest' then
+    raise exception 'FEL: ett ändrat svar blev inte en rad med det nya svaret';
+  end if;
+  begin
+    insert into public.motessvar (mote_id, forening_id, person_id, svar) values (m, g, '10000000-0000-0000-0000-000000000071', 'kommer');
+    raise exception 'FEL: ett svar gick att skriva åt någon annan';
+  exception when insufficient_privilege then null;
+  end;
+  m0 := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande"]');
+  begin
+    perform public.svara_mote(m0, 'kommer', null);
+    raise exception 'FEL: det gick att svara på ett möte som har börjat';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.ta_bort_mote(m0);
+  -- Handlingar till punkterna
+  begin
+    perform public.lagg_till_handling(m, 'Taket', null, 'Offert');
+    raise exception 'FEL: en handling lades till en punkt som inte finns';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.lagg_till_handling(m, 'Ekonomi', null, '  ');
+    raise exception 'FEL: en tom handling godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  if da is not null then
+    begin
+      perform public.lagg_till_handling(m, 'Ekonomi', da, null);
+      raise exception 'FEL: en annan förenings dokument gick att lägga till';
+    exception when invalid_parameter_value then null;
+    end;
+  end if;
+  h := public.lagg_till_handling(m, 'Ekonomi', d, ' Läs sidan två ');
+  insert into hl values ('h', h);
+  if (select text from public.moteshandlingar where id = h) <> 'Läs sidan två' or (select skapad_av from public.moteshandlingar where id = h) <> jag then
+    raise exception 'FEL: handlingen sparades inte med rensad text och vem som lade till den';
+  end if;
+  h := public.lagg_till_handling(m, 'Ekonomi', null, 'Elpriset höjs i mars');
+  perform public.ta_bort_handling(h);
+  if (select count(*) from public.moteshandlingar where mote_id = m) <> 1 then raise exception 'FEL: handlingen togs inte bort'; end if;
+  begin
+    update public.moteshandlingar set text = 'Ändrad' where mote_id = m;
+    raise exception 'FEL: en handling gick att ändra direkt';
+  exception when insufficient_privilege then null;
+  end;
+  -- Egna anteckningar
+  perform public.spara_anteckning(m, 'Ekonomi', 'Fråga om elpriset');
+  perform public.spara_anteckning(m, 'Ekonomi', ' Fråga om elpriset och räntan ');
+  perform public.spara_anteckning(m, 'Mötets öppnande', 'Hälsa Lo välkommen');
+  perform public.spara_anteckning(m, 'Mötets öppnande', '   ');
+  if (select count(*) from public.motesanteckningar where mote_id = m) <> 1
+     or (select text from public.motesanteckningar where mote_id = m) <> 'Fråga om elpriset och räntan' then
+    raise exception 'FEL: anteckningen sparades inte som en rad, eller en tom anteckning togs inte bort';
+  end if;
+  begin
+    perform public.spara_anteckning(m, 'Ekonomi', repeat('x', 2001));
+    raise exception 'FEL: en för lång anteckning godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    delete from public.motesanteckningar where mote_id = m;
+    raise exception 'FEL: en anteckning gick att ta bort direkt';
+  exception when insufficient_privilege then null;
+  end;
+  if exists (select 1 from public.logg where tabell = 'motesanteckningar') then raise exception 'FEL: de egna anteckningarna hamnade i loggen'; end if;
+  if not exists (select 1 from public.logg where tabell = 'motessvar' and forening_id = g)
+     or not exists (select 1 from public.logg where tabell = 'moteshandlingar' and forening_id = g) then
+    raise exception 'FEL: svar och handlingar loggades inte';
+  end if;
+  -- Ett ärende som styrelsen lägger upp själv, och händelseloggen
+  insert into public.arenden (forening_id, rubrik, kategori, kanal, meddelande, avsandare_namn)
+  values (g, 'Hög musik på nätterna', 'storning', 'telefon', 'Grannen ringde ordföranden.', 'Lo Lind') returning id into a;
+  insert into hl values ('a', a);
+  begin
+    perform public.logga_handelse(a, current_date + 1, 'samtal', 'Ringde den som stör', null);
+    raise exception 'FEL: en händelse i framtiden godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.logga_handelse(a, current_date, 'skvaller', 'Ringde den som stör', null);
+    raise exception 'FEL: en händelse av okänt slag godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.logga_handelse(a, current_date, 'samtal', ' x ', null);
+    raise exception 'FEL: en händelse utan text godtogs';
+  exception when invalid_parameter_value then null;
+  end;
+  if da is not null then
+    begin
+      perform public.logga_handelse(a, current_date, 'brev', 'Skickade en rättelseanmaning', da);
+      raise exception 'FEL: en annan förenings dokument gick att koppla till händelsen';
+    exception when invalid_parameter_value then null;
+    end;
+  end if;
+  e := public.logga_handelse(a, current_date - 3, 'samtal', ' Ringde den som stör. Lovade att sänka. ', d);
+  insert into hl values ('e', e);
+  if (select text from public.arendehandelser where id = e) <> 'Ringde den som stör. Lovade att sänka.'
+     or (select skapad_av from public.arendehandelser where id = e) <> jag then
+    raise exception 'FEL: händelsen sparades inte med rensad text och vem som skrev den';
+  end if;
+  begin
+    update public.arendehandelser set text = 'Ändrad i efterhand' where id = e;
+    raise exception 'FEL: en rad i händelseloggen gick att ändra';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.arendehandelser where id = e;
+    raise exception 'FEL: en rad i händelseloggen gick att ta bort';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.arendehandelser (forening_id, arende_id, datum, typ, text) values (g, a, current_date, 'annat', 'Direkt in');
+    raise exception 'FEL: en händelse gick att skriva förbi funktionen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Ordföranden ser svaren och handlingarna men inte sekreterarens anteckningar.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000071"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid := (select id from hl where namn = 'm'); m2 uuid; pr uuid;
+begin
+  if (select count(*) from public.motessvar where mote_id = m) <> 1 or (select count(*) from public.moteshandlingar where mote_id = m) <> 1 then
+    raise exception 'FEL: ordföranden ser inte svaren och handlingarna';
+  end if;
+  if exists (select 1 from public.motesanteckningar) then raise exception 'FEL: ordföranden ser någon annans anteckningar'; end if;
+  perform public.spara_anteckning(m, 'Ekonomi', 'Min egen');
+  if (select count(*) from public.motesanteckningar where mote_id = m) <> 1 then raise exception 'FEL: ordföranden ser inte sin egen anteckning'; end if;
+  perform public.svara_mote(m, 'kommer', null);
+  -- Flyttas mötet gäller svaren inte längre. Handlingar och anteckningar står kvar.
+  perform public.planera_mote(g, m, current_date + 12, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
+  if exists (select 1 from public.motessvar where mote_id = m) then raise exception 'FEL: svaren står kvar fast mötet flyttades'; end if;
+  if (select count(*) from public.moteshandlingar where mote_id = m) <> 1 or (select count(*) from public.motesanteckningar where mote_id = m) <> 1 then
+    raise exception 'FEL: handlingar eller anteckningar försvann när mötet flyttades';
+  end if;
+  -- Protokollet föreslår närvaro efter svaren: den som har svarat nej står inte med.
+  m2 := public.planera_mote(g, null, current_date, '23:59', '', '["Mötets öppnande", "Mötets avslutande"]');
+  perform public.svara_mote(m2, 'kommer_inte', null);
+  pr := public.protokoll_for_mote(m2);
+  if (select jsonb_array_length(innehall -> 'narvarande') from public.protokoll where id = pr) <> 3
+     or (select innehall -> 'narvarande' from public.protokoll where id = pr) ? '10000000-0000-0000-0000-000000000071' then
+    raise exception 'FEL: protokollet föreslår inte närvaro efter svaren på kallelsen';
+  end if;
+  perform public.ta_bort_protokollutkast(pr);
+  perform public.ta_bort_mote(m2);
+  if exists (select 1 from public.motessvar where mote_id = m2) then raise exception 'FEL: svaren följde inte med mötet när det togs bort'; end if;
+end $$;
+-- Revisorn läser svar, handlingar och händelser men skriver ingenting och ser inga anteckningar.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
+do $$
+declare m uuid := (select id from hl where namn = 'm'); a uuid := (select id from hl where namn = 'a'); h uuid := (select id from hl where namn = 'h');
+begin
+  if not exists (select 1 from public.moteshandlingar where mote_id = m) or not exists (select 1 from public.arendehandelser where arende_id = a) then
+    raise exception 'FEL: revisorn ser inte handlingarna och händelseloggen';
+  end if;
+  if exists (select 1 from public.motesanteckningar) then raise exception 'FEL: revisorn ser anteckningar'; end if;
+  begin perform public.svara_mote(m, 'kommer', null); raise exception 'FEL: revisorn svarade på kallelsen';
+  exception when insufficient_privilege then null; end;
+  begin perform public.lagg_till_handling(m, 'Ekonomi', null, 'Från revisorn'); raise exception 'FEL: revisorn lade till en handling';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ta_bort_handling(h); raise exception 'FEL: revisorn tog bort en handling';
+  exception when insufficient_privilege then null; end;
+  begin perform public.spara_anteckning(m, 'Ekonomi', 'Från revisorn'); raise exception 'FEL: revisorn antecknade inför mötet';
+  exception when insufficient_privilege then null; end;
+  begin perform public.logga_handelse(a, current_date, 'annat', 'Från revisorn', null); raise exception 'FEL: revisorn skrev i händelseloggen';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- En utomstående ser ingenting och kan inget skriva. Händelserna följer ärendet när det tas bort.
+reset role;
+do $$
+declare m uuid := (select id from hl where namn = 'm'); a uuid := (select id from hl where namn = 'a'); h uuid := (select id from hl where namn = 'h');
+  ute uuid := (select auth_user_id from public.personer where id = '10000000-0000-0000-0000-0000000000a1');
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', ute)::text, true);
+  set local role authenticated;
+  if exists (select 1 from public.motessvar) or exists (select 1 from public.moteshandlingar where mote_id = m)
+     or exists (select 1 from public.motesanteckningar) or exists (select 1 from public.arendehandelser where arende_id = a) then
+    raise exception 'FEL: en utomstående ser svar, handlingar, anteckningar eller händelser';
+  end if;
+  begin perform public.svara_mote(m, 'kommer', null); raise exception 'FEL: en utomstående svarade på kallelsen';
+  exception when insufficient_privilege then null; end;
+  begin perform public.lagg_till_handling(m, 'Ekonomi', null, 'Utifrån'); raise exception 'FEL: en utomstående lade till en handling';
+  exception when insufficient_privilege then null; end;
+  begin perform public.ta_bort_handling(h); raise exception 'FEL: en utomstående tog bort en handling';
+  exception when insufficient_privilege then null; end;
+  begin perform public.spara_anteckning(m, 'Ekonomi', 'Utifrån'); raise exception 'FEL: en utomstående antecknade';
+  exception when insufficient_privilege then null; end;
+  begin perform public.logga_handelse(a, current_date, 'annat', 'Utifrån', null); raise exception 'FEL: en utomstående skrev i händelseloggen';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  delete from public.arenden where id = a;
+  if exists (select 1 from public.arendehandelser where arende_id = a) then raise exception 'FEL: händelserna står kvar fast ärendet är borta'; end if;
+  raise notice 'ok 61: styrelsen svarar på kallelsen och lägger handlingar till punkterna, anteckningarna är den enskildes, och händelseloggen går inte att ändra';
+end $$;
+
 rollback;
 
 \echo 'Alla tester av radnivåskyddet gick igenom.'

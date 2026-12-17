@@ -19,7 +19,8 @@
     "test:stamma": "node --experimental-strip-types --test scripts/stamma.test.mjs",
     "test:bedrageri": "node --experimental-strip-types --test scripts/bedrageri.test.mjs",
     "test:bank": "node --experimental-strip-types --test scripts/bank.test.mjs",
-    "test:forvaltning": "node --experimental-strip-types --test scripts/forvaltning.test.mjs"
+    "test:forvaltning": "node --experimental-strip-types --test scripts/forvaltning.test.mjs",
+    "test:infor": "node --experimental-strip-types --test scripts/infor.test.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",

@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
-  attAnmala, hamtaForslag, type Forslag,
+  attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaStyrelsen, type Dok, type Handling, type InforMotet, type Ledamot,
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
 import { dag, dagarText, dagarTill, felText } from './text'
+import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 
 // Styrelsemötet före mötet: dag, tid och plats, dagordningen och kallelsen. Styrsam skickar inte kallelsen.
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
@@ -49,12 +50,14 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
   return { punkter: ut, tillagt }
 }
 
-export function kallelseText(m: { datum: string; tid: string; plats: string; dagordning: string[] }, forening: string, fran: string) {
+export function kallelseText(m: { datum: string; tid: string; plats: string; dagordning: string[] }, forening: string, fran: string, handlingar: Handling[] = []) {
+  const h = handlingarText(m.dagordning, handlingar)
   return [
     `Kallelse till styrelsemöte i ${forening}`, '',
     `Dag: ${veckodag(m.datum, true)}`, `Tid: klockan ${klockan(m.tid)}`, ...(m.plats ? [`Plats: ${m.plats}`] : []), '',
     'Dagordning', ...m.dagordning.map((p, i) => `${i + 1}. ${p}`), '',
-    'Underlaget finns i Styrsam under Styrelsemöten. Hör av dig om du inte kan komma.', '', fran,
+    ...(h.length ? ['Handlingar', ...h, ''] : []),
+    'Svara i Styrsam under Styrelsemöten om du kommer eller inte. Där finns också underlaget.', '', fran,
   ].join('\n')
 }
 
@@ -63,6 +66,9 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   const [moten, setMoten] = useState<Mote[] | null>(null)
   const [vantar, setVantar] = useState<Vantar | null>(null)
   const [epost, setEpost] = useState<string[]>([])
+  const [infor, setInfor] = useState<InforMotet | null>(null)
+  const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
+  const [dokument, setDokument] = useState<Dok[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
   const [redigerar, setRedigerar] = useState<Mote | 'nytt' | null>(null)
@@ -77,6 +83,9 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[])])
       .then(([f, a, b, av, ar, fs]) => { if (!borta) setVantar({ f, a, b, av, ar, fs }) }, () => {})
     if (farSkriva) hamtaStyrelsensEpost(foreningId).then((l) => { if (!borta) setEpost(l.map((x) => x.epost)) }, () => {})
+    // Svar, handlingar och anteckningar. Går de inte att hämta visas mötet ändå, med bara dagordningen.
+    Promise.all([hamtaInforMotet(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [] as Dok[])])
+      .then(([i, s, d]) => { if (!borta) { setInfor(i); setStyrelsen(s); setDokument(d) } }, () => {})
     return () => { borta = true }
   }, [foreningId, version, farSkriva])
 
@@ -123,6 +132,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
         forklaring={<>
           <p>När ni bestämmer ett möte föreslår Styrsam en dagordning: de punkter varje styrelsemöte har, och det som väntar på styrelsen just nu. Ändra den som ni vill.</p>
           <p>Styrsam skickar inte kallelsen. Du skickar den från din egen e-post, eller skriver ut den, och trycker sedan Kallelsen är skickad. Då ser alla i styrelsen att den har gått ut.</p>
+          <p>Var och en svarar här om den kommer, så att ni ser i god tid om mötet blir beslutsfört. Lägg handlingar vid punkterna, och skriv egna anteckningar som bara du ser.</p>
           <p>På mötesdagen blir dagordningen punkterna i protokollet. Revisorn kan läsa mötena men inte ändra dem.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
@@ -139,7 +149,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
 
           {kommande.map((m, nr) => {
             const idagEllerSen = dagarTill(m.datum) <= 0
-            const text = kallelseText(m, foreningNamn, mig.namn)
+            const text = kallelseText(m, foreningNamn, mig.namn, (infor?.handlingar ?? []).filter((h) => h.moteId === m.id))
+            const sagt = (t: string) => { meddela(t); setVersion((v) => v + 1) }
             const amne = `Kallelse till styrelsemöte ${dag(m.datum)}`
             return (
               <section key={m.id} aria-labelledby={`mote-${m.id}`} data-test="mote">
@@ -152,8 +163,11 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                       : m.kallelseSkickad ? <Markning ton="klar">Kallelsen skickades {dag(m.kallelseSkickad)}</Markning>
                       : <Markning>Kallelsen är inte skickad</Markning>}
                   </p>
-                  <h3 className="mt-6 font-bold">Dagordning</h3>
-                  <ol className="mt-2 list-decimal space-y-1 pl-6" data-test="dagordning">{m.dagordning.map((p, i) => <li key={i}>{p}</li>)}</ol>
+                  {infor && <Vilkakommer m={m} mig={mig} farSkriva={farSkriva} infor={infor} styrelsen={styrelsen} klar={sagt} />}
+                  {infor ? <Dagordning m={m} farSkriva={farSkriva} infor={infor} dokument={dokument} klar={sagt} /> : <>
+                    <h3 className="mt-6 font-bold">Dagordning</h3>
+                    <ol className="mt-2 list-decimal space-y-1 pl-6" data-test="dagordning">{m.dagordning.map((p, i) => <li key={i}>{p}</li>)}</ol>
+                  </>}
 
                   {kallar === m.id ? (
                     <div className="mt-6 border-t border-line pt-5" data-test="kallelse">
