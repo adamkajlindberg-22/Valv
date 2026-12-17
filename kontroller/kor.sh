@@ -9,8 +9,8 @@
 # publiceringen, där en långsam maskin annars kan stoppa en riktig ändring.
 set -u
 cd "$(dirname "$0")/.."
-ALLA="skydd live bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar"
-VIKTIGAST="skydd live visning meny foreningar hemsida registrering"
+ALLA="skydd live bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar tillganglighet"
+VIKTIGAST="skydd live visning meny foreningar hemsida registrering tillganglighet"
 VAL="${*:-$ALLA}"
 [ "$VAL" = "viktigast" ] && VAL="$VIKTIGAST"
 B="${KONTROLL_BYGGE:-$(mktemp -d)}"
@@ -26,6 +26,11 @@ if [ -z "${KONTROLL_BYGG_INTE:-}" ]; then
   rm -rf "$B/sajt"; mkdir -p "$B/sajt"; cp -r dist-hemsida/. "$B/sajt/"; cp -r "$B/app" "$B/sajt/app"; mkdir -p "$B/sajt/prototyp"; cp scripts/prototyp-flyttad.html "$B/sajt/prototyp/index.html"; scripts/sajt/lagg-till.sh "$B/sajt" >> "$B/bygg.log" 2>&1
   npx vite build --outDir "$B/prototyp" --emptyOutDir >> "$B/bygg.log" 2>&1 || { tail -20 "$B/bygg.log"; exit 1; }
 fi
+
+# En port som redan svarar hör till något annat, till exempel ett äldre bygge. Då skulle kontrollerna pröva fel sidor.
+for port in 4180 4174 4190; do
+  if curl -s -o /dev/null "http://127.0.0.1:$port/"; then echo "Port $port är upptagen av något annat. Stäng det och kör igen."; exit 1; fi
+done
 
 PIDS=""
 stang() { for p in $PIDS; do kill "$p" 2>/dev/null; done; }

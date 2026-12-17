@@ -4232,4 +4232,173 @@ begin
   raise notice 'ok 62: bara revisorn frågar och bara en ordinarie ledamot svarar, svaret står kvar, och synpunkterna läser ingen i föreningen';
 end $$;
 
+-- ---------------------------------------------------------------- 63. Samma person i flera föreningar: rätten följer rollen i varje förening
+-- Maj är ledamot i Ett, revisor i Två och sekreterare i Tre. Hon läser alla tre, skriver i Ett och Tre,
+-- frågar som revisor bara i Två, och inget hon skriver i en förening kan peka på något i en annan.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000d7'), ('00000000-0000-0000-0000-0000000000d8');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-0000000000d7', '00000000-0000-0000-0000-0000000000d7', 'Maj Dubbel', 'hmac-d7'),
+  ('10000000-0000-0000-0000-0000000000d8', '00000000-0000-0000-0000-0000000000d8', 'Olle Ordförande', 'hmac-d8');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) values
+  ('20000000-0000-0000-0000-000000000d01', 'Brf Dubbel Ett', '769600-3101', 'brf', now(), true),
+  ('20000000-0000-0000-0000-000000000d02', 'Brf Dubbel Två', '769600-3102', 'brf', now(), true),
+  ('20000000-0000-0000-0000-000000000d03', 'Brf Dubbel Tre', '769600-3103', 'brf', now(), true);
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d7', 'ledamot', false, current_date - 50),
+  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d7', 'revisor', false, current_date - 50),
+  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d7', 'sekreterare', false, current_date - 50);
+create temp table dub (forening int, namn text, id uuid);
+grant select on dub to authenticated;
+do $$
+declare f uuid; l uuid; x uuid; i int;
+begin
+  for i in 1..3 loop
+    f := ('20000000-0000-0000-0000-000000000d0' || i)::uuid;
+    insert into public.attestordning (forening_id, grans, beslutad) values (f, 25000, current_date - 30);
+    insert into public.leverantorer (forening_id, namn, bankgiro) values (f, 'Hissbolaget', '274-8810') returning id into l;
+    insert into dub values (i, 'leverantor', l);
+    insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+      values (f, l, '7001', 5000, '274-8810', current_date + 12) returning id into x;
+    insert into dub values (i, 'faktura', x);
+    insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
+      values (f, l, '7002', 6000, '274-8810', current_date + 12) returning id into x;
+    insert into dub values (i, 'faktura2', x);
+    insert into public.moten (forening_id, typ, datum, dagordning, planerat_av) values (f, 'styrelsemote', now() + interval '9 days', '["Ekonomi"]', '10000000-0000-0000-0000-0000000000d8') returning id into x;
+    insert into dub values (i, 'mote', x);
+    insert into public.beslut (forening_id, mote_id, beslutstext) values (f, x, 'Styrelsen beslutar att byta lås.') returning id into x;
+    insert into dub values (i, 'beslut', x);
+    insert into public.arenden (forening_id, rubrik) values (f, 'Trasig lampa') returning id into x;
+    insert into dub values (i, 'arende', x);
+    insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/offert.pdf', 'Offert', 'Offert') returning id into x;
+    insert into dub values (i, 'dokument', x);
+  end loop;
+end $$;
+-- Kör en sats som ska nekas och svarar med felkoden. Går satsen igenom stoppas testet.
+create function pg_temp.nekas(q text, vad text) returns text language plpgsql as $f$
+begin
+  execute q;
+  raise exception 'FEL: %', vad;
+exception when others then
+  if sqlerrm like 'FEL: %' then raise; end if;
+  if sqlstate not in ('42501', '23503', '22023') then
+    raise exception 'FEL: "%" nekades av fel skäl: % (%)', vad, sqlerrm, sqlstate;
+  end if;
+  return sqlstate;
+end $f$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d7"}', true) \g /dev/null
+do $$
+declare ett uuid := '20000000-0000-0000-0000-000000000d01'; tva uuid := '20000000-0000-0000-0000-000000000d02'; tre uuid := '20000000-0000-0000-0000-000000000d03';
+        n int; q uuid; t text;
+begin
+  -- Vilka föreningar hon har och vad hon är i var och en.
+  if (select array_agg(x order by x) from public.mina_foreningar() x) <> array[ett, tva, tre] then
+    raise exception 'FEL: hon ser inte sina tre föreningar';
+  end if;
+  if (select array_agg(x order by x) from public.mina_styrelser() x) <> array[ett, tre] then
+    raise exception 'FEL: revisorsuppdraget räknas som en plats i styrelsen';
+  end if;
+  if not public.ar_ordinarie(ett) or public.ar_ordinarie(tva) or not public.ar_ordinarie(tre)
+     or public.ar_revisor(ett) or not public.ar_revisor(tva) or public.ar_revisor(tre)
+     or not public.far_attestera(ett) or public.far_attestera(tva) or not public.far_attestera(tre)
+     or public.ar_styrelse(tva) or public.far_hantera_roller(ett) or public.far_hantera_roller(tva) then
+    raise exception 'FEL: rollen i en förening följde med till en annan';
+  end if;
+
+  -- Hon läser i alla tre, och det appen räknar på Idag för de andra föreningarna stämmer.
+  for n in 1..3 loop
+    if (select count(*) from public.fakturor where forening_id = ('20000000-0000-0000-0000-000000000d0' || n)::uuid and status in ('sparrad', 'att_attestera')) <> 2
+       or (select count(*) from public.arenden where forening_id = ('20000000-0000-0000-0000-000000000d0' || n)::uuid and status <> 'klart' and besvarad is null) <> 1
+       or (select count(*) from public.beslut where forening_id = ('20000000-0000-0000-0000-000000000d0' || n)::uuid) <> 1 then
+      raise exception 'FEL: hon läser inte fakturor, ärenden och beslut i förening %', n;
+    end if;
+  end loop;
+
+  -- I Två är hon revisor: inget går att skriva, varken direkt i tabellerna eller genom funktionerna.
+  perform pg_temp.nekas(format('insert into public.beslut (forening_id, beslutstext) values (%L, %L)', tva, 'Revisorn bestämmer'), 'revisorn skrev ett beslut i Två');
+  perform pg_temp.nekas(format('insert into public.attester (forening_id, faktura_id) values (%L, %L)', tva, (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn attesterade i Två');
+  perform pg_temp.nekas(format('insert into public.arshjul (forening_id, handelse, datum) values (%L, %L, current_date)', tva, 'Påhitt'), 'revisorn lade in en uppgift i Två');
+  perform pg_temp.nekas(format('select public.avvisa_faktura(%L, %L)', (select id from dub where forening = 2 and namn = 'faktura'), 'Stämmer inte'), 'revisorn avvisade en faktura i Två');
+  perform pg_temp.nekas(format('select public.faktura_betald(%L)', (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn markerade en faktura som betald i Två');
+  perform pg_temp.nekas(format('select public.bekrafta_bankgiro(%L)', (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn bekräftade ett bankgiro i Två');
+  perform pg_temp.nekas(format('select public.misstankt_bedrageri(%L, %L)', (select id from dub where forening = 2 and namn = 'faktura'), 'Okänd avsändare'), 'revisorn spärrade en faktura i Två');
+  perform pg_temp.nekas(format('select public.ange_grund(%L, %L, null, %L, null)', (select id from dub where forening = 2 and namn = 'faktura'), 'beslut', (select id from dub where forening = 2 and namn = 'beslut')), 'revisorn angav grund för en faktura i Två');
+  perform pg_temp.nekas(format('select public.svara_arende(%L, %L, %L)', (select id from dub where forening = 2 and namn = 'arende'), 'Vi byter lampan i veckan.', 'brev'), 'revisorn svarade en medlem i Två');
+  perform pg_temp.nekas(format('select public.logga_handelse(%L, current_date, %L, %L, null)', (select id from dub where forening = 2 and namn = 'arende'), 'samtal', 'Ringde medlemmen.'), 'revisorn loggade en händelse i Två');
+  perform pg_temp.nekas(format('select public.foresla_beslut(%L, %L, null, current_date + 5, null, null)', tva, 'Ska vi byta lås i källaren?'), 'revisorn ställde en fråga till styrelsen i Två');
+  perform pg_temp.nekas(format('select public.planera_mote(%L, null, current_date + 20, %L, %L, %L)', tva, '18:30', 'Föreningslokalen', '[]'), 'revisorn planerade ett möte i Två');
+  perform pg_temp.nekas(format('select public.svara_mote(%L, %L, null)', (select id from dub where forening = 2 and namn = 'mote'), 'kommer'), 'revisorn svarade på kallelsen i Två');
+  perform pg_temp.nekas(format('select public.spara_anteckning(%L, %L, %L)', (select id from dub where forening = 2 and namn = 'mote'), '1', 'Egen anteckning'), 'revisorn skrev mötesanteckningar i Två');
+  perform pg_temp.nekas(format('select public.foresla_leverantor(%L, %L, null, %L)', tva, 'Nytt bolag', '5512-0937'), 'revisorn föreslog en leverantör i Två');
+  perform pg_temp.nekas(format('select public.lagg_in_faktura(%L, %L, null, %L, 100, %L, current_date + 10, null, null, null, null, null, null)', tva, 'Hissbolaget', '7999', '274-8810'), 'revisorn lade in en faktura i Två');
+  perform pg_temp.nekas(format('select public.las_rutin(%L, %L)', tva, '1'), 'revisorn kvitterade styrelsens rutin i Två');
+  update public.arenden set status = 'klart' where forening_id = tva;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FEL: revisorn avslutade ett ärende i Två'; end if;
+  update public.beslut set beslutstext = 'Ändrat av revisorn' where forening_id = tva;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FEL: revisorn ändrade ett beslut i Två'; end if;
+  delete from public.leverantorer where forening_id = tva;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FEL: revisorn tog bort en leverantör i Två'; end if;
+
+  -- Revisorns frågor: bara i Två, och bara om något i Två.
+  perform pg_temp.nekas(format('select public.stall_revisorsfraga(%L, null, null, %L)', ett, 'Fråga från en ledamot'), 'en ledamot ställde en revisorsfråga i Ett');
+  perform pg_temp.nekas(format('select public.stall_revisorsfraga(%L, %L, null, %L)', tva, (select id from dub where forening = 1 and namn = 'faktura'), 'Varför betalades den?'), 'en revisorsfråga i Två pekade på en faktura i Ett');
+  perform pg_temp.nekas(format('select public.stall_revisorsfraga(%L, null, %L, %L)', tva, (select id from dub where forening = 3 and namn = 'beslut'), 'Vem beslutade?'), 'en revisorsfråga i Två pekade på ett beslut i Tre');
+  q := public.stall_revisorsfraga(tva, (select id from dub where forening = 2 and namn = 'faktura'), null, 'Vem beställde hissarbetet?');
+  perform pg_temp.nekas(format('select public.svara_revisorsfraga(%L, %L)', q, 'Jag svarar mig själv'), 'revisorn svarade på sin egen fråga');
+
+  -- I Ett är hon ledamot: hon skriver och attesterar.
+  insert into public.beslut (forening_id, mote_id, beslutstext) values (ett, (select id from dub where forening = 1 and namn = 'mote'), 'Styrelsen beslutar att måla trapphuset.');
+  insert into public.attester (forening_id, faktura_id) values (ett, (select id from dub where forening = 1 and namn = 'faktura'));
+  if (select status from public.fakturor where id = (select id from dub where forening = 1 and namn = 'faktura')) <> 'attesterad' then
+    raise exception 'FEL: ledamoten kunde inte attestera i Ett';
+  end if;
+  perform public.svara_mote((select id from dub where forening = 1 and namn = 'mote'), 'kommer', null);
+  perform public.logga_handelse((select id from dub where forening = 1 and namn = 'arende'), current_date, 'samtal', 'Ringde medlemmen om lampan.', null);
+
+  -- Hon sitter i styrelsen i både Ett och Tre, men en rad i Ett kan inte peka på något i Tre eller Två.
+  perform pg_temp.nekas(format('insert into public.attester (forening_id, faktura_id) values (%L, %L)', ett, (select id from dub where forening = 3 and namn = 'faktura')), 'en attest i Ett pekade på en faktura i Tre');
+  perform pg_temp.nekas(format('insert into public.attester (forening_id, faktura_id) values (%L, %L)', ett, (select id from dub where forening = 2 and namn = 'faktura')), 'en attest i Ett pekade på en faktura i Två');
+  perform pg_temp.nekas(format('insert into public.beslut (forening_id, mote_id, beslutstext) values (%L, %L, %L)', ett, (select id from dub where forening = 3 and namn = 'mote'), 'Pekar på Tre'), 'ett beslut i Ett pekade på ett möte i Tre');
+  perform pg_temp.nekas(format('select public.ange_grund(%L, %L, null, %L, null)', (select id from dub where forening = 1 and namn = 'faktura2'), 'beslut', (select id from dub where forening = 3 and namn = 'beslut')), 'en faktura i Ett fick ett beslut i Tre som grund');
+  perform pg_temp.nekas(format('select public.lagg_till_handling(%L, %L, %L, null)', (select id from dub where forening = 1 and namn = 'mote'), 'Ekonomi', (select id from dub where forening = 3 and namn = 'dokument')), 'ett möte i Ett fick ett dokument i Tre som underlag');
+  perform public.lagg_till_handling((select id from dub where forening = 1 and namn = 'mote'), 'Ekonomi', (select id from dub where forening = 1 and namn = 'dokument'), null);
+  perform pg_temp.nekas(format('select public.logga_handelse(%L, current_date, %L, %L, %L)', (select id from dub where forening = 1 and namn = 'arende'), 'brev', 'Skickade brev.', (select id from dub where forening = 3 and namn = 'dokument')), 'en händelse i Ett pekade på ett dokument i Tre');
+  perform pg_temp.nekas(format('select public.planera_mote(%L, %L, current_date + 20, %L, %L, %L)', ett, (select id from dub where forening = 3 and namn = 'mote'), '18:30', 'Föreningslokalen', '["Ekonomi"]'), 'ett möte i Tre planerades om som om det låg i Ett');
+  perform public.planera_mote(ett, (select id from dub where forening = 1 and namn = 'mote'), current_date + 20, '18:30', 'Föreningslokalen', '["Ekonomi", "Underhåll"]');
+  q := public.spara_protokoll(tre, null, current_date, 'Lokalen', '{}');
+  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, current_date, %L, %L)', ett, q, 'Lokalen', '{}'), 'ett protokoll i Tre sparades om som om det låg i Ett');
+  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, current_date, %L, %L)', tva, q, 'Lokalen', '{}'), 'revisorn i Två skrev i ett protokoll');
+
+  -- Synpunkten sparas med rollen i den förening den lämnades i.
+  perform public.lamna_synpunkt(ett, 'idag', 'Från ledamoten i Ett', false);
+  perform public.lamna_synpunkt(tva, 'kontroll', 'Från revisorn i Två', false);
+end $$;
+reset role;
+do $$
+begin
+  if (select roll from public.synpunkter where text = 'Från ledamoten i Ett') <> 'ledamot'
+     or (select roll from public.synpunkter where text = 'Från revisorn i Två') <> 'revisor' then
+    raise exception 'FEL: synpunkten sparades med rollen från en annan förening';
+  end if;
+  if exists (select 1 from public.attester where forening_id <> '20000000-0000-0000-0000-000000000d01' and person_id = '10000000-0000-0000-0000-0000000000d7') then
+    raise exception 'FEL: det finns en attest av henne utanför Ett';
+  end if;
+  if (select count(*) from public.beslut where forening_id in ('20000000-0000-0000-0000-000000000d02', '20000000-0000-0000-0000-000000000d03')) <> 2 then
+    raise exception 'FEL: besluten i Två och Tre ändrades';
+  end if;
+  if (select count(*) from public.revisorsfragor where forening_id = '20000000-0000-0000-0000-000000000d02') <> 1
+     or exists (select 1 from public.revisorsfragor where forening_id in ('20000000-0000-0000-0000-000000000d01', '20000000-0000-0000-0000-000000000d03')) then
+    raise exception 'FEL: revisorns fråga hamnade i fel förening';
+  end if;
+  raise notice 'ok 63: den som har uppdrag i flera föreningar läser alla, skriver bara där rollen tillåter, och inget pekar över till en annan förening';
+end $$;
+
 rollback;

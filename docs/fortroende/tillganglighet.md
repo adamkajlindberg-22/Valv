@@ -15,6 +15,7 @@ Styrsam ska gå att använda för alla, och särskilt för den som är över 65.
 - Allt går att använda med tangentbord och skärmläsare. Sidor och knappar har namn som läses upp.
 - Den som har bett om mindre rörelse i sin dator eller telefon får det.
 - En språkvakt kontrollerar varje sida vid varje ändring: inga fackord, ingen engelska och inga utropstecken.
+- En automatisk kontroll (axe, WCAG 2.2 nivå AA) går igenom appens sidor och hemsidan vid varje publicering, på telefon och dator, i dagsläge och kvällsläge. Hittar den ett fel läggs ändringen inte upp. En sådan kontroll hittar bara en del av det en människa hittar, och ersätter inte en granskning med skärmläsare.
 
 ## Kända brister
 

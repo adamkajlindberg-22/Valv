@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettiotvå kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Trettiotre kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -11,7 +11,7 @@ kontroller/kor.sh moten nytt9  # bara de namngivna
 ```
 
 Det behövs Node, Python 3 och Playwright med Chromium. Kontrollen `dokument` behöver också `pdfinfo`.
-Portarna 4180 (appen), 4190 (hemsidan med appen under /app/) och 4174 (prototypen) ska vara lediga.
+Portarna 4180 (appen), 4190 (hemsidan med appen under /app/) och 4174 (prototypen) ska vara lediga. Svarar någon av dem redan avbryts körningen, så att kontrollerna aldrig prövar ett äldre bygge av misstag.
 
 Varje kontroll skriver OK eller FEL per sak. Loggar, skärmbilder och nedladdade filer hamnar i mappen som
 skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
@@ -29,10 +29,11 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |
 | `foreningar` | Den som har uppdrag i flera föreningar: byte, rollen i varje förening och att inget från den förra följer med |
+| `tillganglighet` | Tillgängligheten med axe mot WCAG 2.2 nivå AA: appens sidor och hemsidan, på telefon och dator, i dagsläge och kvällsläge. Börjar med att visa att axe hittar fel som läggs in med flit. `TILLG_ALLT=1` går igenom alla sidor i alla fyra kombinationer |
 | `valkommen`, `nytt4`, `ram` | Första besöket, länkar mellan hemsidan och appen, inbäddning |
 
 När en text eller en knapp ändras i appen ska kontrollen som läser den ändras i samma ändring.
 
-Vid publiceringen på GitHub körs de sju viktigaste. Hittar någon av dem ett fel läggs ingenting upp. Där är
+Vid publiceringen på GitHub körs de åtta viktigaste. Hittar någon av dem ett fel läggs ingenting upp. Där är
 `KONTROLL_OM=1` satt: en kontroll som stannar körs en gång till innan den räknas som fel, och loggen från första
 försöket sparas som `<namn>-forsta.log`.

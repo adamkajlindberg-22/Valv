@@ -1,6 +1,7 @@
 // Den som har uppdrag i flera föreningar: en visas i taget, namnet överst leder till valet under Meny,
 // och efter ett byte hämtas allt för den andra föreningen med rollen personen har där.
 const UT = require('./ut.cjs');
+const axeFynd = require('./axe.cjs');
 const { chromium } = require('playwright');
 const B = 'http://localhost:4180/';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -45,6 +46,14 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     return objekt ? svara(route, 406, { code: 'PGRST116', message: 'inga rader', details: 'The result contains 0 rows', hint: null }) : svara(route, 200, []);
   };
 
+  // Tillgängligheten prövas i dagsläge och kvällsläge. Läget sätts som appen själv sätter det.
+  const axeBada = async (p) => {
+    const fynd = await axeFynd(p);
+    await p.evaluate(() => { document.documentElement.dataset.theme = 'kvall'; }); await p.waitForTimeout(350);
+    fynd.push(...(await axeFynd(p)).map((r) => 'kvällsläge, ' + r));
+    await p.evaluate(() => { document.documentElement.dataset.theme = ''; }); await p.waitForTimeout(350);
+    return fynd;
+  };
   const oppna = async (bredd) => {
     const c = await b.newContext({ viewport: { width: bredd, height: 844 } }); const p = await c.newPage();
     p.on('pageerror', (e) => fel.push(e.message));
@@ -76,6 +85,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     ok((await andra.getByRole('button', { name: 'Byt till Brf Testlinden' }).boundingBox()).height >= 44, t('länken Byt till på Idag är minst 44 punkter hög'));
     ok(await bred(p) <= 0, t('inget sticker ut i sidled på Idag'));
     await andra.scrollIntoViewIfNeeded(); await p.screenshot({ path: UT + `/foreningar-idag-${bredd}.png` });
+    let fynd = await axeBada(p);
+    ok(fynd.length === 0, t('Idag med raden om den andra föreningen har inga fynd i axe') + (fynd.length ? ': ' + fynd.join(' ; ') : ''));
     await tillFakturor(p, bredd);
     ok(await p.getByText('Testlumen El AB').first().isVisible() && await p.getByText('Testgrens Fastighetsservice').count() === 0, t('Fakturor visar bara den visade föreningens fakturor'));
     ok(await p.getByRole('button', { name: 'Attestera' }).count() === 1, t('som ledamot går fakturan att attestera'));
@@ -92,6 +103,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     ok((await byt.boundingBox()).height >= 48, t('knappen Byt till är minst 48 punkter hög'));
     ok(await bred(p) <= 0, t('inget sticker ut i sidled i Meny'));
     await p.screenshot({ path: UT + `/foreningar-${bredd}.png` });
+    fynd = await axeBada(p);
+    ok(fynd.length === 0, t('Meny med Dina föreningar har inga fynd i axe') + (fynd.length ? ': ' + fynd.join(' ; ') : ''));
 
     anrop = [];
     await byt.click(); await p.waitForTimeout(1500);

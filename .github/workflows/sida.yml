@@ -98,8 +98,8 @@ jobs:
         with:
           path: sajt
 
-  # De sju viktigaste webbläsarkontrollerna: skyddet runt fakturor, den riktiga appen, visningsläget, menyn och
-  # utseendet, byte mellan föreningar, hemsidan och registreringen. Alla trettiotvå körs för hand med
+  # De åtta viktigaste webbläsarkontrollerna: skyddet runt fakturor, den riktiga appen, visningsläget, menyn och
+  # utseendet, byte mellan föreningar, hemsidan, registreringen och tillgängligheten. Alla trettiotre körs för hand med
   # kontroller/kor.sh. Hittar en kontroll ett fel läggs ingenting upp. En kontroll som stannar körs en gång till
   # innan den räknas som fel, så att en långsam maskin inte stoppar en riktig ändring.
   kontroller:
@@ -118,7 +118,7 @@ jobs:
           npm i --no-save playwright
           sudo find /etc/apt/sources.list.d -name 'microsoft*' -delete || true
           npx playwright install --with-deps chromium
-      - name: De sju viktigaste kontrollerna
+      - name: De åtta viktigaste kontrollerna
         run: kontroller/kor.sh viktigast
         env:
           KONTROLL_UT: ${{ runner.temp }}/kontroller
