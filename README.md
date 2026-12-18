@@ -50,6 +50,8 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 28. `20261222100000_styrsam_avstamning_forslag_besiktningar.sql`: avstämning mot banken, beslut mellan möten, reservationer och husets besiktningar. `spara_avstamning` tar emot utbetalningarna ur ett kontoutdrag (aldrig insättningar eller saldo) och jämför var och en med en faktura på samma belopp: attesterad, betald före attest, inte attesterad, betald två gånger eller utan faktura, och säger till om bankgirot i bankens text är ett annat än fakturans eller står på listan över varnade bankgiron. `forklara_betalningar` sparar styrelsens förklaring. `foresla_beslut`, `svara_forslag` och `avsluta_forslag` sköter frågor mellan möten: bara ordinarie ledamöter svarar, ett nej flyttar frågan till nästa möte, och när alla har svarat, ingen har sagt nej och fler än hälften har sagt ja blir det ett beslut som ska anmälas i nästa protokoll. Protokollet sparar reservationer per beslut. `spara_besiktning`, `ny_anmarkning`, `anmarkning_atgardad` och `ta_bort_besiktning` håller ordning på besiktningarna.
 29. `20261223100000_styrsam_motessvar_handlingar_anteckningar_handelser.sql`: svar på kallelsen, handlingar till dagordningens punkter, egna anteckningar och händelselogg på ärenden. `svara_mote` sparar om en ledamot eller suppleant kommer, och svaren nollställs om mötet flyttas. `lagg_till_handling` lägger ett dokument eller en kort text vid en punkt. `spara_anteckning` sparar en anteckning som bara den som skrev den kan läsa, och som inte loggas. `logga_handelse` skriver en rad i ett ärendes händelselogg, som sedan inte går att ändra eller ta bort och som raderas med ärendet. `protokoll_for_mote` föreslår närvaro efter svaren.
 30. `20261224100000_styrsam_synpunkter_revisorsfragor.sql`: revisorns frågor till styrelsen och synpunkter till oss. `stall_revisorsfraga` låter bara revisorn fråga, om en faktura, ett beslut eller något allmänt, och sparar vad frågan gäller som text. `svara_revisorsfraga` låter en ordinarie ledamot svara en gång, och svaret går sedan inte att ändra. `ta_tillbaka_revisorsfraga` tar bort en fråga som ingen har svarat på. `lamna_synpunkt` sparar en synpunkt om Styrsam i en tabell som ingen i föreningen kan läsa, högst tio per person och dygn, och tar bort synpunkter som är äldre än två år.
+31. `20261226100000_styrsam_brev_fot.sql`: brevens fot med föreningens uppgifter.
+32. `20261227100000_styrsam_inspelade_moten.sql`: inspelade styrelsemöten. Ljudet ligger i den privata hinken `inspelningar`, en mapp per förening, och bara styrelsen kan lägga in, läsa och ta bort det. `starta_inspelning` kräver att den som spelar in intygar att alla som är med vet om det. Delarna läggs in med `lagg_till_inspelningsdel`, som kontrollerar att filen finns i föreningens mapp. Funktionen `motesutskrift` sparar texten (`spara_inspelningstext`) och tar bort ljudet, och sparar förslaget till protokoll (`spara_protokollforslag`), som kontrolleras mot protokollets gränser. Förslaget hamnar i protokollet först när någon väljer det (`anvand_protokollforslag`), och har protokollet egen text måste det bekräftas. Protokollet märks då `ai_utkast`. Utskriften och förslaget sparas som pdf under Dokument (`spara_motesdokument`).
 
 ## Riktigt läge
 
@@ -129,10 +131,22 @@ När en ledamot väljer ett foto eller en pdf i formuläret Lägg in en faktura 
 - En pdf med text läses med pdf.js (`pdfjs-dist`). En inskannad pdf utan text ritas upp och läses som ett foto.
 - Ett foto läses med Tesseract (`tesseract.js`) och den svenska språkfilen. Filerna, ungefär 6 MB, kopieras ur `node_modules` till `avlas/` vid bygget (se `vite.config.ts`) och hämtas från Styrsams egen adress först när en faktura läses av. Webbläsaren sparar dem sedan.
 - Reglerna i `src/live/avlas/tolka.ts` hittar uppgifterna i texten. Bankgiro, OCR-nummer och organisationsnummer tas bara med när kontrollsiffran stämmer. Ord som lästes osäkert ur ett foto byts mot frågetecken (`sakra.ts`) och fylls aldrig i: hellre ett tomt fält än ett felaktigt.
-- Bara tomma fält fylls i, och varje ifyllt fält märks med "Avläst från fakturan. Kontrollera mot pappret." Databasen jämför fortfarande bankgirot med det leverantören hade förut, oavsett hur det kom in i fältet.
+- Bara tomma fält fylls i, och varje ifyllt fält märks med "Avläst från fakturan. Kontrollera att det stämmer." Databasen jämför fortfarande bankgirot med det leverantören hade förut, oavsett hur det kom in i fältet.
 - Med `valv-avlas-logg` satt till `1` i webbläsarens lagring skrivs den lästa texten i konsolen, för felsökning.
 
 Prövat i Chromium: en pdf gav alla sju uppgifter rätt, ett efterliknat hyggligt mobilfoto gav tre av sju och inget fel, och ett efterliknat dåligt foto gav inga siffror alls. Riktiga mobilfoton och Safari är inte prövade.
+
+### Inspelade styrelsemöten
+
+På mötesdagen spelar styrelsen in mötet under Styrelsemöten, eller i protokollet. En inspelning från telefonens röstmemo kan laddas upp efteråt. Den som spelar in kryssar först i att alla som är med vet om det.
+
+- Webbläsaren spelar in i delar om fem minuter (`src/live/inspelare.ts`). Varje del är en hel fil som skickas medan mötet pågår. Är nätet borta väntar delarna och skickas sedan. Skärmen hålls tänd medan mötet spelas in. En uppladdad fil som är längre än tio minuter delas i webbläsaren i bitar om tio minuter, i wav med 16 kHz.
+- Edge-funktionen `motesutskrift` skriver ut varje del med KB-Whisper (Kungliga bibliotekets svenska taligenkänning) hos Berget AI i Stockholm, med klockslag, och tar bort ljudet direkt. När mötet är slut gör en språkmodell hos Berget AI ett förslag till protokoll som följer dagordningen. Den är instruerad att inte hitta på, att bara skriva beslut som tydligt fattades och att lista det som var oklart. Funktionen körs med den inloggades behörighet och har ingen nyckel till databasen.
+- Appen gör två pdf-filer (`src/live/textpdf.ts`), utskriften och förslaget, och sparar dem under Dokument. Förslaget är märkt "Skrivet av AI" i appen, i filen och i protokollet tills protokollet är klart.
+- Nyckeln `BERGET_API_KEY` läggs som hemlighet till edge-funktionerna i Supabase. Utan den säger appen att utskriften inte är påslagen, och inget spelas in. `BERGET_MODELL` byter språkmodell (förvalt `google/gemma-4-31B-it`).
+- I visningsläget spelas inget riktigt ljud in. Delarna blir femton sekunder långa och utskriften är påhittad.
+
+Prövat i Chromium med påhittat ljud och en wav-fil, och funktionen mot en efterliknad Berget AI. Riktigt tal, Safari, iPhone och ett möte på över en timme är inte prövade.
 
 Hemsidans fyra filmer spelas in ur visningsläget med `node scripts/hemsida-filmer.mjs http://localhost:4180` och ligger i `hemsida/filmer/`, var och en med en stillbild. Skriptet kör riktiga flöden i appen och behöver ffmpeg. Spela in dem igen när appens utseende ändras.
 
@@ -194,7 +208,6 @@ Går ett test sönder läggs inget upp. Första gången måste Pages slås på i
 1. BankID via Idura (tidigare Criipto) i stället för koden till e-posten.
 2. Bolagsverkets API för styrelse och firmatecknare, Roaring för F-skatt och bolagsstatus, Boverkets API för energideklarationen.
 3. Importhjälpen och Fråga Styrsam mot riktiga dokument (Claude via API, svar med källa).
-4. Mötesrummet med riktig ljudinspelning och tal till text.
 
 ## Lanseringen
 

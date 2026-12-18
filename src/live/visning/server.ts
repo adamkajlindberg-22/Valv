@@ -271,6 +271,9 @@ export function borjaOm() {
         { rubrik: 'Mötets avslutande', text: 'Ordföranden avslutade mötet.', beslut: [] },
       ] } },
   ]
+  // Inspelade möten: inga från början. Ett möte går att spela in från protokollet som Erik skriver på.
+  db.motesinspelningar = []
+  db.inspelningsdelar = []
   db.stammor = [{ id: 's1', forening_id: F, mote_id: 'm1', form: 'fysisk', stadgarna_tillater_digital: false, motion_sista_dag: dag(90), kallelse_skickad: null, kallelse_veckor: 2 }]
   db.motioner = [{ id: 'mo1', forening_id: F, stamma_id: 's1', medlem_id: null, rubrik: 'Laddplatser för elbil på gården', text: 'Jag föreslår att styrelsen tar in offerter på fyra laddplatser vid parkeringen på gården och redovisar dem på nästa stämma.', inlamnad_av: 'Lena Åberg, lägenhet 1102', inkom: dag(-3), ai_forslag: null, styrelsens_yttrande: null, beslut: null }]
   db.inbjudningar = [
@@ -506,7 +509,7 @@ function rensaProtokoll(p: unknown): Rad | string {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -1498,6 +1501,96 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'mina_paminnelser': return ok(!!pid && paminnelser[pid] !== false)
     case 'satt_paminnelser': { if (!pid) return fel('Du behöver vara inloggad', '42501'); paminnelser[pid] = a.p_pa !== false; return ok(a.p_pa !== false) }
 
+    /* inspelade möten, som funktionerna i migreringen om inspelade möten */
+    case 'starta_inspelning': {
+      const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
+      if (!m || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (!['inspelning', 'uppladdad'].includes(String(a.p_satt))) return fel('Välj om mötet spelas in nu eller om en inspelning laddas upp', '22023')
+      if (a.p_samtycke !== true) return fel('Bekräfta att alla som är med vet att mötet spelas in', '22023')
+      const t = new Date(m.datum as string).getTime()
+      if (t > Date.now() + 864e5) return fel('Mötet kan spelas in tidigast samma dag', '22023')
+      if (t < Date.now() - 365 * 864e5) return fel('Mötet är mer än ett år gammalt', '22023')
+      if (db.protokoll.some((x) => x.mote_id === m.id && x.status !== 'utkast')) return fel('Protokollet från mötet är redan klart', '22023')
+      if (db.motesinspelningar.filter((x) => x.mote_id === m.id).length >= 10) return fel('Mötet har redan tio inspelningar. Ta bort en som inte behövs.', '22023')
+      const id = nyttId()
+      db.motesinspelningar.push({ id, forening_id: FORENING, mote_id: m.id, satt: a.p_satt, startad: a.p_satt === 'uppladdad' ? m.datum : nu(), startad_av: pid, samtycke: nu(),
+        avslutad: null, antal_delar: null, forslag: null, forslag_tid: null, utskrift_dokument: null, forslag_dokument: null })
+      return ok(id)
+    }
+    case 'lagg_till_inspelningsdel': {
+      const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
+      if (!i || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (i.avslutad) return fel('Inspelningen är redan avslutad', '22023')
+      const nr = Number(a.p_nr), sek = Number(a.p_sekunder)
+      if (!(nr >= 1 && nr <= 200)) return fel('En inspelning får ha högst 200 delar', '22023')
+      if (!(sek >= 1 && sek <= 3600) || !(Number(a.p_start) >= 0)) return fel('Delens längd kunde inte läsas', '22023')
+      const vag = String(a.p_filvag ?? '')
+      if (!vag.startsWith(`${FORENING}/${i.id}/`) || vag.includes('..')) return fel('Ljudet ligger inte i inspelningens mapp', '22023')
+      if (!filer.has('inspelningar/' + vag)) return fel('Ljudet kom inte fram. Försök igen.', '22023')
+      const finns = db.inspelningsdelar.find((x) => x.inspelning_id === i.id && x.nr === nr)
+      if (finns && finns.status !== 'fel') return finns.filvag === vag ? ok(undefined, 204) : fel('Delen finns redan', '22023')
+      if (finns) db.inspelningsdelar = db.inspelningsdelar.filter((x) => x !== finns)
+      db.inspelningsdelar.push({ forening_id: FORENING, inspelning_id: i.id, nr, filvag: vag, start_sekund: Math.round(Number(a.p_start)), sekunder: Math.round(sek), text: null, status: 'vantar', fel: null, skapad: nu(), utskriven: null })
+      return ok(undefined, 204)
+    }
+    case 'avsluta_inspelning': {
+      const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
+      if (!i || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (i.avslutad) return ok(undefined, 204)
+      const n = db.inspelningsdelar.filter((x) => x.inspelning_id === i.id).length
+      if (Number(a.p_delar) !== n) return fel('Alla delar har inte kommit fram än. Vänta en stund och försök igen.', '22023')
+      if (n === 0) return fel('Inget ljud kom med. Ta bort inspelningen och börja om.', '22023')
+      Object.assign(i, { avslutad: nu(), antal_delar: n })
+      return ok(undefined, 204)
+    }
+    case 'anvand_protokollforslag': {
+      const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
+      if (!i || !farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
+      const f = i.forslag as { punkter: { rubrik: string; text: string; beslut: { text: string }[] }[] } | null
+      if (!f) return fel('Det finns inget förslag än', '22023')
+      const s = funktion('protokoll_for_mote', { p_mote: i.mote_id }, pid)
+      if (s.status >= 300) return s
+      const pr = db.protokoll.find((x) => x.id === s.kropp)!
+      if (pr.status !== 'utkast') return fel('Protokollet är redan klart och går inte att ändra', '42501')
+      const standard = new Set(['', 'Ordföranden öppnade mötet.', 'Dagordningen godkändes.', 'Föregående protokoll lades till handlingarna.', 'Ordföranden avslutade mötet.'])
+      const inn = pr.innehall as { punkter: { text?: string; beslut?: unknown[] }[] }
+      const egen = inn.punkter.some((p) => !standard.has(String(p.text ?? '').trim()) || (p.beslut ?? []).length > 0)
+      if (egen && a.p_ersatt !== true && !pr.ai_utkast) return fel('Protokollet har redan egen text. Bekräfta att punkterna ska bytas mot förslaget.', '22023')
+      const ren = rensaProtokoll({ ...(pr.innehall as Rad), punkter: f.punkter.map((p) => ({ rubrik: p.rubrik, text: p.text, beslut: p.beslut.map((b) => ({ text: b.text })) })) })
+      if (typeof ren === 'string') return fel(ren, '22023')
+      Object.assign(pr, { innehall: ren, ai_utkast: true, andrad: nu() })
+      logga('protokoll', pr.id as string, 'UPDATE', pid)
+      return ok(pr.id)
+    }
+    case 'spara_motesdokument': {
+      const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
+      if (!i || !farSkriva(pid)) return fel('Bara styrelsen sparar dokument från möten', '42501')
+      if (!['utskrift', 'forslag'].includes(String(a.p_slag))) return fel('Välj utskrift eller förslag', '22023')
+      if (a.p_slag === 'forslag' && !i.forslag) return fel('Det finns inget förslag än', '22023')
+      if (a.p_slag === 'utskrift' && (!i.avslutad || db.inspelningsdelar.some((x) => x.inspelning_id === i.id && x.status !== 'klar'))) return fel('Hela mötet är inte utskrivet än', '22023')
+      const vag = String(a.p_filvag ?? '')
+      if (!vag.startsWith(`${FORENING}/moten/`) || !vag.endsWith('.pdf') || vag.includes('..')) return fel('Dokumentet ligger inte i föreningens mapp', '22023')
+      if (!t(a.p_titel)) return fel('Dokumentet behöver en titel', '22023')
+      const kol = a.p_slag === 'utskrift' ? 'utskrift_dokument' : 'forslag_dokument'
+      const finns = db.dokument.find((d) => d.id === i[kol] && !d.borttagen)
+      if (finns) return ok(finns.id)
+      const m = db.moten.find((x) => x.id === i.mote_id)
+      const id = nyttId()
+      db.dokument.push({ id, forening_id: FORENING, typ: a.p_slag === 'utskrift' ? 'motesutskrift' : 'protokollforslag', titel: t(a.p_titel), datum: m ? dagStr(new Date(m.datum as string)) : idag(),
+        filvag: vag, uppladdad: nu(), uppladdad_av: pid, borttagen: null, borttagen_av: null, radering_begard: null, radering_begard_av: null })
+      i[kol] = id
+      logga('dokument', id, 'INSERT', pid)
+      return ok(id)
+    }
+    case 'ta_bort_inspelning': {
+      const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
+      if (!i || !farSkriva(pid)) return fel('Bara styrelsen tar bort inspelningar', '42501')
+      const vagar = db.inspelningsdelar.filter((x) => x.inspelning_id === i.id && x.filvag).map((x) => x.filvag as string)
+      db.inspelningsdelar = db.inspelningsdelar.filter((x) => x.inspelning_id !== i.id)
+      db.motesinspelningar = db.motesinspelningar.filter((x) => x !== i)
+      return ok(vagar)
+    }
+
     case 'spara_dokument': {
       if (!farSkriva(pid)) return fel('Bara styrelsen kan spara dokument', '42501')
       const id = nyttId()
@@ -1688,6 +1781,56 @@ export function filUrl(vag: string): string {
   return URL.createObjectURL(f)
 }
 
+/* ---------------------------------------------------------------- funktionen som skriver ut inspelade möten */
+
+// I Prova utan konto finns inget riktigt ljud. Utskriften är påhittad, och förslaget följer dagordningen,
+// så att det syns hur det blir. Ljudet tas bort när delen är utskriven, som i den riktiga funktionen.
+const REPLIKER = [
+  'Ordföranden öppnade mötet och hälsade alla välkomna.', 'Till justerare valdes kassören.', 'Dagordningen godkändes utan ändringar.',
+  'Föregående protokoll lades till handlingarna.', 'Kassören redovisade ekonomin. Värmekostnaderna ligger något över budgeten för hösten.',
+  'Styrelsen gick igenom de två offerterna på nya cykelställ och beslutade att anta den lägre.', 'Frågan om laddplatser i garaget tas upp igen på nästa möte.',
+  'Ordföranden avslutade mötet.',
+]
+const klockslag = (start: string, sek: number) => new Date(new Date(start).getTime() + sek * 1000)
+  .toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).replace(':', '.')
+function motesutskrift(k: Rad, pid: string | null): Svar {
+  if (!pid) return { status: 401, kropp: { fel: 'Logga in igen.' } }
+  if (k.steg === 'status') return ok({ pa: true })
+  const i = db.motesinspelningar.find((x) => x.id === k.inspelning)
+  if (!i || !farSkriva(pid)) return { status: 403, kropp: { fel: 'Bara styrelsen kan skriva ut sina möten.' } }
+  const delar = db.inspelningsdelar.filter((x) => x.inspelning_id === i.id).sort((a, b) => Number(a.nr) - Number(b.nr))
+  if (k.steg === 'del') {
+    const d = delar.find((x) => x.nr === Number(k.nr))
+    if (!d) return { status: 404, kropp: { fel: 'Delen finns inte.' } }
+    if (d.status === 'klar') return ok({ text: d.text })
+    const n = Number(d.nr), start = Number(d.start_sekund), sek = Number(d.sekunder)
+    const text = [`[${klockslag(i.startad as string, start)}] ${REPLIKER[(2 * n - 2) % REPLIKER.length]}`,
+      `[${klockslag(i.startad as string, start + Math.floor(sek / 2))}] ${REPLIKER[(2 * n - 1) % REPLIKER.length]}`].join('\n')
+    filer.delete('inspelningar/' + d.filvag)
+    Object.assign(d, { text, status: 'klar', fel: null, filvag: null, utskriven: nu() })
+    return ok({ text })
+  }
+  if (k.steg === 'forslag') {
+    if (!i.avslutad || delar.some((x) => x.status !== 'klar')) return { status: 409, kropp: { fel: 'Hela mötet är inte utskrivet än.' } }
+    const m = db.moten.find((x) => x.id === i.mote_id)
+    const pr = db.protokoll.find((x) => x.mote_id === i.mote_id)
+    const fran = ((m?.dagordning as string[] | undefined)?.length ? (m!.dagordning as string[])
+      : ((pr?.innehall as { punkter?: { rubrik: string }[] } | undefined)?.punkter ?? []).map((p) => p.rubrik))
+    const rubriker = fran.length ? fran : ['Mötets öppnande', 'Val av justerare', 'Godkännande av dagordningen', 'Ekonomi', 'Övriga frågor', 'Mötets avslutande']
+    const text = (r: string) => /öppnande/i.test(r) ? 'Ordföranden öppnade mötet.' : /justerare/i.test(r) ? 'Till justerare valdes kassören.'
+      : /dagordning/i.test(r) ? 'Dagordningen godkändes.' : /föregående/i.test(r) ? 'Föregående protokoll lades till handlingarna.'
+        : /ekonomi/i.test(r) ? 'Kassören redovisade ekonomin. Värmekostnaderna ligger något över budgeten för hösten.'
+          : /avslut/i.test(r) ? 'Ordföranden avslutade mötet.' : /övrig/i.test(r) ? 'Frågan om laddplatser i garaget tas upp igen på nästa möte.' : ''
+    const punkter = rubriker.map((r) => ({ rubrik: r, text: text(r), beslut: [] as { text: string }[] }))
+    const sista = punkter.findIndex((p) => /avslut/i.test(p.rubrik))
+    punkter.splice(sista >= 0 ? sista : punkter.length, 0, { rubrik: 'Cykelställ', text: 'Styrelsen gick igenom två offerter på nya cykelställ.', beslut: [{ text: 'Anta den lägre av de två offerterna på nya cykelställ' }] })
+    const forslag = { punkter, oklart: ['Det sades inte vem som beställer cykelställen.', 'En del av samtalet om laddplatser hördes inte tydligt.'] }
+    Object.assign(i, { forslag, forslag_tid: nu() })
+    return ok({ forslag })
+  }
+  return { status: 400, kropp: { fel: 'Styrsam förstod inte frågan.' } }
+}
+
 async function lagring(metod: string, vag: string, init: RequestInit | undefined, pid: string | null): Promise<Svar> {
   const rest = decodeURIComponent(vag.replace(/^\/storage\/v1\/object\//, ''))
   if (metod === 'POST' && rest.startsWith('sign/')) {
@@ -1704,7 +1847,9 @@ async function lagring(metod: string, vag: string, init: RequestInit | undefined
     return ok({ Key: 'dokument/' + fv, Id: nyttId() })
   }
   if (metod === 'DELETE') {
-    try { for (const p of (JSON.parse(String(init?.body ?? '{}')).prefixes ?? []) as string[]) filer.delete(p) } catch { /* inget att ta bort */ }
+    // Ljudet från inspelade möten ligger med hinkens namn först, så att det inte blandas med dokumenten.
+    const hink = rest.split('/')[0] === 'inspelningar' ? 'inspelningar/' : ''
+    try { for (const p of (JSON.parse(String(init?.body ?? '{}')).prefixes ?? []) as string[]) filer.delete(hink + p) } catch { /* inget att ta bort */ }
     return ok([])
   }
   if (metod === 'GET') {
@@ -1738,6 +1883,7 @@ export async function svara(input: RequestInfo | URL, init?: RequestInit): Promi
   const p = url.pathname
   if (p.startsWith('/auth/v1/')) s = inloggning(p, await lasKropp(), auth)
   else if (p.startsWith('/functions/v1/ta-emot-inbjudan')) s = taEmotInbjudan(await lasKropp())
+  else if (p.startsWith('/functions/v1/motesutskrift')) s = motesutskrift(await lasKropp(), pid)
   else if (p.startsWith('/functions/v1/')) s = ok({})
   else if (p.startsWith('/storage/v1/')) s = await lagring(metod, p + url.search, init, pid)
   else if (p.startsWith('/rest/v1/rpc/')) s = funktion(p.slice('/rest/v1/rpc/'.length), await lasKropp(), pid)

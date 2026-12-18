@@ -22,6 +22,8 @@ function sakerhetspolicy(mode: string): Plugin {
     "font-src 'self'",
     `connect-src 'self'${databas ? ` ${databas} ${ws}` : ''}`,
     "worker-src 'self' blob:",
+    // Längden på en uppladdad inspelning läses i webbläsaren, från filen på den egna datorn.
+    "media-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

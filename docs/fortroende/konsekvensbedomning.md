@@ -1,8 +1,8 @@
 # Konsekvensbedömning (DPIA)
 
-**Utkast. Ska granskas av jurist och uppdateras när protokoll från inspelning och Fråga Styrsam byggs.**
+**Utkast. Ska granskas av jurist. Uppdaterad när inspelade styrelsemöten byggdes. Uppdateras igen när Fråga Styrsam byggs.**
 
-En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Styrsam kombinerar uppgifter om boende, ekonomiska kontroller och, längre fram, AI och ljudinspelning. Föreningen är personuppgiftsansvarig, och Styrsam tar fram bedömningen som stöd.
+En konsekvensbedömning enligt artikel 35 i GDPR är motiverad eftersom Styrsam kombinerar uppgifter om boende, ekonomiska kontroller, AI och inspelade styrelsemöten. Föreningen är personuppgiftsansvarig, och Styrsam tar fram bedömningen som stöd.
 
 ## Behandlingen
 
@@ -43,6 +43,7 @@ Styrsam är styrelsens digitala kansli: attest av fakturor med skydd mot falska 
 | Händelseloggen på ärenden: dag, slag av händelse, vad styrelsen skriver om det som sades eller gjordes, kopplat dokument och vem som skrev. Ärenden som styrelsen lägger upp själv | Visa vad styrelsen har gjort i ett ärende som drar ut på tiden, till exempel en störning | Följer ärendet: raderas två år efter att ärendet avslutades |
 | Revisorns frågor till styrelsen: vem som frågade, frågan, vilken faktura eller vilket beslut den gäller, vem som svarade, svaret och tidpunkterna | Låta revisorn fråga om det som granskas och bevara styrelsens svar till revisionen | Så länge föreningen använder Styrsam. En obesvarad fråga kan revisorn ta tillbaka. Ett sparat svar går inte att ändra eller ta bort i appen. Tolv månader efter att avtalet med Styrsam upphört raderas frågorna |
 | Husets besiktningar: vad, när, vem som gjorde besiktningen, hur det gick, anmärkningar, vem som lade in och vem som märkte en anmärkning som åtgärdad | Hålla ordning på besiktningar som återkommer | Så länge föreningen vill. Styrelsen tar bort en besiktning själv. Tolv månader efter att avtalet med Styrsam upphört raderas de |
+| Inspelade styrelsemöten: ljudet i delar, utskriften med klockslag, förslaget till protokoll, vem som startade inspelningen och när, och att den personen intygade att alla som var med visste om inspelningen | Skriva protokollet snabbare och rättare | Ljudet raderas när delen är utskriven, normalt inom några minuter, och senast när förslaget görs. Utskriften och förslaget sparas som dokument så länge styrelsen vill. Styrsam föreslår att de gallras när protokollet är justerat |
 
 ### Registreringar från hemsidan
 
@@ -74,8 +75,11 @@ Sidan Tyck till om Styrsam i appen behandlar Styrsam som egen personuppgiftsansv
 | Bankens text på en utbetalning innehåller namnet på en privatperson, till exempel vid en återbetalning till en medlem | Medel | Låg | Bara utbetalningar sparas, aldrig insättningar som medlemmarnas avgifter. Bara styrelsen och revisorn i föreningen ser dem. Texten är högst 140 tecken, och kontoutdraget självt sparas inte |
 | En ledamot känner sig pressad att svara ja på en fråga mellan möten, eftersom svaren syns för de andra | Låg | Medel | Ett enda nej flyttar frågan till nästa möte, och inget skäl krävs. Svaret går att ändra så länge frågan är öppen, och suppleanter och revisor ser frågan men svarar inte |
 | Uppgifter förs över till USA | Medel | Medel | Standardavtalsklausuler, EU-leverantörer för e-post, AI och BankID, plan för EU-värd |
-| AI-svar som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
-| Ljudinspelning av styrelsemöten (senare) | Medel | Medel | Information i förväg, möjlighet att säga nej, ljudet raderas när protokollet är justerat |
+| Förslaget till protokoll är fel men låter rätt | Medel | Medel | Förslaget är märkt som skrivet av AI i appen, i pdf-filen och i protokollet tills det är klart. Det hamnar i protokollet bara när någon väljer det, och Styrsam frågar innan egen text byts. AI:n är instruerad att inte hitta på, att bara skriva beslut som tydligt fattades och att lista det som var oklart. Utskriften sparas, så att förslaget kan jämföras med det som sades |
+| AI-svar i Fråga Styrsam som är fel men låter rätt (senare) | Medel | Medel | Svar alltid med källa, ”hittar ingen källa” i stället för gissning, en människa godkänner allt som skickas |
+| Någon på mötet vet inte att det spelas in | Låg | Medel | Inspelningen startar bara när den som spelar in har intygat att alla som är med vet om den, och appen ber hen säga det i början av mötet. Appen visar hela tiden att mötet spelas in, också på andra sidor |
+| Någon på mötet vill inte bli inspelad | Låg | Medel | Inspelningen går att pausa under en punkt eller låta bli helt. Protokollet skrivs lika bra utan inspelning |
+| Det som sägs på mötet innehåller uppgifter om en medlem, till exempel en skuld, en störning eller hälsa | Medel | Hög | Ljudet ligger i ett privat utrymme per förening som bara styrelsen kommer åt, och raderas när det är utskrivet. Taltjänsten och AI:n finns hos Berget AI i Stockholm, utan lagring och utan träning på uppgifterna. AI:n är instruerad att inte skriva personnummer eller andra personuppgifter än de namn som sägs. Utskriften och förslaget läses bara av styrelsen och revisorn, och styrelsen kan ta bort dem |
 | Händelseloggen i ett ärende om en störning beskriver en grannes beteende, och kan innehålla uppgifter om hälsa eller annat känsligt om styrelsen skriver det | Medel | Hög | Formuläret ber styrelsen skriva vad som hände, inte vad den tror. Bara styrelsen och revisorn läser loggen. En rad går inte att ändra, så att den inte kan skrivas om i efterhand, och den raderas med ärendet två år efter avslut. Den som beskrivs kan begära registerutdrag av föreningen. Juristen bör läsa texterna och ta ställning till om styrelsen ska uppmanas att inte skriva om hälsa |
 | En ledamot skriver något i en egen anteckning i tron att ingen annan kan läsa den, men Styrsam som biträde har teknisk åtkomst till databasen | Låg | Medel | Appen säger att bara ledamoten ser anteckningen i Styrsam. Biträdesavtalet beskriver anteckningarna, och åtkomst för personal följer rutinen i säkerhetsbeskrivningen |
 | Revisorn och styrelsen skriver om en namngiven person i en fråga eller ett svar, till exempel om en ledamots jäv eller en medlems skuld | Låg | Medel | Bara styrelsen och revisorn i föreningen läser frågorna. Frågan kopplas till en faktura eller ett beslut i stället för att beskriva dem i fri text. Texten är högst 1 000 tecken för frågan och 2 000 för svaret |
@@ -83,4 +87,4 @@ Sidan Tyck till om Styrsam i appen behandlar Styrsam som egen personuppgiftsansv
 
 ## Slutsats
 
-Med åtgärderna ovan bedöms de kvarvarande riskerna som acceptabla. Bedömningen görs om innan AI, ljudinspelning eller boendesidan tas i bruk.
+Med åtgärderna ovan bedöms de kvarvarande riskerna som acceptabla. Bedömningen gjordes om när inspelade styrelsemöten och förslag till protokoll byggdes. Den görs om innan Fråga Styrsam eller boendesidan tas i bruk.

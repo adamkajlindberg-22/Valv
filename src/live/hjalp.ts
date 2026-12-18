@@ -21,7 +21,9 @@ export const DOKTYPER: [string, string][] = [
   ['arsredovisning', 'Årsredovisning'], ['energideklaration', 'Energideklaration'],
   ['ritning', 'Ritning, besiktning eller ombyggnad'], ['ansokan', 'Ansökan om andrahand eller medlemskap'], ['ovrigt', 'Annat'],
 ]
-export const typnamn = (t: string) => DOKTYPER.find(([id]) => id === t.toLowerCase())?.[1] ?? t
+// Dokument som Styrsam gör av ett inspelat möte. De läggs inte in för hand och finns därför inte i listan ovan.
+const FRAN_MOTEN: Record<string, string> = { motesutskrift: 'Utskrift av möte', protokollforslag: 'Förslag till protokoll' }
+export const typnamn = (t: string) => DOKTYPER.find(([id]) => id === t.toLowerCase())?.[1] ?? FRAN_MOTEN[t.toLowerCase()] ?? t
 
 // Hur länge varje sorts dokument sparas. Det är Styrsams förslag. Styrelsen bestämmer, och Styrsam raderar aldrig något själv.
 export const SPARREGLER: Record<string, string> = {
@@ -33,6 +35,8 @@ export const SPARREGLER: Record<string, string> = {
   energideklaration: 'En energideklaration gäller i tio år. Den senaste visas som gällande.',
   ritning: 'Ritningar, besiktningar och beslut om ombyggnad hör till huset och sparas så länge föreningen finns.',
   ansokan: 'Innehåller personuppgifter. Styrsam föreslår att den gallras två år efter datumet. Beslutet står kvar i protokollet.',
+  motesutskrift: 'Gjord av Styrsam från ett inspelat möte. Den kan innehålla fel och är inget protokoll. Styrsam föreslår att den gallras när protokollet är justerat.',
+  protokollforslag: 'Skrivet av AI från ett inspelat möte. Protokollet är det som gäller. Styrsam föreslår att förslaget gallras när protokollet är justerat.',
   ovrigt: 'Bestäm själva hur länge. Det som innehåller personuppgifter tas bort när det inte längre behövs.',
 }
 export const sparregel = (t: string) => SPARREGLER[t.toLowerCase()] ?? SPARREGLER.ovrigt

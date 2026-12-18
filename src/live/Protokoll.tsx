@@ -6,7 +6,9 @@ import {
 } from './data'
 import { oppnaFil } from './hjalp'
 import { OPPNA_PROTOKOLL } from './Moten'
-import { dag, datumMedAr, felText, svDatum } from './text'
+import { MotetsInspelning } from './Inspelning'
+import { arVisning } from './klient'
+import { dag, dagarTill, datumMedAr, felText, svDatum } from './text'
 
 // Punkten som anmäler beslut som styrelsen har fattat mellan mötena. Rubriken känns igen av databasen också.
 export const ANMALAN = 'Anmälan av beslut mellan möten'
@@ -234,7 +236,9 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
   const [id, setId] = useState<string | null>(protokoll?.id ?? null)
   // Handlingarna till punkterna och den egna anteckningen inför mötet, som stöd när protokollet skrivs.
   const [infor, setInfor] = useState<InforMotet | null>(null)
-  const moteId = protokoll?.moteId ?? null
+  // Ett nytt protokoll får sitt möte när det sparas första gången. Då går mötet att spela in härifrån.
+  const [moteId, setMoteId] = useState<string | null>(protokoll?.moteId ?? null)
+  const [aiUtkast, setAiUtkast] = useState(!!protokoll?.aiUtkast)
   useEffect(() => {
     if (!moteId) return
     let borta = false
@@ -284,6 +288,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
       const nytt = await sparaProtokoll(foreningId, id, datum, plats, ren)
       setInn(ren)
       setId(nytt); setAndrat(false); setSparar(false)
+      if (!moteId) hamtaProtokoll(foreningId).then((l) => setMoteId(l.find((x) => x.id === nytt)?.moteId ?? null), () => {})
       return nytt
     } catch (e) { meddelaFel(`Utkastet sparades inte. ${felText(e)}`); setSparar(false); return null }
   }
@@ -296,6 +301,14 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
       setKlartMed({ p: { id: pid, datum, plats, status: 'for_justering', innehall: inn, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId, moteId }, antal: n })
     } catch (e) { meddelaFel(`Protokollet blev inte klart. ${felText(e)}`) }
     setSparar(false); setFraga(false)
+  }
+
+  // Förslaget från inspelningen står nu i protokollet. Punkterna läses in på nytt från databasen.
+  const efterForslag = async (pid: string) => {
+    try {
+      const p = (await hamtaProtokoll(foreningId)).find((x) => x.id === pid)
+      if (p) { setInn(p.innehall); setId(p.id); setAiUtkast(true); setAndrat(false) }
+    } catch (e) { meddelaFel(`Protokollet kunde inte läsas in. ${felText(e)}`) }
   }
 
   if (klartMed) {
@@ -320,6 +333,21 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
         ingress="Det sparas som ett utkast tills du trycker Protokollet är klart. Alla i styrelsen kan fortsätta skriva på utkastet." />
 
       <div className="space-y-8">
+        {aiUtkast && (
+          <Kort ton="varning">
+            <div data-ai-genererat="" data-test="protokoll-ai">
+              <p className="font-bold">Skrivet av AI. Granska innan protokollet blir klart.</p>
+              <p className="mt-1 max-w-prose">Punkterna är ett förslag som AI har gjort från inspelningen av mötet. Läs och rätta varje punkt. Det är styrelsen som ansvarar för protokollet.</p>
+            </div>
+          </Kort>
+        )}
+        {moteId && (
+          <Kort>
+            <MotetsInspelning forst mote={{ id: moteId, datum, foreningId, foreningNamn: mig.forening?.namn ?? 'Föreningen' }}
+              kanSpelaInNu={dagarTill(datum) >= -1 || arVisning} protokollKlart={false}
+              fore={async () => (andrat ? !!(await spara()) : true)} anvant={(pid) => void efterForslag(pid)} />
+          </Kort>
+        )}
         <Kort>
           <div className="grid gap-5 sm:grid-cols-2">
             <Falt etikett="Mötets datum"><input type="date" required className={inmatning} value={datum} onChange={(e) => { setDatum(e.target.value); setAndrat(true) }} /></Falt>

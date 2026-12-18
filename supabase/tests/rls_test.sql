@@ -4401,4 +4401,183 @@ begin
   raise notice 'ok 63: den som har uppdrag i flera föreningar läser alla, skriver bara där rollen tillåter, och inget pekar över till en annan förening';
 end $$;
 
+-- ---------------------------------------------------------------- 64. Inspelade möten: bara styrelsen, med samtycke, och förslaget ändrar inget av sig självt
+-- Sara är sekreterare i Inspelningen, Rut är revisor där, och Otto är ordförande i Grannen.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-000000000ee1'), ('00000000-0000-0000-0000-000000000ee2'), ('00000000-0000-0000-0000-000000000ee3');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-000000000ee1', '00000000-0000-0000-0000-000000000ee1', 'Sara Sekreterare', 'hmac-ee1'),
+  ('10000000-0000-0000-0000-000000000ee2', '00000000-0000-0000-0000-000000000ee2', 'Rut Granskare', 'hmac-ee2'),
+  ('10000000-0000-0000-0000-000000000ee3', '00000000-0000-0000-0000-000000000ee3', 'Otto Granne', 'hmac-ee3');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) values
+  ('20000000-0000-0000-0000-000000000ee1', 'Brf Inspelningen', '769600-3201', 'brf', now(), true),
+  ('20000000-0000-0000-0000-000000000ee2', 'Brf Grannen', '769600-3202', 'brf', now(), true);
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee1', 'sekreterare', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee2', 'revisor', false, current_date - 50),
+  ('20000000-0000-0000-0000-000000000ee2', '10000000-0000-0000-0000-000000000ee3', 'ordforande', true, current_date - 50);
+create temp table insp (namn text primary key, id uuid);
+grant all on insp to authenticated;
+do $$
+declare x uuid;
+begin
+  insert into public.moten (forening_id, typ, datum, dagordning, planerat_av) values ('20000000-0000-0000-0000-000000000ee1', 'styrelsemote', now(),
+    '["Mötets öppnande", "Ekonomi", "Taket", "Mötets avslutande"]', '10000000-0000-0000-0000-000000000ee1') returning id into x;
+  insert into insp values ('idag', x);
+  insert into public.moten (forening_id, typ, datum, dagordning, planerat_av) values ('20000000-0000-0000-0000-000000000ee1', 'styrelsemote', now() + interval '9 days',
+    '["Ekonomi"]', '10000000-0000-0000-0000-000000000ee1') returning id into x;
+  insert into insp values ('sen', x);
+  insert into public.moten (forening_id, typ, datum, dagordning, planerat_av) values ('20000000-0000-0000-0000-000000000ee2', 'styrelsemote', now(),
+    '["Ekonomi"]', '10000000-0000-0000-0000-000000000ee3') returning id into x;
+  insert into insp values ('granne', x);
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ee1'; i uuid; m uuid := (select id from insp where namn = 'idag'); vag text; pr uuid; d uuid; filer text[];
+begin
+  -- Utan bekräftelse, för ett möte om nio dagar och för grannens möte blir det ingen inspelning.
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, false)', m, 'inspelning'), 'en inspelning startade utan att alla visste om det');
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, null)', m, 'inspelning'), 'en inspelning startade utan bekräftelse');
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, true)', (select id from insp where namn = 'sen'), 'inspelning'), 'ett möte om nio dagar spelades in');
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, true)', (select id from insp where namn = 'granne'), 'inspelning'), 'Sara spelade in grannens möte');
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, true)', m, 'video'), 'ett okänt sätt att spela in gick igenom');
+  i := public.starta_inspelning(m, 'inspelning', true);
+  insert into insp values ('inspelning', i);
+  if (select samtycke from public.motesinspelningar where id = i) is null then raise exception 'FEL: bekräftelsen sparades inte'; end if;
+
+  -- Ljudet måste ligga i inspelningens egen mapp, och finnas där.
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 300)', i, f || '/annat/1.webm'), 'ljud utanför inspelningens mapp godtogs');
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 300)', i, '20000000-0000-0000-0000-000000000ee2/' || i || '/1.webm'), 'ljud i grannens mapp godtogs');
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 300)', i, f || '/' || i || '/../x.webm'), 'en sökväg med .. godtogs');
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 0, %L, 0, 300)', i, f || '/' || i || '/0.webm'), 'del 0 godtogs');
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 0)', i, f || '/' || i || '/1.webm'), 'en del utan längd godtogs');
+  if to_regclass('storage.objects') is not null then
+    perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 300)', i, f || '/' || i || '/1.webm'), 'en del vars ljud aldrig laddades upp godtogs');
+  end if;
+end $$;
+
+-- Ljudet laddas upp. Lokalt finns ingen lagring, i den riktiga databasen läggs filerna in som de skulle ha laddats upp.
+reset role;
+do $$
+declare f text := '20000000-0000-0000-0000-000000000ee1'; i uuid := (select id from insp where namn = 'inspelning');
+begin
+  if to_regclass('storage.objects') is not null then
+    execute format('insert into storage.objects (bucket_id, name) values (%L, %L), (%L, %L)', 'inspelningar', f || '/' || i || '/1.webm', 'inspelningar', f || '/' || i || '/2.webm');
+  end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ee1'; i uuid := (select id from insp where namn = 'inspelning'); vag text; pr uuid; d uuid; n int;
+begin
+  perform public.lagg_till_inspelningsdel(i, 1, f || '/' || i || '/1.webm', 0, 300);
+  perform public.lagg_till_inspelningsdel(i, 1, f || '/' || i || '/1.webm', 0, 300);
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 1, %L, 0, 300)', i, f || '/' || i || '/2.webm'), 'del 1 byttes mot en annan fil');
+  -- Allt ljud har inte kommit fram: inspelningen kan inte avslutas med fel antal delar.
+  perform pg_temp.nekas(format('select public.avsluta_inspelning(%L, 2)', i), 'inspelningen avslutades fast en del saknades');
+  perform public.lagg_till_inspelningsdel(i, 2, f || '/' || i || '/2.webm', 300, 120);
+  -- Förslag och dokument går inte före utskriften.
+  perform pg_temp.nekas(format('select public.spara_protokollforslag(%L, %L)', i, '{"punkter":[{"rubrik":"Ekonomi","text":"x","beslut":[]}]}'), 'ett förslag sparades innan inspelningen var slut');
+  perform public.avsluta_inspelning(i, 2);
+  perform pg_temp.nekas(format('select public.lagg_till_inspelningsdel(%L, 3, %L, 420, 60)', i, f || '/' || i || '/3.webm'), 'en del lades till efter att inspelningen var slut');
+  perform pg_temp.nekas(format('select public.spara_protokollforslag(%L, %L)', i, '{"punkter":[{"rubrik":"Ekonomi","text":"x","beslut":[]}]}'), 'ett förslag sparades innan allt var utskrivet');
+  perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'utskrift', f || '/moten/u.pdf', 'Utskrift'), 'utskriften sparades innan allt var utskrivet');
+
+  -- Utskriften sparas och ljudet släpps. Samma del en gång till gör ingenting.
+  vag := public.spara_inspelningstext(i, 1, '[18.00] Ordföranden öppnade mötet. Vi beslutar att byta taket.');
+  if vag <> f || '/' || i || '/1.webm' then raise exception 'FEL: var ljudet låg kom inte tillbaka (%)', vag; end if;
+  if public.spara_inspelningstext(i, 1, 'Något annat') is not null then raise exception 'FEL: en utskriven del skrevs över'; end if;
+  if (select filvag from public.inspelningsdelar where inspelning_id = i and nr = 1) is not null then raise exception 'FEL: ljudet släpptes inte'; end if;
+  perform public.inspelningsdel_fel(i, 2, 'Tjänsten svarade inte');
+  if (select status from public.inspelningsdelar where inspelning_id = i and nr = 2) <> 'fel'
+     or (select filvag from public.inspelningsdelar where inspelning_id = i and nr = 2) is null then
+    raise exception 'FEL: en del som inte gick att skriva ut tappade sitt ljud';
+  end if;
+  perform public.spara_inspelningstext(i, 2, '[18.05] Mötet avslutades.');
+
+  -- Förslaget måste gå att använda som protokoll.
+  perform pg_temp.nekas(format('select public.spara_protokollforslag(%L, %L)', i, '{"punkter":[]}'), 'ett tomt förslag sparades');
+  perform pg_temp.nekas(format('select public.spara_protokollforslag(%L, %L)', i, '{"punkter":[{"rubrik":"","text":"x","beslut":[]}]}'), 'en punkt utan rubrik sparades');
+  perform pg_temp.nekas(format('select public.spara_protokollforslag(%L, %L)', i, '{"punkter":[{"rubrik":"Taket","text":"x","beslut":[{"text":"x"}]}]}'), 'ett beslut utan text sparades');
+  perform public.spara_protokollforslag(i, '{"punkter":[{"rubrik":"Mötets öppnande","text":"Ordföranden öppnade mötet.","beslut":[]},{"rubrik":"Taket","text":"Styrelsen diskuterade taket.","beslut":[{"text":"Styrelsen beslutade att byta taket."}]}],"oklart":["Vem som justerar"]}');
+
+  -- Förslaget har inte ändrat något protokoll.
+  if exists (select 1 from public.protokoll where mote_id = (select id from insp where namn = 'idag')) then raise exception 'FEL: förslaget skapade ett protokoll av sig självt'; end if;
+
+  -- Sekreteraren skriver egen text i protokollet. Då byts den bara mot förslaget om hon säger det.
+  pr := public.protokoll_for_mote((select id from insp where namn = 'idag'));
+  perform public.spara_protokoll(f, pr, current_date, 'Lokalen', jsonb_build_object('narvarande', jsonb_build_array('10000000-0000-0000-0000-000000000ee1'),
+    'punkter', jsonb_build_array(jsonb_build_object('rubrik', 'Ekonomi', 'text', 'Kassören redogjorde för ekonomin.', 'beslut', '[]'::jsonb))));
+  perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, false)', i), 'förslaget skrev över sekreterarens egen text');
+  if public.anvand_protokollforslag(i, true) <> pr then raise exception 'FEL: förslaget hamnade i ett annat protokoll'; end if;
+  if not (select ai_utkast from public.protokoll where id = pr) then raise exception 'FEL: protokollet märktes inte som ett AI-förslag'; end if;
+  if jsonb_array_length((select innehall -> 'punkter' from public.protokoll where id = pr)) <> 2
+     or (select innehall -> 'punkter' -> 1 -> 'beslut' -> 0 ->> 'text' from public.protokoll where id = pr) <> 'Styrelsen beslutade att byta taket.' then
+    raise exception 'FEL: förslagets punkter kom inte in i protokollet';
+  end if;
+  if (select innehall -> 'narvarande' from public.protokoll where id = pr) <> '["10000000-0000-0000-0000-000000000ee1"]'::jsonb then
+    raise exception 'FEL: förslaget ändrade vilka som var med';
+  end if;
+
+  -- Utskriften och förslaget blir dokument i föreningens mapp, en gång var.
+  perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'utskrift', '20000000-0000-0000-0000-000000000ee2/moten/u.pdf', 'Utskrift'), 'utskriften sparades i grannens mapp');
+  perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'utskrift', f || '/moten/u.exe', 'Utskrift'), 'en fil som inte är pdf sparades');
+  perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'annat', f || '/moten/u.pdf', 'Utskrift'), 'ett okänt slags dokument sparades');
+  d := public.spara_motesdokument(i, 'utskrift', f || '/moten/utskrift.pdf', 'Utskrift av styrelsemötet');
+  if public.spara_motesdokument(i, 'utskrift', f || '/moten/utskrift2.pdf', 'Utskrift av styrelsemötet') <> d then raise exception 'FEL: utskriften sparades två gånger'; end if;
+  perform public.spara_motesdokument(i, 'forslag', f || '/moten/forslag.pdf', 'Förslag till protokoll, skrivet av AI');
+  if (select count(*) from public.dokument where forening_id = f and typ in ('motesutskrift', 'protokollforslag')) <> 2 then raise exception 'FEL: dokumenten sparades inte'; end if;
+  if (select utskrift_dokument from public.motesinspelningar where id = i) <> d then raise exception 'FEL: utskriften kopplades inte till inspelningen'; end if;
+
+  -- Ingen kan skriva i tabellerna direkt.
+  perform pg_temp.nekas(format('update public.inspelningsdelar set text = %L where inspelning_id = %L', 'ändrat', i), 'utskriften ändrades direkt i tabellen');
+  perform pg_temp.nekas(format('insert into public.motesinspelningar (forening_id, mote_id, satt, samtycke) values (%L, %L, %L, now())', f, (select id from insp where namn = 'idag'), 'inspelning'), 'en inspelning lades in direkt i tabellen');
+  begin
+    update public.motesinspelningar set forslag = null where id = i;
+    raise exception 'FEL: förslaget ändrades direkt i tabellen';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Revisorn och grannen ser ingenting och kan inte göra något.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee2"}', true) \g /dev/null
+do $$
+declare i uuid := (select id from insp where namn = 'inspelning');
+begin
+  if exists (select 1 from public.motesinspelningar) or exists (select 1 from public.inspelningsdelar) then raise exception 'FEL: revisorn läste inspelningarna'; end if;
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, %L, true)', (select id from insp where namn = 'idag'), 'inspelning'), 'revisorn startade en inspelning');
+  perform pg_temp.nekas(format('select public.spara_inspelningstext(%L, 1, %L)', i, 'Revisorn skrev'), 'revisorn skrev i utskriften');
+  perform pg_temp.nekas(format('select public.ta_bort_inspelning(%L)', i), 'revisorn tog bort inspelningen');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee3"}', true) \g /dev/null
+do $$
+declare i uuid := (select id from insp where namn = 'inspelning');
+begin
+  if exists (select 1 from public.motesinspelningar) or exists (select 1 from public.inspelningsdelar) then raise exception 'FEL: grannen läste inspelningarna'; end if;
+  perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, true)', i), 'grannen använde förslaget');
+  perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'forslag', '20000000-0000-0000-0000-000000000ee2/moten/x.pdf', 'X'), 'grannen sparade ett dokument från inspelningen');
+end $$;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.motesinspelningar) then raise exception 'FEL: den som inte är inloggad läste inspelningarna'; end if;
+end $$;
+
+-- Sekreteraren tar bort inspelningen. Dokumenten ligger kvar.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare i uuid := (select id from insp where namn = 'inspelning');
+begin
+  perform public.ta_bort_inspelning(i);
+  if exists (select 1 from public.motesinspelningar where id = i) or exists (select 1 from public.inspelningsdelar where inspelning_id = i) then
+    raise exception 'FEL: inspelningen togs inte bort';
+  end if;
+  if (select count(*) from public.dokument where forening_id = '20000000-0000-0000-0000-000000000ee1' and typ in ('motesutskrift', 'protokollforslag')) <> 2 then
+    raise exception 'FEL: dokumenten försvann med inspelningen';
+  end if;
+  raise notice 'ok 64: bara styrelsen spelar in, med bekräftelse, ljudet släpps när det är utskrivet, och förslaget ändrar protokollet först när någon väljer det';
+end $$;
+
 rollback;

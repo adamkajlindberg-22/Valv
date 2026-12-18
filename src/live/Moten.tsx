@@ -7,6 +7,7 @@ import {
 } from './data'
 import { dag, dagarText, dagarTill, felText, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
+import { MotetsInspelning } from './Inspelning'
 
 // Styrelsemötet före mötet: dag, tid och plats, dagordningen och kallelsen. Styrsam skickar inte kallelsen.
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
@@ -204,6 +205,11 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                       {farSkriva && !m.protokollId && <Knapp variant="lank" onClick={() => setRedigerar(m)}>Ändra mötet</Knapp>}
                       {farSkriva && !m.protokollId && <Knapp variant="lank" onClick={() => setTarBort(m.id)}>Ta bort</Knapp>}
                     </div>
+                  )}
+                  {/* På mötesdagen spelas mötet in här. Utskriften och förslaget till protokoll kommer när mötet är slut. */}
+                  {farSkriva && dagarTill(m.datum) === 0 && (
+                    <MotetsInspelning mote={{ id: m.id, datum: m.datum, foreningId, foreningNamn }} kanSpelaInNu protokollKlart={false}
+                      anvant={(id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring öppnas listan */ } ga('protokoll') }} />
                   )}
                 </Kort>
               </section>

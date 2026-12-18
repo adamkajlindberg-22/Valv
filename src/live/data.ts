@@ -1149,20 +1149,22 @@ export type ProtokollInnehall = { narvarande: string[]; ordforande?: string; sek
 export type Protokoll = {
   id: string; datum: string; plats: string; status: 'utkast' | 'for_justering' | 'justerat'
   innehall: ProtokollInnehall; underskrivet: string | null; andrad: string; skapadAv: string | null; moteId: string | null
+  // Punkterna kommer från förslaget som AI skrev från inspelningen, och protokollet är inte klart än.
+  aiUtkast?: boolean
 }
 
 export async function hamtaProtokoll(foreningId: string): Promise<Protokoll[]> {
   const { data, error } = await supabase.from('protokoll')
-    .select('id, status, innehall, underskrivet, andrad, skapad_av, mote_id, moten(datum, plats)')
+    .select('id, status, innehall, underskrivet, andrad, skapad_av, mote_id, ai_utkast, moten(datum, plats)')
     .eq('forening_id', foreningId)
   kasta(error)
-  type Rad = { id: string; status: Protokoll['status']; innehall: Partial<ProtokollInnehall> | null; underskrivet: string | null; andrad: string; skapad_av: string | null; mote_id: string | null
+  type Rad = { id: string; status: Protokoll['status']; innehall: Partial<ProtokollInnehall> | null; underskrivet: string | null; andrad: string; skapad_av: string | null; mote_id: string | null; ai_utkast?: boolean | null
     moten: { datum: string; plats: string | null } | { datum: string; plats: string | null }[] | null }
   return ((data ?? []) as unknown as Rad[]).map((r) => {
     const m = Array.isArray(r.moten) ? r.moten[0] : r.moten
     const i = r.innehall ?? {}
     return {
-      id: r.id, status: r.status, underskrivet: r.underskrivet, andrad: r.andrad, skapadAv: r.skapad_av, moteId: r.mote_id ?? null,
+      id: r.id, status: r.status, underskrivet: r.underskrivet, andrad: r.andrad, skapadAv: r.skapad_av, moteId: r.mote_id ?? null, aiUtkast: !!r.ai_utkast,
       datum: m?.datum ? new Date(m.datum).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) : '',
       plats: m?.plats ?? '',
       innehall: {
@@ -1514,4 +1516,99 @@ export function senasteBesiktningar(l: Besiktning[]): Besiktning[] {
     if (sedda.has(k)) return false
     sedda.add(k); return true
   })
+}
+
+/* ---------------------------------------------------------------- inspelade möten */
+// Styrelsemötet spelas in i delar, skrivs ut och blir ett förslag till protokoll. Se migreringen om inspelade möten
+// och funktionen motesutskrift. Ljudet tas bort så fort en del är utskriven.
+export type Inspelningsdel = { nr: number; status: 'vantar' | 'klar' | 'fel'; sekunder: number; startSekund: number; text: string | null; fel: string | null }
+export type ForslagTillProtokoll = { punkter: { rubrik: string; text: string; beslut: { text: string }[] }[]; oklart: string[] }
+export type Inspelning = {
+  id: string; moteId: string; satt: 'inspelning' | 'uppladdad'; startad: string; startadAv: string | null; avslutad: string | null
+  antalDelar: number | null; forslag: ForslagTillProtokoll | null; utskriftDokument: string | null; forslagDokument: string | null; delar: Inspelningsdel[]
+}
+export const LJUDTYPER = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/x-m4a', 'audio/m4a']
+export const LJUD_MAX = 24 * 1024 * 1024
+
+export async function hamtaInspelningar(foreningId: string): Promise<Inspelning[]> {
+  const [i, d] = await Promise.all([
+    supabase.from('motesinspelningar').select('id, mote_id, satt, startad, startad_av, avslutad, antal_delar, forslag, utskrift_dokument, forslag_dokument').eq('forening_id', foreningId),
+    supabase.from('inspelningsdelar').select('inspelning_id, nr, status, sekunder, start_sekund, text, fel').eq('forening_id', foreningId),
+  ])
+  kasta(i.error); kasta(d.error)
+  type DelRad = { inspelning_id: string; nr: number; status: Inspelningsdel['status']; sekunder: number; start_sekund: number; text: string | null; fel: string | null }
+  const delar = (d.data ?? []) as DelRad[]
+  return (i.data ?? []).map((r) => ({
+    id: r.id, moteId: r.mote_id, satt: r.satt, startad: r.startad, startadAv: r.startad_av, avslutad: r.avslutad, antalDelar: r.antal_delar,
+    forslag: (r.forslag as ForslagTillProtokoll | null) ?? null, utskriftDokument: r.utskrift_dokument, forslagDokument: r.forslag_dokument,
+    delar: delar.filter((x) => x.inspelning_id === r.id).sort((a, b) => a.nr - b.nr)
+      .map((x) => ({ nr: x.nr, status: x.status, sekunder: x.sekunder, startSekund: x.start_sekund, text: x.text, fel: x.fel })),
+  })).sort((a, b) => b.startad.localeCompare(a.startad))
+}
+
+// Funktionen motesutskrift svarar med text skriven för människor när något går fel.
+async function utskrift<T>(kropp: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('motesutskrift', { body: kropp })
+  if (!error) return data as T
+  const svar = (error as { context?: Response }).context
+  let text = ''
+  try { text = svar && typeof svar.json === 'function' ? ((await svar.json()) as { fel?: string }).fel ?? '' : '' } catch { /* inget svar att läsa */ }
+  throw new Fel(text || 'Styrsam kunde inte nå tjänsten som skriver ut mötet. Kontrollera internet och försök igen.')
+}
+// Om utskriften är påslagen, alltså om Styrsam har en nyckel till taltjänsten.
+export async function utskriftPa(): Promise<boolean> {
+  try { return !!(await utskrift<{ pa?: boolean }>({ steg: 'status' })).pa } catch { return false }
+}
+export async function startaInspelning(moteId: string, satt: Inspelning['satt']): Promise<string> {
+  const { data, error } = await supabase.rpc('starta_inspelning', { p_mote: moteId, p_satt: satt, p_samtycke: true })
+  kasta(error)
+  return data as string
+}
+const ljudslut = (typ: string) => (typ.includes('mp4') || typ.includes('m4a') || typ.includes('aac') ? 'm4a' : typ.includes('ogg') ? 'ogg' : typ.includes('mpeg') ? 'mp3' : typ.includes('wav') ? 'wav' : 'webm')
+// Delen laddas upp och skrivs in. Samma del två gånger gör ingenting.
+export async function laddaUppInspelningsdel(foreningId: string, inspelningId: string, nr: number, ljud: Blob, startSekund: number, sekunder: number) {
+  const typ = (ljud.type || 'audio/webm').split(';')[0]
+  const vag = `${foreningId}/${inspelningId}/${nr}.${ljudslut(typ)}`
+  const { error } = await supabase.storage.from('inspelningar').upload(vag, ljud, { contentType: typ, upsert: false })
+  if (error && !/exists|duplicate/i.test(error.message)) throw new Fel('Ljudet kunde inte skickas. Kontrollera internet. Styrsam försöker igen.')
+  const { error: e2 } = await supabase.rpc('lagg_till_inspelningsdel', {
+    p_inspelning: inspelningId, p_nr: nr, p_filvag: vag, p_start: Math.max(0, Math.round(startSekund)), p_sekunder: Math.min(3600, Math.max(1, Math.round(sekunder))),
+  })
+  kasta(e2)
+}
+export async function avslutaInspelning(id: string, delar: number) {
+  kasta((await supabase.rpc('avsluta_inspelning', { p_inspelning: id, p_delar: delar })).error)
+}
+export async function skrivUtDel(inspelningId: string, nr: number): Promise<string> {
+  return (await utskrift<{ text?: string }>({ steg: 'del', inspelning: inspelningId, nr })).text ?? ''
+}
+export async function skapaProtokollforslag(inspelningId: string): Promise<ForslagTillProtokoll> {
+  return (await utskrift<{ forslag: ForslagTillProtokoll }>({ steg: 'forslag', inspelning: inspelningId })).forslag
+}
+// Har protokollet redan egen text frågar appen först, och skickar sedan med att punkterna ska bytas.
+export async function anvandProtokollforslag(inspelningId: string, ersatt: boolean): Promise<{ protokoll: string } | { egenText: true }> {
+  const { data, error } = await supabase.rpc('anvand_protokollforslag', { p_inspelning: inspelningId, p_ersatt: ersatt })
+  if (error && error.code === '22023' && /egen text/.test(error.message)) return { egenText: true }
+  kasta(error)
+  return { protokoll: data as string }
+}
+// Utskriften eller förslaget som pdf under Dokument. Finns dokumentet redan lämnas det tillbaka.
+export async function sparaMotesdokument(foreningId: string, inspelningId: string, slag: 'utskrift' | 'forslag', pdf: Uint8Array, titel: string): Promise<string> {
+  const vag = `${foreningId}/moten/${crypto.randomUUID()}.pdf`
+  const { error } = await supabase.storage.from('dokument').upload(vag, new Blob([pdf as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false })
+  if (error) throw new Fel('Dokumentet kunde inte sparas. Försök igen.')
+  const { data, error: e2 } = await supabase.rpc('spara_motesdokument', { p_inspelning: inspelningId, p_slag: slag, p_filvag: vag, p_titel: titel })
+  if (e2) { await taBortFil(vag); kasta(e2) }
+  if (data !== null && data !== undefined) {
+    // Fanns dokumentet redan behövs inte den nya filen.
+    const { data: rad } = await supabase.from('dokument').select('filvag').eq('id', data as string).maybeSingle()
+    if (rad && rad.filvag !== vag) await taBortFil(vag)
+  }
+  return data as string
+}
+export async function taBortInspelning(id: string) {
+  const { data, error } = await supabase.rpc('ta_bort_inspelning', { p_inspelning: id })
+  kasta(error)
+  const filer = (data ?? []) as string[]
+  if (filer.length) { try { await supabase.storage.from('inspelningar').remove(filer) } catch { /* ljudet utan rad nås inte av någon */ } }
 }

@@ -35,6 +35,7 @@ import { StammaSida } from './Stamma'
 import { omradeFor } from './omraden'
 import { Underlag } from './Underlag'
 import { MotenSida, moteRubrik } from './Moten'
+import { InspelningsRad } from './Inspelning'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
 import { UnderhallSida } from './Underhall'
@@ -179,6 +180,8 @@ function Ram({ children, hoger, meny, brevhuvud }: { children: ReactNode; hoger?
         <Logo />
         <span>{brevhuvud ? `${brevhuvud}, ` : ''}{datumMedAr(lokalIdag())}</span>
       </div>
+      {/* Ett möte som spelas in, eller skrivs ut, syns på alla sidor. */}
+      {meny && <InspelningsRad />}
       <main id="innehall" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-5 pt-8 focus:outline-none md:px-10 md:pb-24 md:pt-14 ${meny ? 'pb-64' : 'pb-24'}`}>{children}</main>
     </div>
   )
@@ -586,7 +589,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (moteIdag) uppgifter.splice(uppgifter.filter((u) => u.id === 'sparrad' || u.id === 'bedrageri').length, 0, {
       id: 'mote-idag', sida: 'moten', knapp: 'Gå till mötet',
       titel: `Styrelsemöte i dag klockan ${moteIdag.tid.replace(':', '.')}`,
-      text: `${moteIdag.plats ? `${moteIdag.plats}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? ', och där börjar du på protokollet' : ''}.`,
+      text: `${moteIdag.plats ? `${moteIdag.plats}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? '. Där spelar du in mötet och börjar på protokollet' : ''}.`,
     })
     if (utanKallelse) uppgifter.push({
       id: 'mote-kallelse', sida: 'moten', knapp: 'Gå till mötet',
