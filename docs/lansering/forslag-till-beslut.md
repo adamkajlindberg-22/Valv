@@ -4,7 +4,7 @@ En färdig text för styrelsemötet där föreningen bestämmer om den ska forts
 
 ---
 
-**§ [nummer] Digitalt kansli för styrelsen**
+**§ [nummer] Styrsam för styrelsens arbete**
 
 Styrelsen har provat Styrsam sedan [datum]. Styrsam samlar styrelsens protokoll, avtal, fakturor att attestera och medlemmarnas ärenden, och gör överlämningen till en ny styrelse enklare.
 

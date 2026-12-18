@@ -357,7 +357,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
         <div className="-mx-5 -mt-6 mb-6 himmel px-5 pt-10 sm:-mx-8 sm:-mt-8 sm:px-8">
           <HusBild tanda={FONSTER} className="mx-auto -mb-px w-56" />
         </div>
-        <Sidhuvud titel="Välkommen till Styrsam" ingress="Styrelsens kansli för bostadsrättsföreningen. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
+        <Sidhuvud titel="Välkommen till Styrsam" ingress="Enklare och tryggare styrelsearbete. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
         <ul className="mb-7 space-y-3">
           {STARTPUNKTER.map((t) => (
             <li key={t} className="flex items-start gap-3"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />{t}</li>
@@ -1933,7 +1933,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
       <div className="max-w-md">
         <Sidhuvud titel={`Välkommen till styrelsen i ${info.forening}`}
           ingress={`${info.inbjudenAv ? `${info.inbjudenAv} har bjudit in dig` : 'Du är inbjuden'} som ${rollnamn(info.roll).toLowerCase()}. Inbjudan gäller till ${datum(info.giltigTill)}.`} />
-        <p className="-mt-4 mb-8 text-muted">Styrsam är föreningens digitala kansli för styrelsen: fakturor att attestera, frågor från medlemmarna, dokument och beslut, samlat på ett ställe.</p>
+        <p className="-mt-4 mb-8 text-muted">Styrsam samlar styrelsens arbete på ett ställe: fakturor att attestera, frågor från medlemmarna, dokument och beslut.</p>
         {session ? (
           <form onSubmit={tackaJaInloggad} className="space-y-5">
             <p>Du är inloggad som <span className="font-bold">{session.user.email}</span>. När du tackar ja ser du föreningen direkt.</p>

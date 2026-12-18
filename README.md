@@ -1,6 +1,6 @@
 # Styrsam
 
-Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Allt om vad Styrsam är och ska bli står i huvuddokumentet *Styrsam: huvuddokument*; den här koden är steg 1–3 i dess byggordning, plus det som kom fram i genomgången 8 december 2026.
+Enklare och tryggare styrelsearbete, i dag för bostadsrättsföreningar. Allt om vad Styrsam är och ska bli står i huvuddokumentet *Styrsam: huvuddokument*; den här koden är steg 1–3 i dess byggordning, plus det som kom fram i genomgången 8 december 2026.
 
 ## Vad som finns
 

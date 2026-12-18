@@ -1,7 +1,7 @@
 {
   "name": "Styrsam",
   "short_name": "Styrsam",
-  "description": "Föreningens kansli. Det som väntar på styrelsen, och det Styrsam redan har skött.",
+  "description": "Enklare och tryggare styrelsearbete. Det som väntar på styrelsen, och det Styrsam redan har skött.",
   "lang": "sv",
   "start_url": "./#idag",
   "scope": "./",

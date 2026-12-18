@@ -229,7 +229,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
                 <li>Ni kan säga upp Styrsam inför varje nytt år.</li>
                 <li>Uppgifterna tillhör föreningen och kan alltid tas ut, utan kostnad.</li>
                 <li>Slutar Styrsam får föreningen besked minst sex månader i förväg.</li>
-                <li>Styrsam är ett kansli för styrelsen. Styrsam flyttar inga pengar och ersätter inte revisorn.</li>
+                <li>Styrsam är ett verktyg för styrelsens arbete. Styrsam flyttar inga pengar och ersätter inte revisorn.</li>
               </ul>
               <p className="mt-3 text-help">
                 <a href="./villkor.txt" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">Läs hela villkoren</a>
