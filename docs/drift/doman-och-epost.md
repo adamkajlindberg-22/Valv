@@ -1,6 +1,6 @@
 # styrsam.se: domänen och e-posten
 
-**Senast ändrad 10 december 2026.**
+**Senast ändrad 18 december 2026.**
 
 Domänen är köpt hos Loopia. Den här guiden kopplar den till två saker:
 
@@ -17,6 +17,22 @@ Alla ändringar i DNS görs i **Loopia Kundzon**:
 Ändringar i DNS börjar gälla inom några minuter och senast inom ett dygn.
 
 **Klistra aldrig in lösenord eller nycklar i chatten.** De skrivs bara in hos Brevo och Supabase.
+
+---
+
+## Först: stäng av nya konton i Supabase
+
+Det här beror inte på domänen och bör göras direkt. Kontrollen den 18 december visade att vem som helst kan skapa ett konto i projektet genom att anropa Supabase direkt, med e-post och lösenord. Appen gör aldrig det, men den som känner till adressen kan.
+
+Ett sådant konto ser ingenting i Styrsam. Det har ingen roll i någon förening. Men Supabase skickar ett bekräftelsemejl till den adress som anges. När inloggningskoderna går från styrsam.se kan det användas för att skicka skräppost i ert namn.
+
+1. Öppna projektet i Supabase och välj **Authentication** och sedan **Sign In / Providers**.
+2. Stäng av **Allow new users to sign up**.
+3. Spara.
+
+Inbjudningarna fungerar som förut. Funktionen `ta-emot-inbjudan` skapar kontot med Supabases administratörsnyckel, och den påverkas inte av inställningen.
+
+Att det gäller syns i inställningarna som Supabase visar öppet: där ska det stå `"disable_signup": true`.
 
 ---
 

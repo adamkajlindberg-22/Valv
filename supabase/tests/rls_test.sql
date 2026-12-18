@@ -1417,7 +1417,7 @@ end $$;
 reset role;
 do $$
 begin
-  if (select count(*) from public.besok) <> 1 then raise exception 'FEL: besöken räknades fel, eller i en annan förening'; end if;
+  if (select count(*) from public.besok where forening_id::text like '20000000-%') <> 1 then raise exception 'FEL: besöken räknades fel, eller i en annan förening'; end if;
   raise notice 'ok 39: appen kan inte fakturera eller läsa besöken, och ett besök räknas en gång per dag i egen förening';
 end $$;
 

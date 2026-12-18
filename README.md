@@ -11,6 +11,7 @@ Styrelsens digitala kansli för bostadsrätts- och samfällighetsföreningar. Al
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
 | Databas med radnivåskydd och loggning | `supabase/migrations/` (trettioen migreringar) | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 63 kontroller, alla gröna |
+| Samma test i den riktiga databasen, utan att något sparas | `supabase/tests/kor_i_produktion.sql` | 63 kontroller och kassörens flöde, gröna 18 december |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
 | Webbläsarkontrollerna: flödena i appen och på hemsidan, som en användare gör dem | `kontroller/` | Trettiotre kontroller. De åtta viktigaste körs vid varje publicering, och ett fel stoppar den. En av dem prövar tillgängligheten med axe mot WCAG 2.2 nivå AA |
 | Avläsning av fakturor i webbläsaren | `src/live/avlas/`, `scripts/avlas.test.mjs` | 14 tester av reglerna. Prövad på en pdf och på efterliknade foton, inte på riktiga mobilfoton |
