@@ -197,6 +197,7 @@ export function RadVidBedrageri({ forening, f, meddela }: { forening: string; f:
         {RAD_VID_BEDRAGERI.map((r) => <li key={r}>{r}</li>)}
       </ol>
       <div className="mt-5"><Knapp ikon="dokument" onClick={() => skrivUtBestridande(forening, f, meddela)}>Skriv ut bestridandet</Knapp></div>
+      <p className="mt-3 text-help text-muted">Brevet är ett förslag. Läs det och ändra det som inte stämmer innan ni skickar det. Gäller misstanken bara ett nytt bankgiro hos en leverantör ni känner, ring leverantören på ett nummer ni redan har i stället för att skicka brevet.</p>
       <p className="mt-4 text-help text-muted">När en annan ordinarie ledamot har bekräftat misstanken under Leverantörer varnar Styrsam andra föreningar för bankgirot {f.bankgiro}. Bara numret delas, aldrig vilken förening som larmade.</p>
     </div>
   )

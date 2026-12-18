@@ -62,7 +62,7 @@ export const INSTRUKTION = [
   'Där det inte blev något beslut står inget beslut. Skriv då vad som diskuterades, eller att punkten bordlades om det sades.',
   'Utskriften kan ha fel ord, särskilt namn, belopp och ord som låter lika. Skriv det som är osäkert under "oklart", så att sekreteraren kontrollerar det.',
   'Nämn personer med namn bara när namnet sägs i utskriften. Annars skriv "en ledamot" eller rollen, om rollen framgår.',
-  'Skriv inte med personnummer, telefonnummer eller annat som pekar ut en enskild medlem. Skriv "en medlem" eller lägenhetens nummer om det behövs.',
+  'Ta inte med personnummer, telefonnummer eller annat som pekar ut en enskild medlem. Skriv "en medlem". Skriv lägenhetens nummer bara om beslutet gäller just den lägenheten.',
   'Svara bara med JSON enligt schemat.',
 ].join('\n')
 

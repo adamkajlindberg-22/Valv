@@ -41,7 +41,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // ---- Attestreglerna: en föreslår, en annan godkänner
   await som('Birgitta Holm, ordförande'); await meny('Föreningen');
   let t = await main();
-  ok(t.includes('Styrelsemöte i maj, § 7'), 'Föreningen visar var beslutet om attestreglerna står');
+  ok(/Styrelsemöte \d+ [a-zé]+, § 7/.test(t), 'Föreningen visar var beslutet om attestreglerna står');
   await p.getByRole('button', { name: 'Ändra attestreglerna' }).click(); await vanta(p, 300);
   await p.getByLabel('En attest räcker upp till, i kronor').fill('30000');
   await p.getByRole('button', { name: 'Föreslå de nya reglerna' }).click(); await vanta(p, 400);
@@ -66,7 +66,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await p.getByRole('button', { name: 'Ändra attestreglerna' }).click(); await vanta(p, 300);
   await p.getByLabel('Var beslutet står').fill('Test');
   await p.getByRole('button', { name: 'Föreslå de nya reglerna' }).click(); await vanta(p, 400);
-  ok((await main()).includes('Reglerna är redan sådana'), 'ett förslag utan ändring stoppas');
+  ok((await main()).includes('Det är redan de regler som gäller'), 'ett förslag utan ändring stoppas');
   await p.getByLabel('En attest räcker upp till, i kronor').fill('20000');
   await p.getByRole('button', { name: 'Föreslå de nya reglerna' }).click(); await vanta(p, 1000);
   await som('Johan Nilsson, ledamot'); await meny('Föreningen');

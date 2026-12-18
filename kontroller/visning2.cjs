@@ -53,7 +53,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await meny('Dokument');
   await p.getByRole('button', { name: 'Lägg till ett dokument' }).click(); await vanta(p, 300);
   await p.locator('input[type=file]').setInputFiles({ name: 'Avtal_snoroj-2027.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 snö') });
-  await p.getByLabel('Vad är det').selectOption('avtal');
+  await p.getByLabel('Sorts dokument').selectOption('avtal');
   await p.getByLabel('Vem avtalet är med').fill('Snöröjning Linden AB');
   await p.getByLabel('När avtalet löper ut').fill(iso(300));
   await p.getByLabel('Uppsägningstid i månader').fill('3');

@@ -51,7 +51,7 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
 }
 
 // Står i kallelsen när mötet ska spelas in, så att alla vet det i förväg.
-export const INSPELNING_I_KALLELSEN = 'Mötet spelas in, så att protokollet blir lättare att skriva. Ljudet tas bort när det är utskrivet, och utskriften läses bara av styrelsen. Säg till före mötet om du inte vill bli inspelad.'
+export const INSPELNING_I_KALLELSEN = 'Mötet spelas in, så att protokollet blir lättare att skriva. Ljudet tas bort när det som sades är nedskrivet, och utskriften läses bara av styrelsen. Säg till före mötet om du inte vill bli inspelad.'
 
 export function kallelseText(m: { datum: string; tid: string; plats: string; dagordning: string[]; spelasIn?: boolean }, forening: string, fran: string, handlingar: Handling[] = []) {
   const h = handlingarText(m.dagordning, handlingar)
@@ -371,8 +371,8 @@ function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: 
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary" aria-hidden="true"><Ikon namn="mic" className="size-6" /></span>
           <div className="min-w-0">
-            <h2 id="spela-in-rubrik" className="text-h3">Låt Styrsam skriva protokollet</h2>
-            <p className="mt-2 max-w-prose">Spela in styrelsemötet med telefonen eller datorn. När mötet är slut skriver Styrsam ut allt som sades och gör ett förslag till protokoll efter dagordningen. Ni granskar och justerar som vanligt.</p>
+            <h2 id="spela-in-rubrik" className="text-h3">Få ett förslag till protokoll</h2>
+            <p className="mt-2 max-w-prose">Spela in styrelsemötet med telefonen eller datorn. När mötet är slut skriver Styrsam ner allt som sades och gör ett förslag till protokoll efter dagordningen. Ni granskar och justerar som vanligt.</p>
           </div>
         </div>
         <ol className="mt-5 space-y-3">
@@ -387,7 +387,7 @@ function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: 
             </li>
           ))}
         </ol>
-        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Spela in mötet {dag(nasta.datum)}</Knapp></div>}
+        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Välj att spela in mötet {dag(nasta.datum)}</Knapp></div>}
       </Kort>
     </section>
   )

@@ -31,8 +31,8 @@ const MODELL = Deno.env.get('BERGET_MODELL') ?? 'google/gemma-4-31B-it'
 const TAL = 'KBLab/kb-whisper-large'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-const EJ_PA = 'Utskriften av möten är inte påslagen för Styrsam än. Inspelningen sparas inte. Skriv protokollet som vanligt.'
-const UPPTAGEN = 'Tjänsten som skriver ut mötet svarar inte just nu. Ljudet finns kvar. Försök igen om en stund.'
+const EJ_PA = 'Utskriften av möten är inte påslagen för Styrsam än. Skriv protokollet som vanligt.'
+const UPPTAGEN = 'Tjänsten som skriver ner det som sades svarar inte just nu. Ljudet finns kvar. Försök igen om en stund.'
 
 async function hamta(url: string, init: RequestInit, sekunder: number): Promise<Response> {
   const avbryt = new AbortController()

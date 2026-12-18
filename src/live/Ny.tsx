@@ -26,7 +26,7 @@ function rollen(roll: string, suppleanterAttesterar: boolean, betalarSjalv: bool
   switch (roll) {
     case 'ordforande': return [
       'Du attesterar fakturor, som de andra ordinarie ledamöterna.',
-      'Du bjuder in nya ledamöter under Styrelsen och avslutar uppdrag när någon slutar.',
+      'Du och firmatecknarna bjuder in nya ledamöter under Styrelsen och avslutar uppdrag när någon slutar.',
       'Du och sekreteraren får en varning på Idag om för få har svarat att de kommer på ett möte.',
       'Du kan ställa en fråga till styrelsen mellan mötena när något inte kan vänta.',
     ]
@@ -38,7 +38,7 @@ function rollen(roll: string, suppleanterAttesterar: boolean, betalarSjalv: bool
     ]
     case 'sekreterare': return [
       'Du skriver protokollet under Protokoll. Dagordningen blir punkterna, och spelar ni in mötet finns ett förslag till protokoll efteråt.',
-      'Besluten i protokollet blir uppföljningar av sig själva, med ansvarig och dag.',
+      'När protokollet är klart läggs besluten in under Beslut att följa upp, med ansvarig och datum.',
       'Du och ordföranden får en varning på Idag om för få har svarat att de kommer på ett möte.',
       'Du attesterar fakturor, som de andra ordinarie ledamöterna.',
     ]
@@ -127,7 +127,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
         </section>
 
         <section aria-labelledby="ny-styrelsen" data-test="ny-styrelsen">
-          <h2 id="ny-styrelsen" className="text-h3">De andra i {foreningNamn}</h2>
+          <h2 id="ny-styrelsen" className="text-h3">Styrelsen i {foreningNamn}</h2>
           <ul className="ark mt-3">
             {personer.map((l) => (
               <li key={l.personId}>
@@ -148,13 +148,13 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
               lastRutin ? 'Du har läst den version som gäller nu.' : 'Hur styrelsen hanterar fakturor, nya bankgiron och mejl som ber om en snabb betalning. Märk den som läst när du är klar.',
               lastRutin ? undefined : { namn: 'Läs rutinen', till: () => ga('rutin') })}
             {iStyrelsen && (kommande
-              ? steg(harSvarat, harSvarat ? `Du har svarat om mötet ${dag(kommande.datum)}` : `Svara om du kommer på mötet ${dag(kommande.datum)}`,
+              ? steg(harSvarat, harSvarat ? `Du har svarat på kallelsen till mötet ${dag(kommande.datum)}` : `Svara om du kommer på mötet ${dag(kommande.datum)}`,
                 `Nästa styrelsemöte är ${datumMedAr(kommande.datum)} klockan ${kommande.tid.slice(0, 5).replace(':', '.')}${kommande.plats ? `, ${kommande.plats}` : ''}.`,
                 { namn: harSvarat ? 'Se dagordningen' : 'Gå till mötet', till: () => ga('moten') }, 'mote')
               : steg(false, 'Inget styrelsemöte är bestämt', 'När styrelsen har bestämt en dag står den under Styrelsemöten och på Idag.', undefined, 'mote'))}
             {steg(false, 'Läs de senaste protokollen',
               protokoll.length === 0 ? 'Inga protokoll är skrivna i Styrsam ännu. Äldre protokoll kan ligga under Dokument och avtal.'
-                : `De senaste är från ${protokoll.map((p) => datumMedAr(p.datum)).join(', ').replace(/, ([^,]*)$/, ' och $1')}.`,
+                : `${protokoll.length === 1 ? 'Det senaste är' : 'De senaste är'} från ${protokoll.map((p) => datumMedAr(p.datum)).join(', ').replace(/, ([^,]*)$/, ' och $1')}.`,
               { namn: protokoll.length === 0 ? 'Gå till dokumenten' : 'Gå till protokollen', till: () => ga(protokoll.length === 0 ? 'dokument' : 'protokoll') }, 'protokoll')}
             {steg(false, 'Läs stadgarna',
               stadgar ? `${stadgar.titel}${stadgar.datum ? `, daterade ${datumMedAr(stadgar.datum)}` : ''}.` : 'Stadgarna är inte upplagda i Styrsam. Be ordföranden om dem, eller lägg upp dem under Dokument och avtal.',
@@ -179,7 +179,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
           <h2 id="ny-vantar" className="text-h3">Det här väntar i styrelsen just nu</h2>
           <ul className="ark mt-3">
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span>{sparrade + attAttestera === 0 ? 'Inga fakturor väntar' : `${attAttestera === 1 ? 'En faktura väntar' : `${attAttestera} fakturor väntar`} på attest${sparrade ? `, och ${sparrade === 1 ? 'en är spärrad' : `${sparrade} är spärrade`}` : ''}`}</span>
+              <span>{sparrade + attAttestera === 0 ? 'Inga fakturor väntar' : `${attAttestera === 0 ? 'Ingen faktura väntar på attest' : `${attAttestera === 1 ? 'En faktura väntar' : `${attAttestera} fakturor väntar`} på attest`}${sparrade ? `, ${attAttestera === 0 ? 'men' : 'och'} ${sparrade === 1 ? 'en är spärrad' : `${sparrade} är spärrade`}` : ''}`}</span>
               <Knapp variant="lank" onClick={() => ga('ekonomi')}>Gå till fakturorna</Knapp>
             </li>
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -188,15 +188,15 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
             </li>
             <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <span>{obesvarade === 0 ? 'Ingen medlem väntar på svar' : obesvarade === 1 ? 'En medlem väntar på svar' : `${obesvarade} medlemmar väntar på svar`}</span>
-              <Knapp variant="lank" onClick={() => ga('arenden')}>Gå till ärendena</Knapp>
+              <Knapp variant="lank" onClick={() => ga('arenden')}>Gå till ärenden</Knapp>
             </li>
           </ul>
         </section>
 
         <section aria-labelledby="ny-sedan" className="max-w-prose">
           <h2 id="ny-sedan" className="text-h3">Sedan</h2>
-          <p className="mt-2">Idag visar det som väntar på just dig, det viktigaste överst. Det räcker att titta där.{arOrdinarie(roll) || roll === 'suppleant' ? ' Under Inställningar kan du slå på påminnelser med e-post.' : ''}</p>
-          <p className="mt-2">Den här sidan finns kvar under Meny. Är något krångligt, skriv det under Tyck till om Styrsam.</p>
+          <p className="mt-2">Idag visar det som väntar på just dig, det viktigaste överst. Det räcker att titta där.{arOrdinarie(roll) || roll === 'suppleant' ? ' Under Inställningar kan du slå på påminnelser med mejl.' : ''}</p>
+          <p className="mt-2">Den här sidan finns kvar under Meny, Ny i styrelsen. Ser du den inte där, tryck på Visa hela menyn. Är något krångligt, skriv det under Tyck till om Styrsam.</p>
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
             <Knapp variant="primar" onClick={() => ga('idag')}>Gå till Idag</Knapp>
             <Knapp variant="lank" onClick={() => ga('tycktill')}>Tyck till om Styrsam</Knapp>

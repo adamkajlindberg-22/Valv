@@ -154,16 +154,16 @@ const hamta = async (mote: Motet, id: string) => {
 }
 
 // Utskriften och förslaget som pdf. Båda säger tydligt vad de är och att protokollet är det som gäller.
-const minuter = (sek: number) => Math.max(1, Math.round(sek / 60))
+const minuter = (sek: number) => { const m = Math.max(1, Math.round(sek / 60)); return `${m} ${m === 1 ? 'minut' : 'minuter'}` }
 function utskriftPdf(mote: Motet, i: Inspelning) {
   const sek = i.delar.reduce((s, d) => s + d.sekunder, 0)
   const stycken: Stycke[] = [
-    { ram: true, text: 'Utskriften är gjord av en dator från inspelningen av mötet. Den kan innehålla fel, och den är inget protokoll. Det är protokollet som gäller.' },
-    ...i.delar.map((d) => ({ text: (d.text ?? '').trim() || `[Inget tal hördes i del ${d.nr}, ${minuter(d.sekunder)} minuter]` })),
+    { ram: true, text: 'Skrivet av AI från inspelningen av mötet. Granska innan ni använder utskriften. Den kan innehålla fel, och den är inget protokoll. Det är protokollet som gäller.' },
+    ...i.delar.map((d) => ({ text: (d.text ?? '').trim() || `[Inget tal hördes i del ${d.nr}, ${minuter(d.sekunder)}]` })),
   ]
   return textPdf({
     titel: `Utskrift av styrelsemötet ${datumMedAr(mote.datum)}`,
-    underrubrik: `${mote.foreningNamn}. ${i.satt === 'inspelning' ? 'Inspelat i Styrsam' : 'Från en uppladdad inspelning'}, ${minuter(sek)} minuter. Utskriven med KB-Whisper.`,
+    underrubrik: `${mote.foreningNamn}. ${i.satt === 'inspelning' ? 'Inspelat i Styrsam' : 'Från en uppladdad inspelning'}, ${minuter(sek)}. Nedskriven av AI hos Berget AI i Stockholm.`,
     stycken, fot: `${mote.foreningNamn}. Utskrift av styrelsemötet ${datumMedAr(mote.datum)}.`,
   })
 }
@@ -189,11 +189,11 @@ export async function bearbeta(mote: Motet, id: string) {
   if (pagaende.has(id)) return
   pagaende.add(id)
   try {
-    satt(mote, { text: 'Styrsam skriver ut mötet.', inspelning: id })
+    satt(mote, { text: 'Styrsam skriver ner det som sades.', inspelning: id })
     await bakgrund
     let i = await hamta(mote, id)
     for (const d of i.delar.filter((x) => x.status !== 'klar')) {
-      satt(mote, { text: i.delar.length === 1 ? 'Styrsam skriver ut mötet.' : `Styrsam skriver ut mötet, del ${d.nr} av ${i.delar.length}.`, inspelning: id })
+      satt(mote, { text: i.delar.length === 1 ? 'Styrsam skriver ner det som sades.' : `Styrsam skriver ner det som sades, del ${d.nr} av ${i.delar.length}.`, inspelning: id })
       try { await skrivUtDel(id, d.nr) } catch { await vanta(3000); await skrivUtDel(id, d.nr) }
     }
     if (!i.forslag) {
@@ -367,7 +367,7 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
   } else if (senaste && senaste.avslutad && !klar && !igen) {
     innehall = (
       <div className="mt-3 max-w-prose">
-        <p>Inspelningen är inte färdigbehandlad.</p>
+        <p>Styrsam har inte skrivit ner hela inspelningen än.</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Knapp variant="primar" onClick={() => void bearbeta(mote, senaste.id)}>Skriv ut mötet</Knapp>
           <Knapp variant="lank" disabled={upptagen} onClick={() => void taBort(senaste.id)}>Ta bort inspelningen</Knapp>
@@ -380,7 +380,7 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
     const oppna = (dok: string | null) => { const v = dok ? filvagar[dok] : undefined; if (v) void oppnaFil(v, meddelaFel); else meddelaFel('Dokumentet finns inte längre under Dokument.') }
     innehall = (
       <div className="mt-3" data-test="inspelning-klar">
-        <p className="font-bold">Mötet är utskrivet</p>
+        <p className="font-bold">Det som sades är nedskrivet</p>
         <p className="mt-1 max-w-prose">Utskriften och förslaget till protokoll ligger under Dokument. Ljudet är borttaget.</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Knapp variant="lank" onClick={() => oppna(senaste.utskriftDokument)}>Öppna utskriften</Knapp>
@@ -408,7 +408,7 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
     const mik = kanSpelaInNu && kanSpelaIn() && !live
     innehall = (
       <div className="mt-2 max-w-prose" data-test="inspelning-start">
-        <p>Styrsam skriver ut det som sägs och gör ett förslag till protokoll när mötet är slut. Utskriften och förslaget sparas under Dokument, och bara styrelsen kan läsa dem. Ljudet tas bort när det är utskrivet.</p>
+        <p>Styrsam skriver ner det som sägs och gör ett förslag till protokoll när mötet är slut. Utskriften och förslaget sparas under Dokument, och bara styrelsen kan läsa dem. Ljudet tas bort när det som sades är nedskrivet.</p>
         {aviserad && <p className="mt-2 text-muted">Kallelsen sa att mötet spelas in. Fråga ändå alla i rummet innan du börjar.</p>}
         <label className="mt-4 flex min-h-12 items-start gap-3">
           <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" checked={samtycke} onChange={(e) => setSamtycke(e.target.checked)} />
@@ -449,8 +449,8 @@ export function InspelningsRad() {
   return (
     <div className="utskrift-dold border-b border-line bg-card px-5 py-3 md:px-10" data-test="inspelning-rad">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2">
-        {a.klart ? <p className="font-bold" role="status">Mötet är utskrivet. Utskriften och förslaget till protokoll finns under Dokument.</p>
-          : a.fel ? <p className="font-bold" role="alert">Mötet kunde inte skrivas ut. {a.fel} Försök igen under Styrelsemöten.</p>
+        {a.klart ? <p className="font-bold" role="status">Det som sades är nedskrivet. Utskriften och förslaget till protokoll finns under Dokument.</p>
+          : a.fel ? <p className="font-bold" role="alert">Det som sades kunde inte skrivas ner. {a.fel} Öppna mötet under Styrelsemöten och tryck på Försök igen.</p>
             : <p className="font-bold" role="status">{a.text}</p>}
         {a.klart && <Knapp variant="lank" onClick={() => { stang(); ga('dokument') }}>Till Dokument</Knapp>}
         {(a.klart || a.fel) && <Knapp variant="lank" onClick={stang}>Stäng</Knapp>}

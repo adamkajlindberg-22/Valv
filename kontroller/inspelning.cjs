@@ -47,7 +47,7 @@ function wav(sekunder) {
     await oppnaUtkastet();
     const start = p.locator('[data-test=inspelning-start]');
     ok(await start.count() === 1, t('protokollet från mötet går att spela in'));
-    ok((await start.innerText()).includes('Ljudet tas bort när det är utskrivet'), t('det står att ljudet tas bort'));
+    ok((await start.innerText()).includes('Ljudet tas bort när det som sades är nedskrivet'), t('det står att ljudet tas bort'));
 
     if (bredd === 1280) {
       // Inspelningen: samtycke först, sedan delar om femton sekunder.
@@ -71,7 +71,7 @@ function wav(sekunder) {
       await p.getByRole('button', { name: 'Avsluta inspelningen' }).click();
       await p.locator('[data-test=inspelning-klar]').waitFor({ timeout: 40000 }).catch(() => {});
       let k = await p.locator('[data-test=inspelning-klar]').innerText().catch(() => '');
-      ok(k.includes('Mötet är utskrivet') && k.includes('Ljudet är borttaget'), t('mötet skrivs ut när inspelningen avslutas'));
+      ok(k.includes('Det som sades är nedskrivet') && k.includes('Ljudet är borttaget'), t('mötet skrivs ut när inspelningen avslutas'));
       ok(k.includes('Skrivet av AI. Granska innan protokollet blir klart.') && await p.locator('[data-test=inspelning-klar] [data-ai-genererat]').count() === 1, t('förslaget är märkt som skrivet av AI'));
       ok(k.includes('Att kontrollera') && k.includes('vem som beställer'), t('det som var oklart står med'));
       ok(/\d+ punkter och ett beslut/.test(k), t('förslaget säger hur många punkter och beslut det har'));
@@ -121,7 +121,7 @@ function wav(sekunder) {
       await p.locator('[data-test=inspelning-start] input[type=file]').setInputFiles(fil);
       await p.locator('[data-test=inspelning-klar]').waitFor({ timeout: 30000 }).catch(() => {});
       const k = await p.locator('[data-test=inspelning-klar]').innerText().catch(() => '');
-      ok(k.includes('Mötet är utskrivet'), t('en uppladdad inspelning skrivs ut'));
+      ok(k.includes('Det som sades är nedskrivet'), t('en uppladdad inspelning skrivs ut'));
       ok(!(await bredare()), t('inget sticker ut åt sidan på telefonen'));
       await p.screenshot({ path: path.join(ut, 'inspelning-klar.png'), fullPage: true });
 

@@ -14,6 +14,8 @@ export const NY_LEDAMOT_EPOST = 'sara.lindqvist@exempel.se'
 
 const dagStr = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 const dag = (n: number) => dagStr(new Date(Date.now() + n * 864e5))
+// Dagen i ord, till exempel 26 november, så att en titel stämmer med datumet.
+const dagOrd = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
 const tid = (n: number, timme = 9) => { const d = new Date(Date.now() + n * 864e5); d.setHours(timme, 12, 0, 0); return d.toISOString() }
 const idag = () => dag(0)
 const nu = () => new Date().toISOString()
@@ -80,21 +82,21 @@ export function borjaOm() {
   for (const k of Object.keys(db)) delete db[k]
   filer.clear()
   const F = FORENING
-  db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '021-12 34 56', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 021-10 20 30', betalar_sjalv: true, verifierad: tid(-300) }]
+  db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '08-465 004 10', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 08-465 004 20', betalar_sjalv: true, verifierad: tid(-300) }]
   db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost }))
   db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(p.id === 'p6' ? -12 : -200), mandat_till: null }))
   // Per Åström valdes in för tolv dagar sedan, så att genomgången för den som är ny syns på hans Idag.
-  db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200), beslut: 'Styrelsemöte i maj, § 7', foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null, historik: [] }]
+  db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200), beslut: `Styrelsemöte ${dagOrd(-200)}, § 7`, foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null, historik: [] }]
   db.leverantorer = [
     { id: 'l1', forening_id: F, namn: 'Lindgrens Fastighetsservice', orgnr: '556600-0101', bankgiro: '5050-1234', bankgiro_historik: [] },
     { id: 'l2', forening_id: F, namn: 'Norrström Energi', orgnr: '556600-0202', bankgiro: '820-4471', bankgiro_historik: [] },
     { id: 'l3', forening_id: F, namn: 'Lyftkraft Hiss AB', orgnr: '556600-0303', bankgiro: '5512-0937', bankgiro_historik: [] },
     { id: 'l4', forening_id: F, namn: 'Lumen Elinstallation AB', orgnr: '556600-0404', bankgiro: '377-2210', bankgiro_historik: [] },
     { id: 'l5', forening_id: F, namn: 'Björkens Trädgård och Snöröjning', orgnr: null, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: '733-1182', foreslaget_av: 'p3', foreslaget_nar: tid(-1) },
-    { id: 'l6', forening_id: F, namn: 'Nordiska Fastighetsregistret', orgnr: null, bankgiro: null, bankgiro_historik: [] },
+    { id: 'l6', forening_id: F, namn: 'Fastighetsregistret Exempel AB', orgnr: null, bankgiro: null, bankgiro_historik: [] },
   ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, telefon: null, telefon_av: null, telefon_nar: null, ...l }))
   // Numren från avtalen. Påhittade, som allt annat i visningsläget.
-  for (const [id, nr] of [['l1', '021-14 22 30'], ['l2', '021-17 80 00'], ['l3', '021-15 05 90']] as const)
+  for (const [id, nr] of [['l1', '08-465 004 31'], ['l2', '08-465 004 32'], ['l3', '08-465 004 33']] as const)
     Object.assign(db.leverantorer.find((l) => l.id === id)!, { telefon: nr, telefon_av: 'p3', telefon_nar: tid(-60) })
   const faktura = (id: string, lev: string, nr: string, belopp: number, bg: string, om: number, status: string, inlagd: string | null, sparr: string | null = null) => ({
     id, forening_id: F, leverantor_id: lev, fakturanummer: nr, belopp, bankgiro: bg, forfaller: dag(om), inkom: tid(-4), status,
@@ -109,7 +111,7 @@ export function borjaOm() {
     faktura('fa3', 'l3', 'LH-5521', 9400, '274-8819', 20, 'sparrad', 'p3', 'Bankgirot 274-8819 skiljer sig från det kända 5512-0937. Ring numret i avtalet, inte numret på fakturan.'),
     faktura('fa4', 'l4', '2026-118', 46250, '377-2210', 13, 'att_attestera', null),
     { ...faktura('fa5', 'l2', '9930388', 12480, '820-4471', 5, 'attesterad', null), ocr: '99303880071' },
-    { ...faktura('fa6', 'l1', '24-1142', 18750, '5050-1234', -9, 'attesterad', 'p3'), ocr: '241142', betald: dag(-12), betald_av: 'p3', betald_markerad: tid(-12) },
+    { ...faktura('fa6', 'l1', '24-1142', 18750, '5050-1234', -9, 'attesterad', 'p3'), inkom: tid(-16), ocr: '241142', betald: dag(-12), betald_av: 'p3', betald_markerad: tid(-12) },
   ]
   // En faktura från ett register som ingen i styrelsen har beställt, till ett bankgiro som en annan förening har stoppat.
   db.fakturor.push({ ...faktura('fa7', 'l6', 'NFR-20931', 4900, '5891-2210', 6, 'sparrad', 'p3',
@@ -169,9 +171,9 @@ export function borjaOm() {
   db.arenden = [
     arende('a1', 'andrahand', 'Andrahand från lägenhet 1203', 'Jag ska arbeta i Umeå i ett år och vill hyra ut lägenheten i andra hand från 1 februari.', 'Karin Andersson', 'karin.andersson@exempel.se', 6),
     arende('a2', 'renovering', 'Ombyggnad från lägenhet 1305', 'Vi vill byta golv och kakel i badrummet under mars. Behöver vi ansöka?', 'Eva Carlsson', 'eva.carlsson@exempel.se', 4),
-    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska stammarna bytas, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-000 14 02', 2),
-    arende('a4', 'felanmalan', 'Felanmälan från lägenhet 1101', 'Kranen i tvättstugan droppar hela tiden.', 'Lars Berg', '070-000 11 01', 3,
-      { status: 'pagar', svar: 'Fastighetsskötaren byter packningen på torsdag.', svar_via: 'telefon', besvarad: tid(-2), besvarad_av: 'p4' }),
+    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska stammarna bytas, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2),
+    arende('a4', 'felanmalan', 'Felanmälan från lägenhet 1101', 'Kranen i tvättstugan droppar hela tiden.', 'Lars Berg', '070-174 06 13', 3,
+      { status: 'pagar', svar: 'Fastighetsskötaren byter packningen i morgon.', svar_via: 'telefon', besvarad: tid(-2), besvarad_av: 'p4' }),
     arende('a5', 'fraga', 'Fråga från lägenhet 1204', 'Får man sätta upp en markis på balkongen?', 'Ali Olsson', 'ali.olsson@exempel.se', 30,
       { status: 'klart', svar: 'Ja, i den färg som stämman beslutade 2024. Skicka en ansökan med bild först.', svar_via: 'epost', besvarad: tid(-28), besvarad_av: 'p1' }),
   ]
@@ -180,18 +182,18 @@ export function borjaOm() {
     borttagen: null, borttagen_av: null, radering_begard: null, radering_begard_av: null, ...extra,
   })
   db.dokument = [
-    dok('d1', 'protokoll', 'Styrelsemöte 17 november', dag(-22), 20, 'p2', ['§ 6 Belysningen i trapphusen byts till LED med närvarostyrning.', '§ 7 Offert på takomläggning begärs in.']),
+    dok('d1', 'protokoll', `Styrelsemöte ${dagOrd(-22)}`, dag(-22), 20, 'p2', ['§ 6 Belysningen i trapphusen byts till LED med närvarostyrning.', '§ 7 Offert på takomläggning begärs in.']),
     dok('d2', 'avtal', 'Städning och fastighetsskötsel, Lindgrens', '2024-04-01', 90, 'p1', ['Avtalet löper i två år och förlängs ett år i taget.', 'Uppsägningstid tre månader.']),
     dok('d3', 'avtal', 'Hisservice, Lyftkraft Hiss AB', '2025-01-01', 120, 'p3', ['Service fyra gånger per år.', 'Uppsägningstid sex månader.']),
     dok('d4', 'stadgar', 'Stadgar, registrerade 2019', '2019-06-12', 200, 'p1', ['Föreningens stadgar enligt bostadsrättslagen.']),
     dok('d5', 'arsredovisning', 'Årsredovisning 2025', '2026-03-15', 180, 'p3', ['Resultaträkning, balansräkning och förvaltningsberättelse.']),
-    dok('d6', 'forsakring', 'Fastighetsförsäkring 2026', '2026-01-01', 150, 'p3', ['Fullvärde, inklusive bostadsrättstillägg.']),
+    dok('d6', 'forsakring', 'Fastighetsförsäkring 2026', '2026-01-01', 150, 'p3', ['Fullvärde, inklusive kollektivt bostadsrättstillägg.']),
     dok('d7', 'energideklaration', 'Energideklaration', '2019-10-01', 200, 'p1', ['Gäller till 2029.']),
     dok('d8', 'ovrigt', 'Gammal offert på cykelställ', '2023-05-10', 60, 'p4', ['Offerten gäller inte längre.'],
       { borttagen: tid(-5), borttagen_av: 'p4', radering_begard: tid(-5), radering_begard_av: 'p4' }),
   ]
   db.avtal = [
-    { id: 'av1', forening_id: F, motpart: 'Lindgrens Fastighetsservice', dokument_id: 'd2', start: '2024-04-01', slut: plusManader(dag(19), 3), uppsagningstid_manader: 3, forlangs_automatiskt: true, kategori: 'stad', kostnad_per_ar: 118000, uppsagd: null },
+    { id: 'av1', forening_id: F, motpart: 'Lindgrens Fastighetsservice', dokument_id: 'd2', start: '2024-04-01', slut: plusManader(dag(19), 3), uppsagningstid_manader: 3, forlangs_automatiskt: true, kategori: 'stad', kostnad_per_ar: 225000, uppsagd: null },
     { id: 'av2', forening_id: F, motpart: 'Lyftkraft Hiss AB', dokument_id: 'd3', start: '2025-01-01', slut: dag(420), uppsagningstid_manader: 6, forlangs_automatiskt: true, kategori: 'hiss', kostnad_per_ar: 37600, uppsagd: null },
   ]
   db.beslut = [
@@ -218,7 +220,7 @@ export function borjaOm() {
     // Nästa styrelsemöte är bestämt med dagordning, men kallelsen har inte gått ut än.
     { id: 'm3', forening_id: F, typ: 'styrelsemote', datum: svenskKlocka(dag(12), '18:30'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, narvaro: [],
       kallelse_skickad: null, andrad: tid(-1), planerat_av: 'p1', dagordning: ['Mötets öppnande', 'Val av justerare', 'Godkännande av dagordningen', 'Föregående protokoll', 'Ekonomi',
-        'Spärrade fakturor från Nordiska Fastighetsregistret och Lyftkraft Hiss AB', 'Ärenden från medlemmarna', 'Uppföljning av tidigare beslut',
+        'Spärrade fakturor från Fastighetsregistret Exempel AB och Lyftkraft Hiss AB', 'Ärenden från medlemmarna', 'Uppföljning av tidigare beslut',
         'Avtalet med Lindgrens Fastighetsservice: säga upp eller låta löpa', 'Budget och årsavgifter för nästa år', 'Övriga frågor', 'Nästa möte', 'Mötets avslutande'] }]
   // Inför mötet: tre har svarat, två handlingar ligger vid sina punkter, och ordföranden har en egen anteckning.
   db.motessvar = [
@@ -237,7 +239,7 @@ export function borjaOm() {
   // Händelseloggen på felanmälan om kranen: vad som sades och gjordes, dag för dag.
   db.arendehandelser = [
     { id: 'ah1', forening_id: F, arende_id: 'a4', datum: dag(-2), typ: 'samtal', dokument_id: null, skapad: tid(-2), skapad_av: 'p4',
-      text: 'Ringde Lars Berg. Lovade att fastighetsskötaren byter packningen på torsdag.' },
+      text: 'Ringde Lars Berg. Lovade att fastighetsskötaren byter packningen i morgon.' },
     { id: 'ah2', forening_id: F, arende_id: 'a4', datum: dag(-1), typ: 'besok', dokument_id: null, skapad: tid(-1), skapad_av: 'p4',
       text: 'Fastighetsskötaren var på plats. Packningen måste beställas, så bytet görs nästa vecka.' },
   ]
@@ -250,7 +252,7 @@ export function borjaOm() {
     { id: 'uh5', forening_id: F, komponent: 'Stammar', atgard: 'Filma avloppsstammarna och bestämma om de ska få nya rör inuti de gamla', planerat_ar: iAr + 8, kostnad: null, genomfort: false, genomfort_ar: null, kalla: null },
     { id: 'uh6', forening_id: F, komponent: 'Hiss', atgard: 'Byta styrsystem i hissen', planerat_ar: iAr - 2, kostnad: 310000, genomfort: true, genomfort_ar: iAr - 2, kalla: null },
   ]
-  // Protokollen: det från 17 november är underskrivet och kopplat, det från i förrgår skriver Erik på.
+  // Protokollen: det från förra mötet är underskrivet och kopplat, det från i förrgår skriver Erik på.
   const styrelsen5 = ['p1', 'p2', 'p3', 'p4', 'p5']
   db.protokoll = [
     { id: 'pr1', forening_id: F, mote_id: 'm0', status: 'for_justering', underskrivet: 'd1', skapad: tid(-22), andrad: tid(-21), skapad_av: 'p2', text: '', innehall: {
@@ -295,7 +297,7 @@ export function borjaOm() {
   db.beslut.push({ id: 'b4', forening_id: F, mote_id: null, dokument_id: null, paragraf: 'Mellan möten', beslutstext: 'Förlänga avtalet om snöröjning med Björkens Trädgård och Snöröjning en säsong till samma pris', ansvarig_person_id: 'p1', uppfoljning: dag(20), status: 'beslutat', reservationer: [] })
   db.forslag = [
     { id: 'q1', forening_id: F, text: 'Låta Lumen Elinstallation AB laga porttelefonen i trapphus B för högst 12 000 kr',
-      bakgrund: 'Porttelefonen slutade fungera i fredags och de boende kommer inte in utan nyckel. Nästa möte är om tolv dagar.', skapad: tid(-1), skapad_av: 'p1',
+      bakgrund: 'Porttelefonen slutade fungera i fredags, så besökare och hemtjänsten kommer inte in. Nästa möte är om tolv dagar.', skapad: tid(-1), skapad_av: 'p1',
       svara_senast: dag(3), ansvarig_person_id: 'p4', uppfoljning: dag(14), status: 'oppet', avgjort: null, beslut_id: null, anmalt_i: null },
     { id: 'q2', forening_id: F, text: 'Förlänga avtalet om snöröjning med Björkens Trädgård och Snöröjning en säsong till samma pris',
       bakgrund: 'Avtalet går ut innan nästa möte och firman behöver besked för att planera vintern.', skapad: tid(-9), skapad_av: 'p3',
@@ -316,8 +318,8 @@ export function borjaOm() {
   ]
   db.besiktningsanmarkningar = [
     { id: 'an1', forening_id: F, besiktning_id: 'bs1', text: 'Nödbelysningen i hisskorgen fungerar inte', skapad: tid(-335), atgardad: null, atgardad_av: null, atgard: null },
-    { id: 'an2', forening_id: F, besiktning_id: 'bs1', text: 'Skylten med högsta last saknas', skapad: tid(-335), atgardad: tid(-300), atgardad_av: 'p4', atgard: 'Ny skylt uppsatt vid servicen' },
-    { id: 'an3', forening_id: F, besiktning_id: 'bs4', text: 'Brandsläckaren i tvättstugan hade gått ut', skapad: tid(-320), atgardad: tid(-310), atgardad_av: 'p5', atgard: 'Bytt mot en ny' },
+    { id: 'an2', forening_id: F, besiktning_id: 'bs1', text: 'Skylten med högsta tillåtna last saknas', skapad: tid(-335), atgardad: tid(-300), atgardad_av: 'p4', atgard: 'Ny skylt uppsatt vid servicen' },
+    { id: 'an3', forening_id: F, besiktning_id: 'bs4', text: 'Brandsläckaren i tvättstugan var inte kontrollerad i tid', skapad: tid(-320), atgardad: tid(-310), atgardad_av: 'p5', atgard: 'Bytt mot en ny' },
   ]
 
   // En avstämning mot banken som kassören gjorde i dag. En utbetalning gick till en faktura som inte var attesterad.
@@ -723,7 +725,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
     if (namn === 'beslut') {
       if (kropp.ansvarig_person_id && !sitterIStyrelsen(kropp.ansvarig_person_id as string)) return fel('Den som är ansvarig för ett beslut måste sitta i styrelsen', '22023')
       if (['genomfort', 'avbrutet'].includes(kropp.status as string) && !arOrdinarieI(pid) && rader.some((r) => r.ansvarig_person_id !== pid))
-        return fel('Bara den ansvarige eller en ordinarie ledamot bockar av ett beslut', '42501')
+        return fel('Bara den ansvariga eller en ordinarie ledamot bockar av ett beslut', '42501')
     }
     for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
     return ok(undefined, 204)
@@ -1087,7 +1089,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
       if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
       const t = typeof a.p_telefon === 'string' ? a.p_telefon.trim() : ''
-      if (t && !/^[0-9+][0-9 ()-]{5,19}$/.test(t)) return fel('Skriv telefonnumret med siffror, till exempel 08-123 45 67', '22023')
+      if (t && !/^[0-9+][0-9 ()-]{5,19}$/.test(t)) return fel('Skriv telefonnumret med siffror, till exempel 08-465 004 50', '22023')
       Object.assign(l, { telefon: t || null, telefon_av: t ? pid : null, telefon_nar: t ? nu() : null })
       logga('leverantorer', l.id as string, 'UPDATE', pid)
       return ok(undefined, 204)
@@ -1801,10 +1803,10 @@ export function filUrl(vag: string): string {
 // I Prova utan konto finns inget riktigt ljud. Utskriften är påhittad, och förslaget följer dagordningen,
 // så att det syns hur det blir. Ljudet tas bort när delen är utskriven, som i den riktiga funktionen.
 const REPLIKER = [
-  'Ordföranden öppnade mötet och hälsade alla välkomna.', 'Till justerare valdes kassören.', 'Dagordningen godkändes utan ändringar.',
-  'Föregående protokoll lades till handlingarna.', 'Kassören redovisade ekonomin. Värmekostnaderna ligger något över budgeten för hösten.',
-  'Styrelsen gick igenom de två offerterna på nya cykelställ och beslutade att anta den lägre.', 'Frågan om laddplatser i garaget tas upp igen på nästa möte.',
-  'Ordföranden avslutade mötet.',
+  'Birgitta: Då öppnar jag mötet. Välkomna allihop.', 'Birgitta: Anna, kan du justera i dag? Anna: Ja, det går bra.', 'Birgitta: Dagordningen har ni fått. Några ändringar? Nej, då kör vi på den.',
+  'Birgitta: Förra protokollet är justerat, så det lägger vi till handlingarna.', 'Anna: Ekonomin ser bra ut, men värmen har kostat lite mer än vi räknade med i höstas.',
+  'Erik: Vi har två offerter på cykelställ. Jag tycker vi tar den billigare. Birgitta: Är alla med på det? Bra, då gör vi så.', 'Johan: Laddplatserna på gården, kan vi ta det nästa gång? Birgitta: Ja, vi tar upp det igen då.',
+  'Birgitta: Då har vi gått igenom allt. Tack för i kväll.',
 ]
 const klockslag = (start: string, sek: number) => new Date(new Date(start).getTime() + sek * 1000)
   .toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).replace(':', '.')
@@ -1835,7 +1837,7 @@ function motesutskrift(k: Rad, pid: string | null): Svar {
     const text = (r: string) => /öppnande/i.test(r) ? 'Ordföranden öppnade mötet.' : /justerare/i.test(r) ? 'Till justerare valdes kassören.'
       : /dagordning/i.test(r) ? 'Dagordningen godkändes.' : /föregående/i.test(r) ? 'Föregående protokoll lades till handlingarna.'
         : /ekonomi/i.test(r) ? 'Kassören redovisade ekonomin. Värmekostnaderna ligger något över budgeten för hösten.'
-          : /avslut/i.test(r) ? 'Ordföranden avslutade mötet.' : /övrig/i.test(r) ? 'Frågan om laddplatser i garaget tas upp igen på nästa möte.' : ''
+          : /avslut/i.test(r) ? 'Ordföranden avslutade mötet.' : /övrig/i.test(r) ? 'Frågan om laddplatser på gården tas upp igen på nästa möte.' : ''
     const punkter = rubriker.map((r) => ({ rubrik: r, text: text(r), beslut: [] as { text: string }[] }))
     const sista = punkter.findIndex((p) => /avslut/i.test(p.rubrik))
     punkter.splice(sista >= 0 ? sista : punkter.length, 0, { rubrik: 'Cykelställ', text: 'Styrelsen gick igenom två offerter på nya cykelställ.', beslut: [{ text: 'Anta den lägre av de två offerterna på nya cykelställ' }] })

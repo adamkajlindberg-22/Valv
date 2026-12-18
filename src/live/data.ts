@@ -59,10 +59,14 @@ const kasta = (e: { message: string; code?: string } | null) => {
   if (!e.code) throw new Error(e.message)
   if (e.code === 'PGRST301') throw new Fel('Inloggningen har gått ut. Logga ut och logga in igen.')
   if (e.code.startsWith('PGRST')) throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
+  // Postgres egna meddelanden är på engelska och börjar med liten bokstav. Styrsams egna är på svenska.
   if (/^[a-z]/.test(e.message)) {
-    throw new Fel(e.code === '42501' ? 'Du har inte behörighet att göra det här. Fråga ordföranden.' : 'Styrsam kunde inte göra det just nu. Försök igen om en stund.')
+    if (e.code === '42501') throw new Fel('Du har inte behörighet att göra det här. Fråga ordföranden.')
+    if (e.code === '23505') throw new Fel('Det här finns redan sparat. Ladda om sidan.')
+    if (e.code.startsWith('23')) throw new Fel('Uppgifterna kunde inte sparas. Kontrollera det du har skrivit.')
+    throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
-  throw new Fel(e.message)
+  throw new Fel(/[.?]$/.test(e.message.trim()) ? e.message.trim() : e.message.trim() + '.')
 }
 
 // Styrelseroller med pågående mandat. Ordförande först, så att den som har flest uppdrag hamnar rätt.
@@ -1588,7 +1592,7 @@ export async function laddaUppInspelningsdel(foreningId: string, inspelningId: s
   const typ = (ljud.type || 'audio/webm').split(';')[0]
   const vag = `${foreningId}/${inspelningId}/${nr}.${ljudslut(typ)}`
   const { error } = await supabase.storage.from('inspelningar').upload(vag, ljud, { contentType: typ, upsert: false })
-  if (error && !/exists|duplicate/i.test(error.message)) throw new Fel('Ljudet kunde inte skickas. Kontrollera internet. Styrsam försöker igen.')
+  if (error && !/exists|duplicate/i.test(error.message)) throw new Fel('Ljudet kunde inte skickas. Kontrollera internet och försök igen.')
   const { error: e2 } = await supabase.rpc('lagg_till_inspelningsdel', {
     p_inspelning: inspelningId, p_nr: nr, p_filvag: vag, p_start: Math.max(0, Math.round(startSekund)), p_sekunder: Math.min(3600, Math.max(1, Math.round(sekunder))),
   })

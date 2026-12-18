@@ -4686,4 +4686,22 @@ begin
   raise notice 'ok 65: bara styrelsen läser utskriften och förslaget, kallelsen kan säga att mötet spelas in, och styrelsen väljer själv när de tas bort';
 end $$;
 
+-- ---------------------------------------------------------------- 66. Ett utkast till protokoll läses bara av styrelsen
+reset role;
+insert into public.protokoll (forening_id, mote_id, text, status)
+  values ('20000000-0000-0000-0000-000000000ee1', (select id from insp where namn = 'idag'), 'Utkast med förslaget', 'utkast');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee2"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.protokoll where status = 'utkast') then raise exception 'FEL: revisorn läste ett utkast till protokoll'; end if;
+  if not exists (select 1 from public.protokoll where status <> 'utkast') then raise exception 'FEL: revisorn läste inte protokollet för justering'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+begin
+  if not exists (select 1 from public.protokoll where status = 'utkast') then raise exception 'FEL: sekreteraren läste inte utkastet'; end if;
+  raise notice 'ok 66: bara styrelsen läser ett utkast till protokoll';
+end $$;
+
 rollback;

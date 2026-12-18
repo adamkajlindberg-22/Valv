@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { filLank, type Dok, type LiveAvtal, type LiveBeslut } from './data'
-import { dag, dagarText, dagarTill, felText } from './text'
+import { dag, dagarText, dagarTill, datumMedAr, felText } from './text'
 
 // Filen öppnas i en ny flik med en länk som gäller i fem minuter. Fliken öppnas direkt vid klicket,
 // annars stoppar webbläsaren den, och får sedan adressen när länken är klar.
@@ -35,9 +35,9 @@ export const SPARREGLER: Record<string, string> = {
   energideklaration: 'En energideklaration gäller i tio år. Den senaste visas som gällande.',
   ritning: 'Ritningar, besiktningar och beslut om ombyggnad hör till huset och sparas så länge föreningen finns.',
   ansokan: 'Innehåller personuppgifter. Styrsam föreslår att den gallras två år efter datumet. Beslutet står kvar i protokollet.',
-  motesutskrift: 'Gjord av Styrsam från ett inspelat möte. Den kan innehålla fel och är inget protokoll. Styrsam föreslår att den gallras när protokollet är justerat.',
-  protokollforslag: 'Skrivet av AI från ett inspelat möte. Protokollet är det som gäller. Styrsam föreslår att förslaget gallras när protokollet är justerat.',
-  ovrigt: 'Bestäm själva hur länge. Det som innehåller personuppgifter tas bort när det inte längre behövs.',
+  motesutskrift: 'Skrivet av AI från ett inspelat möte. Granska innan ni använder den. Den kan innehålla fel och är inget protokoll. Styrsam föreslår att den gallras när protokollet är justerat.',
+  protokollforslag: 'Skrivet av AI från ett inspelat möte. Granska innan ni använder det. Protokollet är det som gäller. Styrsam föreslår att förslaget gallras när protokollet är justerat.',
+  ovrigt: 'Bestäm själva hur länge. Ta bort det som innehåller personuppgifter när det inte längre behövs.',
 }
 export const sparregel = (t: string) => SPARREGLER[t.toLowerCase()] ?? SPARREGLER.ovrigt
 
@@ -69,9 +69,9 @@ export function gallande(dok: Dok[]): Map<string, boolean> {
 
 // Hur det ser ut med uppsägningen, så som man säger det.
 export const uppsagningText = (a: LiveAvtal) => {
-  if (!a.sagUppSenast) return a.slut ? `Löper ut ${dag(a.slut)}.` : 'Inget slutdatum är inskrivet.'
+  if (!a.sagUppSenast) return a.slut ? `Löper ut ${datumMedAr(a.slut)}.` : 'Inget slutdatum är inskrivet.'
   const d = dagarTill(a.sagUppSenast)
-  if (d < 0) return `Sista dagen att säga upp var ${dag(a.sagUppSenast)}. Avtalet förlängs om det inte redan är uppsagt.`
+  if (d < 0) return `Sista dagen att säga upp var ${dag(a.sagUppSenast)}. Har avtalet automatisk förlängning löper det nu vidare.`
   if (d === 0) return 'Sista dagen att säga upp är i dag.'
   return `Säg upp senast ${dag(a.sagUppSenast)}, om ${dagarText(d)}.`
 }

@@ -234,7 +234,7 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
     const fel = [!form.grans.trim() || !Number.isInteger(g) || g < 0 || g > 10000000 ? 'Skriv gränsen i hela kronor, högst 10 000 000.' : '',
       !form.beslut.trim() ? 'Skriv var beslutet står, till exempel styrelsemöte och paragraf.' : ''].filter(Boolean).join(' ')
     if (fel) { setForm({ ...form, fel }); return }
-    if (g === r.grans && form.suppleanter === r.suppleanter) { setForm({ ...form, fel: 'Reglerna är redan sådana.' }); return }
+    if (g === r.grans && form.suppleanter === r.suppleanter) { setForm({ ...form, fel: 'Det är redan de regler som gäller.' }); return }
     gor(() => foreslaAttestregler(foreningId, g, form.suppleanter, form.beslut.trim()), 'Förslaget är sparat. Det gäller när en annan ordinarie ledamot har godkänt det.')
   }
   return (
@@ -253,7 +253,7 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
           <p className="mt-1 text-help text-muted">De gäller först när en annan ordinarie ledamot har godkänt dem. Jämför med protokollet innan du godkänner.</p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             {ordinarie && f.av !== mig.personId && <Knapp disabled={sparar} onClick={() => gor(() => godkannAttestregler(foreningId), `De nya attestreglerna gäller nu. En attest räcker upp till ${kr(f.grans)}.`)}>Godkänn de nya reglerna</Knapp>}
-            {ordinarie && f.av === mig.personId && <p className="text-muted">Du föreslog reglerna, så en annan ledamot godkänner dem.</p>}
+            {ordinarie && f.av === mig.personId && <p className="text-muted">Du föreslog reglerna, så en annan ordinarie ledamot godkänner dem.</p>}
             {farSkriva && mig.roll !== 'revisor' && <Knapp variant="lank" disabled={sparar} onClick={() => gor(() => avvisaAttestregler(foreningId), 'Förslaget är borttaget. Reglerna är som förut.')}>Ta bort förslaget</Knapp>}
           </div>
         </Kort>
@@ -540,7 +540,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         ingress="Protokoll, stadgar, försäkring och avtal."
         forklaring={<>
           <p>Alla i styrelsen och revisorn kan läsa dokumenten. Utskrifter och förslag från inspelade möten läser bara styrelsen. Protokoll, stadgar och årsredovisningar sparas för gott.</p>
-          <p>Annat kan läggas i papperskorgen. Att radera något för gott ur papperskorgen kräver att två i styrelsen säger ja.</p>
+          <p>Annat kan läggas i papperskorgen. Att radera något för gott ur papperskorgen kräver att två ordinarie ledamöter säger ja.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!dok && !fel && <Skelett rader={3} />}
@@ -555,7 +555,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         <Kort className="mb-10">
           <p className="font-bold">{attGallra.length === 1 ? 'En ansökan är äldre än två år' : `${attGallra.length} ansökningar är äldre än två år`}</p>
           <p className="mt-1 max-w-prose text-muted">Ansökningar om andrahand och medlemskap innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem längre. Beslutet står kvar i protokollet. Styrsam tar aldrig bort något själv.</p>
-          <div className="mt-4"><Knapp onClick={() => setBaraGallra((b) => !b)}>{baraGallra ? 'Visa alla dokument' : 'Visa bara dem'}</Knapp></div>
+          <div className="mt-4"><Knapp onClick={() => setBaraGallra((b) => !b)}>{baraGallra ? 'Visa alla dokument' : 'Visa bara ansökningarna'}</Knapp></div>
         </Kort>
       )}
 
@@ -645,7 +645,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       {dok && korg.length > 0 && (
         <section aria-labelledby="korg-rubrik" className="mt-12 border-t border-line pt-8">
           <h2 id="korg-rubrik" className="text-h3">Papperskorgen</h2>
-          <p className="mt-2 max-w-prose text-muted">Det som ligger här syns inte bland dokumenten och påminner inte. Det kan läggas tillbaka när som helst. Att radera för gott kräver att två i styrelsen säger ja.</p>
+          <p className="mt-2 max-w-prose text-muted">Det som ligger här syns inte bland dokumenten och påminner inte. Det kan läggas tillbaka när som helst. Att radera för gott kräver att två ordinarie ledamöter säger ja.</p>
           <div className="mt-4"><Knapp onClick={() => setVisaKorg((v) => !v)}>{visaKorg ? 'Dölj papperskorgen' : `Visa papperskorgen (${korg.length})`}</Knapp></div>
           {visaKorg && (
             <ul className="mt-4 ark">
@@ -668,7 +668,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                       {farSkriva && <Knapp disabled={arbetar === d.id} onClick={() => direkt(d.id, async () => { await aterstallDokument(d.id); return `”${d.titel}” är tillbaka bland dokumenten.` })}>Lägg tillbaka</Knapp>}
                       {farSkriva && arOrdinarie(mig.roll) && !begard && <Knapp variant="lank" disabled={arbetar === d.id} onClick={() => direkt(d.id, async () => {
                         await raderaDokument(d.id)
-                        return `Du har bett om att radera ”${d.titel}”. En annan i styrelsen behöver också säga ja. Det står på deras Idag.`
+                        return `Du har bett om att radera ”${d.titel}”. En annan ordinarie ledamot behöver också säga ja. Det står på deras Idag.`
                       })}>Radera för gott</Knapp>}
                       {farSkriva && arOrdinarie(mig.roll) && begard && !avMig && <Knapp variant="fara" onClick={() => senare(d.id, `”${d.titel}” raderas för gott om ${angraTid()}.`,
                         async () => { await raderaDokument(d.id) }, 'Det är redan raderat.')}>Ja, radera för gott</Knapp>}
@@ -733,7 +733,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Filval etikett="Filen" val={val} satt={valj}
         hjalp="En pdf, eller ett foto av varje sida. Flera foton blir en pdf. På telefonen kan du fotografera direkt. Högst 20 MB." />
-      <Falt etikett="Vad är det" hjalp={sparregel(typ)}>
+      <Falt etikett="Sorts dokument" hjalp={sparregel(typ)}>
         <select value={typ} onChange={(e) => setTyp(e.target.value)} className={inmatning}>
           {DOKTYPER.map(([id, namn]) => <option key={id} value={id}>{namn}</option>)}
         </select>
@@ -810,7 +810,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
       ta(); setVersion((v) => v + 1)
     })
     timers.current.set(b.id, timer)
-    meddela(`Beslutet är genomfört och sparas om ${angraTid()}. Det försvinner ur listan men finns kvar när ni tar ut föreningens uppgifter.`, () => {
+    meddela(`Beslutet är genomfört och sparas om ${angraTid()}. Det flyttas till Genomförda beslut och finns kvar när ni tar ut föreningens uppgifter.`, () => {
       const t = timers.current.get(b.id)
       if (t === undefined) { meddela('Det är redan sparat som genomfört.'); return false }
       avbrytUppskjutet(t); timers.current.delete(b.id); ta()

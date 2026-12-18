@@ -12,7 +12,7 @@ test('utan svar är mötet inte beslutsfört, och bara ordinarie står som inte 
   assert.equal(l.ordinarie, 5); assert.equal(l.behovs, 3); assert.equal(l.tjanstgor, 0)
   assert.equal(l.beslutsfort, false); assert.equal(l.allaSvarat, false)
   assert.deepEqual(l.inteSvarat.map((x) => x.personId), ['a', 'b', 'c', 'd', 'e'])
-  assert.match(beslutsforText(l), /^Än har noll sagt att de kommer\. .*minst tre, om inte stadgarna kräver fler\.$/)
+  assert.match(beslutsforText(l), /^Ingen har sagt att de kommer än\. .*minst tre, om inte stadgarna kräver fler\.$/)
 })
 
 test('fler än hälften av de ordinarie räcker', () => {

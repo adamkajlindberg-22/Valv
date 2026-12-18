@@ -28,7 +28,7 @@ const lika = (a: string, b: string) => {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function granska(f: Partial<Faktura>): string | null {
   if (!f.forening_id || !uuid.test(f.forening_id)) return 'forening_id saknas eller är fel'
-  if (!f.leverantor_namn || f.leverantor_namn.length > 200) return 'leverantor_namn saknas'
+  if (!f.leverantor_namn || f.leverantor_namn.length > 200) return 'leverantor_namn saknas eller är längre än 200 tecken'
   if (!f.leverantor_orgnr || !/^\d{6}-\d{4}$/.test(f.leverantor_orgnr)) return 'leverantor_orgnr ska skrivas 556600-0001'
   if (!f.fakturanummer || f.fakturanummer.length > 60) return 'fakturanummer saknas'
   if (typeof f.belopp !== 'number' || !(f.belopp > 0)) return 'belopp ska vara ett tal större än noll'

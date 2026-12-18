@@ -118,8 +118,8 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   ok(await prot.getByRole('button', { name: 'Skriv in besluten' }).isVisible(), 'vid protokollet finns Skriv in besluten');
   ok(await rad(p, 'Stadgar 2024').getByText('Gäller', { exact: true }).isVisible() && await rad(p, 'Stadgar 2019').getByText('Ersatt av en nyare').isVisible(), 'de senaste stadgarna gäller, de gamla är ersatta');
   ok(await rad(p, 'Andrahand lägenhet 1203').getByText('Kan gallras').isVisible() && await p.getByText('En ansökan är äldre än två år').isVisible(), 'den gamla ansökan är märkt och förklarad');
-  await p.getByRole('button', { name: 'Visa bara dem' }).click(); await p.waitForTimeout(200);
-  ok(await p.locator('section', { has: p.getByRole('heading', { name: 'Ansökningar som kan gallras' }) }).locator('li').count() === 1, 'Visa bara dem visar bara ansökan');
+  await p.getByRole('button', { name: 'Visa bara ansökningarna' }).click(); await p.waitForTimeout(200);
+  ok(await p.locator('section', { has: p.getByRole('heading', { name: 'Ansökningar som kan gallras' }) }).locator('li').count() === 1, 'Visa bara ansökningarna visar bara ansökan');
   await p.getByRole('button', { name: 'Visa alla dokument' }).click(); await p.waitForTimeout(200);
   ok(await p.getByRole('heading', { name: 'Papperskorgen' }).isVisible() && await p.getByText('Anna Testsson vill radera det för gott.', { exact: false }).isVisible(), 'papperskorgen öppnas själv när någon väntar på mitt ja');
   ok(await rad(p, 'Felaktig skanning').getByRole('button', { name: 'Radera för gott' }).isVisible(), 'det som ingen bett om att radera kan jag be om');
@@ -139,7 +139,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   // 4. Be om radering, och säga ja till någon annans
   await rad(p, 'Felaktig skanning').getByRole('button', { name: 'Radera för gott' }).click(); await p.waitForTimeout(900);
   ok(anrop.some((a) => a.startsWith('BODY /rest/v1/rpc/radera_dokument') && a.includes('"p_dokument":"d7"')), 'begäran om radering skickas');
-  ok(await p.getByText(/Du har bett om att radera ”Felaktig skanning”\. En annan i styrelsen behöver också säga ja/).isVisible(), 'beskedet säger att en till behövs');
+  ok(await p.getByText(/Du har bett om att radera ”Felaktig skanning”\. En annan ordinarie ledamot behöver också säga ja/).isVisible(), 'beskedet säger att en till behövs');
   ok(await rad(p, 'Felaktig skanning').getByText(/Du har bett om att radera det för gott/).isVisible() && !(await rad(p, 'Felaktig skanning').getByRole('button', { name: /Radera för gott/ }).count()), 'jag kan inte säga ja till min egen begäran');
   await rad(p, 'Gammal offert').getByRole('button', { name: 'Ja, radera för gott' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/”Gammal offert” raderas för gott om tio sekunder\./).isVisible() && !anrop.some((a) => a.includes('"p_dokument":"d6"')), 'det andra jat går att ångra i tio sekunder');
@@ -167,7 +167,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   ok(await p.getByText('3 foton blir en pdf, i den ordningen.').isVisible(), 'en sida kan tas bort');
   await filfalt.setInputFiles([{ name: 'trasig.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) }]); await p.waitForTimeout(800);
   ok(await p.getByText(/Den här bilden går inte att läsa här/).isVisible(), 'en bild som inte går att läsa sägs till om');
-  await p.getByLabel('Vad är det').selectOption('ritning');
+  await p.getByLabel('Sorts dokument').selectOption('ritning');
   ok(await p.getByText(/Ritningar, besiktningar och beslut om ombyggnad hör till huset/).isVisible(), 'hur länge det sparas står vid sorten');
   await p.getByLabel('Vad dokumentet heter').fill('Ritning tvättstugan');
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(400);

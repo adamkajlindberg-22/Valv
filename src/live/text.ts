@@ -1,7 +1,7 @@
 import { Fel, lokalIdag } from './data'
 
 // Små hjälpare för hur tal, datum och fel skrivs i det riktiga läget.
-export const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
+export const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr'
 // Ett datum (ÅÅÅÅ-MM-DD) visas som det står. En tidpunkt visas som dagen i Sverige.
 const tidpunkt = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00:00')
 const sv = { timeZone: 'Europe/Stockholm' } as const

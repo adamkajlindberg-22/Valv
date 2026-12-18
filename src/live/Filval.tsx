@@ -45,7 +45,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
     }
     const plats = FLEST_SIDOR - val.sidor.length
     if (plats <= 0) { setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. Spara resten som ett dokument till.`); return }
-    if (filer.length > plats) setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. De första ${plats} är tillagda.`)
+    if (filer.length > plats) setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. ${plats === 1 ? 'Bara den första är tillagd.' : `De första ${plats} är tillagda.`}`)
     setLaser(true)
     const nya = await Promise.all(filer.slice(0, plats).map(nySida))
     setLaser(false)
@@ -81,7 +81,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
           {knapptext}
         </span>
         <span className="min-w-0 break-all text-muted">
-          {val.pdf ? val.pdf.name : val.sidor.length === 1 ? 'Ett foto blir en pdf.' : val.sidor.length > 1 ? `${val.sidor.length} foton blir en pdf, i den ordningen.` : 'Ingen fil vald ännu'}
+          {val.pdf ? val.pdf.name : val.sidor.length === 1 ? 'Ett foto blir en pdf.' : val.sidor.length > 1 ? `${val.sidor.length} foton blir en pdf, i den ordningen.` : 'Ingen fil vald ännu.'}
         </span>
       </label>
       <span className="mt-2 block text-help text-muted">{hjalp}</span>

@@ -1,4 +1,4 @@
-// Inbjudan av hela styrelsen, påminnelsen på Idag och Skicka igen, i Prova utan konto.
+// Inbjudan av hela styrelsen, påminnelsen på Idag och Ny länk, i Prova utan konto.
 const { chromium } = require('playwright')
 const UT = require('./ut.cjs')
 require('./hela-menyn.cjs');
@@ -54,7 +54,7 @@ const kolla = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); v ? ok++ : f
     kolla(await p.locator('li', { hasText: 'eva@exempel.se' }).count() === 1, `${namn}: de nya inbjudningarna väntar i listan`)
     const mats = p.locator('li', { hasText: 'mats.wall@exempel.se' })
     kolla(await mats.getByText('Inget svar på mer än tre dagar').isVisible(), `${namn}: inbjudan utan svar är markerad`)
-    await mats.getByRole('button', { name: 'Skicka igen' }).click(); await p.waitForTimeout(800)
+    await mats.getByRole('button', { name: 'Ny länk' }).click(); await p.waitForTimeout(800)
     kolla(await p.getByText('En ny länk är skapad').isVisible() && await p.getByText(/Den gamla länken fungerar inte längre/).isVisible(), `${namn}: skicka igen ger en ny länk`)
     await p.getByRole('button', { name: 'Bjud in fler' }).click(); await p.waitForTimeout(600)
     kolla(await p.locator('li', { hasText: 'mats.wall@exempel.se' }).getByText('Inget svar på mer än tre dagar').count() === 0, `${namn}: efter skicka igen är inbjudan inte längre gammal`)

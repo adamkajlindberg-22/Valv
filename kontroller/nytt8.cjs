@@ -91,7 +91,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     await matt('inläsningen');
     await p.getByRole('button', { name: /Läs in och jämför/ }).click(); await vanta(p, 1500);
     m = await main();
-    ok(m.includes('Bankgirot finns på Styrsams lista över bankgiron som andra föreningar har varnat för') && m.includes('fakturan från Nordiska Fastighetsregistret'), t('en betalning till ett varnat bankgiro och en spärrad faktura flaggas'));
+    ok(m.includes('Bankgirot finns på Styrsams lista över bankgiron som andra föreningar har varnat för') && m.includes('fakturan från Fastighetsregistret Exempel AB'), t('en betalning till ett varnat bankgiro och en spärrad faktura flaggas'));
     ok(await p.locator('[data-test=avst-avvikelse]').count() === 1 && /BANKAVGIFT/.test(m), t('bankavgiften står under utan faktura och fakturan från elbolaget stämmer'));
     ok(/Stämmer med en attesterad faktura: 2 utbetalningar/.test(m), t('två utbetalningar stämmer nu med attesterade fakturor'));
     // Samma fil en gång till.

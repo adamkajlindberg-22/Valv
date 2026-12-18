@@ -112,7 +112,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000 kr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
   ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Beställt av').isVisible(), 'det syns vem som godkände');
   ok(!(await p.getByLabel('Antal hushåll i föreningen').count()), 'formuläret är borta efter beställningen');
-  ok(await p.getByText(/5\s000 kr med moms \(4\s000 kr plus moms\)/).isVisible(), 'beställningen visar priset med och utan moms');
+  ok(await p.getByText(/5\s000 kr med moms \(4\s000 kr utan moms\)/).isVisible(), 'beställningen visar priset med och utan moms');
   ok(await p.getByText('Så mycket blir fakturan, med 25 procent moms', { exact: false }).isVisible() && await p.getByText(/^9\s600 kr utan moms$/).isVisible() && (await p.locator('li', { hasText: 'Fler än 120 hushåll' }).innerText()).replace(/\s/g, ' ').includes('12 000 kr'), 'prislistan visar priset med moms först');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sidan får plats på mobilen');
   if (process.env.BILD) await p.screenshot({ path: UT + 'abonnemang.png', fullPage: true });

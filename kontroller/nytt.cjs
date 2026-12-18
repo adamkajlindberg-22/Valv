@@ -129,7 +129,7 @@ const S = UT;
   await p.getByRole('button', { name: 'Lägg till ett dokument' }).click(); await p.waitForTimeout(300);
   await p.locator('input[type=file]').setInputFiles({ name: 'Avtal_trappstadning-2027.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
   ok(await p.getByLabel('Vad dokumentet heter').inputValue() === 'Avtal trappstadning 2027', 'titeln fylls i från filnamnet');
-  await p.getByLabel('Vad är det').selectOption('avtal');
+  await p.getByLabel('Sorts dokument').selectOption('avtal');
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(300);
   ok(await p.getByText(/Skriv vem avtalet är med och när det löper ut/).isVisible(), 'ett avtal kräver motpart och slutdag');
   await p.getByLabel('Vem avtalet är med').fill('Teststäd AB');

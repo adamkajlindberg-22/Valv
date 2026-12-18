@@ -40,6 +40,6 @@ export function beslutsforText(l: Svarslage): string {
   if (l.ordinarie === 0) return ''
   const krav = `Styrelsen är beslutsför när fler än hälften av de ${tal(l.ordinarie)} ordinarie ledamöterna är med, alltså minst ${tal(l.behovs)}, om inte stadgarna kräver fler.`
   if (l.beslutsfort) return `${tal(l.tjanstgor).replace(/^./, (c) => c.toUpperCase())} har sagt att de kommer${l.suppleanterIn > 0 ? ', räknat med suppleant som går in' : ''}. Det räcker för att mötet ska vara beslutsfört. ${krav}`
-  if (l.allaSvarat) return `Alla har svarat, och bara ${tal(l.tjanstgor)} kommer. Mötet blir inte beslutsfört. ${krav}`
-  return `Än har ${tal(l.tjanstgor)} sagt att de kommer. ${krav}`
+  if (l.allaSvarat) return `Alla har svarat, och ${l.tjanstgor === 0 ? 'ingen kommer' : `bara ${tal(l.tjanstgor)} kommer`}. Mötet blir inte beslutsfört. ${krav}`
+  return `${l.tjanstgor === 0 ? 'Ingen har sagt att de kommer än.' : `Än har ${tal(l.tjanstgor)} sagt att de kommer.`} ${krav}`
 }

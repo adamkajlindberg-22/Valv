@@ -215,9 +215,10 @@ const antalFakturor = (n: number) => (n === 1 ? 'en faktura' : `${n} fakturor`)
 // i vanliga ord och utan namn på leverantörer eller enskilda ledamöter.
 export function sammanfattning(k: Kontroll, foreningNamn: string): string[] {
   const s: string[] = []
-  s.push(`Styrelsen i ${foreningNamn} har lagt in ${antalFakturor(k.alla.antal)} på sammanlagt ${krText(k.alla.summa)} i Styrsam under perioden. ${k.attesterade.antal === k.alla.antal ? 'Alla' : k.attesterade.antal === 0 ? 'Ingen' : k.attesterade.antal} är attesterade.`)
-  if (k.avvikelser.length === 0) s.push(`Varje faktura är attesterad av någon annan än den som lade in den. Fakturor över ${krText(k.grans)} och fakturor till ett nytt bankgiro är attesterade av två personer.`)
-  else s.push(`Styrsam hittade ${k.avvikelser.length === 1 ? 'en avvikelse' : `${k.avvikelser.length} avvikelser`} från attestreglerna. Revisorn har fått dem i kontrollrapporten.`)
+  if (k.alla.antal === 0) s.push(`Styrelsen i ${foreningNamn} har inte lagt in några fakturor i Styrsam under perioden.`)
+  else s.push(`Styrelsen i ${foreningNamn} har lagt in ${antalFakturor(k.alla.antal)} på sammanlagt ${krText(k.alla.summa)} i Styrsam under perioden. ${k.attesterade.antal === k.alla.antal ? 'Alla är attesterade' : k.attesterade.antal === 0 ? 'Ingen är attesterad' : `${k.attesterade.antal} är attesterade`}.`)
+  if (k.avvikelser.length === 0 && k.attesterade.antal > 0) s.push(`Varje attesterad faktura är attesterad av någon annan än den som lade in den. Fakturor över ${krText(k.grans)} och fakturor till ett nytt bankgiro är attesterade av två personer.`)
+  else s.push(`Styrsam hittade ${k.avvikelser.length === 1 ? 'en avvikelse' : `${k.avvikelser.length} avvikelser`} från attestreglerna. De står i kontrollrapporten till revisorn.`)
   const stoppade = k.sparrar.length
   if (stoppade > 0) s.push(`${stoppade === 1 ? 'En faktura stoppades' : `${stoppade} fakturor stoppades`} innan betalning, tills någon i styrelsen hade kontrollerat bankgirot med leverantören.`)
   if (k.misstankta.length > 0) s.push(`${k.misstankta.length === 1 ? 'En faktura avvisades' : `${k.misstankta.length} fakturor avvisades`} som misstänkt bedrägeri och betalades inte.`)

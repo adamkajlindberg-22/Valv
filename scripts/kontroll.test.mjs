@@ -70,7 +70,7 @@ test('spärrar: den som är stoppad i dag och den som har släppts efter ett sam
     attester: [a('2', 'p1'), a('2', 'p3'), a('3', 'p1')],
     kontroller: [
       { leverantor_id: 'l2', typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer', detalj: 'Gammalt samtal.', kontrollerad: '2026-02-01T08:00:00Z' },
-      { leverantor_id: 'l2', typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer', detalj: 'Bankgiro 333-4444 bekräftat i telefon. Ringde 021-10 20 30 och talade med Exempel Person.', kontrollerad: '2026-03-02T10:00:00Z' },
+      { leverantor_id: 'l2', typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer', detalj: 'Bankgiro 333-4444 bekräftat i telefon. Ringde 08-465 004 20 och talade med Exempel Person.', kontrollerad: '2026-03-02T10:00:00Z' },
       { leverantor_id: 'l2', typ: 'f_skatt', resultat: 'stammer', detalj: 'Annat', kontrollerad: '2026-03-02T11:00:00Z' },
     ],
   }), P)
@@ -78,7 +78,7 @@ test('spärrar: den som är stoppad i dag och den som har släppts efter ett sam
   assert.deepEqual(k.sparrar[0], { leverantor: 'Teströr AB', fakturanummer: 'F-1', belopp: 9400, inkom: '2026-05-10', lage: 'sparrad', bekraftatAv: null, samtal: null, samtalDag: null })
   assert.equal(k.sparrar[1].lage, 'bekraftat')
   assert.equal(k.sparrar[1].bekraftatAv, 'Johan Nilsson')
-  assert.match(k.sparrar[1].samtal, /Ringde 021-10 20 30/)
+  assert.match(k.sparrar[1].samtal, /Ringde 08-465 004 20/)
   assert.equal(k.sparrar[1].samtalDag, '2026-03-02')
 })
 

@@ -5,7 +5,7 @@ import { dagarText, dagarTill, datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
 import { FelRad } from './Sidor'
 
-const VECKOR: [number, string][] = [[1, 'En vecka före'], [2, 'Två veckor före'], [3, 'Tre veckor före'], [4, 'Fyra veckor före'], [6, 'Sex veckor före']]
+const VECKOR: [number, string][] = [[2, 'Två veckor före'], [3, 'Tre veckor före'], [4, 'Fyra veckor före'], [6, 'Sex veckor före']]
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const POPUP = 'Webbläsaren stoppade fönstret med kallelsen. Tillåt fönster från Styrsam och försök igen.'
 
@@ -37,7 +37,7 @@ export function StammaSida({ foreningId, foreningNamn, farSkriva }: { foreningId
       <Sidhuvud tillbaka={() => ga('meny')} titel="Stämman" ingress="Dagen, fristerna, kallelsen och motionerna."
         forklaring={<>
           <p>När ni har bestämt dagen räknar Styrsam ut när årsredovisningen ska till revisorn, när kallelsen ska ut och när protokollet och årsredovisningen ska vara klara efter stämman. Fristerna läggs i Årets uppgifter och syns på Idag.</p>
-          <p className="mt-3">Fristerna i lagen gäller alla bostadsrättsföreningar. Kallelsetiden och sista dag för motioner står i era stadgar, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
+          <p className="mt-3">Fristerna i lagen gäller alla bostadsrättsföreningar. Kallelsen till en ordinarie stämma ska enligt lagen ut tidigast sex och senast två veckor före stämman. Den exakta kallelsetiden och sista dag för motioner står i era stadgar, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
         </>} />
       {fel && <Kort ton="varning"><p>Stämman gick inte att hämta. {fel}</p></Kort>}
       {!fel && stamma === undefined && <Skelett />}

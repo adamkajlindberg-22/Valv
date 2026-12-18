@@ -6,7 +6,7 @@ Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) 
 
 ## 1. Vad Styrsam är
 
-Styrsam är ett digitalt kansli för styrelsen i en bostadsrättsförening. Styrsam samlar styrelsens handlingar, fakturor att attestera, medlemmarnas ärenden och överlämningen mellan styrelser.
+Styrsam är ett verktyg för styrelsen i en bostadsrättsförening. Styrsam samlar styrelsens handlingar, fakturor att attestera, möten och protokoll, medlemmarnas ärenden och överlämningen mellan styrelser.
 
 Styrsam är inte en bank. Styrsam flyttar inga pengar, tar inte emot betalningar för föreningens räkning och ersätter varken förvaltare, revisor eller jurist. Styrelsen ansvarar själv för sina beslut och för föreningens ekonomi.
 
@@ -14,13 +14,15 @@ Styrsam är inte en bank. Styrsam flyttar inga pengar, tar inte emot betalningar
 
 Ordföranden eller en firmatecknare beställer Styrsam i appen för föreningens räkning. En annan ordinarie ledamot kan beställa om styrelsen har beslutat det, och anger då vilket beslut, till exempel protokollets datum och paragraf. Den som beställer godkänner då dessa villkor och personuppgiftsbiträdesavtalet. Styrsam sparar vem som godkände, när och vilken version av villkoren. Avtalet gäller från beställningen.
 
+Före beställningen kan föreningen prova Styrsam utan kostnad till efter nästa styrelsemöte, högst 90 dagar. Provperioden går inte över i ett abonnemang av sig själv.
+
 ## 3. Avtalstid och uppsägning
 
 Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga upp det senast en månad innan ett nytt år börjar, genom att ringa eller mejla Styrsam. Styrsam bekräftar uppsägningen skriftligt.
 
 ## 4. Pris och betalning
 
-- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset visas med moms, eftersom de flesta föreningar inte kan dra av momsen, och även utan moms.
+- Priset står i appen under Abonnemang och beror på antalet hushåll. Priset visas både med och utan moms. Priset med moms står först, eftersom de flesta föreningar inte kan dra av momsen.
 - Föreningen får en faktura per år, i förskott, som e-faktura eller PDF. Betalningstiden är 30 dagar.
 - Antalet hushåll kontrolleras bara när året förnyas, aldrig mitt i året.
 - Styrsam meddelar prisändringar minst tre månader innan de gäller. Föreningen kan då säga upp avtalet till det nya årets början.
@@ -31,7 +33,7 @@ Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga 
 - 30 dagar efter förfallodagen mejlar Styrsam till ordföranden.
 - 60 dagar efter förfallodagen går Styrsam över till läsläge. Styrelsen kan läsa och ta ut allt, men inte lägga till något nytt. Ingenting raderas.
 - Fakturor som väntar på attest och frågor från medlemmar fastnar inte: attest och svar till medlemmar fungerar 30 dagar till.
-- När betalningen kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.
+- När betalningen har kommit fram öppnas Styrsam igen, oftast inom två arbetsdagar.
 
 ## 6. Föreningens uppgifter
 

@@ -68,7 +68,7 @@ function Styrning({ k }: { k: Kontroll }) {
             <p className="max-w-prose"><strong>Rutin mot bedrägerier:</strong> {st.rutinInte.length === 0 ? 'alla har läst den gällande versionen.' : `${st.rutinLast.length} av ${st.styrelsen} har läst den gällande versionen. Inte läst: ${lista(st.rutinInte)}.`}</p>
           </>
         )}
-        <p className="max-w-prose"><strong>Behörigheter:</strong> {st.behorigheterKvar.length === 0 ? 'ingen utan uppdrag har kvar en behörighet som styrelsen har lagt in.' : `${st.behorigheterKvar.length === 1 ? 'en behörighet' : `${st.behorigheterKvar.length} behörigheter`} hos personer utan uppdrag är inte bekräftade som borttagna: ${st.behorigheterKvar.map((b) => `${b.namn} ${b.typ}`).join(', ')}.`}</p>
+        <p className="max-w-prose"><strong>Behörigheter:</strong> {st.behorigheterKvar.length === 0 ? 'ingen utan uppdrag har kvar en behörighet som styrelsen har lagt in.' : `${st.behorigheterKvar.length === 1 ? 'en behörighet hos en person utan uppdrag är inte bekräftad som borttagen' : `${st.behorigheterKvar.length} behörigheter hos personer utan uppdrag är inte bekräftade som borttagna`}: ${st.behorigheterKvar.map((b) => `${b.namn} ${b.typ}`).join(', ')}.`}</p>
       </div>
     </Del>
   )

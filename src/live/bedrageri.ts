@@ -11,7 +11,7 @@ export type FakturaForTecken = {
 }
 export type Tecken = { id: 'dubblett' | 'uppdelad' | 'register' | 'bradskande'; text: string }
 
-const kr = (n: number) => n.toLocaleString('sv-SE') + ' kr'
+const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr'
 // Saknas en dag blir svaret NaN, och då jämförs ingenting.
 const dagMellan = (a: string | null | undefined, b: string | null | undefined) =>
   !a || !b ? NaN : Math.round((Date.parse(b.slice(0, 10) + 'T12:00:00Z') - Date.parse(a.slice(0, 10) + 'T12:00:00Z')) / 864e5)
@@ -47,7 +47,7 @@ export function varningstecken(f: FakturaForTecken, alla: FakturaForTecken[], gr
 
   const tid = dagMellan(f.inkom, f.forfaller)
   if (tid >= 0 && tid <= 7) {
-    ut.push({ id: 'bradskande', text: `Bara ${tid === 0 ? 'samma dag' : tid === 1 ? 'en dag' : `${tid} dagar`} att betala. Den som lurar vill ofta att det ska gå fort. Ta den tid ni behöver för att kontrollera fakturan.` })
+    ut.push({ id: 'bradskande', text: `${tid === 0 ? 'Fakturan ska betalas samma dag som den kom.' : `Bara ${tid === 1 ? 'en dag' : `${tid} dagar`} att betala.`} Den som lurar vill ofta att det ska gå fort. Ta den tid ni behöver för att kontrollera fakturan.` })
   }
   return ut
 }
@@ -74,7 +74,7 @@ export function bestridandeBrev(d: {
 <p>Till ${skydda(d.leverantor)}</p>
 <h1>Bestridande av faktura</h1>
 <p>Faktura ${skydda(d.fakturanummer)} på ${skydda(kr(d.belopp))}, att betala till bankgiro ${skydda(d.bankgiro)}.</p>
-<p>${skydda(d.forening)} bestrider fakturan i sin helhet. Föreningen har inte beställt det som fakturan gäller, och föreningen har inget avtal med er om det. Fakturan kommer inte att betalas.</p>
+<p>${skydda(d.forening)} bestrider fakturan i sin helhet. Föreningen känner inte till någon beställning eller något avtal som ger er rätt att ta betalt för det fakturan gäller. Fakturan kommer inte att betalas.</p>
 <p>Menar ni att det finns en beställning, skicka en kopia av den skriftliga beställningen eller avtalet, med namnet på den som beställde och dagen det gjordes.</p>
 <p>Skicka inga påminnelser. Föreningen bestrider hela beloppet.</p>
 <p>För styrelsen i ${skydda(d.forening)}</p>

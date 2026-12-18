@@ -43,7 +43,7 @@ function skrivUt(p: Protokoll, forening: string, namn: (id?: string | null) => s
   const i = p.innehall
   const punkter = i.punkter.map((pk, n) => `<section><h2>§ ${n + 1} ${skydda(pk.rubrik)}</h2>
 ${pk.text.trim() ? pk.text.trim().split(/\n+/).map((s) => `<p>${skydda(s)}</p>`).join('') : ''}
-${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text)}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>${(b.reservationer ?? []).map((r) => `<p class="beslut"><strong>Reservation:</strong> ${skydda(namn(r.person))} reserverade sig mot beslutet.${r.skal ? ` Skäl: ${skydda(r.skal)}` : ''}</p>`).join('')}`).join('')}</section>`).join('')
+${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text.trim().replace(/[.!?]+$/, ''))}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>${(b.reservationer ?? []).map((r) => `<p class="beslut"><strong>Reservation:</strong> ${skydda(namn(r.person))} reserverade sig mot beslutet.${r.skal ? ` Skäl: ${skydda(r.skal)}` : ''}</p>`).join('')}`).join('')}</section>`).join('')
   const signatur = (roll: string, id?: string) => `<div class="sign"><div class="linje"></div><p>${skydda(roll)}${id ? `<br>${skydda(namn(id))}` : ''}</p></div>`
   flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Protokoll ${skydda(p.datum)}, ${skydda(forening)}</title>
 <style>body{font:12.5pt/1.55 Georgia,serif;max-width:40em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}
@@ -160,7 +160,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                 {vantar.map((p) => (
                   <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-vantar">
                     <p className="font-bold">{rubrik(p)}</p>
-                    <p className="mt-1 text-help text-muted">Klart. {antalBeslut(p) === 0 ? 'Inga beslut.' : `${antalBeslut(p) === 1 ? 'Beslutet finns' : `De ${antalBeslut(p)} besluten finns`} under Beslut att följa upp.`} Skriv ut det, så skriver {namn(p.innehall.ordforande) || 'ordföranden'} och {namn(p.innehall.justerare) || 'justeraren'} under.</p>
+                    <p className="mt-1 text-help text-muted">Klart. {antalBeslut(p) === 0 ? 'Inga beslut.' : `${antalBeslut(p) === 1 ? 'Beslutet finns' : `De ${antalBeslut(p)} besluten finns`} under Beslut att följa upp.`} Skriv ut det, så att {namn(p.innehall.ordforande) || 'ordföranden'} och {namn(p.innehall.justerare) || 'justeraren'} kan skriva under.</p>
                     <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                       <Knapp ikon="dokument" onClick={() => skrivUt(p, forening, namn, meddela)}>Skriv ut protokollet<span className="sr-only"> från {dag(p.datum)}</span></Knapp>
                     </div>

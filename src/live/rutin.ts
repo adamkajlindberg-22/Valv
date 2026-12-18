@@ -35,7 +35,7 @@ export function rutinText(r: Regler): Avsnitt[] {
       punkter: [
         'Föreningen betalar aldrig något bara för att någon ber om det i ett mejl, ett sms eller ett samtal. Det gäller också när avsändaren ser ut att vara ordföranden, förvaltaren eller en känd leverantör.',
         'Ingen i styrelsen ber en annan ledamot att betala något i hemlighet eller i all hast.',
-        'Styrsam ber aldrig om koder eller lösenord, och byter aldrig sitt bankgiro i ett mejl.',
+        'Styrsam ber dig aldrig att lämna ut en kod i ett mejl eller ett samtal, och byter aldrig sitt bankgiro i ett mejl. Koden för att logga in skriver du bara in i Styrsam.',
       ],
     },
     {

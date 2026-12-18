@@ -245,7 +245,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
   return (
     <form onSubmit={spara} noValidate data-test="forslag-form">
       <Sidhuvud tillbaka={() => klar()} titel="Ställ en fråga till styrelsen"
-        ingress={`Frågan går till de ${antalOrdinarie} ordinarie ledamöterna. Du som frågar räknas som ja.`} />
+        ingress={`Frågan går till de ${antalOrdinarie} ordinarie ledamöterna. Ditt eget svar räknas som ja.`} />
       <Kort>
         <div className="space-y-5">
           <Falt etikett="Vad styrelsen ska besluta" hjalp="Skriv det som en mening som går att svara ja eller nej på. Till exempel: Anta offerten på 48 000 kronor för stamspolning.">

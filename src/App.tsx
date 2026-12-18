@@ -101,7 +101,7 @@ function Innehall() {
   if (arLive) return <Suspense fallback={null}><LiveApp /></Suspense>
   if (sida === 'logga-in') return <LoggaIn />
   // Medlemmarnas formulär står för sig, utan styrelsens meny.
-  if (sida === 'lamna') return <Suspense fallback={null}><Lamna foreningNamn={forening.namn} jour={{ visas: '021-12 34 56', tel: '+4621123456' }} /></Suspense>
+  if (sida === 'lamna') return <Suspense fallback={null}><Lamna foreningNamn={forening.namn} jour={{ visas: '08-465 004 10', tel: '+4621123456' }} /></Suspense>
   return (
     <Skal>
       <AnimatePresence mode="wait">

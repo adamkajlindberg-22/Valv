@@ -25,9 +25,9 @@ export function KomIgangKort({ foreningId, onKvar, forst }: { foreningId: string
   if (dold || !k) return null
 
   const steg = [
-    { klar: k.styrelse >= 3, sida: 'styrelsen', titel: 'Bjud in hela styrelsen', text: 'Skriv allas e-postadresser på en gång. Varje ledamot får en egen länk, och fakturor över attestgränsen kräver två ledamöter.' },
+    { klar: k.styrelse >= 3, sida: 'styrelsen', titel: 'Bjud in hela styrelsen', text: 'Skriv allas e-postadresser på en gång. Varje ledamot får en egen länk. Fakturor över attestgränsen kräver två ledamöter, så ni behöver vara minst tre.' },
     { klar: k.vemBetalar, sida: 'foreningen', titel: 'Säg vem som betalar fakturorna', text: 'Styrelsen själv i banken, eller förvaltaren.' },
-    { klar: k.leverantorer, sida: 'leverantorer', titel: 'Lägg in era vanliga leverantörer', text: 'Då spärras inte den första fakturan från el, städning och försäkring.' },
+    { klar: k.leverantorer, sida: 'leverantorer', titel: 'Lägg in era vanliga leverantörer', text: 'Då spärras inte den första fakturan från el, städning och försäkring, när en annan ledamot har godkänt bankgirot.' },
     { klar: k.dokument, sida: 'dokument', titel: 'Lägg in stadgarna och det senaste protokollet', text: 'Fotografera med telefonen eller välj en pdf.' },
     { klar: k.aret, sida: 'aret', titel: 'Lägg in årets uppgifter', text: 'Stämman, budgeten och besiktningarna, med ett förslag att börja från.' },
     { klar: k.arenden, sida: 'arenden', titel: 'Sätt upp anslaget med QR-koden', text: 'Skriv ut det under Ärenden. Steget bockas av när det första ärendet kommer in.' },

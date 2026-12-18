@@ -58,7 +58,7 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     const snart = n <= 14
     return (
       <Kort>
-        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag' : `Ni provar Styrsam till ${dag(ab.provTill)}, ${dagarText(n)} kvar.`}</p>
+        <p className="font-bold">{n === 0 ? 'Provperioden slutar i dag.' : `Ni provar Styrsam till ${dag(ab.provTill)}, ${dagarText(n)} kvar.`}</p>
         <p className="mt-1 text-muted">{snart
           ? 'Vill ni fortsätta beställer en ordinarie ledamot Styrsam i appen. Det tar fem minuter. Gör ni inget kan ni fortfarande läsa och ta ut allt efteråt.'
           : 'Det kostar ingenting att prova. Inget betalas om ni inte beställer.'}</p>
@@ -71,7 +71,7 @@ export function ProvKort({ ab }: { ab: Abonnemang }) {
     return (
       <Kort ton="varning">
         <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Fakturan för Styrsam är inte betald</p>
-        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. Är den inte betald om {dagarText(kvar)} går Styrsam över till läsläge. Ingenting raderas.</p>
+        <p className="mt-1">Fakturan på {kr(ab.fakturaBelopp ?? 0)} förföll {dag(ab.fakturaForfaller)}. {kvar > 0 ? <>Är den inte betald om {dagarText(kvar)} går Styrsam över till läsläge.</> : 'Är den inte betald i dag går Styrsam över till läsläge.'} Ingenting raderas.</p>
         <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>Se fakturan</Knapp></div>
       </Kort>
     )
@@ -92,7 +92,7 @@ function lageText(ab: Abonnemang): string {
     case 'fakturerad': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} är skickad och förfaller ${dag(ab.fakturaForfaller ?? '')}.`
     case 'obetald': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Betala den så snart ni kan. Efter 60 dagar går Styrsam över till läsläge.`
     case 'last': return `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? '')}. Styrsam är i läsläge tills den är betald.`
-    case 'aktiv': return `Styrsam är betalt till ${datumMedAr(ab.betaldTill ?? '')}. Fakturan för nästa år kommer en månad innan.`
+    case 'aktiv': return `Styrsam är betalt till ${datumMedAr(ab.betaldTill ?? '')}. Fakturan för nästa år kommer en månad innan dess.`
   }
 }
 
@@ -154,8 +154,8 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
       {harBestallt && (
         <dl className="mb-10 grid gap-x-6 gap-y-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr]">
           <dt className="text-muted">{ab.typ === 'samfallighet' ? 'Antal fastigheter' : 'Antal hushåll'}</dt><dd className="font-bold">{ab.hushall}</dd>
-          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(inklMoms(ab.prisPerAr ?? 0))} med moms ({kr(ab.prisPerAr ?? 0)} plus moms)</dd>
-          <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som PDF till '}{ab.mottagare}</dd>
+          <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(inklMoms(ab.prisPerAr ?? 0))} med moms ({kr(ab.prisPerAr ?? 0)} utan moms)</dd>
+          <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som pdf till '}{ab.mottagare}</dd>
           <dt className="text-muted">Fakturaadress</dt><dd className="whitespace-pre-line font-bold">{ab.fakturaadress}</dd>
           {ab.bestalldAv && <><dt className="text-muted">Beställt av</dt><dd className="font-bold">{ab.bestalldAv}, {dag(ab.bestalld ?? '')}</dd></>}
           {ab.bestalltEnligt && <><dt className="text-muted">Enligt beslut</dt><dd className="font-bold">{ab.bestalltEnligt}</dd></>}
@@ -211,7 +211,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
               {u.leverans === 'peppol' && <span className="mt-2 block text-help text-muted">Ofta föreningens organisationsnummer med 0007: framför, till exempel 0007:7696001234.</span>}
             </label>
             <label className="block">
-              <span className="block font-bold">Er referens <span className="font-normal text-muted">(behövs inte)</span></span>
+              <span className="block font-bold">Er referens <span className="font-normal text-muted">(frivilligt)</span></span>
               <input value={u.referens} onChange={(e) => satt('referens', e.target.value)} className={falt} />
             </label>
 
@@ -286,7 +286,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('foreningen')} titel={`Överlämning i ${foreningNamn}`}
-        ingress={`Till den nya styrelsen. Utskriven ${datumMedAr(idag)}. Allt här finns också i Styrsam, och det som ändras efter i dag syns bara där.`} />
+        ingress={`Till den nya styrelsen. Uppgifterna gäller ${datumMedAr(idag)}. Allt här finns också i Styrsam, och det som ändras efter i dag syns bara där.`} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!d && !fel && <Skelett rader={4} />}
       {d && (
@@ -308,7 +308,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
             <p className="mt-2">{vantar.length === 0 ? 'Inga fakturor väntar på attest.' : `${vantar.length === 1 ? 'En faktura väntar' : `${vantar.length} fakturor väntar`} på attest:`}</p>
             {vantar.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-6">
-                {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad tills bankgirot är kontrollerat' : ''}</li>)}
+                {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad' : ''}</li>)}
               </ul>
             )}
             {obetalda.length > 0 && (
@@ -369,8 +369,8 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
           <section aria-labelledby="o-sa">
             <h2 id="o-sa" className="text-h3">Så tar den nya styrelsen över</h2>
             <ol className="mt-3 list-decimal space-y-2 pl-6">
-              <li>Ordföranden bjuder in de nya ledamöterna under Styrelsen. Var och en tackar ja med sin egen e-post.</li>
-              <li>Ordföranden avslutar de avgående ledamöternas uppdrag under Styrelsen. Då upphör deras behörighet direkt. Det de har gjort finns kvar i loggen.</li>
+              <li>Ordföranden eller en firmatecknare bjuder in de nya ledamöterna under Styrelsen. Var och en tackar ja med sin egen e-post.</li>
+              <li>Ordföranden eller en firmatecknare avslutar de avgående ledamöternas uppdrag under Styrelsen. Då upphör deras behörighet direkt. Det de har gjort finns kvar i loggen.</li>
               <li>Attestgränsen är {kr(d.grans)}. Den gäller tills styrelsen beslutar en ny.</li>
               <li>Anmäl den nya styrelsen till Bolagsverket, så att firmatecknarna stämmer där också.</li>
               <li>Allt om föreningen kan laddas ner under Meny, Föreningen, i Ta ut föreningens uppgifter. Spara en kopia vid varje styrelsebyte.</li>

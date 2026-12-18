@@ -51,7 +51,7 @@ export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: strin
       const adress = r.epost.trim().toLowerCase()
       if (!adress) return { ...r, fel: '' }
       const f = !EPOST.test(adress) ? 'Det här ser inte ut som en e-postadress.'
-        : sedda.has(`${adress}|${r.roll}`) ? 'Den här personen finns redan med samma uppdrag.' : ''
+        : sedda.has(`${adress}|${r.roll}`) ? 'Samma adress och uppdrag står redan på en annan rad.' : ''
       sedda.add(`${adress}|${r.roll}`)
       if (f && forstaFel === null) forstaFel = r.id
       return { ...r, fel: f }
@@ -150,7 +150,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
       </p>
       <p className="mt-2 max-w-prose">
         {igen ? 'Den gamla länken fungerar inte längre. ' : ''}
-        {en ? `Skicka länken till ${lankar[0].epost}.` : 'Skicka länkarna i ett mejl till alla, eller till en i taget.'} Länkarna visas bara nu, så skicka eller kopiera dem innan du lämnar sidan.
+        {en ? `Skicka länken till ${lankar[0].epost}.` : 'Skicka länkarna i ett mejl till alla, eller till en i taget.'} {en ? 'Länken visas bara nu, så skicka eller kopiera den innan du lämnar sidan.' : 'Länkarna visas bara nu, så skicka eller kopiera dem innan du lämnar sidan.'}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={mejl(lankar.map((l) => encodeURIComponent(l.epost)).join(','), text)}

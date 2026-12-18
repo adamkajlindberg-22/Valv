@@ -333,7 +333,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
       </div>
       <div className="mt-8 px-1 text-muted sm:px-8">
-        <p>Inget mejl? Titta i skräpposten. Ordföranden bjuder in nya ledamöter i Styrsam, under Styrelsen.</p>
+        <p>Inget mejl? Titta i skräpposten. Har du ingen inbjudan? Be ordföranden eller en firmatecknare bjuda in dig.</p>
         <Kontakt />
         <p className="mt-5">
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
@@ -440,7 +440,7 @@ function Inloggad({ userId }: { userId: string }) {
     return (
       <Ram hoger={loggaUt}>
         <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening ännu." />
-        <Kort><p>Be ordföranden bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
+        <Kort><p>Be ordföranden eller en firmatecknare bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
       </Ram>
     )
   }
@@ -575,11 +575,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // En fråga mellan möten väntar på svar från varje ordinarie ledamot.
     const attSvara = farSkriva && arOrdinarie(mig.roll) ? data.fs.filter((x) => x.status === 'oppet' && !x.svar.some((v) => v.personId === mig.personId)) : []
     if (attSvara.length > 0) {
-      const d = dagarTill(attSvara[attSvara.length - 1].svaraSenast)
+      const forst = [...attSvara].sort((a, b) => a.svaraSenast.localeCompare(b.svaraSenast))[0].svaraSenast
+      const d = dagarTill(forst)
       uppgifter.push({
         id: 'forslag', sida: 'forslag', knapp: attSvara.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara', varning: d < 0,
         titel: attSvara.length === 1 ? `Svara på frågan: ${attSvara[0].text}` : `${attSvara.length} frågor mellan möten väntar på ditt svar`,
-        text: `${d < 0 ? 'Svaret skulle ha lämnats' : 'Svara senast'} ${dag(attSvara[attSvara.length - 1].svaraSenast)}. Det blir ett beslut först när alla ordinarie ledamöter har svarat och ingen har sagt nej. Säger någon nej tas frågan på nästa möte.`,
+        text: `${d < 0 ? 'Svaret skulle ha lämnats' : 'Svara senast'} ${dag(forst)}. Det blir ett beslut först när alla ordinarie ledamöter har svarat och ingen har sagt nej. Säger någon nej tas frågan på nästa möte.`,
       })
     }
     // Styrelsemötet: i dag, en kallelse som inte har gått ut, eller ett protokoll som inte är skrivet.
@@ -597,7 +598,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (utanKallelse) uppgifter.push({
       id: 'mote-kallelse', sida: 'moten', knapp: 'Gå till mötet',
       titel: utanKallelse.andratEfterKallelse ? `Mötet ${dag(utanKallelse.datum)} har ändrats sedan kallelsen skickades` : `Skicka kallelsen till styrelsemötet ${dag(utanKallelse.datum)}`,
-      text: `Mötet är ${dagarTill(utanKallelse.datum) === 1 ? 'i morgon' : `om ${dagarText(dagarTill(utanKallelse.datum))}`}. Dagordningen är klar att skicka från din egen e-post.`,
+      text: `Mötet är ${dagarTill(utanKallelse.datum) === 1 ? 'i morgon' : `om ${dagarText(dagarTill(utanKallelse.datum))}`}. ${utanKallelse.andratEfterKallelse ? 'Skicka den ändrade kallelsen' : 'Dagordningen är klar att skicka'} från din egen e-post.`,
     })
     // Svar på kallelsen: den som inte har svarat påminns, och ordföranden och sekreteraren ser om för få kommer.
     const kallat = data.infor ? planerade.find((m) => !!m.kallelseSkickad && new Date(`${m.datum}T${m.tid}`).getTime() > Date.now() && !klartProtokoll(m)) : undefined
@@ -622,12 +623,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     for (const m of medForslag.slice(-1)) uppgifter.push({
       id: 'forslag-klart', sida: 'protokoll', mote: m.id, knapp: 'Öppna protokollet',
       titel: `Förslaget till protokoll från mötet ${dag(m.datum)} är klart`,
-      text: 'Styrsam har skrivit ut mötet och gjort ett förslag efter dagordningen. Granska det och för in det i protokollet, eller skriv protokollet själv.',
+      text: 'Styrsam har skrivit ner vad som sades och gjort ett förslag till protokoll efter dagordningen. Förslaget är skrivet av AI. Granska det innan du för in det i protokollet, eller skriv protokollet själv.',
     })
     if (utanProtokoll && !medForslag.some((m) => m.id === utanProtokoll.id)) uppgifter.push({
       id: 'mote-protokoll', sida: 'moten', knapp: 'Gå till mötet',
       titel: `Protokollet från mötet ${dag(utanProtokoll.datum)} är inte klart`,
-      text: utanProtokoll.protokollId ? 'Det finns ett utkast. När det är klart blir besluten uppföljningar av sig själva.' : 'Dagordningen blir punkterna i protokollet, så att du bara fyller i vad som sades och beslutades.',
+      text: utanProtokoll.protokollId ? 'Det finns ett utkast. När protokollet är klart läggs besluten in under Beslut att följa upp, med ansvarig och datum.' : 'Dagordningen blir punkterna i protokollet, så att du bara fyller i vad som sades och beslutades.',
     })
     if (attVanta.length > 0) uppgifter.push({
       id: 'attest', sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
@@ -649,7 +650,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (obesvarade.length > 0) uppgifter.push({
       id: 'arenden', sida: 'arenden', knapp: 'Gå till ärenden',
       titel: obesvarade.length === 1 ? 'En medlem väntar på svar' : `${obesvarade.length} medlemmar väntar på svar`,
-      text: `${vantat(obesvarade[0].skapad)}: ${obesvarade[0].rubrik.toLowerCase()}.`,
+      text: `${vantat(obesvarade[0].skapad)}: ${obesvarade[0].rubrik.charAt(0).toLowerCase() + obesvarade[0].rubrik.slice(1)}.`,
     })
     else if (besvarade.length > 0) uppgifter.push({
       id: 'arenden', sida: 'arenden', knapp: 'Gå till ärenden',
@@ -714,18 +715,18 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       text: 'Den beskriver hur er styrelse hanterar fakturor, bankgiron och mejl om betalningar. Revisorn ser vilka som har läst den.',
     })
     // Att radera ett dokument för gott kräver två. Den andra får veta det här.
-    const vantarJa = farSkriva ? data.d.filter((d) => d.borttagen && d.raderingBegardAv && d.raderingBegardAv !== mig.personId
+    const vantarJa = farSkriva && arOrdinarie(mig.roll) ? data.d.filter((d) => d.borttagen && d.raderingBegardAv && d.raderingBegardAv !== mig.personId
       && d.raderingBegard && Date.now() - new Date(d.raderingBegard).getTime() < 30 * 24 * 3600 * 1000) : []
     if (vantarJa.length > 0) uppgifter.push({
       id: 'radera', sida: 'dokument', knapp: 'Gå till papperskorgen',
       titel: vantarJa.length === 1 ? `Ska ”${vantarJa[0].titel}” raderas för gott?` : `${vantarJa.length} dokument väntar på ditt ja eller nej`,
-      text: 'En annan i styrelsen har bett om att radera ett dokument ur papperskorgen. Dokumentet raderas bara om två säger ja. Lägg tillbaka det om det ska sparas.',
+      text: vantarJa.length === 1 ? 'En annan ordinarie ledamot har bett om att radera dokumentet ur papperskorgen. Det raderas bara om två ordinarie ledamöter säger ja. Lägg tillbaka det om det ska sparas.' : 'En annan ordinarie ledamot har bett om att radera dokumenten ur papperskorgen. De raderas bara om två ordinarie ledamöter säger ja. Lägg tillbaka det som ska sparas.',
     })
     const utanSvar = farSkriva ? (data.inb ?? []).filter((i) => inbjudanGammal(i)) : []
     if (utanSvar.length > 0) uppgifter.push({
-      id: 'inbjudan', sida: 'styrelsen', knapp: 'Gå till Styrelsen',
+      id: 'inbjudan', sida: 'styrelsen', knapp: 'Gå till styrelsen',
       titel: utanSvar.length === 1 ? `${utanSvar[0].epost ?? 'En inbjuden'} har inte tackat ja` : `${utanSvar.length} inbjudna har inte tackat ja`,
-      text: 'Inbjudan skickades för mer än tre dagar sedan. Fråga om mejlet kom fram, eller skicka en ny länk med Skicka igen.',
+      text: 'Inbjudan skapades för mer än tre dagar sedan. Fråga om mejlet kom fram, eller skapa en ny länk med Ny länk och skicka den.',
     })
     if (farSkriva && data.mtb.length > 0) uppgifter.push({
       id: 'motesdokument', sida: 'dokument', knapp: 'Gå till dokumenten',
@@ -736,7 +737,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (gallra.length > 0) uppgifter.push({
       id: 'gallra', sida: 'dokument', knapp: 'Gå till dokumenten',
       titel: gallra.length === 1 ? 'En gammal ansökan kan gallras' : `${gallra.length} gamla ansökningar kan gallras`,
-      text: 'De är äldre än två år och innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem.',
+      text: gallra.length === 1 ? 'Den är äldre än två år och innehåller personuppgifter. Styrsam föreslår att den läggs i papperskorgen om ni inte behöver den.' : 'De är äldre än två år och innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem.',
     })
     // Revisorns frågor: en ordinarie ledamot svarar, och revisorn får veta när svaret har kommit.
     // Frågan står efter fakturorna och medlemmarna, och svaret står överst hos revisorn, efter varningarna.
@@ -778,7 +779,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
             <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
             {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
             {(las || (data && uppgifter.length === 0 && farSkriva && !!komKvar)) && (
-              <p className="mt-2 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar en tid.`
+              <p className="mt-2 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
                 : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
             )}
           </div>
@@ -996,7 +997,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         setRattas(f); setNy(true)
         meddela(`Fakturan från ${f.leverantor} är avvisad. Rätta uppgifterna och spara, så läggs den in igen.`)
       } else {
-        meddela(`Fakturan från ${f.leverantor} är avvisad och attesteras inte. Skälet står i attestlistan.`)
+        meddela(`Fakturan från ${f.leverantor} är avvisad och attesteras inte. Skälet står i kontrollrapporten.`)
       }
       ladda()
     } catch (e) {
@@ -1108,7 +1109,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                   <p className="mt-2"><Knapp variant="lank" onClick={() => setSvararGrund(f.id)}>Säg vad fakturan gäller<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
                 ))}
                 {andra.length > 0 && f.status === 'att_attestera' && !jag && (
-                  <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera ? 'Din attest är den andra.' : 'En attest till behövs.'}</p>
+                  <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera && !inlagdAvMig ? 'Din attest är den andra.' : 'En attest till behövs.'}</p>
                 )}
                 {farSkriva && (farAttestera || inlagdAvMig) && !pagar && (avvisas?.id === f.id ? (
                   <form className="mt-3 kort space-y-4 rounded-card border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); avvisa(f, false) }}>
@@ -1118,7 +1119,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     <FelRad text={avvisas.fel} />
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                       <Knapp type="submit" disabled={avvisas.sparar}>Avvisa fakturan</Knapp>
-                      {farSkriva && <Knapp variant="lank" disabled={avvisas.sparar} onClick={() => avvisa(f, true)}>Avvisa och lägg in den rättad</Knapp>}
+                      {farSkriva && <Knapp variant="lank" disabled={avvisas.sparar} onClick={() => avvisa(f, true)}>Avvisa och lägg in en rättad faktura</Knapp>}
                       <Knapp variant="lank" onClick={() => setAvvisas(null)}>Avbryt</Knapp>
                     </div>
                   </form>
@@ -1155,7 +1156,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                 {f.status === 'sparrad' && f.sparrTyp === 'blockerad' && (
                   <div className="mt-3 kort rounded-card border border-err/60 bg-card p-4" data-test="sparr-blockerad">
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
-                    <p className="mt-2 text-muted">Spärren hävs under Leverantörer, av en annan ordinarie ledamot än den som spärrade, om det var fel.</p>
+                    <p className="mt-2 text-muted">Var spärren fel kan en annan ordinarie ledamot än den som spärrade häva den under Leverantörer.</p>
                     <div className="mt-4"><Knapp ikon="dokument" onClick={() => skrivUtBestridande(mig.forening?.namn ?? 'Föreningen', f, meddela)}>Skriv ut bestridandet</Knapp></div>
                   </div>
                 )}
@@ -1388,12 +1389,12 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
     setKlara((k) => new Set(k).add(a.id))
     const timer = skjutUpp(async () => {
       timers.current.delete(a.id)
-      try { await avslutaArende(a.id) } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
+      try { await avslutaArende(a.id) } catch (e) { meddelaFel(`Ärendet kunde inte avslutas. ${felText(e)}`) }
       setKlara((k) => { const n = new Set(k); n.delete(a.id); return n })
       setVersion((v) => v + 1)
     })
     timers.current.set(a.id, timer)
-    meddela(`Ärendet ”${a.rubrik}” är klart och sparas om ${angraTid()}. Det försvinner ur listan och raderas två år efter avslut.`, () => {
+    meddela(`Ärendet ”${a.rubrik}” är klart och sparas om ${angraTid()}. Det flyttas till Avslutade ärenden och raderas två år efter avslut.`, () => {
       const t = timers.current.get(a.id)
       if (t === undefined) { meddela('Det var redan sparat och kan inte ångras här.'); return false }
       avbrytUppskjutet(t); timers.current.delete(a.id)
@@ -1721,14 +1722,14 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
     setBorttagna((b) => new Set(b).add(i.id))
     const timer = skjutUpp(async () => {
       timers.current.delete(i.id)
-      try { await dragTillbaka(i.id) } catch (err) { meddelaFel(`Det gick inte att spara. ${felText(err)}`) }
+      try { await dragTillbaka(i.id) } catch (err) { meddelaFel(`Inbjudan kunde inte dras tillbaka. ${felText(err)}`) }
       setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
       setVersion((v) => v + 1)
     })
     timers.current.set(i.id, timer)
     meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om ${angraTid()}. Sedan fungerar länken inte längre.`, () => {
       const t = timers.current.get(i.id)
-      if (t === undefined) { meddela('Inbjudan är redan borttagen. Skapa en ny om det blev fel.'); return false }
+      if (t === undefined) { meddela('Inbjudan är redan tillbakadragen. Skapa en ny om det blev fel.'); return false }
       avbrytUppskjutet(t); timers.current.delete(i.id)
       setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
     })
@@ -1743,7 +1744,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
       timers.current.delete(nyckel)
       try {
         await avslutaUppdrag(l.rollId)
-        meddela(`${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte logga in till föreningen. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
+        meddela(`${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte längre se föreningen i Styrsam. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
       } catch (err) { meddelaFel(`Uppdraget kunde inte avslutas. ${felText(err)}`) }
       sluta()
       setVersion((v) => v + 1)
@@ -1780,7 +1781,7 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
               {bekraftaRevisor === l.rollId && !avslutas.has(l.rollId) && (
                 <span className="w-full text-help">Revisorn väljs av stämman och granskar styrelsen. Avsluta bara uppdraget när stämman har valt en annan revisor. <Knapp variant="lank" onClick={() => setBekraftaRevisor('')}>Avbryt</Knapp></span>
               )}
-              {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {dag(l.mandatTill)}</span>}
+              {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {datumMedAr(l.mandatTill)}</span>}
             </li>
           ))}
         </ul>
@@ -1801,10 +1802,10 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
                   <li key={i.id} className="flex flex-wrap items-center gap-3">
                     <span className="min-w-40 flex-1">
                       <span className="block font-bold">{rollnamn(i.roll)}</span>
-                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har öppnat länken än.'} Skickad {datum(i.skapad)}, gäller till {datum(i.giltigTill)}.</span>
-                      {inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skicka en ny länk.</span>}
+                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, gäller till {datum(i.giltigTill)}.</span>
+                      {inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
                     </span>
-                    {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Skicka igen'}</Knapp>}
+                    {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Ny länk'}</Knapp>}
                     <Knapp variant="lank" onClick={() => ta(i)}>Dra tillbaka</Knapp>
                   </li>
                 ))}
