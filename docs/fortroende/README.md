@@ -12,4 +12,5 @@ Det här är de handlingar en styrelse, en revisor eller en förvaltare ska kunn
 | [Säkerhet](sakerhet.md) | Hur uppgifterna skyddas, på en sida |
 | [Incidentrutin](incidentrutin.md) | Vad som händer om något går fel |
 | [Export och kontinuitet](export-och-kontinuitet.md) | Hur föreningen tar ut sina uppgifter och vad som händer om Styrsam upphör |
+| [Integritetspolicy](integritetspolicy.md) | Vilka uppgifter Styrsam själv ansvarar för, varför och hur länge, och vilka rättigheter man har |
 | [Tillgänglighet](tillganglighet.md) | Hur Styrsam följer WCAG 2.2 AA och var det brister |

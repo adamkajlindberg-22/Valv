@@ -59,3 +59,6 @@ begin
     || E'Länken gäller i 14 dagar och fungerar bara med din e-postadress.\n\n'
     || E'Hälsningar\nStyrsam';
 end $$;
+
+-- Samma längd när en förening läggs upp på annat sätt, till exempel med admin_ny_forening.
+alter table public.abonnemang alter column prov_till set default current_date + 90;
