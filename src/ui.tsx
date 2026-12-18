@@ -79,6 +79,8 @@ export function Logo() {
 }
 
 /* ---------- Knappar: helt rundade, minst 48 px, högst en primär per skärm ---------- */
+// En länk som ser ut som den primära knappen, för en riktig adress som ska gå att öppna i ny flik eller spara.
+export const LANK_SOM_KNAPP = 'knapp knapp-primar inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp bg-primary px-7 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-on-primary no-underline'
 type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean }
 export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled }: KnappProps) {
   const bas = 'knapp utskrift-dold inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp font-serif text-[1.1875rem] font-semibold tracking-[0.01em] transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-50'

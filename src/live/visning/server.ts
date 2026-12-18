@@ -9,6 +9,9 @@ type Svar = { status: number; kropp?: unknown; typ?: string }
 export type Abonnemangslage = 'prov' | 'aktiv' | 'respit' | 'last'
 export const FORENING = 'f0000000-0000-4000-8000-000000000001'
 export const FORMULAR_NYCKEL = 'b7c2e91a4d6f48a3a0e5c1d29f8b7a64'
+// Margaretas egen länk till sitt ärende, så att visningsläget kan visa sidan som medlemmen ser.
+export const ARENDE_NYCKEL = 'a3f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'
+const STAMMAR_SVAR = 'Hej Margareta\n\nStammarna byts våren 2028 enligt underhållsplanen. Kostnaden betalas ur föreningens fond, och styrelsen räknar inte med att höja avgiften för det. Vi berättar mer på stämman i maj.\n\nHälsningar\nStyrelsen i Brf Linden'
 export const INBJUDAN_NYCKEL = '5d1e8a2c7b9f4e60a3d2c1b0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0'
 export const NY_LEDAMOT_EPOST = 'sara.lindqvist@exempel.se'
 
@@ -166,17 +169,26 @@ export function borjaOm() {
     detalj: 'Bankgiro 5512-0937 bekräftat i telefon. Ringde numret i serviceavtalet och talade med Karin Sjöberg.', kalla: 'Styrelsen', kontrollerad: tid(-239) })
   const arende = (id: string, kat: string, rubrik: string, text: string, namn: string, kontakt: string | null, dagar: number, extra: Rad = {}) => ({
     id, forening_id: F, rubrik, kategori: kat, kanal: 'formular', meddelande: text, avsandare_namn: namn, avsandare_kontakt: kontakt,
-    skapad: tid(-dagar), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null, kalla: 'formulär', ...extra,
+    skapad: tid(-dagar), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null, kalla: 'formulär',
+    vantar_pa_svar: true, har_lank: true, avisera_epost: kontakt?.includes('@') ? kontakt : null, ...extra,
   })
   db.arenden = [
     arende('a1', 'andrahand', 'Andrahand från lägenhet 1203', 'Jag ska arbeta i Umeå i ett år och vill hyra ut lägenheten i andra hand från 1 februari.', 'Karin Andersson', 'karin.andersson@exempel.se', 6),
     arende('a2', 'renovering', 'Ombyggnad från lägenhet 1305', 'Vi vill byta golv och kakel i badrummet under mars. Behöver vi ansöka?', 'Eva Carlsson', 'eva.carlsson@exempel.se', 4),
-    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska stammarna bytas, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2),
+    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska stammarna bytas, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2,
+      { status: 'pagar', svar: STAMMAR_SVAR, svar_via: 'styrsam', besvarad: tid(-1, 18), besvarad_av: 'p1' }),
     arende('a4', 'felanmalan', 'Felanmälan från lägenhet 1101', 'Kranen i tvättstugan droppar hela tiden.', 'Lars Berg', '070-174 06 13', 3,
-      { status: 'pagar', svar: 'Fastighetsskötaren byter packningen i morgon.', svar_via: 'telefon', besvarad: tid(-2), besvarad_av: 'p4' }),
+      { status: 'pagar', svar: 'Fastighetsskötaren byter packningen i morgon.', svar_via: 'telefon', besvarad: tid(-2), besvarad_av: 'p4', vantar_pa_svar: false }),
+    arende('a6', 'storning', 'Störning från lägenhet 1306', 'Det spelas hög musik från lägenheten ovanför efter midnatt, tre kvällar den här veckan.', 'Sofia Lind', 'sofia.lind@exempel.se', 1),
     arende('a5', 'fraga', 'Fråga från lägenhet 1204', 'Får man sätta upp en markis på balkongen?', 'Ali Olsson', 'ali.olsson@exempel.se', 30,
-      { status: 'klart', svar: 'Ja, i den färg som stämman beslutade 2024. Skicka en ansökan med bild först.', svar_via: 'epost', besvarad: tid(-28), besvarad_av: 'p1' }),
+      { status: 'klart', svar: 'Ja, i den färg som stämman beslutade 2024. Skicka en ansökan med bild först.', svar_via: 'epost', besvarad: tid(-28), besvarad_av: 'p1', vantar_pa_svar: false, har_lank: false }),
   ]
+  // Margareta har fått svar i Styrsam och skrivit tillbaka. Därför väntar ärendet på styrelsen igen.
+  db.arende_meddelanden = [
+    { id: 'm1', forening_id: F, arende_id: 'a3', fran: 'styrelsen', person_id: 'p1', text: STAMMAR_SVAR, skapad: tid(-1, 18) },
+    { id: 'm2', forening_id: F, arende_id: 'a3', fran: 'medlem', person_id: null, text: 'Tack för svaret. Kommer vi att behöva flytta ut medan badrummet görs?', skapad: tid(0, 8) },
+  ]
+  db.arende_lankar = [{ nyckel: ARENDE_NYCKEL, arende_id: 'a3' }]
   const dok = (id: string, typ: string, titel: string, datum: string | null, dagar: number, av: string, rader: string[], extra: Rad = {}) => ({
     id, forening_id: F, typ, titel, datum, filvag: fil(`${F}/dokument/${id}.pdf`, titel, rader), uppladdad: tid(-dagar), uppladdad_av: av,
     borttagen: null, borttagen_av: null, radering_begard: null, radering_begard_av: null, ...extra,
@@ -825,7 +837,13 @@ function logga(tabell: string, rad_id: string, handling: string, pid: string | n
 
 /* ---------------------------------------------------------------- databasens funktioner */
 
-const KATEGORINAMN: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande' }
+// Ärendet bakom en medlems länk. Visningsläget sparar nycklarna som de är, eftersom inget lämnar webbläsaren.
+const arendeForLank = (nyckel: unknown) => {
+  if (typeof nyckel !== 'string' || !/^[0-9a-f]{64}$/.test(nyckel)) return null
+  const l = db.arende_lankar.find((x) => x.nyckel === nyckel)
+  return l ? db.arenden.find((x) => x.id === l.arende_id) ?? null : null
+}
+const KATEGORINAMN: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande' }
 const SKYDDADE = ['protokoll', 'stadgar', 'arsredovisning']
 
 function funktion(namn: string, a: Rad, pid: string | null): Svar {
@@ -1649,7 +1667,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (t(a.p_svar).length < 2) return fel('Skriv svaret till medlemmen', '22023')
       if (!['epost', 'brev', 'telefon'].includes(String(a.p_via))) return fel('Välj hur svaret når medlemmen', '22023')
       if (r.svar) return fel('Ärendet är redan besvarat. Svaret som gick ut står kvar vid ärendet.', '23505')
-      Object.assign(r, { svar: t(a.p_svar), svar_via: a.p_via, besvarad: nu(), besvarad_av: pid, status: r.status === 'nytt' ? 'pagar' : r.status })
+      Object.assign(r, { svar: t(a.p_svar), svar_via: a.p_via, besvarad: nu(), besvarad_av: pid, status: r.status === 'nytt' ? 'pagar' : r.status, vantar_pa_svar: false })
       logga('arenden', r.id as string, 'UPDATE', pid)
       return ok(undefined, 204)
     }
@@ -1663,6 +1681,79 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
       const svarar = !['slut', 'last'].includes(String(abonnemangLage())) || (!!respitTill() && String(respitTill()) >= idag())
       return ok(f ? [{ namn: f.namn, typ: f.typ, jour_telefon: f.jour_telefon, svarar }] : [])
+    }
+    case 'skicka_arende': {
+      const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
+      if (!f) return fel('Formuläret hittades inte', '22023')
+      if (!t(a.p_meddelande) || !t(a.p_lagenhet) || !t(a.p_namn)) return fel('Fyll i lägenhet, namn och meddelande', '22023')
+      const kat = KATEGORINAMN[String(a.p_kategori)]
+      if (!kat) return fel('Okänd kategori', '22023')
+      const id = nyttId()
+      const kontakt = a.p_kontakt ? t(a.p_kontakt) : null
+      const epost = kontakt && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(kontakt) ? kontakt.toLowerCase() : null
+      const nyckel = (nyttId() + nyttId()).replace(/-/g, '')
+      db.arenden.push({ id, forening_id: f.id, rubrik: `${kat} från lägenhet ${t(a.p_lagenhet)}`, kategori: a.p_kategori, kanal: 'formular', meddelande: a.p_meddelande, avsandare_namn: t(a.p_namn), avsandare_kontakt: kontakt, skapad: nu(), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null, kalla: 'formulär',
+        vantar_pa_svar: true, har_lank: true, avisera_epost: a.p_avisera ? epost : null })
+      db.arende_lankar.push({ nyckel, arende_id: id })
+      // Visningsläget skickar inga mejl.
+      return ok([{ kod: id.replace(/-/g, '').slice(0, 6).toUpperCase(), lank: nyckel, mejlad: false }])
+    }
+    case 'mitt_arende': {
+      const r = arendeForLank(a.p_nyckel)
+      if (!r) return fel('Länken till ärendet fungerar inte. Den kan vara felskriven, eller så är ärendet borttaget.', '22023')
+      const f = db.foreningar.find((x) => x.id === r.forening_id)!
+      const m = db.arende_meddelanden.filter((x) => x.arende_id === r.id).sort((x, y) => String(x.skapad).localeCompare(String(y.skapad)))
+      const tidigt = r.svar && ['epost', 'brev'].includes(String(r.svar_via)) && !m.some((x) => x.fran === 'styrelsen')
+        ? { via: r.svar_via, text: r.svar, nar: r.besvarad } : r.svar_via === 'telefon' ? { via: 'telefon', nar: r.besvarad } : null
+      return ok({ kod: String(r.id).replace(/-/g, '').slice(0, 6).toUpperCase(), forening: f.namn, samfallighet: f.typ === 'samfallighet', jour: f.jour_telefon ?? null,
+        formular: f.formular_nyckel, kategori: r.kategori, rubrik: r.rubrik, skapad: r.skapad, status: r.status, avslutad: r.avslutad ?? null,
+        namn: r.avsandare_namn, meddelande: r.meddelande, epost: r.avisera_epost ?? null, tidigt_svar: tidigt,
+        meddelanden: m.map((x) => ({ fran: x.fran, text: x.text, skapad: x.skapad })) })
+    }
+    case 'skriv_till_styrelsen': {
+      const r = arendeForLank(a.p_nyckel)
+      if (!r) return fel('Länken till ärendet fungerar inte. Den kan vara felskriven, eller så är ärendet borttaget.', '22023')
+      if (r.status === 'klart') return fel('Ärendet är avslutat. Har du något nytt skickar du ett nytt ärende.', '22023')
+      const text = t(a.p_text)
+      if (!text || text.length > 2000) return fel('Skriv ditt meddelande, högst 2 000 tecken', '22023')
+      db.arende_meddelanden.push({ id: nyttId(), forening_id: r.forening_id, arende_id: r.id, fran: 'medlem', person_id: null, text, skapad: nu() })
+      r.vantar_pa_svar = true
+      return ok(undefined, 204)
+    }
+    case 'andra_arendemejl': {
+      const r = arendeForLank(a.p_nyckel)
+      if (!r) return fel('Länken till ärendet fungerar inte. Den kan vara felskriven, eller så är ärendet borttaget.', '22023')
+      const e = t(a.p_epost).toLowerCase() || null
+      if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return fel('Skriv hela e-postadressen, till exempel namn@exempel.se', '22023')
+      r.avisera_epost = e
+      return ok(e)
+    }
+    case 'skriv_till_medlem': {
+      const r = db.arenden.find((x) => x.id === a.p_arende)
+      if (!r || !farSkriva(pid, true)) return fel('Ärendet finns inte', '42501')
+      if (!r.har_lank) return fel('Medlemmen har ingen länk till ärendet. Ge medlemmen en länk först, eller svara med e-post, brev eller telefon.', '22023')
+      if (r.status === 'klart') return fel('Ärendet är avslutat. Öppna det igen om ni vill skriva mer.', '22023')
+      const text = t(a.p_text)
+      if (text.length < 2 || text.length > 4000) return fel('Skriv till medlemmen, högst 4 000 tecken', '22023')
+      db.arende_meddelanden.push({ id: nyttId(), forening_id: r.forening_id, arende_id: r.id, fran: 'styrelsen', person_id: pid, text, skapad: nu() })
+      Object.assign(r, { vantar_pa_svar: false, status: r.status === 'nytt' ? 'pagar' : r.status, svar: r.svar ?? text, svar_via: r.svar_via ?? 'styrsam',
+        besvarad: r.besvarad ?? nu(), besvarad_av: r.besvarad_av ?? pid })
+      logga('arenden', r.id as string, 'UPDATE', pid)
+      return ok(undefined, 204)
+    }
+    case 'ny_medlemslank': {
+      const r = db.arenden.find((x) => x.id === a.p_arende)
+      if (!r || !farSkriva(pid, true)) return fel('Ärendet finns inte', '42501')
+      const nyckel = (nyttId() + nyttId()).replace(/-/g, '')
+      db.arende_lankar = db.arende_lankar.filter((x) => x.arende_id !== r.id)
+      db.arende_lankar.push({ nyckel, arende_id: r.id })
+      r.har_lank = true
+      return ok(nyckel)
+    }
+    case 'arendemeddelanden': {
+      if (!pid) return ok([])
+      const ids = new Set((a.p_arenden as string[] | undefined ?? []).slice(0, 500))
+      return ok(db.arende_meddelanden.filter((x) => ids.has(String(x.arende_id))).sort((x, y) => String(x.skapad).localeCompare(String(y.skapad))))
     }
     case 'lamna_arende': {
       const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
@@ -1919,6 +2010,9 @@ export async function svara(input: RequestInfo | URL, init?: RequestInit): Promi
     if (metod !== 'GET' && !(huvud.get('Prefer') ?? '').includes('return=representation') && s.status < 300) s = ok(undefined, s.status === 200 ? 204 : s.status)
   } else s = ok({})
   if (s.kropp instanceof Blob) return new Response(s.kropp, { status: s.status, headers: { 'Content-Type': s.typ ?? 'application/octet-stream' } })
-  const tom = s.kropp === undefined || s.status === 204
-  return new Response(tom ? null : JSON.stringify(s.kropp), { status: s.status, headers: { 'Content-Type': 'application/json' } })
+  const tom = s.kropp === undefined || s.status === 204 || metod === 'HEAD'
+  const rubriker: Record<string, string> = { 'Content-Type': 'application/json' }
+  // Appen kan be om bara antalet rader, som Postgrest svarar på med Content-Range.
+  if ((huvud.get('Prefer') ?? '').includes('count=') && Array.isArray(s.kropp)) rubriker['Content-Range'] = `${s.kropp.length ? `0-${s.kropp.length - 1}` : '*'}/${s.kropp.length}`
+  return new Response(tom ? null : JSON.stringify(s.kropp), { status: s.status, headers: rubriker })
 }

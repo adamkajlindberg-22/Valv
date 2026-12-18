@@ -115,7 +115,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
     const stadgar = d.dok.filter((x) => x.typ.toLowerCase() === 'stadgar' && !x.borttagen).sort((a, b) => (b.datum ?? b.uppladdad).localeCompare(a.datum ?? a.uppladdad))[0]
     const attAttestera = d.fakt.filter((f) => f.status === 'att_attestera').length
     const sparrade = d.fakt.filter((f) => f.status === 'sparrad').length
-    const obesvarade = d.arenden.filter((a) => !a.besvarad).length
+    const obesvarade = d.arenden.filter((a) => a.vantar).length
     return (
       <div className="space-y-12">
         <section aria-labelledby="ny-roll" data-test="ny-roll">

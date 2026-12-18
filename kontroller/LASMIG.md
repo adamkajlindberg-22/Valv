@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettiotre kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Trettiofyra kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -23,6 +23,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `skydd`, `bedrageri` | Skyddet mot bluffakturor: varningstecken, spärrar, jäv, rutin, behörigheter |
 | `live`, `nytt`, `nytt3`, `nytt5`, `nytt6` | Den riktiga appen: inloggning, Idag, fakturor, ärenden, avläsning, kontrollrapport |
 | `visning`, `visning2`, `granskning` | Visningsläget som varje roll |
+| `folj` | Medlemmen följer sitt ärende med en egen länk: formuläret med Störning, kvittot med länken, medlemmens sida, styrelsen skriver tillbaka, en trasig länk, och en stor förening med 60 öppna ärenden, filter och sidor |
 | `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |
 | `stamma`, `stamma2`, `moten`, `protokoll` | Stämman, styrelsemöten och protokoll |
 | `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |

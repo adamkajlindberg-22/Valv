@@ -44,6 +44,8 @@ Styrsam behandlar inga personnummer i klartext. När BankID kopplas in sparas ba
 
 Ärenden från boende kan innehålla känsliga uppgifter, till exempel om hälsa eller störningar. Formuläret ber därför den som skriver att inte lämna fler uppgifter än som behövs.
 
+Den som skickar ett ärende får en egen länk till det. Med länken läser medlemmen det styrelsen skriver om ärendet och kan svara, utan konto. Medlemmen ser inte vem i styrelsen som skrev. Vill medlemmen ha mejl när styrelsen skriver sparas medlemmens e-post, och mejlet innehåller bara länken. Meddelandena följer ärendet och raderas med det.
+
 ## 3. Styrsams åtaganden
 
 1. Behandla uppgifterna bara för föreningens räkning och aldrig för egna ändamål. Styrsam använder inte föreningens uppgifter för att träna AI och säljer dem aldrig.

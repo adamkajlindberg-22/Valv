@@ -538,15 +538,15 @@ set local role anon;
 do $$
 declare k text := (select nyckel from formular);
 begin
-  for i in 1..29 loop
+  for i in 1..39 loop
     perform public.lamna_arende(k, '1101', 'Robot', 'ovrigt', 'Meddelande ' || i);
   end loop;
   begin
     perform public.lamna_arende(k, '1101', 'Robot', 'ovrigt', 'Ett för mycket');
-    raise exception 'FEL: formuläret tog emot fler än 30 meddelanden i timmen';
+    raise exception 'FEL: formuläret tog emot fler än 40 meddelanden i timmen';
   exception when program_limit_exceeded then null;
   end;
-  raise notice 'ok 21: formuläret tar emot högst 30 meddelanden i timmen per förening';
+  raise notice 'ok 21: en liten förening tar emot högst 40 meddelanden i timmen i formuläret';
 end $$;
 
 -- ---------------------------------------------------------------- 22. Stämman: fullmakter och digital stämma
@@ -4702,6 +4702,196 @@ do $$
 begin
   if not exists (select 1 from public.protokoll where status = 'utkast') then raise exception 'FEL: sekreteraren läste inte utkastet'; end if;
   raise notice 'ok 66: bara styrelsen läser ett utkast till protokoll';
+end $$;
+
+-- ---------------------------------------------------------------- 67. Medlemmen följer sitt ärende med en egen länk
+-- Ella är ordförande i Brf Storgården (900 lägenheter). Otto i Brf Grannen ska aldrig se något härifrån.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-000000000ff1');
+insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
+  ('10000000-0000-0000-0000-000000000ff1', '00000000-0000-0000-0000-000000000ff1', 'Ella Ordförande', 'hmac-ff1');
+insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv, jour_telefon) values
+  ('20000000-0000-0000-0000-000000000ff1', 'Brf Storgården', '769600-3301', 'brf', now(), true, '08-000 00 00');
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-000000000ff1', '10000000-0000-0000-0000-000000000ff1', 'ordforande', true, current_date - 50);
+insert into public.abonnemang (forening_id, hushall) values ('20000000-0000-0000-0000-000000000ff1', 900)
+  on conflict (forening_id) do update set hushall = 900;
+create temp table folj (namn text primary key, varde text);
+grant all on folj to anon, authenticated;
+insert into folj select 'formular', formular_nyckel from public.foreningar where id = '20000000-0000-0000-0000-000000000ff1';
+
+do $$
+begin
+  if public.formular_tak('20000000-0000-0000-0000-000000000ff1') <> 180 then raise exception 'FEL: en förening med 900 lägenheter tar inte emot 180 ärenden i timmen'; end if;
+  if public.formular_tak('20000000-0000-0000-0000-00000000000a') <> 40 then raise exception 'FEL: en liten förening har inte golvet 40'; end if;
+end $$;
+
+-- Medlemmen skickar två ärenden utan att vara inloggad: en störning med mejl, och en fråga utan.
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare k text := (select varde from folj where namn = 'formular'); r record;
+begin
+  select * into r from public.skicka_arende(k, '1203', 'Lars Berg', 'storning', 'Det spelas hög musik på nätterna', 'lars@exempel.se', true);
+  if r.lank !~ '^[0-9a-f]{64}$' or r.kod !~ '^[0-9A-F]{6}$' then raise exception 'FEL: ärendet fick ingen riktig länk eller kod: % %', r.kod, r.lank; end if;
+  insert into folj values ('lars', r.lank), ('lars_kod', r.kod);
+  select * into r from public.skicka_arende(k, '0907', 'Maja Ek', 'fraga', 'När byts fönstren?', '070-111 11 11', true);
+  insert into folj values ('maja', r.lank);
+  -- Den gamla vägen in fungerar fortfarande.
+  if public.lamna_arende(k, '1101', 'Per', 'felanmalan', 'Lampan i trappan är trasig') !~ '^[0-9A-F]{6}$' then raise exception 'FEL: den gamla vägen in slutade fungera'; end if;
+  begin
+    perform public.skicka_arende(k, '1203', 'Lars', 'reklam', 'Köp', null, false);
+    raise exception 'FEL: en okänd kategori togs emot';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+
+do $$
+declare j jsonb := public.mitt_arende((select varde from folj where namn = 'lars'));
+begin
+  if j->>'kod' <> (select varde from folj where namn = 'lars_kod') or j->>'forening' <> 'Brf Storgården' or j->>'status' <> 'nytt'
+     or j->>'kategori' <> 'storning' or j->>'epost' <> 'lars@exempel.se' or jsonb_array_length(j->'meddelanden') <> 0 then
+    raise exception 'FEL: medlemmen ser fel om sitt ärende: %', j;
+  end if;
+  if j::text ~* 'Ella Ordförande|10000000-' then raise exception 'FEL: medlemmen ser namn eller id från styrelsen'; end if;
+  if (public.mitt_arende((select varde from folj where namn = 'maja'))->>'epost') is not null then
+    raise exception 'FEL: ett telefonnummer blev en mejladress';
+  end if;
+  perform pg_temp.nekas($q$select public.mitt_arende(repeat('a', 64))$q$, 'en påhittad länk visade ett ärende');
+  perform pg_temp.nekas($q$select public.mitt_arende('inte en länk')$q$, 'en trasig länk visade ett ärende');
+  perform pg_temp.nekas($q$select public.mitt_arende(upper($q$ || quote_literal((select varde from folj where namn = 'lars')) || $q$))$q$, 'en ändrad länk visade ett ärende');
+  -- Den som inte är inloggad läser inget direkt i tabellerna och når inte hjälpfunktionerna.
+  perform pg_temp.nekas('select count(*) from public.arende_meddelanden', 'den som inte är inloggad läste meddelanden');
+  perform pg_temp.nekas('select count(*) from public.arende_lankar', 'den som inte är inloggad läste länkarna');
+  perform pg_temp.nekas($q$select public.arende_for_lank(repeat('a', 64))$q$, 'den som inte är inloggad nådde arende_for_lank');
+  perform pg_temp.nekas($q$select public.arende_mejl(gen_random_uuid(), 'x', 'klart')$q$, 'den som inte är inloggad nådde arende_mejl');
+  perform pg_temp.nekas($q$select public.skriv_till_medlem(gen_random_uuid(), 'Hej')$q$, 'den som inte är inloggad skrev som styrelsen');
+end $$;
+
+-- Medlemmen skriver, byter mejl och stänger av mejlen.
+do $$
+declare l text := (select varde from folj where namn = 'lars');
+begin
+  perform public.skriv_till_styrelsen(l, 'Det hände igen i natt, mellan ett och tre.');
+  begin
+    perform public.skriv_till_styrelsen(l, '   ');
+    raise exception 'FEL: ett tomt meddelande togs emot';
+  exception when sqlstate '22023' then null;
+  end;
+  if public.andra_arendemejl(l, 'Lars.Berg@Exempel.se') <> 'lars.berg@exempel.se' then raise exception 'FEL: mejladressen byttes inte'; end if;
+  begin
+    perform public.andra_arendemejl(l, 'lars@');
+    raise exception 'FEL: en halv mejladress togs emot';
+  exception when sqlstate '22023' then null;
+  end;
+  if public.andra_arendemejl(l, '') is not null then raise exception 'FEL: mejlen stängdes inte av'; end if;
+  if jsonb_array_length(public.mitt_arende(l)->'meddelanden') <> 1 then raise exception 'FEL: medlemmens meddelande syns inte'; end if;
+end $$;
+
+-- Styrelsen ser ärendet som väntande, läser tråden och skriver tillbaka.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ff1"}', true) \g /dev/null
+do $$
+declare a uuid; m uuid; n int;
+begin
+  select id into a from public.arenden where kategori = 'storning' and forening_id = '20000000-0000-0000-0000-000000000ff1';
+  select id into m from public.arenden where kategori = 'fraga' and forening_id = '20000000-0000-0000-0000-000000000ff1';
+  insert into folj values ('lars_id', a), ('maja_id', m);
+  if not (select vantar_pa_svar from public.arenden where id = a) then raise exception 'FEL: ärendet väntar inte på svar'; end if;
+  select count(*) into n from public.arendemeddelanden(array[a]);
+  if n <> 1 then raise exception 'FEL: styrelsen ser % meddelanden, väntat 1', n; end if;
+  perform public.skriv_till_medlem(a, 'Tack. Vi pratar med grannen och hör av oss inom en vecka.');
+  if (select status from public.arenden where id = a) <> 'pagar' or (select vantar_pa_svar from public.arenden where id = a)
+     or (select svar_via from public.arenden where id = a) <> 'styrsam' or (select besvarad from public.arenden where id = a) is null then
+    raise exception 'FEL: ärendet ändrades inte rätt när styrelsen skrev';
+  end if;
+  if (select person_id from public.arende_meddelanden where arende_id = a and fran = 'styrelsen') <> '10000000-0000-0000-0000-000000000ff1' then
+    raise exception 'FEL: det sparades inte vem i styrelsen som skrev';
+  end if;
+  perform pg_temp.nekas(format('select public.skriv_till_medlem(%L, %L)', a, ' '), 'styrelsen skickade ett tomt meddelande');
+  perform pg_temp.nekas(format('insert into public.arende_meddelanden (forening_id, arende_id, fran, text) values (%L, %L, %L, %L)',
+    '20000000-0000-0000-0000-000000000ff1', a, 'styrelsen', 'Direkt i tabellen'), 'ett meddelande lades in direkt i tabellen');
+  -- Medlemmen skriver igen, så väntar ärendet på nytt.
+  perform set_config('role', 'anon', true);
+  perform public.skriv_till_styrelsen((select varde from folj where namn = 'lars'), 'Tack för svaret.');
+  perform set_config('role', 'authenticated', true);
+  if not (select vantar_pa_svar from public.arenden where id = a) then raise exception 'FEL: ärendet väntar inte igen när medlemmen skrev'; end if;
+  -- Ett svar på gammalt sätt räknas också.
+  perform public.svara_arende(m, 'Fönstren byts i maj.', 'epost');
+  if (select vantar_pa_svar from public.arenden where id = m) then raise exception 'FEL: ett svar med e-post tog inte bort väntandet'; end if;
+end $$;
+
+-- Medlemmen ser styrelsens svar men inte namnet, och ser svaret som gick med e-post.
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare j jsonb := public.mitt_arende((select varde from folj where namn = 'lars'));
+begin
+  if jsonb_array_length(j->'meddelanden') <> 3 or j->'meddelanden'->1->>'fran' <> 'styrelsen' or j->>'status' <> 'pagar' then
+    raise exception 'FEL: medlemmen ser inte tråden rätt: %', j;
+  end if;
+  if j::text ~* 'Ella Ordförande|10000000-' then raise exception 'FEL: medlemmen ser vem i styrelsen som skrev'; end if;
+  j := public.mitt_arende((select varde from folj where namn = 'maja'));
+  if j->'tidigt_svar'->>'text' <> 'Fönstren byts i maj.' then raise exception 'FEL: svaret med e-post syns inte för medlemmen'; end if;
+end $$;
+
+-- Grannen ser inget av det här och kan inte skriva.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee3"}', true) \g /dev/null
+do $$
+declare a uuid := (select varde from folj where namn = 'lars_id');
+begin
+  if exists (select 1 from public.arende_meddelanden) then raise exception 'FEL: grannen läste meddelanden i en annan förening'; end if;
+  if exists (select 1 from public.arendemeddelanden(array[a])) then raise exception 'FEL: grannen läste tråden genom funktionen'; end if;
+  perform pg_temp.nekas(format('select public.skriv_till_medlem(%L, %L)', a, 'Hej från grannen'), 'grannen skrev till en medlem i en annan förening');
+  perform pg_temp.nekas(format('select public.ny_medlemslank(%L)', a), 'grannen gav medlemmen en ny länk');
+end $$;
+
+-- Styrelsen ger medlemmen en ny länk. Den gamla slutar fungera. Sedan avslutas ärendet.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ff1"}', true) \g /dev/null
+do $$
+declare a uuid := (select varde from folj where namn = 'lars_id'); ny text;
+begin
+  ny := public.ny_medlemslank(a);
+  if ny !~ '^[0-9a-f]{64}$' or ny = (select varde from folj where namn = 'lars') then raise exception 'FEL: ingen ny länk'; end if;
+  insert into folj values ('lars_ny', ny) on conflict (namn) do update set varde = ny;
+  update public.arenden set status = 'klart' where id = a;
+  if (select vantar_pa_svar from public.arenden where id = a) then raise exception 'FEL: ett avslutat ärende väntar fortfarande'; end if;
+  perform pg_temp.nekas(format('select public.skriv_till_medlem(%L, %L)', a, 'Ett till'), 'styrelsen skrev i ett avslutat ärende');
+end $$;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+begin
+  perform pg_temp.nekas(format('select public.mitt_arende(%L)', (select varde from folj where namn = 'lars')), 'den gamla länken fungerade efter bytet');
+  if public.mitt_arende((select varde from folj where namn = 'lars_ny'))->>'status' <> 'klart' then raise exception 'FEL: den nya länken visar inte att ärendet är klart'; end if;
+  perform pg_temp.nekas(format('select public.skriv_till_styrelsen(%L, %L)', (select varde from folj where namn = 'lars_ny'), 'En sak till'), 'medlemmen skrev i ett avslutat ärende');
+end $$;
+
+-- Gränserna: 20 meddelanden om dagen i ett ärende, och formuläret tar emot fler i en stor förening.
+reset role;
+do $$
+declare k text := (select varde from folj where namn = 'formular'); l text := (select varde from folj where namn = 'maja'); i int; n int;
+begin
+  for i in 1..20 loop perform public.skriv_till_styrelsen(l, 'Meddelande ' || i); end loop;
+  begin
+    perform public.skriv_till_styrelsen(l, 'Ett för mycket');
+    raise exception 'FEL: medlemmen kunde skriva mer än 20 meddelanden om dagen';
+  exception when sqlstate '54000' then null;
+  end;
+  select count(*) into n from public.arenden where forening_id = '20000000-0000-0000-0000-000000000ff1' and kanal = 'formular';
+  for i in n + 1..180 loop perform public.skicka_arende(k, 'L' || i, 'Robot', 'ovrigt', 'Meddelande ' || i); end loop;
+  begin
+    perform public.skicka_arende(k, '9999', 'Robot', 'ovrigt', 'Ett för mycket');
+    raise exception 'FEL: formuläret tog emot mer än 180 i timmen';
+  exception when sqlstate '54000' then null;
+  end;
+  -- Utan nyckel till e-posttjänsten skickas inget mejl, och inget går sönder.
+  if public.arende_mejl((select id from public.arenden where kategori = 'storning' and forening_id = '20000000-0000-0000-0000-000000000ff1'), repeat('a', 64), 'klart') then
+    raise exception 'FEL: ett mejl räknades som skickat utan e-posttjänst';
+  end if;
+  if (select count(*) from public.veckobrev_rader() v) is null then raise exception 'FEL: veckobrevet gick inte att läsa'; end if;
+  raise notice 'ok 67: medlemmen följer sitt ärende med en egen länk, skriver med styrelsen, ser inga namn, och en förening med 900 lägenheter får plats';
 end $$;
 
 rollback;

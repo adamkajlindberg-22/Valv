@@ -104,7 +104,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                   <p className="font-bold">{a.rubrik}</p>
                   <p className="text-muted">
                     Kom in {dag(a.skapad)}{a.avsandare ? `, från ${a.avsandare}` : ''}.{' '}
-                    {a.besvarad ? `Besvarat ${dag(a.besvarad)}, inte avslutat.` : `Har väntat i ${dagarText(Math.max(0, -dagarTill(a.skapad.slice(0, 10))))} utan svar.`}
+                    {!a.vantar && a.besvarad ? `Besvarat ${dag(a.besvarad)}, inte avslutat.` : a.besvarad ? 'Medlemmen har skrivit igen och väntar på svar.' : `Har väntat i ${dagarText(Math.max(0, -dagarTill(a.skapad.slice(0, 10))))} utan svar.`}
                   </p>
                 </li>
               ))}

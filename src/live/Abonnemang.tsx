@@ -278,8 +278,8 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald) : []
   // Det som kommer tillbaka varje år och infaller inom ett år, så att den nya styrelsen ser hela året.
   const aret = d?.aret.filter((u) => dagarTill(u.datum) <= 365) ?? []
-  const obesvarade = d?.arenden.filter((a) => !a.besvarad) ?? []
-  const besvarade = d?.arenden.filter((a) => a.besvarad) ?? []
+  const obesvarade = d?.arenden.filter((a) => a.vantar) ?? []
+  const besvarade = d?.arenden.filter((a) => !a.vantar) ?? []
   // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
   const avtal = d?.avtal.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) >= 0 && dagarTill(a.sagUppSenast) <= 365) ?? []
 
@@ -329,7 +329,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               <>
                 <p className="mt-4">{besvarade.length === 1 ? 'Ett ärende är besvarat men inte avslutat:' : `${besvarade.length} ärenden är besvarade men inte avslutade:`}</p>
                 <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {besvarade.map((a) => <li key={a.id}>{a.rubrik}, besvarat {dag(a.besvarad!)}</li>)}
+                  {besvarade.map((a) => <li key={a.id}>{a.rubrik}{a.besvarad ? `, besvarat ${dag(a.besvarad)}` : ''}</li>)}
                 </ul>
               </>
             )}

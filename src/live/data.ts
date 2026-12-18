@@ -102,10 +102,10 @@ export type VantarDar = { fakturor: number; arenden: number }
 export async function hamtaVantarI(foreningId: string): Promise<VantarDar> {
   const [f, a] = await Promise.all([
     supabase.from('fakturor').select('id').eq('forening_id', foreningId).in('status', ['sparrad', 'att_attestera']),
-    supabase.from('arenden').select('id').eq('forening_id', foreningId).neq('status', 'klart').is('besvarad', null),
+    supabase.from('arenden').select('id', { count: 'exact', head: true }).eq('forening_id', foreningId).neq('status', 'klart').eq('vantar_pa_svar', true),
   ])
   kasta(f.error); kasta(a.error)
-  return { fakturor: f.data?.length ?? 0, arenden: a.data?.length ?? 0 }
+  return { fakturor: f.data?.length ?? 0, arenden: a.count ?? 0 }
 }
 
 export async function hamtaAttestgrans(foreningId: string): Promise<number> {
@@ -466,40 +466,107 @@ export type LiveArende = {
   kontakt: string | null
   skapad: string
   svar: string | null
-  svarVia: 'epost' | 'brev' | 'telefon' | null
+  svarVia: 'epost' | 'brev' | 'telefon' | 'styrsam' | null
   besvarad: string | null
   besvaradAv: string | null
+  // Sant när medlemmen väntar på styrelsen: ärendet är nytt, eller medlemmen skrev senast.
+  vantar: boolean
+  // Sant när medlemmen har en egen länk och kan läsa det styrelsen skriver i Styrsam.
+  harLank: boolean
+  // Medlemmen vill ha mejl när styrelsen skriver. Bara att det finns en adress, inte adressen.
+  mejlas: boolean
 }
+
+const ARENDE_KOLUMNER = 'id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av, vantar_pa_svar, har_lank, avisera_epost'
+type ArendeRad = {
+  id: string; rubrik: string; kategori: string; meddelande: string | null; avsandare_namn: string | null; avsandare_kontakt: string | null
+  skapad: string; svar: string | null; svar_via: LiveArende['svarVia'] | null; besvarad: string | null; besvarad_av: string | null
+  vantar_pa_svar: boolean | null; har_lank: boolean | null; avisera_epost: string | null
+}
+const tillArende = (a: ArendeRad): LiveArende => ({
+  id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
+  avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
+  svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
+  vantar: a.vantar_pa_svar ?? !a.besvarad, harLank: !!a.har_lank, mejlas: !!a.avisera_epost,
+})
 
 // Avslutade ärenden, det senast besvarade först, så att styrelsen kan se vad som sades.
 export async function hamtaAvslutadeArenden(foreningId: string): Promise<LiveArende[]> {
   const { data, error } = await supabase.from('arenden')
-    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av')
+    .select(ARENDE_KOLUMNER)
     .eq('forening_id', foreningId)
     .eq('status', 'klart')
     .order('skapad', { ascending: false })
     .limit(100)
   kasta(error)
-  return (data ?? []).map((a) => ({
-    id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
-    avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
-    svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
-  }))
+  return ((data ?? []) as ArendeRad[]).map(tillArende)
 }
 
-// Öppna ärenden, det äldsta först: det har väntat längst.
+// Öppna ärenden, det äldsta först: det har väntat längst. Högst 1 000, så att en stor förening inte väntar på sidan.
+export const ARENDEN_TAK = 1000
 export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
   const { data, error } = await supabase.from('arenden')
-    .select('id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av')
+    .select(ARENDE_KOLUMNER)
     .eq('forening_id', foreningId)
     .neq('status', 'klart')
     .order('skapad')
+    .limit(ARENDEN_TAK)
   kasta(error)
-  return (data ?? []).map((a) => ({
-    id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
-    avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
-    svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
-  }))
+  return ((data ?? []) as ArendeRad[]).map(tillArende)
+}
+
+/* ---------------------------------------------------------------- medlemmen följer ärendet */
+
+export type Arendemeddelande = { id: string; arendeId: string; fran: 'medlem' | 'styrelsen'; personId: string | null; text: string; skapad: string }
+
+// Tråden för de ärenden som visas, i ett anrop.
+export async function hamtaArendemeddelanden(ids: string[]): Promise<Arendemeddelande[]> {
+  if (ids.length === 0) return []
+  const { data, error } = await supabase.rpc('arendemeddelanden', { p_arenden: ids.slice(0, 500) })
+  kasta(error)
+  return ((data ?? []) as { id: string; arende_id: string; fran: 'medlem' | 'styrelsen'; person_id: string | null; text: string; skapad: string }[])
+    .map((m) => ({ id: m.id, arendeId: m.arende_id, fran: m.fran, personId: m.person_id, text: m.text, skapad: m.skapad }))
+}
+
+// Styrelsen skriver till medlemmen. Det syns på medlemmens sida, och medlemmen får ett mejl om hen vill.
+export async function skrivTillMedlem(arende: string, text: string) {
+  const { error } = await supabase.rpc('skriv_till_medlem', { p_arende: arende, p_text: text.trim() })
+  kasta(error)
+}
+
+// En ny länk till medlemmen. Den gamla slutar fungera. Nyckeln visas bara här, en gång.
+export async function nyMedlemslank(arende: string): Promise<string> {
+  const { data, error } = await supabase.rpc('ny_medlemslank', { p_arende: arende })
+  kasta(error)
+  return data as string
+}
+
+export type MittArende = {
+  kod: string; forening: string; samfallighet: boolean; jour: string | null; formular: string | null
+  kategori: string; rubrik: string; skapad: string; status: 'nytt' | 'pagar' | 'klart'; avslutad: string | null
+  namn: string | null; meddelande: string | null; epost: string | null
+  tidigtSvar: { via: 'epost' | 'brev' | 'telefon'; text?: string; nar: string | null } | null
+  meddelanden: { fran: 'medlem' | 'styrelsen'; text: string; skapad: string }[]
+}
+
+// Medlemmens sida. Bara nyckeln i länken behövs, ingen inloggning.
+export async function hamtaMittArende(nyckel: string): Promise<MittArende> {
+  const { data, error } = await supabase.rpc('mitt_arende', { p_nyckel: nyckel })
+  kasta(error)
+  const d = data as Omit<MittArende, 'tidigtSvar'> & { tidigt_svar: MittArende['tidigtSvar'] }
+  return { ...d, tidigtSvar: d.tidigt_svar ?? null, meddelanden: d.meddelanden ?? [] }
+}
+
+export async function skrivTillStyrelsen(nyckel: string, text: string) {
+  const { error } = await supabase.rpc('skriv_till_styrelsen', { p_nyckel: nyckel, p_text: text.trim() })
+  kasta(error)
+}
+
+// Tom adress stänger av mejlen.
+export async function andraArendemejl(nyckel: string, epost: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('andra_arendemejl', { p_nyckel: nyckel, p_epost: epost.trim() || null })
+  kasta(error)
+  return (data as string | null) ?? null
 }
 
 // Styrsam skickar inte svaret. Det sparas här, med hur det når medlemmen, så att resten av styrelsen ser det.
@@ -806,13 +873,16 @@ export async function hamtaKomIgang(foreningId: string): Promise<KomIgang> {
   }
 }
 
-export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string; typ: string; text: string; kontakt: string }): Promise<string> {
-  const { data, error } = await supabase.rpc('lamna_arende', {
+export type Skickat = { kod: string; lank: string | null; mejlad: boolean }
+export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string; typ: string; text: string; kontakt: string; mejla: boolean }): Promise<Skickat> {
+  const { data, error } = await supabase.rpc('skicka_arende', {
     p_nyckel: nyckel, p_lagenhet: d.lgh.trim(), p_namn: d.namn.trim(), p_kategori: d.typ,
-    p_meddelande: d.text.trim(), p_kontakt: d.kontakt.trim() || null,
+    p_meddelande: d.text.trim(), p_kontakt: d.kontakt.trim() || null, p_avisera: d.mejla,
   })
   kasta(error)
-  return data as string
+  const r = (data as { kod: string; lank: string; mejlad: boolean }[] | null)?.[0]
+  if (!r) throw new Error('Meddelandet kom inte fram. Försök igen')
+  return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
 }
 
 /* ---------------------------------------------------------------- styrelsen och inbjudningar */

@@ -65,11 +65,11 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     }
     if (u.pathname === '/rest/v1/foreningar') { const r = { formular_nyckel: NYCKEL }; return svara(route, 200, objekt ? r : [r]); }
     if (u.pathname === '/rest/v1/rpc/formular_info') { const b = JSON.parse(req.postData()); return svara(route, 200, b.p_nyckel === NYCKEL ? [{ namn: 'Brf Testlinden', typ: 'brf', jour_telefon: null }] : []); }
-    if (u.pathname === '/rest/v1/rpc/lamna_arende') {
+    if (u.pathname === '/rest/v1/rpc/skicka_arende') {
       anrop.push('BODY ' + req.postData());
       if (formularSvar === 'natfel') return route.abort('failed');
       if (formularSvar === 'mycket') return svara(route, 400, { code: '54000', message: 'Formuläret tar emot många meddelanden just nu. Försök igen om en stund', details: null, hint: null });
-      return svara(route, 200, 'A1B2C3');
+      return svara(route, 200, [{ kod: 'A1B2C3', lank: 'e'.repeat(64), mejlad: false }]);
     }
     return svara(route, 404, { message: 'okänt' });
   };
@@ -182,7 +182,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   if (process.env.BILD) await m2.screenshot({ path: UT + 'live-tack.png', fullPage: true });
   ok(await m2.getByText('A1B2C3').isVisible(), 'ärendenumret kommer från databasen');
   ok(!(await m2.getByText('Bara i prototypen').count()), 'ingen länk till prototypen i det riktiga formuläret');
-  ok(anrop.includes('BODY ' + JSON.stringify({ p_nyckel: NYCKEL, p_lagenhet: '1402', p_namn: 'Prova Lind', p_kategori: 'fraga', p_meddelande: 'När sotas ventilationen?', p_kontakt: null })), 'formuläret skickar rätt fält till databasen');
+  ok(anrop.includes('BODY ' + JSON.stringify({ p_nyckel: NYCKEL, p_lagenhet: '1402', p_namn: 'Prova Lind', p_kategori: 'fraga', p_meddelande: 'När sotas ventilationen?', p_kontakt: null, p_avisera: false })), 'formuläret skickar rätt fält till databasen');
+  ok(await m2.getByText(B + '?arende=' + 'e'.repeat(64)).isVisible() && await m2.getByRole('link', { name: 'Öppna ditt ärende' }).getAttribute('href') === B + '?arende=' + 'e'.repeat(64), 'kvittot visar medlemmens egen länk till ärendet');
   ok(!anrop.some((a) => a.includes('/auth/v1/') && a.includes('formular')), 'formuläret kräver ingen inloggning');
   await m2.goto(B + '?formular=' + '0'.repeat(32)); await m2.waitForTimeout(1000);
   ok(await m2.getByRole('heading', { name: 'Formuläret hittades inte' }).isVisible(), 'fel länk ger en förklaring');

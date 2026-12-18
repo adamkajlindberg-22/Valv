@@ -16,7 +16,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     bankgiro_bekraftat_av: null, forening_id: forening, leverantorer: { namn: lev }, attester: [] });
   const fakturor = [faktura('1', 'Testgrens Fastighetsservice', 'f1'), faktura('2', 'Testlumen El AB', 'f2')];
   const arende = (id, forening) => ({ id, forening_id: forening, rubrik: 'Fråga från lägenhet 110' + id, kategori: 'fraga', meddelande: 'Får man sätta upp en markis?', avsandare_namn: 'Prov Andersson',
-    avsandare_kontakt: null, skapad: new Date(Date.now() - 864e5).toISOString(), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null });
+    avsandare_kontakt: null, skapad: new Date(Date.now() - 864e5).toISOString(), status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null,
+    vantar_pa_svar: true, har_lank: false, avisera_epost: null });
   const arenden = [arende('1', 'f1'), arende('2', 'f1')];
   let rakneFel = false;
   let roller = [
@@ -39,6 +40,11 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (u.pathname === '/rest/v1/abonnemang') return en({ prov_till: '2026-01-01', hushall: 30, betald_till: '2099-01-01', bestalld: '2026-01-01' });
     if (u.pathname === '/rest/v1/attestordning') return en({ grans: 25000 });
     if (rakneFel && u.search.startsWith('?select=id&')) return svara(route, 500, { message: 'fel' });
+    // Appen frågar bara efter antalet ärenden som väntar, med HEAD. Svaret är antalet i Content-Range, som hos PostgREST.
+    if (u.pathname === '/rest/v1/arenden' && m === 'HEAD') {
+      const n = arenden.filter((x) => u.search.includes('forening_id=eq.' + x.forening_id) && x.vantar_pa_svar).length;
+      return route.fulfill({ status: 200, headers: { 'content-range': n ? `0-${n - 1}/${n}` : '*/0', 'access-control-expose-headers': 'Content-Range' }, body: '' });
+    }
     if (u.pathname === '/rest/v1/arenden' && m === 'GET') return svara(route, 200, arenden.filter((x) => u.search.includes('forening_id=eq.' + x.forening_id)));
     if (u.pathname === '/rest/v1/fakturor') return svara(route, 200, fakturor.filter((f) => u.search.includes('forening_id=eq.' + f.forening_id)));
     if (u.pathname.startsWith('/rest/v1/rpc/')) return svara(route, 200, null);
@@ -113,7 +119,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     ok(await p.evaluate(() => localStorage.getItem('valv-forening')) === 'f1', t('valet sparas på enheten'));
     const medForening = anrop.filter((a) => a.includes('forening_id=eq.'));
     const forra = medForening.filter((a) => !a.includes('forening_id=eq.f1'));
-    ok(medForening.length > 2 && forra.length === 2 && forra.every((a) => /^GET \/rest\/v1\/(fakturor|arenden)\?select=id&/.test(a)),
+    ok(medForening.length > 2 && forra.length === 2 && forra.every((a) => /^(GET|HEAD) \/rest\/v1\/(fakturor|arenden)\?select=id&/.test(a)),
       t(`allt som hämtas efter bytet gäller den nya föreningen, utom räkningen av vad som väntar i den förra (${medForening.length} anrop, ${forra.length} i den förra)`));
     ok(await andra.getByText('Du har också uppdrag i Brf Testeken. Där finns en faktura som inte är attesterad.').isVisible(), t('Idag säger nu vad som väntar i den förra föreningen'));
     ok(anrop.some((a) => a.startsWith('GET /rest/v1/abonnemang') && a.includes('f1')), t('abonnemanget läses om för den nya föreningen'));

@@ -100,9 +100,9 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await ga('rutin');
   ok(!(await p.getByRole('button', { name: 'Jag har läst rutinen' }).count()) && (await p.locator('[data-test=rutin-lasare]').count()) === 1, 'revisorn ser vilka som har läst rutinen');
 
-  // 5. Svarsmallar.
+  // 5. Svarsmallar. Ett ärende där medlemmen har en länk besvaras i Styrsam, annars med e-post, brev eller telefon.
   await som('Birgitta Holm, ordförande'); await ga('arenden');
-  const svara = p.locator('li', { hasText: 'Andrahand från lägenhet 1203' }).first().getByRole('button', { name: 'Svara medlemmen' });
+  const svara = p.locator('li', { hasText: 'Andrahand från lägenhet 1203' }).first().getByRole('button', { name: /^(Skriv till medlemmen|Svara medlemmen)$/ });
   if (await svara.count()) { await svara.click(); await vanta(p, 400) }
   const mall = p.locator('[data-falt=svarsmall]');
   ok(await mall.count() > 0, 'det finns färdiga svar att börja från');

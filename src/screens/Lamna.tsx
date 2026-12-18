@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ikon, Knapp, Logo, inmatning, useApp } from '../ui'
+import { Ikon, Knapp, LANK_SOM_KNAPP, Logo, inmatning, useApp } from '../ui'
 import { t } from '../motion'
 
 const typer = [
   { id: 'felanmalan', namn: 'Något är trasigt', hjalp: 'Till exempel en lampa, en dörr eller tvättstugan.' },
   { id: 'fraga', namn: 'Jag har en fråga', hjalp: 'Om avgiften, renovering, andrahand eller annat.' },
+  { id: 'storning', namn: 'Något stör mig', hjalp: 'Till exempel ljud på nätterna, rök eller saker i trapphuset.' },
   { id: 'ovrigt', namn: 'Något annat', hjalp: 'Förslag, synpunkter eller beröm.' },
 ]
 
 type Fel = Partial<Record<'typ' | 'lgh' | 'namn' | 'text' | 'kontakt' | 'server', string>>
-export type Inskick = { typ: string; lgh: string; namn: string; text: string; kontakt: string }
+export type Inskick = { typ: string; lgh: string; namn: string; text: string; kontakt: string; mejla: boolean }
+// Det formuläret får tillbaka: ärendenumret, medlemmens egen länk och om ett mejl lämnades till e-posttjänsten.
+export type Kvitto = { kod: string; lank?: string | null; mejlad?: boolean }
 type Props = {
   foreningNamn: string
   // Jourens nummer, om föreningen har lagt in det. Annars hänvisas till anslagstavlan.
@@ -18,22 +21,27 @@ type Props = {
   // En samfällighet har fastigheter, inte lägenheter, och oftast ingen hiss.
   samfallighet?: boolean
   // Skickar till databasen och ger ärendenumret tillbaka. Utan den är det prototypen.
-  skicka?: (d: Inskick) => Promise<string>
+  skicka?: (d: Inskick) => Promise<Kvitto>
   // Falskt när styrelsen inte kan svara via Styrsam just nu. Då lovar formuläret inget svar.
   svarar?: boolean
+  // I visningsläget öppnas medlemmens länk inne i visningen, så att det som skickats finns kvar.
+  oppnaArende?: (lank: string) => void
 }
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen, svarar = true }: Props) {
+export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen, svarar = true, oppnaArende }: Props) {
   const { ga } = useApp()
   const [typ, setTyp] = useState('')
   const [lgh, setLgh] = useState('')
   const [namn, setNamn] = useState('')
   const [text, setText] = useState('')
   const [kontakt, setKontakt] = useState('')
+  const [mejla, setMejla] = useState(true)
   const [fel, setFel] = useState<Fel>({})
-  const [ref, setRef] = useState<string | null>(null)
+  const [kvitto, setKvitto] = useState<Kvitto | null>(null)
+  const ref = kvitto?.kod ?? null
+  const arEpost = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(kontakt.trim())
   const formRef = useRef<HTMLFormElement>(null)
   const [forsok, setForsok] = useState(0)
   const [skickar, setSkickar] = useState(false)
@@ -55,10 +63,10 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
       nya.kontakt = k.includes('@') ? 'Skriv hela e-postadressen, till exempel namn@exempel.se.' : 'Skriv ett telefonnummer med siffror, eller en e-postadress.'
     setFel(nya)
     if (Object.keys(nya).length) { setForsok((n) => n + 1); return }
-    if (!tillDatabasen) { setRef(Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0')); return }
+    if (!tillDatabasen) { setKvitto({ kod: Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0') }); return }
     setSkickar(true)
     try {
-      setRef(await tillDatabasen({ typ, lgh, namn, text, kontakt }))
+      setKvitto(await tillDatabasen({ typ, lgh, namn, text, kontakt, mejla: arEpost && mejla }))
     } catch (err) {
       // Den som skickar ger alltid ett meddelande skrivet för människor.
       const m = err instanceof Error && err.message ? err.message.replace(/\.$/, '') : 'Meddelandet kom inte fram. Kontrollera att du är uppkopplad och försök igen'
@@ -82,14 +90,18 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
           {ref ? (
             <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')} className="mt-10">
               <h1 ref={(el) => el?.focus()} tabIndex={-1} className="text-h2 focus:outline-none md:text-h1">Tack, {namn.trim().split(' ')[0]}</h1>
-              <p className="mt-4">{svarar
-                ? `Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det${kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.`
-                : 'Ditt meddelande är sparat hos styrelsen. Styrelsen kan just nu inte svara härifrån, så lägg också en lapp i styrelsens brevlåda om du behöver ett svar.'}</p>
-              <div className="mt-6 rounded-card border border-line bg-card p-5 sm:p-6">
-                <p className="text-help text-muted">Ditt ärendenummer</p>
-                <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
-                <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>
-              </div>
+              <p className="mt-4">{!svarar
+                ? 'Ditt meddelande är sparat hos styrelsen. Styrelsen kan just nu inte svara härifrån, så lägg också en lapp i styrelsens brevlåda om du behöver ett svar.'
+                : kvitto?.lank
+                  ? 'Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det. Svaret ser du med länken nedan.'
+                  : `Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det${kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.`}</p>
+              {kvitto?.lank ? <DinLank lank={kvitto.lank} kod={kvitto.kod} mejlad={!!kvitto.mejlad} epost={arEpost && mejla ? kontakt.trim() : ''} oppna={oppnaArende} /> : (
+                <div className="mt-6 rounded-card border border-line bg-card p-5 sm:p-6">
+                  <p className="text-help text-muted">Ditt ärendenummer</p>
+                  <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
+                  <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>
+                </div>
+              )}
               <p className="mt-6 text-muted">Är något akut, som en vattenläcka, ring jouren dygnet runt{jour ? ` på ${jour.visas}` : '. Numret sitter på anslagstavlan'}.</p>
               {!tillDatabasen && (
                 <div className="mt-8 border-t border-line pt-6">
@@ -129,6 +141,12 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
                     ))}
                   </div>
                   {felrad('typ')}
+                  {typ === 'storning' && (
+                    <div className="mt-4 rounded-card border border-line bg-card p-4" role="note">
+                      <p>Prata gärna med grannen först, om det känns möjligt. Går ärendet vidare kan styrelsen behöva berätta för grannen vem som har hört av sig.</p>
+                      <p className="mt-2">Pågår något farligt just nu, ring 112. Polisen når du på 114 14 när det inte är akut.</p>
+                    </div>
+                  )}
                 </fieldset>
 
                 <div className="grid gap-7 sm:grid-cols-[10rem_minmax(0,1fr)]">
@@ -159,8 +177,14 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
                   <label htmlFor="kontakt" className="mb-2 block font-bold">Telefon eller e-post <span className="font-normal text-muted">(om du vill)</span></label>
                   <input id="kontakt" autoComplete="email" value={kontakt} onChange={(e) => setKontakt(e.target.value)}
                     aria-invalid={!!fel.kontakt || undefined} aria-describedby={['kontakt-hjalp', felId('kontakt')].filter(Boolean).join(' ')} className={inmatning} />
-                  <p id="kontakt-hjalp" className="mt-2 text-help text-muted">Annars får du svar med brev i brevlådan.</p>
+                  <p id="kontakt-hjalp" className="mt-2 text-help text-muted">{tillDatabasen ? 'Efter att du skickat får du en egen länk där du ser svaret. Med e-post kan du också få ett mejl när styrelsen skriver.' : 'Annars får du svar med brev i brevlådan.'}</p>
                   {felrad('kontakt')}
+                  {tillDatabasen && arEpost && (
+                    <label className="mt-3 flex min-h-12 cursor-pointer items-start gap-3">
+                      <input type="checkbox" checked={mejla} onChange={(e) => setMejla(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
+                      <span>Mejla mig när styrelsen skriver om ärendet</span>
+                    </label>
+                  )}
                 </div>
 
                 {fel.server && <p role="alert" className="flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel.server}</p>}
@@ -171,6 +195,31 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
           )}
         </AnimatePresence>
       </div>
+    </div>
+  )
+}
+
+// Medlemmens egen länk till ärendet. Visas en gång, här. Den som har länken kan läsa ärendet.
+function DinLank({ lank, kod, mejlad, epost, oppna }: { lank: string; kod: string; mejlad: boolean; epost: string; oppna?: (lank: string) => void }) {
+  const [kopierad, setKopierad] = useState('')
+  const kopiera = async () => {
+    try { await navigator.clipboard.writeText(lank); setKopierad('Länken är kopierad. Spara den, till exempel i ett mejl till dig själv.') }
+    catch { setKopierad('Det gick inte att kopiera. Spara sidan som bokmärke i stället.') }
+  }
+  return (
+    <div className="mt-6 rounded-card border border-ink bg-card p-5 sm:p-6">
+      <p className="text-help text-muted">Ärende {kod}</p>
+      <h2 className="mt-1 text-h3">Din länk till ärendet</h2>
+      <p className="mt-2">Med länken ser du hur det går, läser vad styrelsen skriver och kan svara. Du behöver inget konto.</p>
+      <p className="mt-3 break-all rounded-card bg-bg p-3 text-help">{lank}</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <a href={lank} className={LANK_SOM_KNAPP} onClick={oppna ? (e) => { e.preventDefault(); oppna(lank) } : undefined}>Öppna ditt ärende</a>
+        <Knapp onClick={kopiera}>Kopiera länken</Knapp>
+      </div>
+      <p aria-live="polite" className="mt-2 text-help">{kopierad}</p>
+      <p className="mt-3 text-help text-muted">{mejlad
+        ? `Vi har skickat länken till ${epost}. Hittar du inget mejl, titta bland skräpposten.`
+        : 'Spara länken nu. Den visas bara här, och styrelsen kan inte se den.'} Länken visar bara ditt ärende. Dela den inte med någon annan.</p>
     </div>
   )
 }

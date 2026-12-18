@@ -3,12 +3,13 @@ import { Falt, inmatning, Knapp } from '../../ui'
 import { startKlar } from '../../start'
 import { visaSom } from '../klient'
 import { LiveFormular, LiveInbjudan, Styrelsen } from '../LiveApp'
-import { forberedInbjudan, formularNyckel, INBJUDAN_NYCKEL, NY_LEDAMOT_EPOST, sattLage, type Abonnemangslage } from './server'
+import { MittArende } from '../MittArende'
+import { ARENDE_NYCKEL, forberedInbjudan, formularNyckel, INBJUDAN_NYCKEL, NY_LEDAMOT_EPOST, sattLage, type Abonnemangslage } from './server'
 
 // Visningsläget: den riktiga appen med en påhittad förening. Överst väljer man vem man är,
 // och allt under raden är exakt det den personen skulle se. Inget sparas.
 
-type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'inbjudan' }
+type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'arende' | 'inbjudan' }
 
 const VEM: Vem[] = [
   { id: 'p1', auth: 'u-p1', vy: 'styrelse', namn: 'Birgitta Holm, ordförande', om: 'Får göra allt i styrelsen. Hon får också bjuda in nya ledamöter, avsluta uppdrag och beställa Styrsam.' },
@@ -17,7 +18,8 @@ const VEM: Vem[] = [
   { id: 'p4', auth: 'u-p4', vy: 'styrelse', namn: 'Johan Nilsson, ledamot', om: 'Attesterar, svarar på ärenden och följer upp beslut. Han får inte bjuda in eller beställa.' },
   { id: 'p6', auth: 'u-p6', vy: 'styrelse', namn: 'Per Åström, suppleant', om: 'Ser allt och kan svara på ärenden, men attesterar inte. Styrelsen har inte beslutat att suppleanter får göra det.' },
   { id: 'p8', auth: 'u-p8', vy: 'styrelse', namn: 'Gunnar Berglund, revisor', om: 'Kan läsa allt och ladda ner, men inte ändra något.' },
-  { id: 'medlem', vy: 'medlem', namn: 'En medlem som skickar ett ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen.' },
+  { id: 'medlem', vy: 'medlem', namn: 'En medlem som skickar ett ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen, och medlemmen får en egen länk till ärendet.' },
+  { id: 'folj', vy: 'arende', namn: 'En medlem som följer sitt ärende', om: 'Margareta Dahl har fått svar från styrelsen och skrivit tillbaka. Med sin egen länk ser hon bara sitt ärende, utan konto, och inte vem i styrelsen som skrev.' },
   { id: 'inbjudan', vy: 'inbjudan', namn: 'En ny ledamot som har fått en inbjudan', om: `Sara Lindqvist är inbjuden av Birgitta. Skriv adressen ${NY_LEDAMOT_EPOST} och sedan vilka sex siffror som helst som kod.` },
 ]
 
@@ -73,6 +75,8 @@ export function Visning() {
   const [lage, setLage] = useState<Abonnemangslage>('aktiv')
   const [version, setVersion] = useState(0)
   const [klar, setKlar] = useState(false)
+  // Länken som medlemmen fick i formuläret. Den öppnas här, så att inget som har skickats försvinner.
+  const [arendeNyckel, setArendeNyckel] = useState(ARENDE_NYCKEL)
   const vem = VEM.find((v) => v.id === vemId) ?? NY
 
   useEffect(() => {
@@ -133,7 +137,8 @@ export function Visning() {
       </section>
       {klar && (
         vemId === 'ny' ? <Styrelsen key={`ny-${version}`} />
-          : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} />
+          : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
+          : vem.vy === 'arende' ? <MittArende key={`folj-${arendeNyckel}-${version}`} nyckel={arendeNyckel} />
           : vem.vy === 'inbjudan' ? <LiveInbjudan key={`inbjudan-${version}`} nyckel={INBJUDAN_NYCKEL} efterJa={efterJa} />
           : <Styrelsen key={`${vemId}-${version}`} />
       )}
