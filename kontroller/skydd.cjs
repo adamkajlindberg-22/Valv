@@ -23,7 +23,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await lyft.getByRole('button', { name: /Jag har ringt|Ring|Kontrollera/ }).first().click().catch(() => {}); await vanta(p, 500);
   const nr = p.locator('[data-test=avtalets-nummer]');
   ok(await nr.count() > 0 && (await nr.first().innerText()).includes('08-465 004 33'), 'den spärrade fakturan visar numret från avtalet');
-  ok(await nr.count() > 0 && (await nr.first().locator('a').getAttribute('href')) === 'tel:021150590', 'numret går att ringa direkt');
+  ok(await nr.count() > 0 && (await nr.first().locator('a').getAttribute('href')) === 'tel:0846500433', 'numret går att ringa direkt');
   await ga('leverantorer');
   const tel = p.locator('[data-test=telefon]');
   ok((await tel.allInnerTexts()).some((t) => t.includes('08-465 004 31')), 'leverantörslistan visar numret');
