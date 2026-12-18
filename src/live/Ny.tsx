@@ -37,7 +37,7 @@ function rollen(roll: string, suppleanterAttesterar: boolean, betalarSjalv: bool
       'Lägger du in ett nytt bankgiro för en leverantör gäller det först när en annan ledamot har godkänt det.',
     ]
     case 'sekreterare': return [
-      'Du skriver protokollet under Protokoll. Dagordningen från mötet blir punkterna.',
+      'Du skriver protokollet under Protokoll. Dagordningen blir punkterna, och spelar ni in mötet finns ett förslag till protokoll efteråt.',
       'Besluten i protokollet blir uppföljningar av sig själva, med ansvarig och dag.',
       'Du och ordföranden får en varning på Idag om för få har svarat att de kommer på ett möte.',
       'Du attesterar fakturor, som de andra ordinarie ledamöterna.',

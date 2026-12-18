@@ -163,8 +163,8 @@ html.levande .hs-etikett { display: inline-flex; }
 .skarm { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--tw) * .108); background: #F4F3EF; }
 .film-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: #F4F3EF; }
 .film-video[data-film="1"] { display: block; }
-.film[data-film="2"] .film-video[data-film="1"], .film[data-film="3"] .film-video[data-film="1"], .film[data-film="4"] .film-video[data-film="1"] { display: none; }
-.film[data-film="2"] .film-video[data-film="2"], .film[data-film="3"] .film-video[data-film="3"], .film[data-film="4"] .film-video[data-film="4"] { display: block; }
+.film[data-film="2"] .film-video[data-film="1"], .film[data-film="3"] .film-video[data-film="1"], .film[data-film="4"] .film-video[data-film="1"], .film[data-film="5"] .film-video[data-film="1"] { display: none; }
+.film[data-film="2"] .film-video[data-film="2"], .film[data-film="3"] .film-video[data-film="3"], .film[data-film="4"] .film-video[data-film="4"], .film[data-film="5"] .film-video[data-film="5"] { display: block; }
 /* Väljaren under telefonen: fyra flikar med namn, och ett streck under varje som fylls medan filmen spelas. */
 .film-prickar { display: none; }
 html.js .film-prickar { display: flex; justify-content: center; gap: 1.25rem; }
@@ -180,7 +180,7 @@ html.js .film-prickar { display: flex; justify-content: center; gap: 1.25rem; }
 .film-prickar button:hover { color: var(--c-pa-natt); }
 /* Med skript går kapitlen att välja genom att trycka på dem. */
 html.js .film-steg li { cursor: pointer; transition: opacity .3s; }
-html.js:not(.rorlig) .film:not([data-film="1"]) li[data-steg="1"], html.js:not(.rorlig) .film:not([data-film="2"]) li[data-steg="2"], html.js:not(.rorlig) .film:not([data-film="3"]) li[data-steg="3"], html.js:not(.rorlig) .film:not([data-film="4"]) li[data-steg="4"] { opacity: .5; }
+html.js:not(.rorlig) .film:not([data-film="1"]) li[data-steg="1"], html.js:not(.rorlig) .film:not([data-film="2"]) li[data-steg="2"], html.js:not(.rorlig) .film:not([data-film="3"]) li[data-steg="3"], html.js:not(.rorlig) .film:not([data-film="4"]) li[data-steg="4"], html.js:not(.rorlig) .film:not([data-film="5"]) li[data-steg="5"] { opacity: .5; }
 
 /* Rörlig film: avsnittet är fem skärmar högt och scenen står still medan man scrollar. Varje skärm är en film. */
 html.rorlig .film { height: calc((var(--steg) + 1) * 100svh); }
@@ -199,7 +199,7 @@ html.rorlig .film-titel::after { content: "Scrolla vidare"; display: block; marg
 html.rorlig .film.e1 .film-titel { opacity: 0; transform: translateY(-1rem); pointer-events: none; }
 html.rorlig .film-steg { position: absolute; inset: 0; margin: 0; display: block; }
 html.rorlig .film-steg li { position: absolute; inset: 0 0 auto; padding: 0; border: 0; opacity: 0; transform: translateY(1.5rem); transition: opacity .5s, transform .8s var(--ease-mjuk); pointer-events: none; cursor: default; }
-html.rorlig .film[data-steg="1"] li[data-steg="1"], html.rorlig .film[data-steg="2"] li[data-steg="2"], html.rorlig .film[data-steg="3"] li[data-steg="3"], html.rorlig .film[data-steg="4"] li[data-steg="4"] { opacity: 1; transform: none; pointer-events: auto; }
+html.rorlig .film[data-steg="1"] li[data-steg="1"], html.rorlig .film[data-steg="2"] li[data-steg="2"], html.rorlig .film[data-steg="3"] li[data-steg="3"], html.rorlig .film[data-steg="4"] li[data-steg="4"], html.rorlig .film[data-steg="5"] li[data-steg="5"] { opacity: 1; transform: none; pointer-events: auto; }
 html.rorlig .film-steg h3 { font-size: clamp(1.875rem, 4.6vw, 3.75rem); font-weight: 300; line-height: 1.05; letter-spacing: -0.018em; max-width: 10em; }
 html.rorlig .film-steg p { margin-top: 1rem; font-size: clamp(1.125rem, 1.5vw, 1.375rem); line-height: 1.5; }
 html.rorlig .film-not { position: absolute; bottom: 0; left: 0; margin: 0; opacity: 0; transition: opacity .5s; }
@@ -207,7 +207,7 @@ html.rorlig .film.e1 .film-not { opacity: 1; }
 @media (max-width: 899px) { html.rorlig .film-not { display: none; } html.rorlig .film-titel::after { margin-top: .75rem; } }
 /* Filmerna tonar över i varandra. */
 html.rorlig .film-video { display: block; opacity: 0; transition: opacity .6s; }
-html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[data-film="2"] .film-video[data-film="2"], html.rorlig .film[data-film="3"] .film-video[data-film="3"], html.rorlig .film[data-film="4"] .film-video[data-film="4"] { opacity: 1; }
+html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[data-film="2"] .film-video[data-film="2"], html.rorlig .film[data-film="3"] .film-video[data-film="3"], html.rorlig .film[data-film="4"] .film-video[data-film="4"], html.rorlig .film[data-film="5"] .film-video[data-film="5"] { opacity: 1; }
 
 /* ---- Det här ingår: sex delar i ett rutnät med tunna linjer */
 .hs-delar { list-style: none; margin: 4rem 0 0; padding: 0; display: grid; }

@@ -50,13 +50,17 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
   return { punkter: ut, tillagt }
 }
 
-export function kallelseText(m: { datum: string; tid: string; plats: string; dagordning: string[] }, forening: string, fran: string, handlingar: Handling[] = []) {
+// Står i kallelsen när mötet ska spelas in, så att alla vet det i förväg.
+export const INSPELNING_I_KALLELSEN = 'Mötet spelas in, så att protokollet blir lättare att skriva. Ljudet tas bort när det är utskrivet, och utskriften läses bara av styrelsen. Säg till före mötet om du inte vill bli inspelad.'
+
+export function kallelseText(m: { datum: string; tid: string; plats: string; dagordning: string[]; spelasIn?: boolean }, forening: string, fran: string, handlingar: Handling[] = []) {
   const h = handlingarText(m.dagordning, handlingar)
   return [
     `Kallelse till styrelsemöte i ${forening}`, '',
     `Dag: ${veckodag(m.datum, true)}`, `Tid: klockan ${klockan(m.tid)}`, ...(m.plats ? [`Plats: ${m.plats}`] : []), '',
     'Dagordning', ...m.dagordning.map((p, i) => `${i + 1}. ${p}`), '',
     ...(h.length ? ['Handlingar', ...h, ''] : []),
+    ...(m.spelasIn ? [INSPELNING_I_KALLELSEN, ''] : []),
     'Svara i Styrsam under Styrelsemöten om du kommer eller inte. Där finns också underlaget.', '', fran,
   ].join('\n')
 }
@@ -128,17 +132,19 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Styrelsemöten"
-        ingress="Bestäm nästa möte, skicka kallelsen med dagordningen och skriv protokollet efteråt."
+        ingress="Bestäm nästa möte, skicka kallelsen och spela in mötet. Efteråt skriver Styrsam ut det och föreslår ett protokoll."
         forklaring={<>
           <p>När ni bestämmer ett möte föreslår Styrsam en dagordning: de punkter varje styrelsemöte har, och det som väntar på styrelsen just nu. Ändra den som ni vill.</p>
           <p>Styrsam skickar inte kallelsen. Du skickar den från din egen e-post, eller skriver ut den, och trycker sedan på ”Kallelsen är skickad”. Då ser alla i styrelsen att den har gått ut.</p>
           <p>Var och en svarar här om den kommer, så att ni ser i god tid om mötet blir beslutsfört. Lägg handlingar vid punkterna, och skriv egna anteckningar som bara du ser.</p>
-          <p>På mötesdagen blir dagordningen punkterna i protokollet. Revisorn kan läsa mötena men inte ändra dem.</p>
+          <p>På mötesdagen blir dagordningen punkterna i protokollet. Spelar ni in mötet skriver Styrsam ut det som sades och gör ett förslag till protokoll efter dagordningen. Utskriften och förslaget läses bara av styrelsen.</p>
+          <p>Revisorn kan läsa mötena men inte ändra dem, och läser det justerade protokollet.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
       {!moten && !fel && <Skelett rader={3} />}
       {moten && (
         <div className="space-y-10">
+          {farSkriva && !planerade.some((m) => m.spelasIn) && <SpelaInPresentation nasta={kommande.find((m) => !m.protokollId) ?? null} markera={(m) => setRedigerar(m)} />}
           {kommande.length === 0 && (
             <Kort>
               <p className="font-bold">Inget styrelsemöte är bestämt</p>
@@ -162,6 +168,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                     {m.andratEfterKallelse ? <Markning ton="varning">Ändrat sedan kallelsen skickades {dag(m.kallelseSkickad!)}</Markning>
                       : m.kallelseSkickad ? <Markning ton="klar">Kallelsen skickades {dag(m.kallelseSkickad)}</Markning>
                       : <Markning>Kallelsen är inte skickad</Markning>}
+                    {m.spelasIn && <span className="ml-2"><Markning ton="klar">Spelas in</Markning></span>}
                   </p>
                   {infor && <Vilkakommer m={m} mig={mig} farSkriva={farSkriva} infor={infor} styrelsen={styrelsen} klar={sagt} />}
                   {infor ? <Dagordning m={m} farSkriva={farSkriva} infor={infor} dokument={dokument} klar={sagt} /> : <>
@@ -208,7 +215,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                   )}
                   {/* På mötesdagen spelas mötet in här. Utskriften och förslaget till protokoll kommer när mötet är slut. */}
                   {farSkriva && dagarTill(m.datum) === 0 && (
-                    <MotetsInspelning mote={{ id: m.id, datum: m.datum, foreningId, foreningNamn }} kanSpelaInNu protokollKlart={false}
+                    <MotetsInspelning mote={{ id: m.id, datum: m.datum, foreningId, foreningNamn }} kanSpelaInNu protokollKlart={false} aviserad={m.spelasIn && !!m.kallelseSkickad}
                       anvant={(id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring öppnas listan */ } ga('protokoll') }} />
                   )}
                 </Kort>
@@ -267,6 +274,7 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
   const [tid, setTid] = useState(mote?.tid ?? '18:30')
   const [plats, setPlats] = useState(mote?.plats ?? senastePlats)
   const [punkter, setPunkter] = useState<string[]>(mote?.dagordning ?? forslag.punkter)
+  const [spelasIn, setSpelasIn] = useState(mote?.spelasIn ?? false)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const idag = lokalIdag()
@@ -290,7 +298,7 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
     if (rena.length === 0) { setFel('Dagordningen behöver minst en punkt.'); return }
     setFel(''); setSparar(true)
     try {
-      await planeraMote(foreningId, mote?.id ?? null, { datum, tid: tid.slice(0, 5), plats, dagordning: rena })
+      await planeraMote(foreningId, mote?.id ?? null, { datum, tid: tid.slice(0, 5), plats, dagordning: rena, spelasIn })
       klar(mote ? `Mötet ${dag(datum)} är ändrat.` : `Mötet ${dag(datum)} är bestämt. Skicka kallelsen när dagordningen är klar.`)
     } catch (err) { meddelaFel(`Mötet sparades inte. ${felText(err)}`); setSparar(false) }
   }
@@ -310,6 +318,13 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
               <input className={inmatning} maxLength={200} value={plats} onChange={(e) => setPlats(e.target.value)} />
             </Falt>
           </div>
+          <label className="mt-6 flex min-h-12 items-start gap-3" data-test="mote-spelas-in">
+            <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" checked={spelasIn} onChange={(e) => setSpelasIn(e.target.checked)} />
+            <span>
+              <span className="block font-bold">Mötet spelas in</span>
+              <span className="mt-1 block text-help text-muted">Det står i kallelsen, så att alla vet i förväg. Efter mötet skriver Styrsam ut det som sades och gör ett förslag till protokoll.</span>
+            </span>
+          </label>
         </Kort>
 
         <section aria-labelledby="mote-dagordning">
@@ -344,5 +359,36 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
         </Kort>
       </div>
     </form>
+  )
+}
+
+// ---------------------------------------------------------------- att spela in mötet
+// Visas för styrelsen tills föreningen har märkt sitt första möte som inspelat.
+function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: (m: Mote) => void }) {
+  return (
+    <section aria-labelledby="spela-in-rubrik" data-test="spela-in-presentation">
+      <Kort>
+        <div className="flex items-start gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary" aria-hidden="true"><Ikon namn="mic" className="size-6" /></span>
+          <div className="min-w-0">
+            <h2 id="spela-in-rubrik" className="text-h3">Låt Styrsam skriva protokollet</h2>
+            <p className="mt-2 max-w-prose">Spela in styrelsemötet med telefonen eller datorn. När mötet är slut skriver Styrsam ut allt som sades och gör ett förslag till protokoll efter dagordningen. Ni granskar och justerar som vanligt.</p>
+          </div>
+        </div>
+        <ol className="mt-5 space-y-3">
+          {[
+            'Kryssa i att mötet spelas in när du bestämmer det. Då står det i kallelsen.',
+            'På mötesdagen trycker du på Spela in mötet, när alla i rummet vet om det.',
+            'Utskriften och förslaget sparas under Dokument och läses bara av styrelsen. Ljudet tas bort.',
+          ].map((t, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span className="w-6 shrink-0 text-right font-serif text-h4 tabular-nums text-muted" aria-hidden="true">{i + 1}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Spela in mötet {dag(nasta.datum)}</Knapp></div>}
+      </Kort>
+    </section>
   )
 }

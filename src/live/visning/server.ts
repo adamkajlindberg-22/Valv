@@ -21,6 +21,8 @@ const nyttId = () => crypto.randomUUID()
 const plusManader = (d: string, m: number) => { const x = new Date(d + 'T12:00:00'); x.setMonth(x.getMonth() + m); return dagStr(x) }
 
 const STYRELSE = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
+// Dokument som bara styrelsen läser: utskriften av ett inspelat möte och förslaget till protokoll.
+const BARA_STYRELSEN = ['motesutskrift', 'protokollforslag']
 
 let lage: Abonnemangslage = 'aktiv'
 const db: Record<string, Rad[]> = {}
@@ -614,6 +616,9 @@ function las(namn: string, q: URLSearchParams, pid: string | null): Svar {
   if (namn === 'inbjudningar' && !farHantera(pid)) rader = []
   // De egna anteckningarna inför mötet läser bara den som skrev dem.
   if (namn === 'motesanteckningar') rader = rader.filter((r) => r.person_id === pid)
+  // Inspelningarna, utskriften och förslaget till protokoll läser bara styrelsen.
+  if ((namn === 'motesinspelningar' || namn === 'inspelningsdelar') && !iStyrelsen(pid)) rader = []
+  if (namn === 'dokument' && !iStyrelsen(pid)) rader = rader.filter((r) => !BARA_STYRELSEN.includes(r.typ as string))
   rader = sortera(filtrera(rader, q), q.get('order'))
   const fran = Number(q.get('offset') ?? 0), antal = q.get('limit') ? Number(q.get('limit')) : undefined
   rader = rader.slice(fran, antal != null ? fran + antal : undefined)
@@ -1187,7 +1192,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (punkter.some((x) => x.length > 200)) return fel('En punkt på dagordningen får vara högst 200 tecken', '22023')
       if (punkter.length < 1 || punkter.length > 40) return fel('Dagordningen behöver mellan en och 40 punkter', '22023')
       if (!a.p_mote) {
-        const rad = { id: nyttId(), forening_id: FORENING, typ: 'styrelsemote', datum: svenskKlocka(datum, klocka), plats: plats || null, kallelse: null, narvaro: [], dagordning: punkter, kallelse_skickad: null, andrad: nu(), planerat_av: pid }
+        const rad = { id: nyttId(), forening_id: FORENING, typ: 'styrelsemote', datum: svenskKlocka(datum, klocka), plats: plats || null, kallelse: null, narvaro: [], dagordning: punkter, kallelse_skickad: null, spelas_in: a.p_spelas_in === true, andrad: nu(), planerat_av: pid }
         db.moten.push(rad); logga('moten', rad.id, 'INSERT', pid)
         return ok(rad.id)
       }
@@ -1196,6 +1201,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       // Flyttas mötet till en annan dag eller tid gäller svaren inte längre.
       if (m.datum !== svenskKlocka(datum, klocka)) db.motessvar = db.motessvar.filter((x) => x.mote_id !== m.id)
       Object.assign(m, { datum: svenskKlocka(datum, klocka), plats: plats || null, dagordning: punkter, andrad: nu() })
+      if (typeof a.p_spelas_in === 'boolean') m.spelas_in = a.p_spelas_in
       logga('moten', m.id as string, 'UPDATE', pid)
       return ok(m.id)
     }
@@ -1514,7 +1520,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (db.motesinspelningar.filter((x) => x.mote_id === m.id).length >= 10) return fel('Mötet har redan tio inspelningar. Ta bort en som inte behövs.', '22023')
       const id = nyttId()
       db.motesinspelningar.push({ id, forening_id: FORENING, mote_id: m.id, satt: a.p_satt, startad: a.p_satt === 'uppladdad' ? m.datum : nu(), startad_av: pid, samtycke: nu(),
-        avslutad: null, antal_delar: null, forslag: null, forslag_tid: null, utskrift_dokument: null, forslag_dokument: null })
+        avslutad: null, antal_delar: null, forslag: null, forslag_tid: null, utskrift_dokument: null, forslag_dokument: null, anvant: null })
       return ok(id)
     }
     case 'lagg_till_inspelningsdel': {
@@ -1543,6 +1549,14 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       Object.assign(i, { avslutad: nu(), antal_delar: n })
       return ok(undefined, 204)
     }
+    case 'motesdokument_att_ta_bort': {
+      if (!iStyrelsen(pid)) return ok([])
+      const dagen = (t: string) => dagStr(new Date(t))
+      const klara = db.moten.filter((m) => m.typ === 'styrelsemote' && db.protokoll.some((p) => p.mote_id === m.id
+        && (p.status === 'justerat' || (p.status === 'for_justering' && p.underskrivet))))
+      return ok(db.dokument.filter((d) => BARA_STYRELSEN.includes(d.typ as string) && !d.borttagen
+        && klara.some((m) => dagen(m.datum as string) === d.datum)).map((d) => d.id))
+    }
     case 'anvand_protokollforslag': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
       if (!i || !farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
@@ -1559,6 +1573,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const ren = rensaProtokoll({ ...(pr.innehall as Rad), punkter: f.punkter.map((p) => ({ rubrik: p.rubrik, text: p.text, beslut: p.beslut.map((b) => ({ text: b.text })) })) })
       if (typeof ren === 'string') return fel(ren, '22023')
       Object.assign(pr, { innehall: ren, ai_utkast: true, andrad: nu() })
+      i.anvant = nu()
       logga('protokoll', pr.id as string, 'UPDATE', pid)
       return ok(pr.id)
     }

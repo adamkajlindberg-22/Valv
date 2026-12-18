@@ -120,7 +120,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Protokoll"
-        ingress="Skriv protokollet under eller efter mötet. När det är klart blir besluten uppföljningar och protokollet skrivs ut för underskrift."
+        ingress="Skriv protokollet under eller efter mötet. Spelar ni in mötet finns ett förslag att utgå från. När protokollet är klart blir besluten uppföljningar och det skrivs ut för underskrift."
         forklaring={<>
           <p>Mallen har de punkter som de flesta styrelsemöten har. Ändra, ta bort eller lägg till punkter. Ett beslut skrivs under den punkt där det fattades, med vem som ansvarar och när det följs upp.</p>
           <p>Den som röstar emot ett beslut kan reservera sig. Reservationen skrivs under beslutet, står i protokollet och följer med beslutet till Beslut att följa upp.</p>

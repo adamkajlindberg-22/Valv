@@ -84,7 +84,7 @@ export const uppfoljText = (b: LiveBeslut) => {
   return `Följs upp ${dag(b.uppfoljning)}.`
 }
 
-export type Uppgift = { id: string; titel: string; text: ReactNode; knapp: string; sida: string; varning?: boolean; flik?: 'attestera' | 'betala'; faktura?: string }
+export type Uppgift = { id: string; titel: string; text: ReactNode; knapp: string; sida: string; varning?: boolean; flik?: 'attestera' | 'betala'; faktura?: string; mote?: string }
 
 // Bankgirot skrivs med bindestreck. Bara siffror går också bra, Styrsam sätter in strecket.
 export const bankgiroForm = (v: string) => {

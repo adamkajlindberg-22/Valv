@@ -3,7 +3,7 @@
 // i hemsida.css. Har man bett om minskade rörelser står avsnittet som en vanlig lista: man väljer film genom att
 // trycka på den, och filmen startar först när man själv trycker på spela.
 
-const STEG = 4
+const STEG = 5
 const html = document.documentElement
 html.classList.add('js')
 

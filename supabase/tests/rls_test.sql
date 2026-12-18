@@ -4580,4 +4580,110 @@ begin
   raise notice 'ok 64: bara styrelsen spelar in, med bekräftelse, ljudet släpps när det är utskrivet, och förslaget ändrar protokollet först när någon väljer det';
 end $$;
 
+-- ---------------------------------------------------------------- 65. Inspelade möten runt om: bara styrelsen läser utskriften, kallelsen och påminnelserna
+-- Fortsätter i Brf Inspelningen från 64. Utskriften och förslaget finns kvar som dokument.
+reset role;
+insert into public.dokument (forening_id, filvag, typ, titel, datum)
+  values ('20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/vanligt.pdf', 'ovrigt', 'Vanligt dokument', current_date);
+do $$
+declare f text := '20000000-0000-0000-0000-000000000ee1';
+begin
+  if to_regclass('storage.objects') is not null then
+    execute format('insert into storage.objects (bucket_id, name) values (%L, %L), (%L, %L), (%L, %L)',
+      'dokument', f || '/moten/utskrift.pdf', 'dokument', f || '/moten/forslag.pdf', 'dokument', f || '/vanligt.pdf');
+  end if;
+end $$;
+-- Ett förslag som någon ska använda, och ett möte som ska spelas in.
+do $$
+declare x uuid;
+begin
+  insert into public.motesinspelningar (forening_id, mote_id, satt, samtycke, avslutad, antal_delar, forslag, forslag_tid)
+  values ('20000000-0000-0000-0000-000000000ee1', (select id from insp where namn = 'idag'), 'uppladdad', now(), now(), 0,
+          '{"punkter":[{"rubrik":"Taket","text":"Styrelsen diskuterade taket.","beslut":[]}],"oklart":[]}', now())
+  returning id into x;
+  insert into insp values ('forslag', x);
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee2"}', true) \g /dev/null
+do $$
+declare f text := '20000000-0000-0000-0000-000000000ee1';
+begin
+  -- Revisorn läser föreningens vanliga dokument, men inte utskriften eller förslaget.
+  if not exists (select 1 from public.dokument where titel = 'Vanligt dokument') then raise exception 'FEL: revisorn läste inte föreningens vanliga dokument'; end if;
+  if exists (select 1 from public.dokument where typ in ('motesutskrift', 'protokollforslag')) then raise exception 'FEL: revisorn läste utskriften av styrelsemötet'; end if;
+  if to_regclass('storage.objects') is not null then
+    if exists (select 1 from storage.objects where bucket_id = 'dokument' and name like f || '/moten/%') then raise exception 'FEL: revisorn läste filen med utskriften'; end if;
+    if not exists (select 1 from storage.objects where bucket_id = 'dokument' and name = f || '/vanligt.pdf') then raise exception 'FEL: revisorn läste inte en vanlig fil'; end if;
+  end if;
+  if exists (select 1 from public.motesdokument_att_ta_bort(f::uuid)) then raise exception 'FEL: revisorn fick förslag på dokument att ta bort'; end if;
+  perform pg_temp.nekas(format('select public.planera_mote(%L, null, current_date + 3, %L, %L, %L, true)', f, '18:00', 'Lokalen', '["Ekonomi"]'), 'revisorn bestämde ett möte');
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare f text := '20000000-0000-0000-0000-000000000ee1'; m uuid; pr uuid;
+begin
+  -- Styrelsen läser fortfarande båda.
+  if (select count(*) from public.dokument where typ in ('motesutskrift', 'protokollforslag')) <> 2 then raise exception 'FEL: sekreteraren läste inte utskriften och förslaget'; end if;
+  if to_regclass('storage.objects') is not null then
+    if (select count(*) from storage.objects where bucket_id = 'dokument' and name like f || '/moten/%') <> 2 then raise exception 'FEL: sekreteraren läste inte filerna'; end if;
+  end if;
+  -- Filen följer dokumentet, och en fil i mötesmappen utan dokument räknas som styrelsens.
+  if not public.styrelsens_fil(f || '/moten/utskrift.pdf') or public.styrelsens_fil(f || '/vanligt.pdf') or not public.styrelsens_fil(f || '/moten/ny.pdf') then
+    raise exception 'FEL: Styrsam visste inte vilka filer som är styrelsens';
+  end if;
+
+  -- Mötet märks som inspelat när det bestäms. Utan valet behåller mötet det som gällde.
+  m := public.planera_mote(f::uuid, null, current_date + 3, '18:00', 'Lokalen', '["Ekonomi"]', true);
+  if not (select spelas_in from public.moten where id = m) then raise exception 'FEL: mötet märktes inte som inspelat'; end if;
+  perform public.planera_mote(f::uuid, m, current_date + 4, '18:00', 'Lokalen', '["Ekonomi"]');
+  if not (select spelas_in from public.moten where id = m) then raise exception 'FEL: märkningen försvann när mötet ändrades'; end if;
+  perform public.planera_mote(f::uuid, m, current_date + 4, '18:00', 'Lokalen', '["Ekonomi"]', false);
+  if (select spelas_in from public.moten where id = m) then raise exception 'FEL: märkningen gick inte att ta bort'; end if;
+  if (select spelas_in from public.moten where id = public.planera_mote(f::uuid, null, current_date + 5, '18:00', '', '["Ekonomi"]')) then
+    raise exception 'FEL: ett nytt möte märktes som inspelat utan att någon valde det';
+  end if;
+
+  -- Styrsam vet när förslaget har använts.
+  perform public.anvand_protokollforslag((select id from insp where namn = 'forslag'), true);
+  if (select anvant from public.motesinspelningar where id = (select id from insp where namn = 'forslag')) is null then raise exception 'FEL: Styrsam visste inte att förslaget användes'; end if;
+
+  -- Innan protokollet är justerat föreslås inget att ta bort.
+  if exists (select 1 from public.motesdokument_att_ta_bort(f::uuid)) then raise exception 'FEL: dokument föreslogs innan protokollet var justerat'; end if;
+end $$;
+
+-- Protokollet blir klart men är inte underskrivet: inget föreslås än.
+reset role;
+update public.protokoll set status = 'for_justering' where mote_id = (select id from insp where namn = 'idag');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.motesdokument_att_ta_bort('20000000-0000-0000-0000-000000000ee1')) then raise exception 'FEL: dokument föreslogs innan protokollet var underskrivet'; end if;
+end $$;
+-- Det underskrivna protokollet kopplas. Då räknas protokollet som justerat.
+reset role;
+insert into public.dokument (id, forening_id, filvag, typ, titel, datum) values ('30000000-0000-0000-0000-000000000ee9',
+  '20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/underskrivet.pdf', 'protokoll', 'Underskrivet', current_date);
+update public.protokoll set underskrivet = '30000000-0000-0000-0000-000000000ee9' where mote_id = (select id from insp where namn = 'idag');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ee1'; d uuid;
+begin
+  if (select count(*) from public.motesdokument_att_ta_bort(f)) <> 2 then raise exception 'FEL: utskriften och förslaget föreslogs inte när protokollet var justerat'; end if;
+  -- Ingenting är borttaget av sig självt. Sekreteraren lägger utskriften i papperskorgen.
+  if (select count(*) from public.dokument where typ in ('motesutskrift', 'protokollforslag') and borttagen is null) <> 2 then raise exception 'FEL: något togs bort av sig självt'; end if;
+  d := (select id from public.dokument where typ = 'motesutskrift');
+  perform public.kasta_dokument(d);
+  if (select count(*) from public.motesdokument_att_ta_bort(f)) <> 1 then raise exception 'FEL: ett dokument i papperskorgen föreslogs igen'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee3"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.motesdokument_att_ta_bort('20000000-0000-0000-0000-000000000ee1')) then raise exception 'FEL: grannen fick förslag på dokument att ta bort'; end if;
+  raise notice 'ok 65: bara styrelsen läser utskriften och förslaget, kallelsen kan säga att mötet spelas in, och styrelsen väljer själv när de tas bort';
+end $$;
+
 rollback;

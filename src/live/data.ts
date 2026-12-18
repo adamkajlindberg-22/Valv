@@ -1200,16 +1200,18 @@ export type Mote = {
   id: string; datum: string; tid: string; plats: string; dagordning: string[]
   kallelseSkickad: string | null; andratEfterKallelse: boolean; planerat: boolean
   protokollId: string | null; protokollStatus: Protokoll['status'] | null
+  // Styrelsen har bestämt att mötet ska spelas in. Det står i kallelsen.
+  spelasIn: boolean
 }
-export type NyttMote = { datum: string; tid: string; plats: string; dagordning: string[] }
+export type NyttMote = { datum: string; tid: string; plats: string; dagordning: string[]; spelasIn?: boolean }
 
 export async function hamtaMoten(foreningId: string): Promise<Mote[]> {
   const [m, p] = await Promise.all([
-    supabase.from('moten').select('id, datum, plats, dagordning, kallelse_skickad, andrad, planerat_av').eq('forening_id', foreningId).eq('typ', 'styrelsemote'),
+    supabase.from('moten').select('id, datum, plats, dagordning, kallelse_skickad, andrad, planerat_av, spelas_in').eq('forening_id', foreningId).eq('typ', 'styrelsemote'),
     supabase.from('protokoll').select('id, status, mote_id').eq('forening_id', foreningId),
   ])
   kasta(m.error); kasta(p.error)
-  type Rad = { id: string; datum: string; plats: string | null; dagordning: unknown; kallelse_skickad: string | null; andrad: string | null; planerat_av: string | null }
+  type Rad = { id: string; datum: string; plats: string | null; dagordning: unknown; kallelse_skickad: string | null; andrad: string | null; planerat_av: string | null; spelas_in: boolean | null }
   const protokoll = (p.data ?? []) as { id: string; status: Protokoll['status']; mote_id: string }[]
   return ((m.data ?? []) as Rad[]).map((r) => {
     const pr = protokoll.find((x) => x.mote_id === r.id)
@@ -1221,12 +1223,12 @@ export async function hamtaMoten(foreningId: string): Promise<Mote[]> {
       dagordning: Array.isArray(r.dagordning) ? (r.dagordning as unknown[]).map(String) : [],
       kallelseSkickad: r.kallelse_skickad,
       andratEfterKallelse: !!r.kallelse_skickad && !!r.andrad && r.andrad > r.kallelse_skickad,
-      protokollId: pr?.id ?? null, protokollStatus: pr?.status ?? null,
+      protokollId: pr?.id ?? null, protokollStatus: pr?.status ?? null, spelasIn: !!r.spelas_in,
     }
   }).sort((a, b) => a.datum.localeCompare(b.datum) || a.tid.localeCompare(b.tid))
 }
 export async function planeraMote(foreningId: string, id: string | null, d: NyttMote): Promise<string> {
-  const { data, error } = await supabase.rpc('planera_mote', { p_forening: foreningId, p_mote: id, p_datum: d.datum, p_tid: d.tid, p_plats: d.plats, p_dagordning: d.dagordning })
+  const { data, error } = await supabase.rpc('planera_mote', { p_forening: foreningId, p_mote: id, p_datum: d.datum, p_tid: d.tid, p_plats: d.plats, p_dagordning: d.dagordning, ...(d.spelasIn === undefined ? {} : { p_spelas_in: d.spelasIn }) })
   kasta(error)
   return data as string
 }
@@ -1526,13 +1528,15 @@ export type ForslagTillProtokoll = { punkter: { rubrik: string; text: string; be
 export type Inspelning = {
   id: string; moteId: string; satt: 'inspelning' | 'uppladdad'; startad: string; startadAv: string | null; avslutad: string | null
   antalDelar: number | null; forslag: ForslagTillProtokoll | null; utskriftDokument: string | null; forslagDokument: string | null; delar: Inspelningsdel[]
+  // När förslaget fördes in i protokollet.
+  anvant: string | null
 }
 export const LJUDTYPER = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/x-m4a', 'audio/m4a']
 export const LJUD_MAX = 24 * 1024 * 1024
 
 export async function hamtaInspelningar(foreningId: string): Promise<Inspelning[]> {
   const [i, d] = await Promise.all([
-    supabase.from('motesinspelningar').select('id, mote_id, satt, startad, startad_av, avslutad, antal_delar, forslag, utskrift_dokument, forslag_dokument').eq('forening_id', foreningId),
+    supabase.from('motesinspelningar').select('id, mote_id, satt, startad, startad_av, avslutad, antal_delar, forslag, utskrift_dokument, forslag_dokument, anvant').eq('forening_id', foreningId),
     supabase.from('inspelningsdelar').select('inspelning_id, nr, status, sekunder, start_sekund, text, fel').eq('forening_id', foreningId),
   ])
   kasta(i.error); kasta(d.error)
@@ -1540,10 +1544,24 @@ export async function hamtaInspelningar(foreningId: string): Promise<Inspelning[
   const delar = (d.data ?? []) as DelRad[]
   return (i.data ?? []).map((r) => ({
     id: r.id, moteId: r.mote_id, satt: r.satt, startad: r.startad, startadAv: r.startad_av, avslutad: r.avslutad, antalDelar: r.antal_delar,
-    forslag: (r.forslag as ForslagTillProtokoll | null) ?? null, utskriftDokument: r.utskrift_dokument, forslagDokument: r.forslag_dokument,
+    forslag: (r.forslag as ForslagTillProtokoll | null) ?? null, utskriftDokument: r.utskrift_dokument, forslagDokument: r.forslag_dokument, anvant: r.anvant ?? null,
     delar: delar.filter((x) => x.inspelning_id === r.id).sort((a, b) => a.nr - b.nr)
       .map((x) => ({ nr: x.nr, status: x.status, sekunder: x.sekunder, startSekund: x.start_sekund, text: x.text, fel: x.fel })),
   })).sort((a, b) => b.startad.localeCompare(a.startad))
+}
+
+// Förslag till protokoll som är klara men inte använda, ett per möte. Bara styrelsen får några svar.
+export async function hamtaOanvandaForslag(foreningId: string): Promise<{ moteId: string }[]> {
+  const { data, error } = await supabase.from('motesinspelningar').select('mote_id').eq('forening_id', foreningId)
+    .not('forslag_tid', 'is', null).is('anvant', null)
+  kasta(error)
+  return [...new Set((data ?? []).map((r) => r.mote_id as string))].map((moteId) => ({ moteId }))
+}
+// Utskrifter och förslag från möten vars protokoll är justerat. Styrsam föreslår att de tas bort, men styrelsen väljer.
+export async function hamtaMotesdokumentAttTaBort(foreningId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('motesdokument_att_ta_bort', { p_forening: foreningId })
+  kasta(error)
+  return ((data ?? []) as (string | { motesdokument_att_ta_bort: string })[]).map((x) => (typeof x === 'string' ? x : x.motesdokument_att_ta_bort))
 }
 
 // Funktionen motesutskrift svarar med text skriven för människor när något går fel.

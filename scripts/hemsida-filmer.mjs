@@ -1,8 +1,8 @@
-// Spelar in hemsidans fyra filmer ur appens visningsläge. Varje film är ett riktigt flöde i appen, med en påhittad förening.
+// Spelar in hemsidans fem filmer ur appens visningsläge. Varje film är ett riktigt flöde i appen, med en påhittad förening.
 // Bildrutorna tas med Chromes skärminspelning och sätts ihop med ffmpeg, som måste finnas installerat.
 //   1. Bygg appen och starta den, till exempel: npx vite preview --outDir dist-live --port 4180
-//   2. node scripts/hemsida-filmer.mjs http://localhost:4180 [attest|bluff|mote|revisor]
-// Utan namn spelas alla fyra in. Filmerna och deras stillbilder läggs i hemsida/filmer/. Spela in dem igen när appens utseende ändras.
+//   2. node scripts/hemsida-filmer.mjs http://localhost:4180 [attest|bluff|mote|protokoll|revisor]
+// Utan namn spelas alla fem in. Filmerna och deras stillbilder läggs i hemsida/filmer/. Spela in dem igen när appens utseende ändras.
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -61,6 +61,37 @@ const FILMER = {
     await tryck(p.getByRole('button', { name: 'Jag kommer', exact: true })); await vila(2400)
     await rulla(p.getByRole('heading', { name: 'Dagordning' }), 90, 1400); await vila(2800)
   },
+  // Erik spelade in mötet. Efteråt öppnar han protokollet och för in Styrsams förslag efter dagordningen.
+  protokoll: async ({ p, som, tryck, rulla, vila, gomAngra }) => {
+    // Själva inspelningen görs innan filmen börjar, så att ingen behöver se väntan.
+    await p.getByLabel('Du ser appen som').selectOption({ label: 'Erik Sandberg, sekreterare' }); await vila(900)
+    await p.evaluate(() => { location.hash = '#protokoll' }); await vila(1200)
+    await p.getByRole('button', { name: /Fortsätt skriva/ }).first().click(); await vila(1200)
+    await p.getByLabel('Alla som är med på mötet vet att det spelas in').check()
+    await p.getByRole('button', { name: 'Spela in mötet' }).click(); await vila(4000)
+    await p.getByRole('button', { name: 'Avsluta inspelningen' }).click()
+    await p.locator('[data-test=inspelning-klar]').waitFor({ timeout: 60000 })
+    await p.evaluate(() => { location.hash = '#idag'; window.scrollTo(0, 0) }); await vila(1500)
+    // Raden om att mötet är utskrivet syns när man har lämnat mötet. Den stängs innan filmen börjar.
+    const rad0 = p.locator('[data-test=inspelning-rad]')
+    if (await rad0.count()) { await rad0.getByRole('button', { name: 'Stäng' }).click(); await vila(500) }
+    await som('Erik Sandberg, sekreterare')
+    await vila(1300)
+    await tryck(meny(p, 'Meny')); await vila(1000)
+    const rad = p.getByRole('button', { name: /^Protokoll/ }).first()
+    await rulla(rad, 380, 1000); await vila(400)
+    await tryck(rad); await vila(1400)
+    await tryck(p.getByRole('button', { name: /Fortsätt skriva/ }).first()); await vila(1500)
+    const klar = p.locator('[data-test=inspelning-klar]')
+    await rulla(klar, 120, 1100); await vila(1800)
+    const anvand = klar.getByRole('button', { name: 'Använd förslaget i protokollet' })
+    await rulla(anvand, 420, 900); await vila(700)
+    await tryck(anvand); await vila(2000); await gomAngra()
+    // Filmen slutar på det första beslutet i förslaget.
+    const beslut = p.getByLabel(/^Beslut under §/).first()
+    if (await beslut.count()) await rulla(beslut, 300, 1800)
+    await vila(3400)
+  },
   // Revisorn Gunnar läser årets kontrollrapport.
   revisor: async ({ p, som, tryck, rulla, vila }) => {
     await som('Gunnar Berglund, revisor')
@@ -75,8 +106,8 @@ const FILMER = {
 }
 
 async function spela(VILKEN) {
-  const b = await chromium.launch()
-  const c = await b.newContext({ viewport: { width: B, height: H }, deviceScaleFactor: 2, hasTouch: false, reducedMotion: 'no-preference' })
+  const b = await chromium.launch({ args: ['--lang=sv-SE'], env: { ...process.env, LANG: 'sv_SE.UTF-8', LANGUAGE: 'sv' } })
+  const c = await b.newContext({ viewport: { width: B, height: H }, deviceScaleFactor: 2, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', hasTouch: false, reducedMotion: 'no-preference' })
   const p = await c.newPage()
   await p.goto(ADRESS + '/?visning'); await p.waitForTimeout(1500)
   const som = async (n) => { await p.getByLabel('Du ser appen som').selectOption({ label: n }); await p.waitForTimeout(700) }

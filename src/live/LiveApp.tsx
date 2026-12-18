@@ -16,7 +16,7 @@ import { FONSTER } from '../huset'
 import {
   arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
-  hamtaMoten, type Mote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
+  hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaDokument, type Dok, inbjudanInfo, lamnaArende, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
@@ -34,7 +34,7 @@ import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
 import { StammaSida } from './Stamma'
 import { omradeFor } from './omraden'
 import { Underlag } from './Underlag'
-import { MotenSida, moteRubrik } from './Moten'
+import { MotenSida, moteRubrik, OPPNA_PROTOKOLL } from './Moten'
 import { InspelningsRad } from './Inspelning'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
@@ -510,7 +510,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [komKvar, setKomKvar] = useState<number | null>(null)
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
-    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[] } | null>(null)
+    fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
+    ofo: { moteId: string }[]; mtb: string[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -521,8 +522,10 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       // Bara den som får bjuda in ser inbjudningarna. Andra får ingen påminnelse.
       farBjudaIn(foreningId).then((far) => far ? hamtaInbjudningar(foreningId) : null).catch(() => null), hamtaMoten(foreningId).catch(() => [] as Mote[]),
       hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null),
-      hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[])])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[]),
+      // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
+      hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -614,7 +617,14 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         text: `${beslutsforText(lage)}${lage.allaSvarat ? ' Flytta mötet eller kalla in en suppleant.' : ` Har inte svarat: ${uppraknat(lage.inteSvarat.map((l) => l.namn))}.`}`,
       })
     }
-    if (utanProtokoll) uppgifter.push({
+    // Ett inspelat möte: förslaget till protokoll är klart. Det ersätter påminnelsen om protokollet för samma möte.
+    const medForslag = farSkriva ? data.mo.filter((m) => data.ofo.some((x) => x.moteId === m.id) && !klartProtokoll(m)) : []
+    for (const m of medForslag.slice(-1)) uppgifter.push({
+      id: 'forslag-klart', sida: 'protokoll', mote: m.id, knapp: 'Öppna protokollet',
+      titel: `Förslaget till protokoll från mötet ${dag(m.datum)} är klart`,
+      text: 'Styrsam har skrivit ut mötet och gjort ett förslag efter dagordningen. Granska det och för in det i protokollet, eller skriv protokollet själv.',
+    })
+    if (utanProtokoll && !medForslag.some((m) => m.id === utanProtokoll.id)) uppgifter.push({
       id: 'mote-protokoll', sida: 'moten', knapp: 'Gå till mötet',
       titel: `Protokollet från mötet ${dag(utanProtokoll.datum)} är inte klart`,
       text: utanProtokoll.protokollId ? 'Det finns ett utkast. När det är klart blir besluten uppföljningar av sig själva.' : 'Dagordningen blir punkterna i protokollet, så att du bara fyller i vad som sades och beslutades.',
@@ -717,6 +727,11 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       titel: utanSvar.length === 1 ? `${utanSvar[0].epost ?? 'En inbjuden'} har inte tackat ja` : `${utanSvar.length} inbjudna har inte tackat ja`,
       text: 'Inbjudan skickades för mer än tre dagar sedan. Fråga om mejlet kom fram, eller skicka en ny länk med Skicka igen.',
     })
+    if (farSkriva && data.mtb.length > 0) uppgifter.push({
+      id: 'motesdokument', sida: 'dokument', knapp: 'Gå till dokumenten',
+      titel: data.mtb.length === 1 ? 'Ett dokument från ett inspelat möte kan tas bort' : `${data.mtb.length} dokument från inspelade möten kan tas bort`,
+      text: 'Protokollet är justerat, så utskriften och förslaget behövs inte längre. De återger ordagrant det som sades. Styrsam föreslår att ni lägger dem i papperskorgen, men tar aldrig bort något själv.',
+    })
     const gallra = farSkriva ? data.d.filter(kanGallras) : []
     if (gallra.length > 0) uppgifter.push({
       id: 'gallra', sida: 'dokument', knapp: 'Gå till dokumenten',
@@ -792,7 +807,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{u.varning && <span className="sr-only">Varning: </span>}{u.titel}</p>
                     <p className="mt-1 text-muted">{u.text}</p>
-                    <div className="mt-4"><Knapp variant={i === 0 && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => { if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null; ga(u.sida) }}>{u.knapp}</Knapp></div>
+                    <div className="mt-4"><Knapp variant={i === 0 && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
+                      if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
+                      // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
+                      if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
+                      else ga(u.sida)
+                    }}>{u.knapp}</Knapp></div>
                   </div>
                 </div>
               </Kort>

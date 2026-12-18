@@ -256,7 +256,7 @@ function Pagar({ l, kompakt }: { l: Live; kompakt?: boolean }) {
   )
 }
 
-export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anvant, forst }: {
+export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anvant, forst, aviserad }: {
   mote: Motet
   // Står överst i ett eget kort, utan linjen ovanför.
   forst?: boolean
@@ -266,6 +266,8 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
   // Körs innan förslaget används, till exempel för att spara det som är skrivet i protokollet.
   fore?: () => Promise<boolean>
   anvant: (protokollId: string) => void
+  // Kallelsen sa att mötet spelas in.
+  aviserad?: boolean
 }) {
   const { meddela, meddelaFel } = useApp()
   useLaget()
@@ -406,7 +408,8 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
     const mik = kanSpelaInNu && kanSpelaIn() && !live
     innehall = (
       <div className="mt-2 max-w-prose" data-test="inspelning-start">
-        <p>Styrsam skriver ut det som sägs och gör ett förslag till protokoll när mötet är slut. Utskriften och förslaget sparas under Dokument. Ljudet tas bort när det är utskrivet.</p>
+        <p>Styrsam skriver ut det som sägs och gör ett förslag till protokoll när mötet är slut. Utskriften och förslaget sparas under Dokument, och bara styrelsen kan läsa dem. Ljudet tas bort när det är utskrivet.</p>
+        {aviserad && <p className="mt-2 text-muted">Kallelsen sa att mötet spelas in. Fråga ändå alla i rummet innan du börjar.</p>}
         <label className="mt-4 flex min-h-12 items-start gap-3">
           <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" checked={samtycke} onChange={(e) => setSamtycke(e.target.checked)} />
           <span>Alla som är med på mötet vet att det spelas in</span>

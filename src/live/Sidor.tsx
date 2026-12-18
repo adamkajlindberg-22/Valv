@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
   STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
-  kastaDokument, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
+  kastaDokument, hamtaMotesdokumentAttTaBort, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
   avvisaAttestregler, foreslaAttestregler, godkannAttestregler, hamtaAttestreglerHela, type AttestReglerHela,
@@ -46,8 +46,8 @@ const ALLA = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant', 're
 type Rad = { till: string; ikon: string; titel: string; text: string; roller: string[] }
 const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-moten', rubrik: OMRADEN.moten.namn, rader: [
-    { till: 'moten', ikon: 'moten', titel: 'Styrelsemöten', text: 'Nästa möte, kallelsen och underlaget.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
-    { till: 'protokoll', ikon: 'dokument', titel: 'Protokoll', text: 'Skriv protokollet under eller efter mötet.', roller: ALLA },
+    { till: 'moten', ikon: 'moten', titel: 'Styrelsemöten', text: 'Nästa möte, kallelsen, underlaget och inspelningen.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
+    { till: 'protokoll', ikon: 'dokument', titel: 'Protokoll', text: 'Skriv protokollet själv, eller utgå från förslaget från ett inspelat möte.', roller: ALLA },
     { till: 'beslut', ikon: 'klocka', titel: 'Beslut att följa upp', text: 'Vem som gör vad, och när.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'forslag', ikon: 'rost', titel: 'Beslut mellan möten', text: 'En fråga som inte kan vänta till nästa möte.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot'] },
     { till: 'stamma', ikon: 'brev', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
@@ -460,6 +460,8 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const [fel, setFel] = useState('')
   const [sok, setSok] = useState('')
   const [baraGallra, setBaraGallra] = useState(false)
+  // Utskrifter och förslag från möten vars protokoll är justerat.
+  const [franMoten, setFranMoten] = useState<Set<string>>(new Set())
   const [visaKorg, setVisaKorg] = useState(false)
   const [ny, setNy] = useState(false)
   const [borta, setBorta] = useState<Set<string>>(new Set())
@@ -469,10 +471,10 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
 
   useEffect(() => {
     let slut = false
-    Promise.all([hamtaDokument(foreningId), hamtaAvtal(foreningId), hamtaStyrelsen(foreningId).catch(() => [])])
-      .then(([d, a, l]) => {
+    Promise.all([hamtaDokument(foreningId), hamtaAvtal(foreningId), hamtaStyrelsen(foreningId).catch(() => []), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[])])
+      .then(([d, a, l, m]) => {
         if (slut) return
-        setDok(d); setAvtal(a); setLedamoter(l); setFel('')
+        setDok(d); setAvtal(a); setLedamoter(l); setFranMoten(new Set(m)); setFel('')
         // Väntar en annan i styrelsen på ett ja, öppnas papperskorgen direkt.
         if (d.some((x) => x.borttagen && giltigBegaran(x) && x.raderingBegardAv !== mig.personId)) setVisaKorg(true)
       })
@@ -498,6 +500,22 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       avbrytUppskjutet(t); timers.current.delete(id); ta()
     })
   }
+  const flera = (ids: string[], text: string, gor: () => Promise<void>) => {
+    setBorta((b) => new Set([...b, ...ids]))
+    const ta = () => setBorta((b) => { const n = new Set(b); ids.forEach((i) => n.delete(i)); return n })
+    const nyckel = ids.join(',')
+    const timer = skjutUpp(async () => {
+      timers.current.delete(nyckel)
+      try { await gor() } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
+      ta(); setVersion((v) => v + 1)
+    })
+    timers.current.set(nyckel, timer)
+    meddela(text, () => {
+      const t = timers.current.get(nyckel)
+      if (t === undefined) { meddela('De ligger redan i papperskorgen.'); return false }
+      avbrytUppskjutet(t); timers.current.delete(nyckel); ta()
+    })
+  }
   const direkt = async (id: string, gor: () => Promise<string>) => {
     setArbetar(id)
     try { meddela(await gor()) } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
@@ -509,6 +527,8 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const korg = alla.filter((d) => d.borttagen && !borta.has(d.id))
   const galler = gallande(alla)
   const attGallra = aktiva.filter(kanGallras)
+  const kanTasBort = (d: Dok) => franMoten.has(d.id) && !d.borttagen
+  const motesdok = aktiva.filter((d) => kanTasBort(d) && !borta.has(d.id))
   const s = sok.trim().toLowerCase()
   const synliga = aktiva.filter((d) => !borta.has(d.id) && (!baraGallra || kanGallras(d)) && (!s || `${d.titel} ${typnamn(d.typ)}`.toLowerCase().includes(s)))
   const attSaga = avtal.filter((a) => !borta.has(a.id))
@@ -519,7 +539,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       <Sidhuvud tillbaka={() => ga('meny')} titel="Dokument och avtal"
         ingress="Protokoll, stadgar, försäkring och avtal."
         forklaring={<>
-          <p>Alla i styrelsen och revisorn kan läsa dokumenten. Protokoll, stadgar och årsredovisningar sparas för gott.</p>
+          <p>Alla i styrelsen och revisorn kan läsa dokumenten. Utskrifter och förslag från inspelade möten läser bara styrelsen. Protokoll, stadgar och årsredovisningar sparas för gott.</p>
           <p>Annat kan läggas i papperskorgen. Att radera något för gott ur papperskorgen kräver att två i styrelsen säger ja.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
@@ -537,6 +557,17 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
           <p className="mt-1 max-w-prose text-muted">Ansökningar om andrahand och medlemskap innehåller personuppgifter. Styrsam föreslår att de läggs i papperskorgen om ni inte behöver dem längre. Beslutet står kvar i protokollet. Styrsam tar aldrig bort något själv.</p>
           <div className="mt-4"><Knapp onClick={() => setBaraGallra((b) => !b)}>{baraGallra ? 'Visa alla dokument' : 'Visa bara dem'}</Knapp></div>
         </Kort>
+      )}
+
+      {dok && farSkriva && motesdok.length > 0 && !baraGallra && (
+        <div className="mb-10" data-test="motesdokument-ta-bort"><Kort>
+          <p className="font-bold">{motesdok.length === 1 ? 'Ett dokument från ett inspelat möte behövs inte längre' : `${motesdok.length} dokument från inspelade möten behövs inte längre`}</p>
+          <p className="mt-1 max-w-prose text-muted">Protokollet är justerat, och det är protokollet som gäller. Utskriften och förslaget återger ordagrant det som sades, ofta med namn. Styrsam föreslår att de läggs i papperskorgen, men tar aldrig bort något själv.</p>
+          <ul className="mt-3 list-disc space-y-1 pl-6">{motesdok.map((d) => <li key={d.id}>{d.titel}</li>)}</ul>
+          <div className="mt-4"><Knapp onClick={() => flera(motesdok.map((d) => d.id),
+            `${motesdok.length === 1 ? 'Dokumentet läggs' : `De ${motesdok.length} dokumenten läggs`} i papperskorgen om ${angraTid()}. Där kan de läggas tillbaka.`,
+            async () => { for (const d of motesdok) await kastaDokument(d.id) })}>Lägg {motesdok.length === 1 ? 'det' : 'dem'} i papperskorgen</Knapp></div>
+        </Kort></div>
       )}
 
       {dok && attSaga.length > 0 && !baraGallra && (
@@ -583,8 +614,9 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                           {typnamn(d.typ)}{d.datum ? `, ${dag(d.datum)} ${d.datum.slice(0, 4)}` : ''}.
                           {skyddadTyp(d.typ) && !farKastas(d) ? ' Sparas för gott.' : ''}
                         </span>
-                        {(g !== undefined || kanGallras(d)) && (
+                        {(g !== undefined || kanGallras(d) || kanTasBort(d)) && (
                           <span className="mt-1 flex flex-wrap gap-2">
+                            {kanTasBort(d) && <Markning ton="varning">Protokollet är justerat</Markning>}
                             {g === true && <Markning ton="klar">Gäller</Markning>}
                             {g === false && <Markning>Ersatt av en nyare</Markning>}
                             {kanGallras(d) && <Markning ton="varning">Kan gallras</Markning>}

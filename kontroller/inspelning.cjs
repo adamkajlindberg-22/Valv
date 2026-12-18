@@ -37,6 +37,8 @@ function wav(sekunder) {
     const main = () => p.locator('main').innerText();
     const bredare = () => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const t = (s) => `${s} (${bredd})`;
+    // Idag visar de tre viktigaste sakerna först. Resten ligger under Visa dem, så fäll ut dem innan texten läses.
+    const allaPaIdag = async () => { const b = p.getByRole('button', { name: /Visa dem/ }); if (await b.count()) { await b.first().click(); await vanta(p, 500) } return main() };
     const hash = async (h) => { await p.evaluate((x) => { location.hash = x }, h); await vanta(p, 1200) };
     const oppnaUtkastet = async () => { await hash('#protokoll'); await p.getByRole('button', { name: /Fortsätt skriva/ }).first().click(); await vanta(p, 1300) };
 
@@ -88,6 +90,31 @@ function wav(sekunder) {
       ok(m.includes('Utskrift av styrelsemötet') && m.includes('Förslag till protokoll, styrelsemötet'), t('utskriften och förslaget finns under Dokument'));
       ok(m.includes('Utskrift av möte') && m.includes('Förslag till protokoll.') || m.includes('Förslag till protokoll,'), t('dokumenten har sina typer'));
       await p.screenshot({ path: path.join(ut, 'inspelning-dokument.png'), fullPage: true });
+
+      // Revisorn läser föreningens dokument, men inte utskriften eller förslaget.
+      await som('Gunnar Berglund, revisor');
+      await hash('#dokument');
+      const rev = await main();
+      ok(rev.includes('Dokument och avtal') && !rev.includes('Utskrift av styrelsemötet') && !rev.includes('Förslag till protokoll, styrelsemötet'), t('revisorn ser inte utskriften och förslaget'));
+      await som('Erik Sandberg, sekreterare');
+
+      // Protokollet blir klart och det underskrivna kopplas. Då föreslår Styrsam att utskriften tas bort.
+      await oppnaUtkastet();
+      await p.getByRole('button', { name: 'Protokollet är klart' }).click(); await vanta(p, 400);
+      await p.getByRole('button', { name: 'Ja, protokollet är klart' }).click(); await vanta(p, 1400);
+      ok((await main()).includes('Protokollet är klart'), t('protokollet med förslaget går att göra klart'));
+      await p.getByRole('button', { name: 'Till protokollen' }).click(); await vanta(p, 1200);
+      await p.getByLabel('Det underskrivna protokollet').first().selectOption({ index: 1 });
+      await p.getByRole('button', { name: 'Koppla' }).first().click(); await vanta(p, 1400);
+      await hash('#idag');
+      ok((await allaPaIdag()).includes('dokument från inspelade möten kan tas bort'), t('Idag föreslår att utskriften tas bort när protokollet är klart'));
+      await hash('#dokument');
+      const kort = p.locator('[data-test=motesdokument-ta-bort]');
+      ok(await kort.count() === 1 && (await kort.innerText()).includes('Utskrift av styrelsemötet') && (await kort.innerText()).includes('tar aldrig bort något själv'), t('Dokument visar vad som kan tas bort'));
+      await kort.getByRole('button', { name: /Lägg dem i papperskorgen/ }).click(); await vanta(p, 600);
+      ok(await kort.count() === 0, t('utskriften och förslaget läggs i papperskorgen'));
+      await p.getByRole('button', { name: 'Ångra' }).first().click(); await vanta(p, 900);
+      ok(await p.locator('[data-test=motesdokument-ta-bort]').count() === 1, t('det går att ångra'));
     } else {
       // En inspelning från telefonens röstmemo laddas upp efter mötet.
       await p.getByLabel('Alla som är med på mötet vet att det spelas in').check();
@@ -98,9 +125,19 @@ function wav(sekunder) {
       ok(!(await bredare()), t('inget sticker ut åt sidan på telefonen'));
       await p.screenshot({ path: path.join(ut, 'inspelning-klar.png'), fullPage: true });
 
-      // Mötet i dag på Styrelsemöten: där spelas det in.
+      // Förslaget är inte använt än. Idag påminner, och knappen öppnar protokollet.
+      await p.getByRole('button', { name: 'Stäng' }).first().click().catch(() => {});
+      await hash('#idag');
+      const paIdag = await allaPaIdag();
+      ok(paIdag.includes('Förslaget till protokoll från mötet') && paIdag.includes('är klart'), t('Idag säger att förslaget är klart'));
+      await p.getByRole('button', { name: 'Öppna protokollet' }).click(); await vanta(p, 1600);
+      ok(await p.locator('[data-test=inspelning-klar]').count() === 1 && await p.getByRole('button', { name: 'Använd förslaget i protokollet' }).count() === 1, t('protokollet öppnas med förslaget'));
+
+      // Mötet i dag på Styrelsemöten: där spelas det in. Det märks som inspelat, och kallelsen säger det.
       await hash('#moten');
+      ok(await p.locator('[data-test=spela-in-presentation]').count() === 1, t('Styrelsemöten visar hur mötet spelas in'));
       await p.getByRole('button', { name: /^Bestäm (nästa möte|ett möte till)$/ }).click(); await vanta(p, 600);
+      await p.locator('[data-test=mote-spelas-in] input').check();
       const idag = await p.evaluate(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }));
       await p.getByLabel('Dag', { exact: true }).fill(idag);
       await p.getByLabel('Klockan', { exact: true }).fill('23:30');
@@ -108,6 +145,17 @@ function wav(sekunder) {
       const kort = p.locator('[data-test=mote]').first();
       ok((await kort.innerText()).includes('Inspelning av mötet') && await kort.locator('[data-test=inspelning-start]').count() === 1, t('mötet i dag går att spela in från Styrelsemöten'));
       ok(await kort.getByRole('button', { name: 'Spela in mötet' }).count() === 1, t('Spela in mötet finns på mötesdagen'));
+      ok((await kort.innerText()).includes('Spelas in') && await p.locator('[data-test=spela-in-presentation]').count() === 0, t('mötet är märkt som inspelat'));
+      // Ett möte om en vecka som spelas in: kallelsen säger det.
+      await p.getByRole('button', { name: /^Bestäm (nästa möte|ett möte till)$/ }).click(); await vanta(p, 600);
+      const sen = await p.evaluate(() => new Date(Date.now() + 7 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }));
+      await p.getByLabel('Dag', { exact: true }).fill(sen);
+      await p.locator('[data-test=mote-spelas-in] input').check();
+      await p.getByRole('button', { name: 'Spara mötet' }).click(); await vanta(p, 1500);
+      const veckan = p.locator('[data-test=mote]').filter({ has: p.getByRole('button', { name: 'Skicka kallelsen' }) }).first();
+      await veckan.getByRole('button', { name: 'Skicka kallelsen' }).click(); await vanta(p, 700);
+      const kallelse = await p.locator('[data-test=kallelse]').first().innerText();
+      ok(kallelse.includes('Mötet spelas in') && kallelse.includes('Säg till före mötet om du inte vill bli inspelad'), t('kallelsen säger att mötet spelas in'));
 
       // Revisorn ser inte inspelningen.
       await som('Gunnar Berglund, revisor');

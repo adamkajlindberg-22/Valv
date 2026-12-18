@@ -1,4 +1,4 @@
-// Hemsidans filmer ur appen: fyra kapitel, väljaren, minskade rörelser, utan skript, inget som sticker ut.
+// Hemsidans filmer ur appen: fem kapitel, väljaren, minskade rörelser, utan skript, inget som sticker ut.
 const { chromium } = require('playwright');
 let fel = 0; const ok = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); if (!v) fel++ };
 (async () => {
@@ -12,21 +12,21 @@ let fel = 0; const ok = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); if
     ok(await p.evaluate(() => document.documentElement.classList.contains('rorlig')), `${namn}: filmen följer scrollen när rörelser är tillåtna`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${namn}: inget sticker ut åt sidan`);
     ok(await p.locator('h1').count() === 1, `${namn}: en enda huvudrubrik`);
-    ok(await p.locator('#film ol > li').count() === 4, `${namn}: fyra kapitel`);
+    ok(await p.locator('#film ol > li').count() === 5, `${namn}: fem kapitel`);
     const filmer = await p.evaluate(() => [...document.querySelectorAll('#film video')].map((v) => ({ namn: v.getAttribute('aria-label') || '', bild: v.getAttribute('poster') || '', ljud: v.muted, rad: v.hasAttribute('playsinline'), kalla: v.querySelector('source')?.getAttribute('src') || '' })));
-    ok(filmer.length === 4 && filmer.every((f) => f.namn.length > 20), `${namn}: fyra filmer, var och en med en beskrivning för skärmläsare`);
+    ok(filmer.length === 5 && filmer.every((f) => f.namn.length > 20), `${namn}: fem filmer, var och en med en beskrivning för skärmläsare`);
     ok(filmer.every((f) => f.bild && f.kalla && f.ljud && f.rad), `${namn}: varje film har stillbild, är tyst och spelas på plats`);
     // Väljaren under telefonen går till varje film i tur och ordning.
     const steg = [], spelar = [];
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 5; i++) {
       await p.locator('.film-prickar button').nth(i - 1).click(); await p.waitForTimeout(1900);
       steg.push(await p.evaluate(() => document.querySelector('.film')?.dataset.film));
       spelar.push(await p.evaluate(() => [...document.querySelectorAll('#film video')].map((v) => (v.paused ? '-' : 'x')).join('')));
     }
-    ok(steg.join(',') === '1,2,3,4', `${namn}: väljaren går till film 1–4 (${steg.join(',')})`);
-    ok(spelar.join(',') === 'x---,-x--,--x-,---x', `${namn}: bara den valda filmen spelas (${spelar.join(',')})`);
+    ok(steg.join(',') === '1,2,3,4,5', `${namn}: väljaren går till film 1–5 (${steg.join(',')})`);
+    ok(spelar.join(',') === 'x----,-x---,--x--,---x-,----x', `${namn}: bara den valda filmen spelas (${spelar.join(',')})`);
     ok(await p.locator('.film-prickar button[aria-current="step"]').count() === 1, `${namn}: ett streck är markerat`);
-    ok(svar.length >= 4 && svar.every((s) => s === 200 || s === 206), `${namn}: filmerna hämtas utan fel (${svar.length})`);
+    ok(svar.length >= 5 && svar.every((s) => s === 200 || s === 206), `${namn}: filmerna hämtas utan fel (${svar.length})`);
     ok(await p.evaluate(() => [...document.querySelectorAll('#film video')].every((v) => !v.controls)), `${namn}: inga reglage när filmen följer scrollen`);
     const knapp = await p.locator('a', { hasText: 'Prova utan konto' }).first().getAttribute('href');
     ok(/app\/\?visning/.test(knapp || ''), `${namn}: Prova utan konto leder till visningsläget`);

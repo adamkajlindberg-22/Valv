@@ -54,8 +54,8 @@
         <div class="hs-bredd hs-hero-text">
           <h1 id="r-topp" class="hs-rubrik">Styrelsens kansli för bostads&shy;rätts&shy;föreningen</h1>
           <p class="hs-ingress">
-            Fakturor, ärenden, beslut och dokument i en app. Byggd för styrelser som sköter föreningen på fritiden,
-            med kontroller som hjälper styrelsen att stoppa bluffakturor.
+            Fakturor, ärenden, möten och dokument i en app. Byggd för styrelser som sköter föreningen på fritiden,
+            med kontroller som hjälper er att stoppa bluffakturor och ett förslag till protokoll när mötet är slut.
           </p>
           <div class="hs-hero-val">
             <a class="hs-knapp hs-ljus" href="./app/?visning">Prova utan konto</a>
@@ -80,7 +80,7 @@
         <div class="hs-bredd hs-luft">
           <div class="hs-tva">
             <h2 id="r-vem" class="hs-rubrik-2">För grannarna som tog på sig uppdraget</h2>
-            <p class="hs-ingress-ljus">De flesta styrelser i bostadsrättsföreningar består av boende som gör jobbet vid sidan av arbete och familj. Styrsam ger var och en det de behöver, och inget mer.</p>
+            <p class="hs-ingress-ljus">De flesta styrelser är boende som gör jobbet på fritiden. Styrsam ger var och en det de behöver, och inget mer.</p>
           </div>
           <ul class="hs-tavla">
             <li><h3>Ordföranden</h3><p>Ser vad som väntar i hela styrelsen, bjuder in nya ledamöter och följer upp besluten.</p></li>
@@ -92,7 +92,7 @@
         </div>
       </section>
 
-      <section id="film" class="film" aria-labelledby="r-film" style="--steg: 4">
+      <section id="film" class="film" aria-labelledby="r-film" style="--steg: 5">
         <div class="film-scen">
           <div class="film-text">
             <h2 id="r-film" class="film-titel">Se hur det går till</h2>
@@ -110,6 +110,10 @@
                 <p>Dagordningen bygger på det som väntar. Ledamöterna svarar om de kommer, och ordföranden ser om mötet blir beslutsfört.</p>
               </li>
               <li data-steg="4">
+                <h3>Mötet blir protokoll</h3>
+                <p>Erik spelade in mötet. Efteråt för han in förslaget i protokollet och granskar det.</p>
+              </li>
+              <li data-steg="5">
                 <h3>Revisorn ser allt</h3>
                 <p>Kontrollrapporten visar hur årets fakturor har attesterats och vilka som stoppades.</p>
               </li>
@@ -123,7 +127,8 @@
                 <video class="film-video" data-film="1" muted playsinline loop preload="none" controls poster="./filmer/attest.webp" width="720" height="1440" aria-label="Film ur appen: Johan öppnar Fakturor och attesterar fakturan från Norrström Energi. Under den står en spärrad faktura från Lyftkraft Hiss."><source src="./filmer/attest.mp4" type="video/mp4" /></video>
                 <video class="film-video" data-film="2" muted playsinline loop preload="none" controls poster="./filmer/bluff.webp" width="720" height="1440" aria-label="Film ur appen: Birgitta öppnar den spärrade fakturan från Nordiska Fastighetsregistret, skriver att ingen har beställt det och avvisar den som misstänkt bedrägeri."><source src="./filmer/bluff.mp4" type="video/mp4" /></video>
                 <video class="film-video" data-film="3" muted playsinline loop preload="none" controls poster="./filmer/mote.webp" width="720" height="1440" aria-label="Film ur appen: Birgitta öppnar Styrelsemöten, svarar att hon kommer och ser dagordningen."><source src="./filmer/mote.mp4" type="video/mp4" /></video>
-                <video class="film-video" data-film="4" muted playsinline loop preload="none" controls poster="./filmer/revisor.webp" width="720" height="1440" aria-label="Film ur appen: revisorn Gunnar öppnar kontrollrapporten, som inte visar några avvikelser mot attestreglerna."><source src="./filmer/revisor.mp4" type="video/mp4" /></video>
+                <video class="film-video" data-film="4" muted playsinline loop preload="none" controls poster="./filmer/protokoll.webp" width="720" height="1440" aria-label="Film ur appen: Erik öppnar utkastet till protokoll efter ett inspelat möte, trycker Använd förslaget i protokollet och ser beslutet under paragraf 3."><source src="./filmer/protokoll.mp4" type="video/mp4" /></video>
+                <video class="film-video" data-film="5" muted playsinline loop preload="none" controls poster="./filmer/revisor.webp" width="720" height="1440" aria-label="Film ur appen: revisorn Gunnar öppnar kontrollrapporten, som inte visar några avvikelser mot attestreglerna."><source src="./filmer/revisor.mp4" type="video/mp4" /></video>
               </div>
             </div>
           </div>
@@ -132,7 +137,8 @@
             <button type="button" data-till="1" aria-label="Attest: film 1, en faktura attesteras"><b>Attest</b><span></span></button>
             <button type="button" data-till="2" aria-label="Bluffaktura: film 2, en bluffaktura stoppas"><b>Bluffaktura</b><span></span></button>
             <button type="button" data-till="3" aria-label="Möte: film 3, styrelsen kallas till möte"><b>Möte</b><span></span></button>
-            <button type="button" data-till="4" aria-label="Revisor: film 4, revisorn ser allt"><b>Revisor</b><span></span></button>
+            <button type="button" data-till="4" aria-label="Protokoll: film 4, mötet blir protokoll"><b>Protokoll</b><span></span></button>
+            <button type="button" data-till="5" aria-label="Revisor: film 5, revisorn ser allt"><b>Revisor</b><span></span></button>
           </nav>
         </div>
       </section>
@@ -162,7 +168,7 @@
             <li>
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 40h28M14 40V22M24 40V22M34 40V22M8 22l16-12 16 12z" /></svg>
               <h3>Beslut och möten</h3>
-              <p>Bestäm nästa möte, få en dagordning med det som väntar och se vilka som kommer. Kallelsen skickar du från din egen e-post. Mötet kan spelas in, och efteråt finns en utskrift och ett förslag till protokoll som ni granskar. Besluten följs upp med ansvarig och datum. Brådskande frågor avgörs mellan mötena, när alla ordinarie ledamöter har svarat och ingen har sagt nej.</p>
+              <p>Bestäm nästa möte, få en dagordning med det som väntar och se vilka som kommer. Kallelsen skickar du från din egen e-post. Besluten följs upp med ansvarig och datum, och brådskande frågor kan avgöras mellan mötena.</p>
             </li>
             <li>
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h12l4 4h16v22H8z" /><path d="M8 22h32" /></svg>
@@ -186,7 +192,7 @@
               Brå frågade 1&nbsp;518 bostadsrättsföreningar 2026. Sju procent hade utsatts för ekonomisk brottslighet under året innan,
               oftast bluffakturor och mejl där någon utgav sig för att vara någon annan.
             </p>
-            <p class="mt-5">Nästan var tredje förening saknade rutiner för fakturor eller följde dem inte. Ekobrottsmyndigheten har också beskrivit bolag som fakturerar för arbeten som aldrig har gjorts.</p>
+            <p class="mt-5">Nästan var tredje förening saknade rutiner för fakturor eller följde dem inte.</p>
             <p class="mt-5">Styrsam gör rutinerna till något som händer av sig själv, så att ingen behöver komma ihåg dem.</p>
             <p class="mt-8"><a class="hs-lank hs-rad" href="./bedrageri/">Varningstecken, och vad ni gör om ni redan har betalat</a></p>
             <p class="mt-3 text-help text-muted">Källa: Brå, Bostadsrättsföreningars utsatthet och sårbarhet för ekonomisk brottslighet, mars 2026. Urvalet var inte slumpmässigt, så siffrorna visar mönstret snarare än exakt hur vanligt det är.</p>
@@ -196,14 +202,31 @@
             <li><h3>Ett nytt bankgiro stoppas</h3><p>Fakturan väntar tills någon har ringt leverantören på numret i avtalet. Det nya bankgirot gäller först när en annan ledamot har godkänt det.</p></li>
             <li><h3>Varningstecken syns på fakturan</h3><p>Samma belopp två gånger, namn som låter som ett register, kort tid att betala och erbjudanden i det finstilta.</p></li>
             <li><h3>En stor faktura kan inte delas upp</h3><p>Flera fakturor från samma leverantör inom 30 dagar räknas ihop. Är de tillsammans över gränsen krävs två attester.</p></li>
-            <li><h3>Falsk faktura, ett tryck</h3><p>Fakturan avvisas och leverantören spärras. Styrsam skriver ett förslag till brev där ni bestrider fakturan och visar vem ni ska ringa och var ni anmäler.</p></li>
-            <li><h3>Styrelsen skyddar sig själv</h3><p>En jävsdeklaration om året, en rutin som alla bekräftar att de har läst, och en lista över vem som kan betala och har nycklarna, så att inget glöms när någon lämnar.</p></li>
-            <li><h3>Föreningarna varnar varandra</h3><p>När två ordinarie ledamöter är överens om att en faktura är falsk väntar fakturor till samma bankgiro i alla föreningar i Styrsam, tills någon har ringt leverantören. Bara numret delas, aldrig vem som larmade.</p></li>
+            <li><h3>Falsk faktura, ett tryck</h3><p>Fakturan avvisas och leverantören spärras. Styrsam föreslår ett brev där ni bestrider fakturan, och visar var ni anmäler.</p></li>
+            <li><h3>Styrelsen skyddar sig själv</h3><p>En jävsdeklaration om året, en rutin som alla har läst och en lista över vem som kan betala och har nycklarna.</p></li>
+            <li><h3>Föreningarna varnar varandra</h3><p>När två ordinarie ledamöter är överens om att en faktura är falsk väntar fakturor till samma bankgiro i alla föreningar i Styrsam. Bara numret delas, aldrig vem som larmade.</p></li>
           </ul>
         </div>
       </section>
 
-      <section id="vardag" class="hs-ljust" aria-labelledby="r-vardag">
+      <section id="protokollet" class="hs-ljust" aria-labelledby="r-prot">
+        <div class="hs-bredd hs-luft hs-sida">
+          <div class="hs-sida-rubrik">
+            <h2 id="r-prot" class="hs-rubrik-2">Protokollet är påbörjat när mötet är slut</h2>
+            <p class="hs-ingress-ljus mt-6">
+              Tryck på Spela in när mötet börjar. Efteråt skriver Styrsam ut mötet och föreslår ett protokoll efter er dagordning.
+            </p>
+          </div>
+          <ul class="hs-skydd">
+            <li><h3>Kallelsen säger det</h3><p>Kryssa i att mötet spelas in, så står det i kallelsen.</p></li>
+            <li><h3>Svenskt tal, i Stockholm</h3><p>KB-Whisper från Kungliga biblioteket, på servrar i Stockholm. Ljudet tas bort när det är utskrivet.</p></li>
+            <li><h3>Bara styrelsen läser utskriften</h3><p>Revisorn och förvaltaren ser det justerade protokollet.</p></li>
+            <li><h3>Ni har sista ordet</h3><p>Förslaget är märkt som skrivet av AI. Läs varje beslut innan protokollet blir klart.</p></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="vardag" class="hs-papper" aria-labelledby="r-vardag">
         <div class="hs-bredd hs-luft">
           <div class="hs-tva">
             <h2 id="r-vardag" class="hs-rubrik-2">Så använder ni Styrsam</h2>
@@ -212,8 +235,8 @@
           <ol class="hs-vanor">
             <li><h3>Varje vecka</h3><p>Ett mejl på måndagen säger hur mycket som väntar på just dig. Vad det är står på sidan Idag när du öppnar appen.</p></li>
             <li><h3>När en faktura kommer</h3><p>Kassören lägger in den och en annan ledamot attesterar. Sedan betalar kassören i banken och markerar fakturan som betald.</p></li>
-            <li><h3>Före varje möte</h3><p>Skriv ut underlaget med beslut att följa upp, ärenden som väntar och avtal som ska sägas upp. Efter mötet skriver ni in besluten.</p></li>
-            <li><h3>Inför stämman</h3><p>Styrsam visar när årsredovisningen ska till revisorn och när kallelsen ska ut. Kontrollrapporten visar revisorn vem som attesterade vad och vilka bankgiron som stoppades.</p></li>
+            <li><h3>Runt varje möte</h3><p>Skriv ut underlaget med det som väntar. Spela in mötet, så finns ett förslag till protokoll efteråt.</p></li>
+            <li><h3>Inför stämman</h3><p>Styrsam visar när årsredovisningen ska till revisorn och när kallelsen ska ut. Revisorn får en kontrollrapport för året.</p></li>
             <li><h3>När styrelsen byts</h3><p>Överlämningen samlar det som den nya styrelsen behöver, och den som slutar förlorar sin behörighet samma dag.</p></li>
           </ol>
         </div>
@@ -239,7 +262,6 @@
             <h2 id="r-pris" class="hs-rubrik-2">Vad det kostar</h2>
             <p class="mt-6 text-muted">Per år, efter hur många hushåll föreningen har. Priset med moms står först, eftersom de flesta föreningar inte kan dra av momsen.</p>
             <p class="mt-5">Ni provar gratis till efter ert nästa styrelsemöte, högst 90 dagar, utan kort. Provperioden går inte över i ett abonnemang av sig själv.</p>
-            <p class="mt-3">Säger ni upp kan ni fortfarande logga in, läsa och ladda ner allt i tolv månader.</p>
             <p class="mt-7"><a class="hs-lank hs-rad" href="#registrera">Registrera föreningen och börja prova</a></p>
           </div>
           <dl class="hs-prislista"><!--PRISER-->
@@ -282,6 +304,14 @@
             <details>
               <summary>Fungerar det för den som inte är van vid datorer?</summary>
               <p>Styrsam är byggt för det. Stor text, stora knappar och en sak i taget. Det mesta går att ångra. Prova utan konto och se själv.</p>
+            </details>
+            <details>
+              <summary>Vem kan läsa utskriften från ett inspelat möte?</summary>
+              <p>Bara styrelsen: ordföranden, ledamöterna och suppleanterna. Revisorn och förvaltaren läser det justerade protokollet. Utskriften ligger kvar tills styrelsen tar bort den, och Styrsam påminner när protokollet är justerat.</p>
+            </details>
+            <details>
+              <summary>Måste alla veta om att mötet spelas in?</summary>
+              <p>Ja. Kallelsen säger det, och innan inspelningen börjar bekräftar den som spelar in att alla i rummet vet om det. Vill någon inte bli inspelad skriver ni protokollet som vanligt.</p>
             </details>
             <details>
               <summary>Vad händer om vi slutar?</summary>

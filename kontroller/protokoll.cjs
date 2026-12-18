@@ -20,7 +20,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     const t = (s) => `${s} (${bredd})`;
 
     await p.goto(B + '#meny'); await vanta(p, 1500);
-    ok((await main()).includes('Skriv protokollet under eller efter mötet.'), t('Menyn har Protokoll'));
+    ok((await main()).includes('utgå från förslaget från ett inspelat möte.'), t('Menyn har Protokoll'));
     await p.getByRole('link', { name: /^Protokoll/ }).or(p.getByRole('button', { name: /^Protokoll/ })).first().click(); await vanta(p);
     let m = await main();
     ok(m.includes('Utkast') && m.includes('Underskrivna'), t('sidan visar utkastet och det underskrivna'));
