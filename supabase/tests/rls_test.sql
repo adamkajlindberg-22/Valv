@@ -1258,10 +1258,10 @@ begin
      or public.pris_per_ar('samfallighet', 300) <> 3600 then
     raise exception 'FEL: priset i databasen stämmer inte med src/pris.ts';
   end if;
-  if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 60 then
-    raise exception 'FEL: en förening fick inte 60 dagars provperiod';
+  if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 90 then
+    raise exception 'FEL: en förening fick inte 90 dagars provperiod';
   end if;
-  raise notice 'ok 35: priset är samma i databasen och appen, och varje förening får 60 dagars prov';
+  raise notice 'ok 35: priset är samma i databasen och appen, och varje förening får 90 dagars prov';
 end $$;
 
 -- 36. Styrelsen läser abonnemanget men kan inte ändra det. Bara ordföranden eller en firmatecknare beställer.
