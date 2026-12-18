@@ -1,6 +1,6 @@
 # Underbiträden
 
-**Utkast. Senast ändrad 10 december 2026.**
+**Utkast. Senast ändrad 18 december 2026.**
 
 Föreningen får ett meddelande minst 30 dagar innan ett nytt underbiträde anlitas. Listan gäller den riktiga appen. Prototypen behandlar inga personuppgifter.
 
@@ -20,5 +20,5 @@ Föreningen får ett meddelande minst 30 dagar innan ett nytt underbiträde anli
 Databasen ligger i Stockholm, men Supabase och GitHub är amerikanska bolag. Det betyder att amerikanska myndigheter i vissa fall kan begära ut uppgifter från dem, oavsett var datahallen ligger. Därför:
 
 - väljer vi leverantörer inom EU för e-post, AI och BankID,
-- flyttar vi appens sidor från GitHub Pages, och säkerhetskopian från GitHubs servrar, till en värd inom EU före den första pilotföreningen. Domänen styrsam.se finns, men appen ligger tills vidare kvar hos GitHub Pages,
+- ligger hemsidan och appens sidor tills vidare kvar hos GitHub Pages. Sidorna innehåller inga uppgifter om föreningen. GitHub ser besökarens IP-adress när en sida laddas, men föreningens uppgifter hämtas direkt från databasen i Stockholm och passerar inte GitHub. Säkerhetskopian körs också hos GitHub varje natt, och då passerar uppgifterna GitHubs servrar medan kopian görs. Flyttar vi sidorna eller kopian till en värd inom EU står det här,
 - utreder vi en EU-ägd Postgres-värd för databasen. Styrsam använder vanlig Postgres, så en flytt kräver ingen ombyggnad.

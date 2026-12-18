@@ -4,7 +4,7 @@
 
 Domänen är köpt hos Loopia. Den här guiden kopplar den till två saker:
 
-1. **Hemsidan och appen.** Hemsidan ska öppnas på styrsam.se och appen på styrsam.se/app/. Tills vidare ligger den kvar hos GitHub Pages. Den flyttas till en värd inom EU före den första pilotföreningen, se [Underbiträden](../fortroende/underbitraden.md).
+1. **Hemsidan och appen.** Hemsidan ska öppnas på styrsam.se och appen på styrsam.se/app/. Hemsidan och appen ligger tills vidare kvar hos GitHub Pages, se [Underbiträden](../fortroende/underbitraden.md).
 2. **Inloggningskoderna.** De ska skickas från inloggning@styrsam.se via Brevo, en e-posttjänst i Frankrike. Utan en egen e-posttjänst får bara du själv koden. De du bjuder in får den inte, eftersom Supabases inbyggda e-post bara skickar till projektets eget team.
 
 Någon egen brevlåda på domänen finns inte än. Den kan läggas till senare, till exempel hos Loopia.
@@ -264,4 +264,4 @@ Status 201 betyder att Brevo tog emot mejlet. Svaren sparas bara i sex timmar.
 
 - **Skärp DMARC.** När inloggningsmejlen har fungerat i några veckor, ändra `p=none` till `p=quarantine` och längre fram till `p=reject`. Då stoppas förfalskade mejl i Styrsams namn. Det är ett av skydden i konsekvensbedömningen.
 - **Egen brevlåda.** Till exempel hej@styrsam.se hos Loopia, för 79 kronor i månaden exklusive moms. Då kan DMARC-rapporterna också skickas dit.
-- **Flytta hemsidan och appen till en värd inom EU** före den första pilotföreningen, till exempel statichost.eu. Det kräver bara att posterna under @ och www byts.
+- **Flytta hemsidan och appen till en värd inom EU**, till exempel statichost.eu, om ni vill det längre fram. Det kräver bara att posterna under @ och www byts, och att listan över underbiträden ändras.
