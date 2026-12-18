@@ -102,7 +102,7 @@ const NY = 'd'.repeat(64);
   ok(anrop.some((a) => a.startsWith('BODY ') && a.includes('"p_roll":"suppleant"') && a.includes('"p_epost":"Supp.Leant@Exempel.se"') && a.includes('"p_forening":"f1"')), 'inbjudan skapas i databasen med roll och e-postadress');
   ok(await p.getByText('Inbjudan som suppleant är skapad').isVisible(), 'det står vad som hände');
   ok(await p.getByText(B + '?inbjudan=' + NY).isVisible(), 'länken visas');
-  ok(await p.getByText(/Länkarna visas bara nu/).isVisible(), 'det står vad som händer sedan');
+  ok(await p.getByText(/Länken visas bara nu|Länkarna visas bara nu/).isVisible(), 'det står vad som händer sedan');
   const href = await p.getByRole('link', { name: 'Skicka med mejl' }).getAttribute('href');
   ok(href.startsWith('mailto:' + encodeURIComponent('supp.leant@exempel.se') + '?subject=') && decodeURIComponent(href).includes('?inbjudan=' + NY) && decodeURIComponent(href).includes('Karin Kassör'), 'mejlet går till adressen och har länken och avsändarens namn');
   await p.getByRole('button', { name: 'Kopiera länken' }).click(); await p.waitForTimeout(300);

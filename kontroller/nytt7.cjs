@@ -50,7 +50,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await p.getByRole('button', { name: 'Föreslå de nya reglerna' }).click(); await vanta(p, 1000);
   t = await main();
   ok(t.includes('har föreslagit nya regler') && /30\s000/.test(t), 'förslaget visas med den nya gränsen');
-  ok(t.includes('Du föreslog reglerna, så en annan ledamot godkänner dem.') && !(await p.getByRole('button', { name: 'Godkänn de nya reglerna' }).count()), 'den som föreslog kan inte godkänna');
+  ok(t.includes('Du föreslog reglerna, så en annan ordinarie ledamot godkänner dem.') && !(await p.getByRole('button', { name: 'Godkänn de nya reglerna' }).count()), 'den som föreslog kan inte godkänna');
   ok(t.includes('En attest räcker upp till') && /25\s000/.test(t), 'de gamla reglerna gäller tills någon godkänner');
 
   await som('Per Åström, suppleant'); await meny('Föreningen');
