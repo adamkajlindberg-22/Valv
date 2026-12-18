@@ -47,7 +47,7 @@ select * from public.godkann_anmalan('id-från-listan');
 select * from public.godkann_anmalan('id-från-listan', p_firmatecknare => true);
 ```
 
-Valde personen Förvaltare eller Annat i formuläret anges rollen i styrelsen, till exempel `p_roll => 'ledamot'`. En samfällighet anges med `p_typ => 'samfallighet'`, och provperioden ändras med `p_prov_dagar` (1 till 90, 60 om inget anges).
+Valde personen Förvaltare eller Annat i formuläret anges rollen i styrelsen, till exempel `p_roll => 'ledamot'`. En samfällighet anges med `p_typ => 'samfallighet'`, och provperioden ändras med `p_prov_dagar` (1 till 90, 90 om inget anges, eftersom hemsidan lovar en provperiod till efter nästa styrelsemöte). Vet ni när styrelsen har sitt nästa möte kan ni ange en kortare period, till exempel en vecka efter mötet.
 
 Kommandot:
 

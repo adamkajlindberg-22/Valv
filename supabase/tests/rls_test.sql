@@ -3177,7 +3177,7 @@ begin
     raise exception 'FEL: en kassör som inte är firmatecknare godkändes som första person';
   exception when invalid_parameter_value then null;
   end;
-  insert into godkand select * from public.godkann_anmalan(a, null, true, 'brf', 60);
+  insert into godkand select * from public.godkann_anmalan(a, null, true);
   begin
     perform public.godkann_anmalan(a, null, true);
     raise exception 'FEL: samma registrering godkändes två gånger';
@@ -3196,7 +3196,7 @@ begin
      or (select verifierad from public.foreningar where id = g.forening) is null then
     raise exception 'FEL: föreningen lades inte upp rätt';
   end if;
-  if (select prov_till from public.abonnemang where forening_id = g.forening) <> current_date + 60 then
+  if (select prov_till from public.abonnemang where forening_id = g.forening) <> current_date + 90 then
     raise exception 'FEL: provperioden blev fel';
   end if;
   if (select hanterad from public.intresseanmalningar where epost = 'karin@exempel.se') is null

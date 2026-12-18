@@ -35,7 +35,7 @@ if (form && klar && felRad) {
       forsta.focus()
       return
     }
-    if (!URL_ || !NYCKEL) { visaFel('Registreringen går inte att skicka just nu. Ring eller mejla oss i stället.'); return }
+    if (!URL_ || !NYCKEL) { visaFel('Registreringen går inte att skicka just nu. Försök igen om en stund.'); return }
     const d = new FormData(form)
     const text = (k: string) => String(d.get(k) ?? '').trim()
     const knapp = form.querySelector<HTMLButtonElement>('button[type=submit]')!
@@ -52,7 +52,7 @@ if (form && klar && felRad) {
       })
       if (!svar.ok) {
         const j = await svar.json().catch(() => null) as { code?: string; message?: string } | null
-        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Försök igen om en stund, eller ring oss.')
+        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Kontrollera internet och försök igen om en stund.')
       }
       form.hidden = true
       klar.hidden = false

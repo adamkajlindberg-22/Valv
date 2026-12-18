@@ -29,7 +29,7 @@ function innehall(mode: string): Plugin {
     tel && `<p class="mt-3">Telefon: <a class="hs-lank-ljus" href="tel:${ren(tel.replace(/[^0-9+]/g, ''))}">${ren(tel)}</a>${tider ? `, ${ren(tider)}` : ''}</p>`,
     epost && `<p class="mt-3">E-post: <a class="hs-lank-ljus" href="mailto:${ren(epost)}">${ren(epost)}</a></p>`,
   ].filter(Boolean).join('\n          ')
-  const kontakt = rader || '<p class="mt-3">Telefonnummer och e-postadress står här före lansering.</p>'
+  const kontakt = rader
   return {
     name: 'styrsam-hemsida',
     transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress))
