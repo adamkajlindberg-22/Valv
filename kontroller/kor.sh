@@ -9,7 +9,7 @@
 # publiceringen, där en långsam maskin annars kan stoppa en riktig ändring.
 set -u
 cd "$(dirname "$0")/.."
-ALLA="skydd live folj boende bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar tillganglighet inspelning"
+ALLA="skydd live folj boende bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv ram anmalan registrering moten nytt8 nytt9 nytt10 meny foreningar tillganglighet inspelning oppning"
 VIKTIGAST="skydd live visning meny foreningar hemsida registrering tillganglighet"
 VAL="${*:-$ALLA}"
 [ "$VAL" = "viktigast" ] && VAL="$VIKTIGAST"
