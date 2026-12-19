@@ -1,0 +1,155 @@
+// Styrsams drift: felrapporter från appen, och det som bara den som driver Styrsam ser.
+// Inget här läser föreningarnas fakturor, dokument eller ärenden. Databasen släpper bara fram
+// administratören, och den listan ändras bara i SQL-editorn.
+
+import { arVisning, supabase } from './klient'
+import { kasta } from './data'
+import { LIVE_NYCKEL, LIVE_URL } from './lage'
+
+/* ---------------------------------------------------------------- felrapporter */
+
+// Sidan som visas just nu, utan något ur adressraden. Adressen kan bära en nyckel till ett formulär.
+let nuvarandeSida = ''
+export const sattFelsida = (sida: string) => { nuvarandeSida = sida }
+// Sidan innan någon är inloggad. Den skriver inte över en sida som appen redan har satt.
+export const forvaldFelsida = (sida: string) => { if (!nuvarandeSida) nuvarandeSida = sida }
+
+// Det som inte är fel i Styrsam: tappad uppkoppling, avbrutna hämtningar och webbläsartillägg.
+const BRUS = /Failed to fetch|NetworkError|Load failed|network error|AbortError|aborted|ResizeObserver loop|Network request failed|chrome-extension:|moz-extension:|safari-(web-)?extension:|Script error\.?$/i
+const MAX_PER_SIDA = 5
+const sett = new Set<string>()
+let skickade = 0
+
+function webblasare(): string {
+  const ua = navigator.userAgent
+  const v = (m: RegExpMatchArray | null) => (m ? m[1] : '')
+  const namn = /Edg\//.test(ua) ? `Edge ${v(ua.match(/Edg\/(\d+)/))}`
+    : /Firefox\//.test(ua) ? `Firefox ${v(ua.match(/Firefox\/(\d+)/))}`
+    : /Chrome\//.test(ua) ? `Chrome ${v(ua.match(/Chrome\/(\d+)/))}`
+    : /Safari\//.test(ua) ? `Safari ${v(ua.match(/Version\/(\d+)/))}`
+    : 'Annan'
+  const system = /iPhone|iPad/.test(ua) ? ' iOS' : /Android/.test(ua) ? ' Android' : /Mac OS/.test(ua) ? ' Mac' : /Windows/.test(ua) ? ' Windows' : ''
+  return (namn + system).trim().slice(0, 40)
+}
+
+// Tar bort e-post, id, nycklar och långa siffror innan något lämnar webbläsaren. Databasen tvättar en gång till.
+export function tvatta(text: string, siffror = true): string {
+  let t = text
+    .replace(/[^\s@<>"']+@[^\s@<>"']+/g, '[e-post]')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '[id]')
+    .replace(/(https?:\/\/[^\s?#]*)[?#]\S*/g, '$1')
+    .replace(/(formular|inbjudan|arende|boende|nyheter|nyckel|token|code|access_token|refresh_token)=[^\s&]+/gi, '$1=…')
+    .replace(/[0-9a-zA-Z_-]{32,}/g, '…')
+  if (siffror) t = t.replace(/[0-9][0-9 .-]{2,}[0-9]/g, '#')
+  return t.replace(/\s+/g, ' ').trim()
+}
+
+export function rapporteraFel(slag: 'fel' | 'lofte' | 'sida', fel: unknown) {
+  if (arVisning || skickade >= MAX_PER_SIDA) return
+  const e = fel instanceof Error ? fel : null
+  const text = tvatta(e ? `${e.name && e.name !== 'Error' ? e.name + ': ' : ''}${e.message}` : String(fel ?? '')).slice(0, 300)
+  // Översta raden i stacken säger var felet uppstod. Radnummer får vara kvar där.
+  const plats = tvatta((e?.stack ?? '').split('\n').map((r) => r.trim()).find((r) => /\.(js|tsx?)\b/.test(r)) ?? '', false).slice(0, 300)
+  if (!text || BRUS.test(text) || BRUS.test(plats)) return
+  const nyckel = text + '|' + plats
+  if (sett.has(nyckel)) return
+  sett.add(nyckel)
+  skickade++
+  void supabase.rpc('rapportera_fel', {
+    p_slag: slag, p_text: text, p_plats: plats || null, p_sida: nuvarandeSida || null,
+    p_version: (import.meta.env.VITE_BYGGE as string | undefined)?.slice(0, 7) || null, p_webblasare: webblasare(),
+  }).then(() => {}, () => {})
+}
+
+// Lyssnar en gång per sidladdning. Felgränsen i appen skickar sitt fel med händelsen styrsam-fel.
+let lyssnar = false
+export function lyssnaEfterFel() {
+  if (lyssnar || typeof window === 'undefined') return
+  lyssnar = true
+  window.addEventListener('error', (h) => rapporteraFel('fel', h.error ?? h.message))
+  window.addEventListener('unhandledrejection', (h) => rapporteraFel('lofte', h.reason))
+  window.addEventListener('styrsam-fel', (h) => rapporteraFel('sida', (h as CustomEvent).detail))
+}
+
+/* ---------------------------------------------------------------- administratören */
+
+export async function arStyrsamAdmin(): Promise<boolean> {
+  if (arVisning) return false
+  const { data, error } = await supabase.rpc('ar_styrsam_admin')
+  if (error) return false
+  return data === true
+}
+
+export type Jobb = { namn: string; schema: string; senast: string | null; lyckades: boolean | null; fel_7d: number }
+export type Driftlage = {
+  brevo_nyckel: boolean
+  avsandare: string | null
+  app_adress: string | null
+  andra_inloggade?: number
+  konton: number
+  foreningar: number
+  kopia_lyckad: string | null
+  kopia_misslyckad: string | null
+  kopia_fel: string | null
+  jobb?: Jobb[]
+  mejl_fel?: number
+  fel_7d: number
+  registreringar: number
+  registrering_aldst: string | null
+  synpunkter_30d: number
+}
+export async function hamtaDriftlage(): Promise<Driftlage> {
+  const { data, error } = await supabase.rpc('admin_driftlage')
+  kasta(error)
+  return data as Driftlage
+}
+
+// Supabase säger öppet om nya konton kan skapas. Svarar null om frågan inte gick fram.
+export async function nyaKontonStangda(): Promise<boolean | null> {
+  if (!LIVE_URL || !LIVE_NYCKEL) return null
+  try {
+    const svar = await fetch(new URL('/auth/v1/settings', LIVE_URL), { headers: { apikey: LIVE_NYCKEL } })
+    if (!svar.ok) return null
+    const json = (await svar.json()) as { disable_signup?: boolean }
+    return typeof json.disable_signup === 'boolean' ? json.disable_signup : null
+  } catch { return null }
+}
+
+export type Felrapport = { text: string; plats: string | null; sida: string | null; version: string | null; slag: string; antal: number; inloggade: number; forst: string; senast: string }
+export async function hamtaFelrapporter(dagar = 7): Promise<Felrapport[]> {
+  const { data, error } = await supabase.rpc('admin_felrapporter', { p_dagar: dagar })
+  kasta(error)
+  return (data ?? []) as Felrapport[]
+}
+
+export type Registrering = {
+  id: string; skapad: string; forening: string; orgnr: string | null; hushall: number | null; namn: string; roll: string
+  epost: string; telefon: string | null; meddelande: string | null; hanterad: string | null; avslagen: boolean; forening_id: string | null
+}
+export async function hamtaRegistreringar(): Promise<Registrering[]> {
+  const { data, error } = await supabase.rpc('admin_registreringar')
+  kasta(error)
+  return (data ?? []) as Registrering[]
+}
+
+export type Godkand = { forening_id: string; inbjudan: string; epost: string; mejl: string }
+export async function godkannRegistrering(id: string, val: { roll: string | null; firmatecknare: boolean; typ: string; provDagar: number }): Promise<Godkand> {
+  const { data, error } = await supabase.rpc('admin_godkann_anmalan', {
+    p_anmalan: id, p_roll: val.roll, p_firmatecknare: val.firmatecknare, p_typ: val.typ, p_prov_dagar: val.provDagar,
+  })
+  kasta(error)
+  const rad = (data as Godkand[] | null)?.[0]
+  if (!rad) throw new Error('Styrsam fick inget svar när föreningen lades upp. Ladda om sidan och kontrollera listan.')
+  return rad
+}
+export async function avslaRegistrering(id: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_avsla_anmalan', { p_anmalan: id })
+  kasta(error)
+}
+
+export type Synpunkt = { id: string; skapad: string; forening: string; roll: string | null; sida: string | null; text: string; vill_ha_svar: boolean; epost: string | null }
+export async function hamtaSynpunkter(dagar = 60): Promise<Synpunkt[]> {
+  const { data, error } = await supabase.rpc('admin_synpunkter', { p_dagar: dagar })
+  kasta(error)
+  return (data ?? []) as Synpunkt[]
+}

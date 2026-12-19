@@ -5043,4 +5043,103 @@ begin
   raise notice 'ok 68: de boende läser styrelsens nyheter och utvalda dokument utan konto, får mejl bara efter att ha bekräftat, och kan sluta när de vill';
 end $$;
 
+
+-- ---------------------------------------------------------------- driftkollen
+-- Bara den som driver Styrsam ser driftläget, felen, registreringarna och synpunkterna.
+-- Vem som helst kan lämna en felrapport, men ingen kan läsa dem, och e-post, id, nycklar och siffror tvättas bort.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000ad');
+insert into public.styrsam_admin (user_id) values ('00000000-0000-0000-0000-0000000000ad');
+insert into public.intresseanmalningar (forening, orgnr, namn, roll, epost) values
+  ('Brf Driftprovet', '769600-0099', 'Ada Ordförande', 'ordforande', 'ada@exempel.se'),
+  ('Brf Avslaget', '769600-0098', 'Bo Ledamot', 'ordforande', 'bo@exempel.se');
+create temp table drift_godkand (forening uuid, nyckel text, epost text, mejl text);
+grant select, insert on drift_godkand to authenticated;
+
+select set_config('request.jwt.claims', '', true) \g /dev/null
+set local role anon;
+do $$
+begin
+  perform public.rapportera_fel('fel', 'Kan inte läsa egenskapen namn hos ada@exempel.se på ?formular=hemlignyckel123 med bankgiro 5555-1234 och id 30000000-0000-0000-0000-000000000ff3', 'https://exempel.se/app/assets/index-ab12.js?formular=hemlig:12:34', 'idag', 'abc1234', 'Chrome 140');
+  perform public.rapportera_fel('okänt', 'Sorten finns inte', null, null, null, null);
+  perform pg_temp.nekas('select count(*) from public.felrapporter', 'en besökare läste felrapporterna');
+  perform pg_temp.nekas('select public.admin_driftlage()', 'en besökare läste driftläget');
+end $$;
+reset role;
+do $$
+declare r public.felrapporter;
+begin
+  if (select count(*) from public.felrapporter where text like '%Sorten finns inte%') <> 0 then raise exception 'FEL: en felrapport av okänd sort sparades'; end if;
+  select * into r from public.felrapporter where text like 'Kan inte läsa%' order by id desc limit 1;
+  if r.id is null then raise exception 'FEL: felrapporten sparades inte'; end if;
+  if r.text ~ '@|hemlig|5555|1234|30000000' or r.plats ~ 'hemlig' or r.inloggad then
+    raise exception 'FEL: felrapporten innehåller sådant som skulle ha tvättats bort: % | %', r.text, r.plats;
+  end if;
+  if r.plats not like '%index-ab12.js%' then raise exception 'FEL: platsen för felet försvann: %', r.plats; end if;
+  if has_function_privilege('authenticated', 'public.notera_sakerhetskopia(boolean, text)', 'execute')
+     or has_function_privilege('anon', 'public.notera_sakerhetskopia(boolean, text)', 'execute')
+     or has_function_privilege('service_role', 'public.notera_sakerhetskopia(boolean, text)', 'execute') then
+    raise exception 'FEL: någon annan än databasen själv kan skriva kvitton från säkerhetskopian';
+  end if;
+  perform public.notera_sakerhetskopia(true, 'Provkopia');
+end $$;
+
+-- En vanlig ordförande är inte administratör.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+begin
+  if public.ar_styrsam_admin() then raise exception 'FEL: en ordförande räknades som administratör'; end if;
+  perform pg_temp.nekas('select public.admin_driftlage()', 'en ordförande läste driftläget');
+  perform pg_temp.nekas('select * from public.admin_felrapporter(7)', 'en ordförande läste felrapporterna');
+  perform pg_temp.nekas('select * from public.admin_registreringar()', 'en ordförande läste registreringarna');
+  perform pg_temp.nekas('select * from public.admin_synpunkter(60)', 'en ordförande läste synpunkterna');
+  perform pg_temp.nekas(format('select * from public.admin_godkann_anmalan(%L)', gen_random_uuid()), 'en ordförande godkände en registrering');
+  perform pg_temp.nekas(format('select public.admin_avsla_anmalan(%L)', gen_random_uuid()), 'en ordförande avslog en registrering');
+  perform pg_temp.nekas('insert into public.styrsam_admin (user_id) values (auth.uid())', 'en ordförande gjorde sig till administratör');
+  perform public.rapportera_fel('lofte', 'Något gick fel', null, 'meny', null, null);
+end $$;
+
+-- Administratören ser läget och godkänner en registrering och avslår en annan.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad"}', true) \g /dev/null
+do $$
+declare
+  l jsonb;
+  g uuid := (select r.id from public.admin_registreringar() r where r.orgnr = '769600-0099');
+  b uuid := (select r.id from public.admin_registreringar() r where r.orgnr = '769600-0098');
+begin
+  if not public.ar_styrsam_admin() then raise exception 'FEL: administratören kändes inte igen'; end if;
+  l := public.admin_driftlage();
+  if (l ->> 'registreringar')::int < 2 or l ->> 'kopia_lyckad' is null or (l ->> 'fel_7d')::int < 2 then
+    raise exception 'FEL: driftläget stämmer inte: %', l;
+  end if;
+  if not exists (select 1 from public.admin_felrapporter(7) f where f.text = 'Något gick fel' and f.inloggade = 1) then
+    raise exception 'FEL: administratören såg inte felrapporterna';
+  end if;
+  if g is null or b is null then raise exception 'FEL: administratören såg inte registreringarna'; end if;
+  insert into drift_godkand select * from public.admin_godkann_anmalan(g);
+  perform public.admin_avsla_anmalan(b);
+  begin
+    perform public.admin_avsla_anmalan(b);
+    raise exception 'FEL: samma registrering avslogs två gånger';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+reset role;
+do $$
+declare d drift_godkand;
+begin
+  select * into d from drift_godkand;
+  if d.epost <> 'ada@exempel.se' or position(d.nyckel in d.mejl) = 0
+     or (select orgnr from public.foreningar where id = d.forening) <> '769600-0099' then
+    raise exception 'FEL: registreringen godkändes inte rätt i appen';
+  end if;
+  if (select hanterad_av from public.intresseanmalningar where orgnr = '769600-0099') <> '00000000-0000-0000-0000-0000000000ad'
+     or not (select avslagen from public.intresseanmalningar where orgnr = '769600-0098')
+     or exists (select 1 from public.foreningar where orgnr = '769600-0098') then
+    raise exception 'FEL: det sparades inte vem som godkände och avslog';
+  end if;
+  raise notice 'ok 69: bara den som driver Styrsam ser driftläget, felen, registreringarna och synpunkterna, och felrapporterna är tvättade från e-post, id, nycklar och siffror';
+end $$;
+
 rollback;

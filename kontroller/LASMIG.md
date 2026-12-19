@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettioåtta kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Trettionio kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -34,6 +34,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `visning`, `visning2`, `granskning` | Visningsläget som varje roll |
 | `boende` | Från styrelsen: ordföranden skriver, ändrar och mejlar en nyhet, väljer dokument för de boende, den boende läser och anmäler sig för mejl, revisorn läser men skriver inte, och i det riktiga läget sidan för de boende, en fel länk och länken i nyhetsmejlet |
 | `hemskarm` | Rutan Lägg Styrsam på hemskärmen: stegen för iPhone, Android och dator, knappen som installerar där webbläsaren kan, Inte nu, Inställningar, och ingen ruta när Styrsam är öppnad från hemskärmen |
+| `drift` | Styrsams drift i det riktiga läget med Supabase simulerat: bara administratören ser sidan, det som saknas, att godkänna och avslå en registrering, felen och synpunkterna, och att felrapporterna är tvättade innan de lämnar webbläsaren |
 | `oppning` | Öppningen på hemsidan och i appen: visas en gång per besök, ett tryck eller en tangent hoppar över, inte med minskade rörelser, inte för länkar som ska öppna något direkt, och appen är färdig bakom |
 | `folj` | Medlemmen följer sitt ärende med en egen länk: formuläret med Störning, kvittot med länken, medlemmens sida, styrelsen skriver tillbaka, en trasig länk, och en stor förening med 60 öppna ärenden, filter och sidor |
 | `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |

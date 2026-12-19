@@ -54,7 +54,7 @@ export const arOrdinarie = (roll: string | null | undefined) => !!roll && ['ordf
 // Postgres egna meddelanden är på engelska och börjar med liten bokstav. De byts mot en svensk mening.
 // Utan felkod kom svaret aldrig fram, och då visas texten om uppkopplingen.
 export class Fel extends Error {}
-const kasta = (e: { message: string; code?: string } | null) => {
+export const kasta = (e: { message: string; code?: string } | null) => {
   if (!e) return
   if (!e.code) throw new Error(e.message)
   if (e.code === 'PGRST301') throw new Fel('Inloggningen har gått ut. Logga ut och logga in igen.')

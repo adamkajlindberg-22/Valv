@@ -2,12 +2,13 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { startKlar } from './start'
 
 // Om något i appen går sönder visas en lugn sida i stället för en tom skärm. Inget som redan sparats påverkas.
-// Felet skrivs bara i webbläsarens konsol, aldrig till någon annan.
+// I den riktiga appen skickas felet till Styrsam, utan e-post, id, nycklar och siffror (se src/live/drift.ts).
 export class Felgrans extends Component<{ children: ReactNode }, { fel: boolean }> {
   state = { fel: false }
   static getDerivedStateFromError() { return { fel: true } }
   componentDidCatch(e: Error, info: ErrorInfo) {
     console.error('Styrsam stötte på ett fel', e, info.componentStack)
+    window.dispatchEvent(new CustomEvent('styrsam-fel', { detail: e }))
     startKlar()
   }
   render() {

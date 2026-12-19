@@ -19,6 +19,7 @@ Varför det behövs:
 - Om mer än en femtedel av filerna verkar ha försvunnit på en natt markeras inget som borttaget, och körningen slutar med fel. Det är troligare att något är fel inställt än att föreningarna har raderat allt.
 - Om körningen misslyckas skickar GitHub ett mejl till den som senast ändrade filen med körschemat.
 - Inga filnamn och inget innehåll skrivs i loggen, bara antal.
+- När kopian har lyckats sparas ett kvitto i databasen (`notera_sakerhetskopia`). Sidan Styrsams drift i appen visar när den senaste kopian lyckades, och blir röd om det gått mer än ett och ett halvt dygn. Misslyckas en körning efter att databasen gick att nå sparas det också.
 
 Så länge nycklarna inte är inlagda misslyckas körningen varje natt och säger vad som saknas. GitHub mejlar då den som äger repot. Det är avsiktligt: en grön körning ska betyda att det finns en kopia.
 

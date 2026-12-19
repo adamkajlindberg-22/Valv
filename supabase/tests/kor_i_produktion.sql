@@ -9,7 +9,7 @@ select net.http_get('https://raw.githubusercontent.com/adamkajlindberg-22/Valv/C
        net.http_get('https://raw.githubusercontent.com/adamkajlindberg-22/Valv/COMMIT/supabase/seed/testforening.sql');
 
 -- Steg 2. Vänta några sekunder och kör sedan blocket. Svaret är alltid ett fel:
--- "SLUT: 68 av 68 databastester och 3 av 3 flödessteg ..." betyder att allt gick igenom.
+-- "SLUT: 69 av 69 databastester och 3 av 3 flödessteg ..." betyder att allt gick igenom.
 -- "STOPP i ..." säger vilket test som inte gick igenom och varför.
 do $k$
 declare
@@ -46,10 +46,10 @@ begin
   exception when others then
     meddelande := sqlerrm;
     reset role;
-    raise exception 'STOPP i %, efter % av 68 databastester: %', del, ok_rls, meddelande;
+    raise exception 'STOPP i %, efter % av 69 databastester: %', del, ok_rls, meddelande;
   end;
   reset role;
-  raise exception 'SLUT: % av 68 databastester och % av 3 flödessteg gick igenom, inget sparat', ok_rls, length(current_setting('styrsam.ok', true));
+  raise exception 'SLUT: % av 69 databastester och % av 3 flödessteg gick igenom, inget sparat', ok_rls, length(current_setting('styrsam.ok', true));
 end $k$;
 
 -- Steg 3. Ta bort de hämtade filerna ur pg_net:s logg.

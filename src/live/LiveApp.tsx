@@ -6,7 +6,7 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Logo, Markning, OmradeCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
@@ -46,6 +46,11 @@ import { BesiktningarSida } from './Besiktningar'
 import { ForvaltningSida } from './Forvaltning'
 import { FRAGA_OM, RevisorSida } from './Revisor'
 import { NySida, nySedd } from './Ny'
+import { DriftPaIdag, DriftSida } from './Drift'
+import { arStyrsamAdmin, forvaldFelsida, lyssnaEfterFel, sattFelsida } from './drift'
+
+// Fel som uppstår i appen skickas till Styrsam, tvättade från e-post, id, nycklar och siffror.
+lyssnaEfterFel()
 import { TyckTillSida } from './TyckTill'
 import { Kontrollrapport } from './Kontroll'
 import { MittArende } from './MittArende'
@@ -142,6 +147,7 @@ export function LiveApp() {
 
 function RiktigApp() {
   const q = new URLSearchParams(location.search)
+  forvaldFelsida(['formular', 'inbjudan', 'arende', 'boende', 'nyheter'].find((k) => q.has(k)) ?? 'inloggning')
   const formular = q.get('formular')
   const inbjudan = q.get('inbjudan')
   const arende = q.get('arende')
@@ -395,6 +401,10 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 function Inloggad({ userId }: { userId: string }) {
   const { sida, ga, meddela } = useApp()
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
+  // Den som driver Styrsam ser sidan Styrsams drift. Databasen släpper bara fram administratörer.
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => { let borta = false; arStyrsamAdmin().then((a) => { if (!borta) setAdmin(a) }); return () => { borta = true } }, [userId])
+  useEffect(() => { sattFelsida(sida) }, [sida])
   const [fel, setFel] = useState('')
   const [forsok, setForsok] = useState(0)
   const [ab, setAb] = useState<Abonnemang | null>(null)
@@ -453,8 +463,13 @@ function Inloggad({ userId }: { userId: string }) {
   if (!mig || !mig.forening) {
     return (
       <Ram hoger={loggaUt}>
-        <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening ännu." />
-        <Kort><p>Be ordföranden eller en firmatecknare bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
+        {admin && sida === 'drift' ? <DriftSida /> : (
+          <>
+            <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening ännu." />
+            <Kort><p>Be ordföranden eller en firmatecknare bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
+            {admin && <div className="mt-6"><Lankkort ikon="verktyg" titel="Styrsams drift" text="Det som saknas, nya registreringar, fel i appen och synpunkter." onClick={() => ga('drift')} /></div>}
+          </>
+        )}
       </Ram>
     )
   }
@@ -479,10 +494,12 @@ function Inloggad({ userId }: { userId: string }) {
         : <span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>}
       {loggaUtBred}</span>}>
       {ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}
+      {admin && sida === 'idag' && <DriftPaIdag />}
       <OmradeCtx.Provider key={forening.id} value={omradeFor(sida)}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
-        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} />
+        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} />
+        : sida === 'drift' && admin ? <DriftSida />
         : sida === 'installningar' ? <Installningssida loggaUt={() => supabase.auth.signOut()} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
         : sida === 'aret' ? <AretSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />

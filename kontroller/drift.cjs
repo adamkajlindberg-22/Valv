@@ -1,0 +1,162 @@
+// Styrsams drift, i det riktiga läget med Supabase simulerat: bara administratören ser sidan, kontrollerna visar vad
+// som saknas, en registrering godkänns och en avslås i appen, felen och synpunkterna syns, och felrapporterna
+// lämnar webbläsaren utan e-post, siffror och nycklar.
+const { chromium } = require('playwright');
+require('./hela-menyn.cjs');
+const B = 'http://localhost:4180/';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const exp = Math.floor(Date.now() / 1000) + 3600;
+const jwt = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: 'u1', exp, role: 'authenticated', aud: 'authenticated' }) + '.x';
+const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'karin@exempel.se', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+const session = { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user };
+let fail = 0, n = 0;
+const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
+const vanta = (p, ms = 900) => p.waitForTimeout(ms);
+const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
+
+(async () => {
+  const b = await chromium.launch();
+  const oppna = async (admin, sida) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE', timezoneId: 'Europe/Stockholm' });
+    await ctx.addInitScript((s) => { localStorage.setItem('sb-valv-auth-token', s); localStorage.setItem('styrsam-valkommen', '1') }, JSON.stringify(session));
+    const p = await ctx.newPage();
+    const fel = [], anrop = [];
+    p.on('pageerror', (e) => fel.push(e.message));
+    const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
+    await p.route('https://valv.test/**', async (route) => {
+      const req = route.request(); const u = new URL(req.url()); const m = req.method();
+      const kropp = req.postData() || '';
+      anrop.push(m + ' ' + u.pathname + ' ' + kropp);
+      const objekt = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
+      if (u.pathname === '/auth/v1/user') return svara(route, 200, user);
+      if (u.pathname === '/auth/v1/settings') return svara(route, 200, { disable_signup: false });
+      if (u.pathname === '/functions/v1/motesutskrift') return svara(route, 200, { pa: false });
+      if (u.pathname === '/rest/v1/personer' && u.search.includes('auth_user_id')) { const r = { id: 'p1', namn: 'Karin Kassör' }; return svara(route, 200, objekt ? r : [r]); }
+      if (u.pathname === '/rest/v1/roller') return svara(route, 200, [{ roll: 'kassor', mandat_fran: '2026-01-01', mandat_till: null, foreningar: { id: 'f1', namn: 'Brf Testlinden' } }]);
+      if (u.pathname === '/rest/v1/rpc/abonnemang_lage') return svara(route, 200, 'aktiv');
+      if (u.pathname === '/rest/v1/abonnemang') { const r = { prov_till: '2026-01-01', hushall: 30, betald_till: '2099-01-01', bestalld: '2026-01-01' }; return svara(route, 200, objekt ? r : [r]); }
+      if (u.pathname === '/rest/v1/rpc/ar_styrsam_admin') return svara(route, 200, admin);
+      if (!admin && u.pathname.startsWith('/rest/v1/rpc/admin_')) return svara(route, 403, { code: '42501', message: 'Bara den som driver Styrsam kan se det här' });
+      if (u.pathname === '/rest/v1/rpc/admin_driftlage') return svara(route, 200, {
+        brevo_nyckel: false, avsandare: 'hej@styrsam.se', app_adress: B, andra_inloggade: 0, konton: 3, foreningar: 2,
+        kopia_lyckad: null, kopia_misslyckad: dagar(0.4), kopia_fel: 'Kopian misslyckades.',
+        jobb: [{ namn: 'styrsam-veckobrev', schema: '0 6 * * 1', senast: dagar(2), lyckades: true, fel_7d: 0 }], mejl_fel: 0,
+        fel_7d: 4, registreringar: 2, registrering_aldst: dagar(3), synpunkter_30d: 1,
+      });
+      if (u.pathname === '/rest/v1/rpc/admin_registreringar') return svara(route, 200, [
+        { id: 'r1', skapad: dagar(3), forening: 'Brf Lönnen', orgnr: '769600-0099', hushall: 42, namn: 'Ada Ordförande', roll: 'ordforande', epost: 'ada@exempel.se', telefon: '070-000 00 00', meddelande: 'Vi har styrelsemöte i januari.', hanterad: null, avslagen: false, forening_id: null },
+        { id: 'r2', skapad: dagar(0), forening: 'Brf Aspen', orgnr: '769600-0098', hushall: null, namn: 'Bo Kassör', roll: 'kassor', epost: 'bo@exempel.se', telefon: null, meddelande: null, hanterad: null, avslagen: false, forening_id: null },
+        { id: 'r3', skapad: dagar(20), forening: 'Brf Eken', orgnr: '769600-0097', hushall: 12, namn: 'Cia', roll: 'ordforande', epost: 'cia@exempel.se', telefon: null, meddelande: null, hanterad: dagar(18), avslagen: false, forening_id: 'f9' },
+      ]);
+      if (u.pathname === '/rest/v1/rpc/admin_felrapporter') return svara(route, 200, [
+        { text: 'TypeError: Kan inte läsa egenskapen namn', plats: 'at Idag (https://exempel.se/app/assets/index-ab12.js:12:345)', sida: 'idag', version: 'abc1234', slag: 'fel', antal: 4, inloggade: 3, forst: dagar(2), senast: dagar(0.1) },
+      ]);
+      if (u.pathname === '/rest/v1/rpc/admin_synpunkter') return svara(route, 200, [
+        { id: 's1', skapad: dagar(1), forening: 'Brf Testlinden', roll: 'kassor', sida: 'fakturor', text: 'Det vore bra att kunna sortera på förfallodag.', vill_ha_svar: true, epost: 'karin@exempel.se' },
+      ]);
+      if (u.pathname === '/rest/v1/rpc/admin_godkann_anmalan') return svara(route, 200, [{ forening_id: 'f8', inbjudan: 'n'.repeat(64), epost: 'ada@exempel.se', mejl: 'Hej Ada,\n\nTack för registreringen. Brf Lönnen är nu upplagd i Styrsam.\n\n' + B + '?inbjudan=' + 'n'.repeat(64) + '\n\nHälsningar\nStyrsam' }]);
+      if (u.pathname === '/rest/v1/rpc/admin_avsla_anmalan') return svara(route, 204);
+      if (u.pathname === '/rest/v1/rpc/rapportera_fel') return svara(route, 204);
+      if (u.pathname.startsWith('/rest/v1/rpc/')) return svara(route, 200, null);
+      return svara(route, 200, []);
+    });
+    await p.goto(B + '#' + sida); await vanta(p, 1800);
+    return { ctx, p, fel, anrop };
+  };
+
+  // Den som inte är administratör ser ingenting av driften.
+  {
+    const { ctx, p, fel } = await oppna(false, 'meny');
+    ok(await p.getByRole('heading', { name: 'Meny', exact: true }).isVisible(), 'en kassör kommer in i appen');
+    ok(await p.locator('[data-test=meny-drift]').count() === 0, 'en kassör ser inte Styrsams drift i menyn');
+    await p.goto(B + '#drift'); await vanta(p, 1200);
+    ok(await p.locator('[data-test=drift]').count() === 0, 'en kassör kommer inte till driftsidan genom adressen');
+    ok(fel.length === 0, 'inga fel i sidan för en kassör' + (fel.length ? ': ' + fel.join(' | ') : ''));
+    await ctx.close();
+  }
+
+  // Administratören.
+  {
+    const { ctx, p, fel, anrop } = await oppna(true, 'idag');
+    ok(/2 föreningar har registrerat sig och väntar på svar/.test(await p.locator('[data-test=drift-idag]').innerText().catch(() => '')), 'Idag säger att två föreningar väntar på svar');
+    await p.goto(B + '#meny'); await vanta(p, 1200);
+    ok(await p.locator('[data-test=meny-drift]').getByText('Styrsams drift').isVisible(), 'Meny har Styrsams drift för administratören');
+    await p.locator('[data-test=meny-drift] button').click(); await vanta(p, 1500);
+    ok(await p.getByRole('heading', { name: 'Styrsams drift' }).isVisible(), 'driftsidan öppnas');
+    const status = async (id) => p.locator(`[data-test=drift-${id}]`).getAttribute('data-status').catch(() => null);
+    ok(await status('epost') === 'saknas' && /Ingen utöver dig har loggat in/.test(await p.locator('[data-test=drift-epost]').innerText()), 'e-posten till andra visas som saknad, med vad som ska göras');
+    ok(await status('brevo') === 'saknas' && /brevo_api_key/.test(await p.locator('[data-test=drift-brevo]').innerText()), 'Brevo-nyckeln visas som saknad, med namnet den ska ha');
+    ok(await status('kopia') === 'saknas' && /Ingen kopia har lyckats än/.test(await p.locator('[data-test=drift-kopia]').innerText()), 'säkerhetskopian visas som saknad');
+    ok(await status('konton') === 'saknas' && /Allow new users to sign up/.test(await p.locator('[data-test=drift-konton]').innerText()), 'öppna konton visas, med var de stängs');
+    ok(await status('utskrift') === 'saknas', 'utskriften av möten visas som avslagen');
+    ok(await status('jobb') === 'klar', 'jobben som gått igenom visas som klara');
+    ok(['klar', 'saknas'].includes(await status('kontakt')), 'kontaktuppgifterna har ett läge');
+    ok(/^\d av \d är på plats$/.test(await p.locator('[data-test=drift-summa]').innerText()), 'sidan räknar hur mycket som är på plats');
+    await p.screenshot({ path: `${process.env.KONTROLL_UT || '.'}/drift-mobil.png`, fullPage: true });
+
+    // Registreringarna.
+    const kort = p.locator('[data-test=drift-registrering]');
+    ok(await kort.count() === 2, 'två nya registreringar visas');
+    ok(/3 dagar sedan/.test(await kort.first().innerText()) && /769600-0099/.test(await kort.first().innerText()), 'den äldsta är märkt med hur länge den väntat och har organisationsnumret');
+    ok(await p.getByText('Hanterade de senaste 30 dagarna (1)').isVisible(), 'den hanterade ligger under en egen rubrik');
+    // Kassören som inte kryssat i firmatecknare stoppas innan något skickas.
+    await kort.nth(1).getByRole('button', { name: 'Godkänn och lägg upp föreningen' }).click(); await vanta(p, 400);
+    ok(/måste vara firmatecknare/.test(await kort.nth(1).innerText()) && !anrop.some((a) => a.includes('admin_godkann_anmalan')), 'en kassör utan firmateckning stoppas med en förklaring, utan att något skickas');
+    // Avslå den andra.
+    await kort.nth(1).getByRole('button', { name: 'Avslå' }).click(); await vanta(p, 300);
+    ok(/inget mejl skickas/i.test(await kort.nth(1).innerText()), 'avslaget frågar först, och säger att inget mejl skickas');
+    await kort.nth(1).getByRole('button', { name: 'Ja, avslå' }).click(); await vanta(p, 1200);
+    ok(anrop.some((a) => a.startsWith('POST /rest/v1/rpc/admin_avsla_anmalan') && a.includes('"p_anmalan":"r2"')), 'avslaget sparas för rätt registrering');
+    // Godkänn ordföranden.
+    await p.locator('[data-test=drift-registrering]').first().getByRole('button', { name: 'Godkänn och lägg upp föreningen' }).click(); await vanta(p, 1200);
+    const g = anrop.find((a) => a.startsWith('POST /rest/v1/rpc/admin_godkann_anmalan')) || '';
+    ok(/"p_anmalan":"r1"/.test(g) && /"p_roll":"ordforande"/.test(g) && /"p_prov_dagar":90/.test(g) && /"p_typ":"brf"/.test(g), 'godkännandet skickar registreringen, rollen, typen och 90 dagars provperiod');
+    const klar = p.locator('[data-test=drift-godkand]');
+    ok(await klar.isVisible() && /Brf Lönnen är upplagd/.test(await klar.innerText()), 'appen säger att föreningen är upplagd');
+    const mailto = await klar.getByRole('link', { name: 'Öppna i e-postprogrammet' }).getAttribute('href');
+    ok(mailto.startsWith('mailto:ada@exempel.se?') && decodeURIComponent(mailto).includes('?inbjudan=' + 'n'.repeat(64)), 'mejlet går att öppna i e-postprogrammet, till rätt adress och med länken');
+    ok(/inbjudan=n{64}/.test(await klar.locator('textarea').inputValue()), 'mejlet står också i en ruta att kopiera');
+
+    // Felen och synpunkterna.
+    const felen = await p.locator('[data-test=drift-fel]').innerText();
+    ok(/Kan inte läsa egenskapen namn/.test(felen) && /4 gånger/.test(felen) && /1 utan inloggning/.test(felen) && /index-ab12\.js:12:345/.test(felen), 'felen visas samlade, med antal och var de uppstod');
+    const synp = p.locator('[data-test=drift-synpunkter]');
+    ok(/sortera på förfallodag/.test(await synp.innerText()) && (await synp.getByRole('link', { name: 'karin@exempel.se' }).getAttribute('href')).startsWith('mailto:karin@exempel.se'), 'synpunkten visas, med e-post att svara till');
+
+    const sma = await p.evaluate(() => [...document.querySelectorAll('[data-test=drift] button, [data-test=drift] a, [data-test=drift] summary, [data-test=drift] select, [data-test=drift] input')]
+      .filter((e) => e.offsetParent !== null && e.type !== 'checkbox').map((e) => [Math.round(e.getBoundingClientRect().height), e.textContent.trim().slice(0, 30)]).filter(([h]) => h < 44));
+    ok(sma.length === 0, 'allt att trycka på är minst 44 punkter högt' + (sma.length ? ': ' + JSON.stringify(sma) : ''));
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sidan sticker inte ut åt sidan på telefonen');
+
+    // Felrapporter: tvättade, brus släpps, högst fem per sidladdning.
+    const fore = anrop.filter((a) => a.includes('rapportera_fel')).length;
+    await p.evaluate(() => {
+      window.dispatchEvent(new ErrorEvent('error', { error: new Error('Prov för ada@exempel.se med bankgiro 5555-1234 och ?formular=hemlignyckel') }));
+      window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('Failed to fetch') }));
+    });
+    await vanta(p, 800);
+    const rapporter = anrop.filter((a) => a.includes('rapportera_fel')).slice(fore);
+    ok(rapporter.length === 1, 'ett riktigt fel rapporteras och tappad uppkoppling släpps');
+    const r = rapporter[0] || '';
+    ok(/Prov för \[e-post\]/.test(r) && !/ada@|5555|1234|hemlignyckel/.test(r), 'felrapporten är tvättad från e-post, siffror och nyckel innan den lämnar webbläsaren');
+    ok(/"p_sida":"drift"/.test(r) && /"p_webblasare":"Chrome/.test(r), 'felrapporten säger sidan och webbläsaren' + (/"p_sida":"drift"/.test(r) ? '' : ': ' + r.slice(0, 300)));
+    await p.evaluate(() => { for (let i = 0; i < 9; i++) window.dispatchEvent(new ErrorEvent('error', { error: new Error('Fel nummer ' + 'abcdefghij'[i]) })) });
+    await vanta(p, 800);
+    ok(anrop.filter((a) => a.includes('rapportera_fel')).length - fore <= 5, 'högst fem felrapporter skickas per sidladdning');
+    ok(fel.filter((f) => !/Prov för|Fel nummer|Failed to fetch/.test(f)).length === 0, 'inga andra fel i sidan');
+    await ctx.close();
+  }
+
+  // Felgränsen rapporterar när en sida går sönder.
+  {
+    const { ctx, p, anrop } = await oppna(false, 'idag');
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('styrsam-fel', { detail: new Error('Sidan gick sönder') })));
+    await vanta(p, 600);
+    ok(anrop.some((a) => a.includes('rapportera_fel') && a.includes('"p_slag":"sida"') && a.includes('Sidan gick sönder')), 'ett fel som stoppar en sida rapporteras med sorten sida');
+    await ctx.close();
+  }
+
+  await b.close();
+  console.log(`\n${n - fail} av ${n} gick igenom`);
+  process.exit(fail ? 1 : 0);
+})();

@@ -80,7 +80,7 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   ] },
 ]
 
-export function Meny({ namn, mejl, roll, foreningar = [], nu, byt }: { namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void }) {
+export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false }: { namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void; admin?: boolean }) {
   const { ga } = useApp()
   const [hela, setHela] = useState(() => { try { return localStorage.getItem(HELA_MENYN) === '1' } catch { return false } })
   const kand = !!roll && ALLA.includes(roll)
@@ -114,6 +114,12 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt }: { namn: str
         <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
       </button>
       <Hemskarm stangbar />
+      {admin && (
+        <section aria-labelledby="m-drift" className="mb-8" data-test="meny-drift">
+          <h2 id="m-drift" className="mb-3 text-h4 text-muted">För dig som driver Styrsam</h2>
+          <ul className="ark"><Menyrad ikon="verktyg" titel="Styrsams drift" till="drift" text="Det som saknas, nya registreringar, fel i appen och synpunkter." /></ul>
+        </section>
+      )}
       <div className="space-y-8">
         {MENY.map((g) => {
           const rader = g.rader.filter(syns)

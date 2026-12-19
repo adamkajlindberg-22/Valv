@@ -18,7 +18,7 @@ Inget ändrades i koden under granskningen. Skärmbilderna ligger i sessionens a
 - 6: rutan "Behöver du hjälp?" finns på inloggningen och under Meny. Den visas när telefonnummer och e-post är inlagda som variabler på GitHub.
 - 7: attest och svar till medlemmar fungerar 30 dagar in i läsläget.
 - 12, 13: rättigheterna är borttagna. En inbjudan gäller bara sin e-postadress, och ordförandens i 7 dagar.
-- 15: en felsida som går att ladda om från. Felrapportering och bevakning återstår.
+- 15: en felsida som går att ladda om från, felrapporter till databasen i Stockholm utan personuppgifter, och sidan Styrsams drift som visar felen, säkerhetskopian och det som saknas i inställningarna. Bevakning av att sidan svarar återstår.
 - 16: delvis. Bygget har en säkerhetspolicy (CSP), och den riktiga appen vägrar att visas inuti en annan sida. Flytten till en värd inom EU återstår.
 - 17: gallringen schemaläggs varje natt när pg_cron är påslaget.
 - 18: en annan ordinarie ledamot kan beställa med hänvisning till ett styrelsebeslut.

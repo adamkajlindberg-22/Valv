@@ -81,6 +81,8 @@ jobs:
           VITE_KONTAKT_TIDER: ${{ vars.KONTAKT_TIDER }}
           # Hemsidans fulla adress, till exempel https://styrsam.se/. Tom betyder GitHub Pages-adressen.
           VITE_SIDANS_ADRESS: ${{ vars.SIDANS_ADRESS }}
+          # Versionen står i felrapporterna, så att ett fel går att knyta till en publicering.
+          VITE_BYGGE: ${{ github.sha }}
         run: |
           npm run build:live
           npm run build:hemsida

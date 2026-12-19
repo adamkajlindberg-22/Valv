@@ -81,6 +81,16 @@ jobs:
         env:
           DUMP_FIL: ${{ runner.temp }}/styrsam.dump
 
+      # Kvittot syns för den som driver Styrsam, under Meny och Styrsams drift.
+      - name: Spara kvittot i databasen
+        if: success()
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "select public.notera_sakerhetskopia(true, 'Databasen och filerna kopierades till Hetzner.')"
+
+      - name: Spara att kopian misslyckades
+        if: failure() && env.SUPABASE_DB_URL != ''
+        continue-on-error: true
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "select public.notera_sakerhetskopia(false, 'Kopian misslyckades. Se körningen Säkerhetskopia på GitHub.')"
+
       - name: Städa
         if: always()
         run: rm -f "$RUNNER_TEMP/styrsam.dump" "$RUNNER_TEMP/innehall.txt"

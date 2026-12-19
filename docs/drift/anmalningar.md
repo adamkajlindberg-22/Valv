@@ -12,7 +12,19 @@ Hela flödet för en ny förening:
 
 Hemsidan lovar ett mejl inom två arbetsdagar. Titta därför minst varannan vardag.
 
-## Läsa nya registreringar
+## I appen
+
+Den som är administratör ser nya registreringar under Meny, Styrsams drift, och på Idag när någon väntar. Där står allt från registreringen, hur många dagar den har väntat, och knapparna Godkänn och lägg upp föreningen och Avslå. Godkänn gör samma sak som `godkann_anmalan` nedan och visar mejlet färdigt att öppna i e-postprogrammet eller kopiera. Avslå markerar registreringen som hanterad utan att lägga upp föreningen, och inget mejl skickas. Det sparas vem som godkände eller avslog.
+
+Administratörer läggs in i SQL Editor, med användarens id från Authentication, Users:
+
+```sql
+insert into public.styrsam_admin (user_id) values ('användarens-id');
+```
+
+Administratören ser driftläget, felen i appen, registreringarna och synpunkterna, men inget av föreningarnas fakturor, dokument, ärenden eller protokoll.
+
+## Läsa nya registreringar i databasen
 
 Öppna SQL Editor i Supabase-projektet och kör:
 
