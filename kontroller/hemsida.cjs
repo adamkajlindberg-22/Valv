@@ -91,7 +91,7 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     await p.goto(B); await p.getByRole('link', { name: 'Logga in' }).first().click()
     await p.waitForURL(/app\/#logga-in$/); await p.waitForTimeout(1200)
     kolla(await p.getByRole('heading', { name: /Logga in/ }).isVisible().catch(() => false) && await p.getByLabel('E-postadress').isVisible(), 'Logga in öppnar appens inloggning direkt, utan välkomsten')
-    for (const f of ['villkor.txt', 'bitradesavtal.txt', 'app/manifest.webmanifest', 'manifest.webmanifest']) {
+    for (const f of ['villkor.txt', 'bitradesavtal.txt', 'integritet.txt', 'app/manifest.webmanifest', 'manifest.webmanifest']) {
       const r = await p.request.get(B + f); kolla(r.ok(), `${f} finns`)
     }
     await c.close()

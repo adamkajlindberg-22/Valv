@@ -359,6 +359,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
           {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
         </p>
+        <p><a href="./integritet.txt" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
       </div>
     </div>
   )
@@ -391,6 +392,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
           {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
         </p>
+        <p><a href="./integritet.txt" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
       </div>
     </div>
   )

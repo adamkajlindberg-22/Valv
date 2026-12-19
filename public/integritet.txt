@@ -1,0 +1,37 @@
+# Så behandlar Styrsam personuppgifter
+
+**Utkast. Ska granskas av jurist innan det används.**
+
+Den här texten är till dem som besöker hemsidan, registrerar en förening eller använder appen. Där det står [inom hakparentes] saknas uppgifter som bestäms senare.
+
+## Två olika roller
+
+**Föreningen ansvarar för det som finns i appen.** Fakturor, protokoll, ärenden, dokument och uppgifter om medlemmarna är föreningens. Där är Styrsam personuppgiftsbiträde och behandlar uppgifterna bara enligt föreningens instruktioner, enligt personuppgiftsbiträdesavtalet. Frågor om de uppgifterna ställs i första hand till styrelsen.
+
+**Styrsam ansvarar för det som gäller kundrelationen.** Det är uppgifterna nedan, och för dem är [bolagets namn, organisationsnummer och adress] personuppgiftsansvarig.
+
+## Det Styrsam själv ansvarar för
+
+| Uppgifter | Varför | Laglig grund | Hur länge |
+| --- | --- | --- | --- |
+| Registreringen på hemsidan: föreningens namn och organisationsnummer, antal hushåll, ditt namn, din roll i styrelsen, e-post, telefon om du lämnar det och ditt meddelande | Kontrollera hos Bolagsverket att du sitter i styrelsen, lägga upp föreningen och kontakta dig om Styrsam | Berättigat intresse, och åtgärder innan ett avtal ingås | Tolv månader, sedan raderas registreringen |
+| Ditt konto: namn, e-postadress och vilka föreningar och roller du har | Logga in och visa rätt förening | Avtalet med föreningen | Så länge du har en roll i en förening som använder Styrsam |
+| Vilka dagar du har öppnat appen. Inte vad du läste eller hur länge | Se om föreningen kommer igång, och påminna den som inte har öppnat appen | Berättigat intresse | 13 månader |
+| Synpunkter du skriver under Tyck till om Styrsam | Förbättra Styrsam och svara dig om du vill ha svar | Berättigat intresse | 24 månader |
+| Beställningen och faktureringen: föreningens fakturaadress, mottagare och referens, och namnet på den som beställde | Ta betalt och följa bokföringslagen | Avtalet med föreningen och rättslig förpliktelse | Till och med det sjunde året efter det år räkenskapsåret avslutades |
+
+## Hemsidan
+
+Hemsidan använder inga kakor, ingen besöksstatistik och inga verktyg från annonsföretag. Den som är värd för sidorna ser din IP-adress när sidan laddas, se underbiträden. Inställningar i appen, till exempel textstorlek och kvällsläge, sparas bara i din egen webbläsare. Uppstår ett fel i appen sparas felmeddelandet och vilken sida det hände på, utan namn, e-post eller andra uppgifter om dig. Felen raderas efter 90 dagar.
+
+## Vilka som får se uppgifterna
+
+Ingen i någon förening kan läsa registreringarna, synpunkterna eller besöksdagarna. Det kan bara de på Styrsam som sköter driften. De företag som hjälper Styrsam med databas, e-post, säkerhetskopia och utskrift av inspelade möten står i underbiträden. Styrsam säljer aldrig uppgifter och använder dem inte för reklam.
+
+## Dina rättigheter
+
+Du kan begära att få veta vilka uppgifter Styrsam har om dig, få fel rättade, få uppgifterna raderade, invända mot behandling som bygger på berättigat intresse och få ut dina uppgifter i ett format som går att läsa på en dator. Skriv till [e-postadress]. Vi svarar inom en månad.
+
+Gäller begäran uppgifter i föreningens del av appen hjälper vi styrelsen att svara, eftersom det är föreningen som bestämmer över dem.
+
+Är du missnöjd med hur Styrsam behandlar dina uppgifter kan du klaga hos Integritetsskyddsmyndigheten, imy.se.

@@ -189,7 +189,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
 
                 {fel.server && <p role="alert" className="flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel.server}</p>}
                 <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Skickar' : 'Skicka till styrelsen'}</Knapp>
-                <p className="text-help text-muted">Bara styrelsen läser det du skriver. Föreningen sparar meddelandet medan ärendet pågår och två år efter.</p>
+                <p className="text-help text-muted">Bara styrelsen läser det du skriver. Föreningen sparar meddelandet medan ärendet pågår och två år efter. <a href="./integritet.txt" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-ink underline decoration-brass underline-offset-4">Så hanteras personuppgifter</a></p>
               </form>
             </motion.main>
           )}

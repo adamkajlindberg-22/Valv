@@ -108,7 +108,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByRole('button', { name: 'Beställ Styrsam' }).click(); await p.waitForTimeout(500);
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/rpc/bestall')), 'inget skickas under ångra-tiden');
   await p.waitForTimeout(10800);
-  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-9', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
+  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-10', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
   ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000 kr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
   ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Beställt av').isVisible(), 'det syns vem som godkände');
   ok(!(await p.getByLabel('Antal hushåll i föreningen').count()), 'formuläret är borta efter beställningen');
