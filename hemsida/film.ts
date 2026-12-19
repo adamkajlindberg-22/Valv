@@ -3,7 +3,11 @@
 // i hemsida.css. Har man bett om minskade rörelser står avsnittet som en vanlig lista: man väljer film genom att
 // trycka på den, och filmen startar först när man själv trycker på spela.
 
+import tider from './filmer/tider.json'
+
 const STEG = 5
+// När varje moment börjar, i sekunder, per film. Tiderna skrivs av scripts/hemsida-filmer.mjs när filmerna spelas in.
+const MOMENT: Record<string, number[]> = tider
 const html = document.documentElement
 html.classList.add('js')
 
@@ -14,7 +18,9 @@ function start() {
   if (!film) return
   const filmer = [...film.querySelectorAll<HTMLVideoElement>('.film-video')]
   const prickar = [...film.querySelectorAll<HTMLButtonElement>('.film-prickar button')]
-  const kapitel = [...film.querySelectorAll<HTMLElement>('.film-steg li')]
+  const kapitel = [...film.querySelectorAll<HTMLElement>('.film-steg > li')]
+  const moment = kapitel.map((li) => [...li.querySelectorAll<HTMLElement>('.film-moment li')])
+  const namn = filmer.map((v) => (v.querySelector('source')?.getAttribute('src') ?? '').replace(/^.*\//, '').replace(/\.mp4$/, ''))
   const rorlig = !lugn.matches
   let vald = 1
   let syns = false
@@ -39,10 +45,38 @@ function start() {
     })
   }
 
-  // Strecket under telefonen fylls medan filmen spelas.
-  filmer.forEach((v, i) => v.addEventListener('timeupdate', () => {
-    if (i + 1 === vald && v.duration) prickar[i]?.style.setProperty('--spelat', (v.currentTime / v.duration).toFixed(3))
-  }))
+  // Momentet som spelas just nu markeras i texten, och dess streck fylls. Strecket under telefonen fylls för hela filmen.
+  function markera(i: number) {
+    const v = filmer[i]
+    const t = v.currentTime
+    const d = v.duration || 0
+    const start = MOMENT[namn[i]] ?? [0]
+    let k = 0
+    start.forEach((s, j) => { if (t >= s) k = j })
+    const slut = start[k + 1] ?? d
+    const fyll = slut > start[k] ? Math.min(1, Math.max(0, (t - start[k]) / (slut - start[k]))) : 0
+    moment[i]?.forEach((li, j) => {
+      li.classList.toggle('forbi', j < k)
+      if (j === k) li.setAttribute('aria-current', 'step')
+      else li.removeAttribute('aria-current')
+      li.style.setProperty('--fyll', j === k ? fyll.toFixed(3) : j < k ? '1' : '0')
+    })
+    if (d) prickar[i]?.style.setProperty('--spelat', (t / d).toFixed(3))
+  }
+  let ruta = 0
+  const folj = () => {
+    cancelAnimationFrame(ruta)
+    const v = filmer[vald - 1]
+    if (!v || v.paused) return
+    markera(vald - 1)
+    ruta = requestAnimationFrame(folj)
+  }
+  filmer.forEach((v, i) => {
+    v.addEventListener('play', () => { if (i + 1 === vald) folj() })
+    v.addEventListener('timeupdate', () => { if (i + 1 === vald) markera(i) })
+    v.addEventListener('seeked', () => markera(i))
+  })
+  filmer.forEach((_, i) => markera(i))
 
   if (!rorlig) {
     // Stilla läge: tryck på ett kapitel eller ett streck för att byta film. Reglagen är kvar på filmen.
