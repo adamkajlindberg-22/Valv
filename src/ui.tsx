@@ -14,6 +14,7 @@ const ikonVagar: Record<string, ReactNode> = {
   rost: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5.5" /></>,
   besiktning: <><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3h6v1.5" /><path d="m9 13 2.2 2.2 4.3-4.4" /></>,
   meny: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+  mobil: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></>,
   telefon: <path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z" />,
   tillbaka: <path d="M15 5 8 12l7 7" />,
   pil: <path d="M9 5l7 7-7 7" />,

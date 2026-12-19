@@ -15,6 +15,7 @@ import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
 import { OMRADEN } from './omraden'
 import { ROLLNAMN } from './BjudIn'
+import { Hemskarm } from './Hemskarm'
 
 const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
 
@@ -112,6 +113,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt }: { namn: str
         <Ikon namn="sok" className="size-6 shrink-0 text-ink" />
         <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
       </button>
+      <Hemskarm stangbar />
       <div className="space-y-8">
         {MENY.map((g) => {
           const rader = g.rader.filter(syns)
@@ -148,6 +150,7 @@ export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void;
         <Installningar />
       </section>
       {mejl && <Paminnelser />}
+      <div className="mt-10 max-w-md"><Hemskarm /></div>
       {harKontakt() && (
         <section aria-labelledby="hjalp" className="mt-10 max-w-md border-t border-line pt-6">
           <h2 id="hjalp" className="text-h3">Hjälp</h2>
