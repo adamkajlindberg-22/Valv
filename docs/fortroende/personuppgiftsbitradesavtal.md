@@ -46,6 +46,8 @@ Styrsam behandlar inga personnummer i klartext. När BankID kopplas in sparas ba
 
 Den som skickar ett ärende får en egen länk till det. Med länken läser medlemmen det styrelsen skriver om ärendet och kan svara, utan konto. Medlemmen ser inte vem i styrelsen som skrev. Vill medlemmen ha mejl när styrelsen skriver sparas medlemmens e-post, och mejlet innehåller bara länken. Meddelandena följer ärendet och raderas med det.
 
+Styrelsen kan skriva nyheter till de boende och välja dokument som de boende får läsa, på en sida som nås utan konto med samma länk som formuläret. En boende som vill ha mejl när styrelsen skriver lämnar sin e-post, och får mejl först efter att ha bekräftat den med länken i det första mejlet. Styrsam sparar adressen och en omvandlad kod av länken. Styrelsen ser bara hur många som är anmälda. Adressen tas bort när den boende slutar, och en adress som aldrig bekräftas tas bort efter sju dagar.
+
 ## 3. Styrsams åtaganden
 
 1. Behandla uppgifterna bara för föreningens räkning och aldrig för egna ändamål. Styrsam använder inte föreningens uppgifter för att träna AI och säljer dem aldrig.

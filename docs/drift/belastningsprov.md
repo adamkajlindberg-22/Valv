@@ -31,3 +31,10 @@ Skripten ligger inte i koden. Provet går att göra om med samma upplägg: fyll 
 - En medlem kan skriva högst 20 meddelanden om dagen i ett ärende.
 - Högst tre kvitton om dagen går till samma e-postadress, och högst ett mejl var tionde minut om samma ärende.
 - Appen visar 25 ärenden åt gången och kan filtrera på dem som väntar på svar. Den hämtar högst 1 000 öppna ärenden och säger till om fler finns.
+
+## Nyheter från styrelsen i en stor förening
+
+- Sidan för de boende visar de 30 senaste nyheterna som fortfarande ska synas och högst 60 dokument. Den läser bara föreningens egna rader, med index på förening och datum.
+- När styrelsen mejlar en nyhet lägger databasen ett mejl per bekräftad adress i kön hos pg_net, som skickar dem till Brevo efter att nyheten är sparad. Styrelsen väntar inte på att mejlen går iväg.
+- Högst tre mejlade nyheter om dagen per förening.
+- Brevos gratisnivå skickar högst 300 mejl om dagen för hela Styrsam. En förening med 900 lägenheter kan ha fler som vill ha nyheter än så. Innan en stor förening börjar mejla nyheter behöver Styrsam en betald nivå hos Brevo, som räknas per mejl i månaden. Mejl över gränsen skickas inte, och nyheten syns ändå på sidan.

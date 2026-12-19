@@ -12,9 +12,11 @@ export type FakturaForTecken = {
 export type Tecken = { id: 'dubblett' | 'uppdelad' | 'register' | 'bradskande'; text: string }
 
 const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr'
+// En tidpunkt räknas som dagen i Sverige, så att en faktura som läggs in strax efter midnatt får rätt dag.
+const svDag = (iso: string) => (iso.length > 10 ? new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) : iso)
 // Saknas en dag blir svaret NaN, och då jämförs ingenting.
 const dagMellan = (a: string | null | undefined, b: string | null | undefined) =>
-  !a || !b ? NaN : Math.round((Date.parse(b.slice(0, 10) + 'T12:00:00Z') - Date.parse(a.slice(0, 10) + 'T12:00:00Z')) / 864e5)
+  !a || !b ? NaN : Math.round((Date.parse(svDag(b) + 'T12:00:00Z') - Date.parse(svDag(a) + 'T12:00:00Z')) / 864e5)
 
 // Namn som bluffakturor ofta har: register, kataloger, annonser och domäner.
 export const REGISTERNAMN = /regist|katalog|förteckning|forteckning|uppslag|annons|branschguide|företagsguide|foretagsguide|domän|doman|marknadsplats/i

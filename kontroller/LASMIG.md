@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettiofyra kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Trettiosex kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -13,6 +13,15 @@ kontroller/kor.sh moten nytt9  # bara de namngivna
 Det behövs Node, Python 3 och Playwright med Chromium. Kontrollen `dokument` behöver också `pdfinfo`.
 Portarna 4180 (appen), 4190 (hemsidan med appen under /app/) och 4174 (prototypen) ska vara lediga. Svarar någon av dem redan avbryts körningen, så att kontrollerna aldrig prövar ett äldre bygge av misstag.
 
+Kontrollerna kan också köras som om klockan vore en annan tid, både i kontrollen och i webbläsaren:
+
+```bash
+KONTROLL_KLOCKA=2026-12-19T23:40:00Z kontroller/kor.sh moten nytt8 nytt9
+```
+
+Det är värt att göra före en publicering som rör datum. Strax efter midnatt i Sverige är det fortfarande gårdagen
+i UTC, och ett datum som räknas på fel sätt syns bara då. Klockan flyttas i de kontroller som läser in `hela-menyn.cjs`.
+
 Varje kontroll skriver OK eller FEL per sak. Loggar, skärmbilder och nedladdade filer hamnar i mappen som
 skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 
@@ -23,6 +32,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `skydd`, `bedrageri` | Skyddet mot bluffakturor: varningstecken, spärrar, jäv, rutin, behörigheter |
 | `live`, `nytt`, `nytt3`, `nytt5`, `nytt6` | Den riktiga appen: inloggning, Idag, fakturor, ärenden, avläsning, kontrollrapport |
 | `visning`, `visning2`, `granskning` | Visningsläget som varje roll |
+| `boende` | Från styrelsen: ordföranden skriver, ändrar och mejlar en nyhet, väljer dokument för de boende, den boende läser och anmäler sig för mejl, revisorn läser men skriver inte, och i det riktiga läget sidan för de boende, en fel länk och länken i nyhetsmejlet |
 | `folj` | Medlemmen följer sitt ärende med en egen länk: formuläret med Störning, kvittot med länken, medlemmens sida, styrelsen skriver tillbaka, en trasig länk, och en stor förening med 60 öppna ärenden, filter och sidor |
 | `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |
 | `stamma`, `stamma2`, `moten`, `protokoll` | Stämman, styrelsemöten och protokoll |

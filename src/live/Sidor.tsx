@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
+  visaForBoende,
   STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, hamtaMotesdokumentAttTaBort, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
@@ -70,6 +71,7 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   ] },
   { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
     { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
+    { till: 'nyheter', ikon: 'brev', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
     { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },
     { till: 'foreningen', ikon: 'huset', titel: 'Föreningen', text: 'Abonnemang, överlämning och att ta ut uppgifterna.', roller: ['ordforande', 'kassor'] },
     { till: 'installningar', ikon: 'profil', titel: 'Inställningar', text: '', roller: ALLA },
@@ -452,6 +454,9 @@ const TRETTIO_DAGAR = 30 * 24 * 3600 * 1000
 // En begäran om att radera gäller i 30 dagar, som i databasen.
 const giltigBegaran = (d: Dok) => !!d.raderingBegardAv && !!d.raderingBegard && Date.now() - new Date(d.raderingBegard).getTime() < TRETTIO_DAGAR
 
+// De boende får se stadgar, ordningsregler, årsredovisningen och liknande. Ansökningar och det som spelats in på möten visas aldrig.
+const kanVisasForBoende = (d: Dok) => !d.borttagen && !['ansokan', 'motesutskrift', 'protokollforslag'].includes(d.typ.toLowerCase())
+
 export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [dok, setDok] = useState<Dok[] | null>(null)
@@ -467,6 +472,16 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const [borta, setBorta] = useState<Set<string>>(new Set())
   const [arbetar, setArbetar] = useState('')
   const timers = useRef(new Map<string, number>())
+  const boende = async (d: Dok) => {
+    const visa = !d.forBoende
+    try {
+      await visaForBoende(d.id, visa)
+      setDok((x) => x && x.map((y) => (y.id === d.id ? { ...y, forBoende: visa } : y)))
+      meddela(!visa ? `”${d.titel}” syns inte längre för de boende.`
+        : d.typ.toLowerCase() === 'protokoll' ? `”${d.titel}” syns nu för de boende. Visa bara protokoll från stämman. Styrelsens egna protokoll är inte till för de boende.`
+        : `”${d.titel}” syns nu för de boende på sidan Från styrelsen.`)
+    } catch (x) { meddelaFel(`Det gick inte att ändra. ${felText(x)}`) }
+  }
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -622,13 +637,15 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                             {kanGallras(d) && <Markning ton="varning">Kan gallras</Markning>}
                           </span>
                         )}
+                        {d.forBoende && <span className="mt-1 flex"><Markning ton="mässing">Syns för de boende</Markning></span>}
                       </span>
                       <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna</Knapp>
                       {farSkriva && d.typ === 'protokoll' && <Knapp onClick={() => beslutFran(d)}>Skriv in besluten</Knapp>}
-                      {farSkriva && farKastas(d) && (
+                      {farSkriva && (farKastas(d) || kanVisasForBoende(d)) && (
                         <Mer om={d.titel}>
-                          <Knapp variant="lank" onClick={() => senare(d.id, `”${d.titel}” läggs i papperskorgen om ${angraTid()}. Där kan det läggas tillbaka.`,
-                            () => kastaDokument(d.id), 'Det ligger redan i papperskorgen.')}>Lägg i papperskorgen</Knapp>
+                          {kanVisasForBoende(d) && <Knapp variant="lank" onClick={() => boende(d)}>{d.forBoende ? 'Sluta visa för de boende' : 'Visa för de boende'}</Knapp>}
+                          {farKastas(d) && <Knapp variant="lank" onClick={() => senare(d.id, `”${d.titel}” läggs i papperskorgen om ${angraTid()}. Där kan det läggas tillbaka.`,
+                            () => kastaDokument(d.id), 'Det ligger redan i papperskorgen.')}>Lägg i papperskorgen</Knapp>}
                         </Mer>
                       )}
                     </li>

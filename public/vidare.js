@@ -16,7 +16,7 @@
       var h = location.hash.replace(/^#/, '')
       var egna = ['', 'topp', 'innehall', 'for-vem', 'ingar', 'film', 'vardag', 'pris', 'sakerhet', 'fragor', 'kontakt', 'registrera', 'sa-fungerar-det', 'inte', 'bedragerier']
       var hemskarm = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
-      var appen = q.has('visning') || q.has('formular') || q.has('inbjudan') || egna.indexOf(h) === -1 || (hemskarm && inloggad)
+      var appen = q.has('visning') || q.has('formular') || q.has('inbjudan') || q.has('arende') || q.has('boende') || q.has('nyheter') || egna.indexOf(h) === -1 || (hemskarm && inloggad)
       if (appen) {
         document.documentElement.style.visibility = 'hidden'
         location.replace('app/' + location.search + location.hash)

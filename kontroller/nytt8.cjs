@@ -6,7 +6,8 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Dagen i Sverige, som appen räknar den, även strax efter midnatt.
+const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
 const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
 (async () => {
   const b = await chromium.launch();

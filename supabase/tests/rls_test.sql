@@ -4,6 +4,8 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 begin;
+-- Dagens datum räknas som i Sverige, precis som i funktionerna. Annars fallerar testerna kring midnatt.
+set local timezone = 'Europe/Stockholm';
 
 -- ---------------------------------------------------------------- testdata (som administratör)
 insert into auth.users (id) values
@@ -4892,6 +4894,153 @@ begin
   end if;
   if (select count(*) from public.veckobrev_rader() v) is null then raise exception 'FEL: veckobrevet gick inte att läsa'; end if;
   raise notice 'ok 67: medlemmen följer sitt ärende med en egen länk, skriver med styrelsen, ser inga namn, och en förening med 900 lägenheter får plats';
+end $$;
+
+
+-- ---------------------------------------------------------------- 68. Från styrelsen: nyheter, dokument och mejl till de boende
+-- Ella är ordförande i Brf Storgården. De boende läser utan konto. Otto i en annan förening ser inget.
+reset role;
+insert into public.dokument (id, forening_id, filvag, typ, titel, datum) values
+  ('30000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/stadgar.pdf', 'stadgar', 'Stadgar', current_date),
+  ('30000000-0000-0000-0000-000000000ff2', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/ansokan.pdf', 'ansokan', 'Ansökan från 1203', current_date),
+  ('30000000-0000-0000-0000-000000000ff3', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/protokoll.pdf', 'protokoll', 'Styrelseprotokoll', current_date);
+insert into public.nyheter (forening_id, rubrik, text, visas_till)
+  values ('20000000-0000-0000-0000-000000000ff1', 'Julgransinsamling', 'Ställ granen vid soprummet.', current_date - 1);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ff1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ff1'; j jsonb; n public.nyheter;
+begin
+  j := public.publicera_nyhet(f, '  Vattnet stängs av på tisdag  ', E'Mellan 9 och 12 är vattnet avstängt i hus B.\nSpara gärna vatten i en kanna.', null, false);
+  select * into n from public.nyheter where id = (j->>'id')::uuid;
+  if n.rubrik <> 'Vattnet stängs av på tisdag' or n.av <> '10000000-0000-0000-0000-000000000ff1' or n.mejlad is not null then
+    raise exception 'FEL: nyheten sparades fel: %', to_jsonb(n);
+  end if;
+  insert into folj values ('nyhet', n.id::text);
+  perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L, %L, false)', f, 'Gammal', 'Text', current_date - 1), 'en nyhet som redan slutat visas lades ut');
+  perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L)', f, 'X', 'Text'), 'en rubrik på ett tecken togs emot');
+  -- Styrelsen rättar texten. Vem som skrev och när står kvar.
+  update public.nyheter set text = 'Mellan 9 och 13 är vattnet avstängt i hus B.' where id = n.id;
+  select * into n from public.nyheter where id = n.id;
+  if n.andrad is null or n.av is null then raise exception 'FEL: en rättad nyhet märktes inte som ändrad'; end if;
+  perform pg_temp.nekas(format('update public.nyheter set av = null, publicerad = now() - interval %L where id = %L', '9 days', n.id), 'styrelsen ändrade vem som skrev eller när');
+  perform pg_temp.nekas(format('update public.nyheter set mejlad = now() where id = %L', n.id), 'styrelsen märkte en nyhet som mejlad utan att mejla');
+  -- Dokument för de boende. En ansökan kan aldrig visas.
+  update public.dokument set for_boende = true where id = '30000000-0000-0000-0000-000000000ff1';
+  begin
+    update public.dokument set for_boende = true where id = '30000000-0000-0000-0000-000000000ff2';
+    raise exception 'FEL: en ansökan med personuppgifter visades för de boende';
+  exception when check_violation then null;
+  end;
+  if public.nyhetsmejl_antal(f) <> 0 then raise exception 'FEL: någon fick mejl innan någon bett om det'; end if;
+end $$;
+
+-- En boende öppnar sidan utan att vara inloggad.
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare k text := (select varde from folj where namn = 'formular'); j jsonb;
+begin
+  j := public.boendesidan(k);
+  if j->>'forening' <> 'Brf Storgården' or j->>'jour' <> '08-000 00 00' then raise exception 'FEL: sidan visar fel förening: %', j; end if;
+  if jsonb_array_length(j->'nyheter') <> 1 or j->'nyheter'->0->>'rubrik' <> 'Vattnet stängs av på tisdag' then
+    raise exception 'FEL: sidan visar fel nyheter, eller en som slutat visas: %', j->'nyheter';
+  end if;
+  if jsonb_array_length(j->'dokument') <> 1 or j->'dokument'->0->>'titel' <> 'Stadgar' then raise exception 'FEL: sidan visar fel dokument: %', j->'dokument'; end if;
+  if j::text ~ 'Ella Ordförande|10000000-' then raise exception 'FEL: sidan visar vem i styrelsen som skrev'; end if;
+  perform pg_temp.nekas($q$select public.boendesidan('inte en nyckel')$q$, 'en trasig länk visade en sida');
+  perform pg_temp.nekas($q$select public.boendesidan(repeat('a', 32))$q$, 'en påhittad länk visade en sida');
+  if not public.boendefil('20000000-0000-0000-0000-000000000ff1/stadgar.pdf') then raise exception 'FEL: stadgarna gick inte att hämta'; end if;
+  if public.boendefil('20000000-0000-0000-0000-000000000ff1/protokoll.pdf') or public.boendefil('20000000-0000-0000-0000-000000000ff1/ansokan.pdf') then
+    raise exception 'FEL: ett dokument som inte visas för de boende gick att hämta';
+  end if;
+  perform pg_temp.nekas('select count(*) from public.nyheter', 'den som inte är inloggad läste nyheterna direkt');
+  perform pg_temp.nekas('select count(*) from public.nyhetsmejl', 'den som inte är inloggad läste adresserna');
+  perform pg_temp.nekas('select count(*) from public.lank_hemlighet', 'den som inte är inloggad läste hemligheten');
+  perform pg_temp.nekas($q$select public.nyhetsnyckel(gen_random_uuid())$q$, 'den som inte är inloggad räknade fram en länk');
+  perform pg_temp.nekas($q$select public.publicera_nyhet('20000000-0000-0000-0000-000000000ff1', 'Hej', 'Text')$q$, 'den som inte är inloggad lade ut en nyhet');
+  -- Den boende vill ha mejl. Samma svar oavsett om adressen redan finns.
+  perform public.prenumerera_nyheter(k, ' Anna.Lind@Exempel.se ');
+  perform public.prenumerera_nyheter(k, 'anna.lind@exempel.se');
+  perform pg_temp.nekas(format('select public.prenumerera_nyheter(%L, %L)', k, 'anna@'), 'en halv adress togs emot');
+end $$;
+
+reset role;
+do $$
+declare n public.nyhetsmejl;
+begin
+  if (select count(*) from public.nyhetsmejl where forening_id = '20000000-0000-0000-0000-000000000ff1') <> 1 then raise exception 'FEL: samma adress sparades två gånger'; end if;
+  select * into n from public.nyhetsmejl where epost = 'anna.lind@exempel.se';
+  if n.bekraftad is not null or n.lank_hash <> sha256(convert_to(public.nyhetsnyckel(n.id), 'UTF8')) then raise exception 'FEL: adressen bekräftades av sig själv eller fick fel länk'; end if;
+  insert into folj values ('anna', public.nyhetsnyckel(n.id));
+  -- En adress som aldrig bekräftas tas bort efter en vecka.
+  insert into public.nyhetsmejl (id, forening_id, epost, lank_hash, bekraftelse_skickad)
+    values ('40000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1', 'gammal@exempel.se', '\x00', now() - interval '8 days');
+  if public.rensa_nyhetsmejl() <> 1 then raise exception 'FEL: en obekräftad adress tog inte bort efter en vecka'; end if;
+end $$;
+
+set local role anon;
+do $$
+declare l text := (select varde from folj where namn = 'anna'); j jsonb;
+begin
+  j := public.nyhetsmejl_status(l);
+  if j->>'forening' <> 'Brf Storgården' or (j->>'bekraftad')::boolean or j->>'epost' <> 'anna.lind@exempel.se' then raise exception 'FEL: länken visar fel: %', j; end if;
+  perform public.bekrafta_nyhetsmejl(l);
+  if not (public.nyhetsmejl_status(l)->>'bekraftad')::boolean then raise exception 'FEL: adressen bekräftades inte'; end if;
+  perform pg_temp.nekas($q$select public.nyhetsmejl_status(repeat('b', 64))$q$, 'en påhittad länk visade en adress');
+  perform pg_temp.nekas($q$select public.bekrafta_nyhetsmejl('inte en länk')$q$, 'en trasig länk bekräftade en adress');
+end $$;
+
+-- Styrelsen mejlar nyheter, högst tre om dagen.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ff1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ff1'; j jsonb;
+begin
+  if public.nyhetsmejl_antal(f) <> 1 then raise exception 'FEL: styrelsen ser inte att en boende vill ha mejl'; end if;
+  j := public.publicera_nyhet(f, 'Städdag 4 maj', 'Vi ses på gården klockan 10.', current_date + 30, true);
+  -- Utan e-posttjänst lämnas inget mejl, men styrelsen ser att en boende väntar på det.
+  if (j->>'mottagare')::int <> 1 or (j->>'mejlade')::int <> 0 then raise exception 'FEL: mejlet räknades fel: %', j; end if;
+  if (select mejlad from public.nyheter where id = (j->>'id')::uuid) is null then raise exception 'FEL: nyheten märktes inte som mejlad'; end if;
+  perform public.publicera_nyhet(f, 'Andra', 'Text', null, true);
+  perform public.publicera_nyhet(f, 'Tredje', 'Text', null, true);
+  begin
+    perform public.publicera_nyhet(f, 'Fjärde', 'Text', null, true);
+    raise exception 'FEL: styrelsen kunde mejla fler än tre nyheter om dagen';
+  exception when sqlstate '54000' then null;
+  end;
+  perform public.publicera_nyhet(f, 'Fjärde', 'Text utan mejl', null, false);
+  delete from public.nyheter where rubrik in ('Andra', 'Tredje', 'Fjärde');
+  if (select count(*) from public.nyheter where forening_id = f) <> 3 then raise exception 'FEL: styrelsen kunde inte ta bort nyheter'; end if;
+end $$;
+
+-- Grannen i en annan förening ser och ändrar inget.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee3"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ff1';
+begin
+  if exists (select 1 from public.nyheter where forening_id = f) then raise exception 'FEL: grannen läste nyheter i en annan förening'; end if;
+  perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L)', f, 'Hej', 'Från grannen'), 'grannen lade ut en nyhet i en annan förening');
+  if public.nyhetsmejl_antal(f) is not null then raise exception 'FEL: grannen såg hur många som får mejl'; end if;
+  update public.dokument set for_boende = true where id = '30000000-0000-0000-0000-000000000ff3';
+  update public.nyheter set rubrik = 'Kapad' where forening_id = f;
+end $$;
+reset role;
+do $$
+begin
+  if (select for_boende from public.dokument where id = '30000000-0000-0000-0000-000000000ff3') then raise exception 'FEL: grannen visade ett protokoll för de boende'; end if;
+  if exists (select 1 from public.nyheter where rubrik = 'Kapad') then raise exception 'FEL: grannen ändrade en nyhet'; end if;
+end $$;
+
+-- Den boende slutar få mejl. Länken fungerar sedan inte längre.
+set local role anon;
+do $$
+declare l text := (select varde from folj where namn = 'anna');
+begin
+  perform public.sluta_nyhetsmejl(l);
+  perform pg_temp.nekas(format('select public.nyhetsmejl_status(%L)', l), 'länken fungerade efter att den boende slutat få mejl');
+  raise notice 'ok 68: de boende läser styrelsens nyheter och utvalda dokument utan konto, får mejl bara efter att ha bekräftat, och kan sluta när de vill';
 end $$;
 
 rollback;

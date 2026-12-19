@@ -114,7 +114,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   // 2. Dokumentlistan
   await meny(p, 'Dokument och avtal');
   const prot = rad(p, 'Protokoll styrelsemöte oktober');
-  ok(await prot.getByText(/Sparas för gott\./).isVisible() && !(await prot.locator('details.mer').count()), 'ett gammalt protokoll sparas för gott och kan inte kastas');
+  ok(await prot.getByText(/Sparas för gott\./).isVisible() && !(await prot.getByRole('button', { name: 'Lägg i papperskorgen' }).count()), 'ett gammalt protokoll sparas för gott och kan inte kastas');
   ok(await prot.getByRole('button', { name: 'Skriv in besluten' }).isVisible(), 'vid protokollet finns Skriv in besluten');
   ok(await rad(p, 'Stadgar 2024').getByText('Gäller', { exact: true }).isVisible() && await rad(p, 'Stadgar 2019').getByText('Ersatt av en nyare').isVisible(), 'de senaste stadgarna gäller, de gamla är ersatta');
   ok(await rad(p, 'Andrahand lägenhet 1203').getByText('Kan gallras').isVisible() && await p.getByText('En ansökan är äldre än två år').isVisible(), 'den gamla ansökan är märkt och förklarad');

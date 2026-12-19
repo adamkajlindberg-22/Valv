@@ -137,7 +137,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(await p.getByRole('link', { name: 'prov@exempel.se' }).getAttribute('href') === 'mailto:prov@exempel.se', 'e-postadressen går att skriva till direkt');
   ok(await p.getByText(/Svara med brev i brevlådan/).isVisible(), 'utan kontaktuppgift föreslås brev');
   await p.getByText('Visa länken').click(); await p.waitForTimeout(200);
-  ok(await p.getByText('?formular=' + NYCKEL).isVisible(), 'länken till medlemmarnas formulär visas');
+  ok(await p.getByText('?boende=' + NYCKEL).isVisible(), 'länken till sidan för de boende visas');
+  ok(await p.getByText('?formular=' + NYCKEL).isVisible(), 'formulärlänken på äldre anslag visas också');
   const lampa = p.locator('li', { hasText: 'lägenhet 1102' });
   await lampa.getByRole('button', { name: 'Markera som klart' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/är klart och sparas om tio sekunder/).isVisible(), 'meddelandet säger vad som händer och när');

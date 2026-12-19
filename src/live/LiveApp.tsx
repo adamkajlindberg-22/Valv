@@ -14,7 +14,7 @@ import { Lamna } from '../screens/Lamna'
 import { HusBild } from '../HusBild'
 import { FONSTER } from '../huset'
 import {
-  arLasLage, iRespit, hamtaForeningsuppgifter, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -49,6 +49,8 @@ import { NySida, nySedd } from './Ny'
 import { TyckTillSida } from './TyckTill'
 import { Kontrollrapport } from './Kontroll'
 import { MittArende } from './MittArende'
+import { boendeLank, formularLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
+import { Boendesidan, FranStyrelsen, Nyhetsmejl } from './FranStyrelsen'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
 import type { GrundSvar } from './data'
@@ -86,7 +88,6 @@ const somTelefon = (k: string | null) => k && /^[\d\s+()-]{6,20}$/.test(k.trim()
 // Hemsidan ligger en nivå upp när appen ligger under app/. Med ?hem visas den också för den som är inloggad.
 const HEMSIDA = typeof location !== 'undefined' && /\/app\/$/.test(location.pathname) ? '../?hem' : ''
 const NY_LANK = 'inline-flex min-h-12 items-center text-ink underline decoration-brass decoration-1 underline-offset-4 hover:decoration-2'
-const formularLank = (nyckel: string) => `${location.origin}${location.pathname}?formular=${nyckel}`
 const arendeLank = (nyckel: string) => `${location.origin}${location.pathname}?arende=${nyckel}`
 const ROLL: Record<string, string> = {
   ordforande: 'Ordförande', sekreterare: 'Sekreterare', kassor: 'Kassör', ledamot: 'Ledamot', suppleant: 'Suppleant',
@@ -101,7 +102,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
+const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -144,8 +145,12 @@ function RiktigApp() {
   const formular = q.get('formular')
   const inbjudan = q.get('inbjudan')
   const arende = q.get('arende')
-  useEffect(() => { if (formular || inbjudan || arende) startKlar() }, [formular, inbjudan, arende])
+  const boende = q.get('boende')
+  const nyheter = q.get('nyheter')
+  useEffect(() => { if (formular || inbjudan || arende || boende || nyheter) startKlar() }, [formular, inbjudan, arende, boende, nyheter])
   if (arende) return <MittArende nyckel={arende} />
+  if (boende) return <Boendesidan nyckel={boende} />
+  if (nyheter) return <Nyhetsmejl nyckel={nyheter} />
   if (formular) return <LiveFormular nyckel={formular} />
   if (inbjudan) return <LiveInbjudan nyckel={inbjudan} />
   return <Styrelsen />
@@ -501,6 +506,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'revisorsfragor' ? <RevisorSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las || (!ab && !abOkant)} />
         : sida === 'ny' ? <NySida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'tycktill' ? <TyckTillSida foreningId={forening.id} />
+        : sida === 'nyheter' ? <FranStyrelsen mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'underlag' ? <Underlag foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
@@ -1368,7 +1374,7 @@ const svarRubrik = (a: LiveArende, vem: string | null) => {
 }
 
 function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean; farSkriva: boolean }) {
-  const { meddela, meddelaFel } = useApp()
+  const { ga, meddela, meddelaFel } = useApp()
   const [svarar, setSvarar] = useState<string | null>(null)
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
@@ -1426,7 +1432,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
 
   const kopiera = async () => {
     if (!nyckel) return
-    try { await navigator.clipboard.writeText(formularLank(nyckel)); meddela('Länken är kopierad. Klistra in den i nästa utskick.') }
+    try { await navigator.clipboard.writeText(boendeLank(nyckel)); meddela('Länken är kopierad. Klistra in den i nästa utskick.') }
     catch { meddela('Det gick inte att kopiera. Markera länken och kopiera den själv.') }
   }
   const [byterLank, setByterLank] = useState(false)
@@ -1604,15 +1610,17 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
       </section>
       {nyckel && (
         <div className="mt-10 kort rounded-card border border-line bg-card p-5">
-          <p className="font-bold">Medlemmarnas formulär</p>
-          <p className="mt-1 text-help text-muted">Medlemmarna skriver till styrelsen här, utan att logga in. Skriv ut anslaget med QR-koden och sätt upp det i trapphuset, eller kopiera länken till utskicken.</p>
+          <p className="font-bold">Sidan för de boende</p>
+          <p className="mt-1 text-help text-muted">Där skriver de boende till styrelsen, utan att logga in, och läser nyheterna från styrelsen. Skriv ut anslaget med QR-koden och sätt upp det i trapphuset, eller kopiera länken till utskicken.</p>
           <details className="mt-2">
             <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Visa länken</summary>
-            <p className="break-all text-help">{formularLank(nyckel)}</p>
+            <p className="break-all text-help">{boendeLank(nyckel)}</p>
+            <p className="mt-2 text-help text-muted">Länken direkt till formuläret, som på äldre anslag, fungerar också: <span className="break-all">{formularLank(nyckel)}</span></p>
           </details>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, formularLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
+            <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, boendeLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
             <Knapp onClick={kopiera}>Kopiera länken</Knapp>
+            <Knapp variant="lank" onClick={() => ga('nyheter')}>Skriv en nyhet till de boende</Knapp>
           </div>
           {farSkriva && arOrdinarie(mig.roll) && (byterLank ? (
             <div className="mt-5 border-t border-line pt-4">
@@ -1799,28 +1807,6 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
       </div>
     </form>
   )
-}
-
-const POPUP_STOPP_ANSLAG = 'Webbläsaren stoppade fönstret med anslaget. Tillåt fönster från Styrsam och försök igen.'
-
-// Ett anslag för trapphuset: QR-koden till formuläret, stort och tydligt, med länken under för den som skriver av den.
-async function skrivUtAnslag(flik: Window | null, foreningNamn: string, lank: string, foreningId: string) {
-  if (!flik) return false
-  const jour = await hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon, () => '')
-  const { toString } = await import('qrcode')
-  const qr = await toString(lank, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 })
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Skriv till styrelsen i ${skydda(foreningNamn)}</title>
-<style>body{font:16pt/1.45 Georgia,serif;max-width:34em;margin:2.5em auto;padding:0 1em;color:#111;text-align:center}h1{font-size:30pt;margin:0 0 .3em}
-.qr{width:9cm;height:9cm;margin:1.2em auto}.qr svg{width:100%;height:100%}.liten{font-size:12pt;color:#333;word-break:break-all}ul{text-align:left;display:inline-block}</style></head>
-<body><h1>Skriv till styrelsen</h1><p>${skydda(foreningNamn)}</p><div class="qr">${qr}</div>
-<p>Rikta mobilens kamera mot koden. Du behöver inte logga in.</p>
-<ul><li>Felanmälan</li><li>Frågor till styrelsen</li><li>Andrahand och ombyggnad</li></ul>
-<p>Är det akut, som en vattenläcka eller ett stopp i hissen, ring jouren direkt${jour ? `: <strong>${skydda(jour)}</strong>` : ''}.</p>
-<p class="liten">${skydda(lank)}</p></body></html>`)
-  flik.document.close()
-  flik.focus()
-  flik.print()
-  return true
 }
 
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)

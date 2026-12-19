@@ -4,12 +4,13 @@ import { startKlar } from '../../start'
 import { visaSom } from '../klient'
 import { LiveFormular, LiveInbjudan, Styrelsen } from '../LiveApp'
 import { MittArende } from '../MittArende'
+import { Boendesidan } from '../FranStyrelsen'
 import { ARENDE_NYCKEL, forberedInbjudan, formularNyckel, INBJUDAN_NYCKEL, NY_LEDAMOT_EPOST, sattLage, type Abonnemangslage } from './server'
 
 // Visningsläget: den riktiga appen med en påhittad förening. Överst väljer man vem man är,
 // och allt under raden är exakt det den personen skulle se. Inget sparas.
 
-type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'arende' | 'inbjudan' }
+type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'arende' | 'boende' | 'inbjudan' }
 
 const VEM: Vem[] = [
   { id: 'p1', auth: 'u-p1', vy: 'styrelse', namn: 'Birgitta Holm, ordförande', om: 'Får göra allt i styrelsen. Hon får också bjuda in nya ledamöter, avsluta uppdrag och beställa Styrsam.' },
@@ -20,6 +21,7 @@ const VEM: Vem[] = [
   { id: 'p8', auth: 'u-p8', vy: 'styrelse', namn: 'Gunnar Berglund, revisor', om: 'Kan läsa allt och ladda ner, men inte ändra något.' },
   { id: 'medlem', vy: 'medlem', namn: 'En medlem som skickar ett ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen, och medlemmen får en egen länk till ärendet.' },
   { id: 'folj', vy: 'arende', namn: 'En medlem som följer sitt ärende', om: 'Margareta Dahl har fått svar från styrelsen och skrivit tillbaka. Med sin egen länk ser hon bara sitt ärende, utan konto, och inte vem i styrelsen som skrev.' },
+  { id: 'boende', vy: 'boende', namn: 'En boende som läser nyheterna', om: 'Sidan Från styrelsen, som de boende når med QR-koden i trapphuset. Där finns nyheterna, stadgarna och årsredovisningen, och knappen för att skriva till styrelsen. Ingen behöver logga in, och inga namn syns.' },
   { id: 'inbjudan', vy: 'inbjudan', namn: 'En ny ledamot som har fått en inbjudan', om: `Sara Lindqvist är inbjuden av Birgitta. Skriv adressen ${NY_LEDAMOT_EPOST} och sedan vilka sex siffror som helst som kod.` },
 ]
 
@@ -139,6 +141,7 @@ export function Visning() {
         vemId === 'ny' ? <Styrelsen key={`ny-${version}`} />
           : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
           : vem.vy === 'arende' ? <MittArende key={`folj-${arendeNyckel}-${version}`} nyckel={arendeNyckel} />
+          : vem.vy === 'boende' ? <Boendesidan key={`boende-${version}`} nyckel={formularNyckel()} skriv={() => { setVemId('medlem'); scrollTo(0, 0) }} />
           : vem.vy === 'inbjudan' ? <LiveInbjudan key={`inbjudan-${version}`} nyckel={INBJUDAN_NYCKEL} efterJa={efterJa} />
           : <Styrelsen key={`${vemId}-${version}`} />
       )}

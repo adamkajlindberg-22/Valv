@@ -87,9 +87,9 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   if (await sa.count()) { await sa.click(); await vanta(p, 300) }
   ok((await main()).includes('Bankgiro:') || (await main()).includes('Attest:'), 'Fakturor förklarar orden attest och bankgiro');
   await flik('Ärenden');
-  ok(!(await p.getByText(/\?formular=/).isVisible().catch(() => false)), 'länken till formuläret är gömd tills man ber om den');
+  ok(!(await p.getByText(/\?boende=/).isVisible().catch(() => false)), 'länken till sidan för de boende är gömd tills man ber om den');
   await p.getByText('Visa länken').click(); await vanta(p, 300);
-  ok(await p.getByText(/\?formular=/).first().isVisible(), 'Visa länken visar den');
+  ok(await p.getByText(/\?boende=/).first().isVisible(), 'Visa länken visar den');
 
   // ---- Inga anrop utanför datorn och inga fel
   ok(nat.length === 0, 'inga anrop lämnar webbläsaren: ' + nat.slice(0, 3).join(' '));

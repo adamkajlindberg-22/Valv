@@ -19,7 +19,12 @@ const dagStr = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/St
 const dag = (n: number) => dagStr(new Date(Date.now() + n * 864e5))
 // Dagen i ord, till exempel 26 november, så att en titel stämmer med datumet.
 const dagOrd = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
-const tid = (n: number, timme = 9) => { const d = new Date(Date.now() + n * 864e5); d.setHours(timme, 12, 0, 0); return d.toISOString() }
+// Klockslaget på dagen i Sverige, oavsett vilken tidszon webbläsaren har. Så stämmer dagarna med dag() även kring midnatt.
+const tid = (n: number, timme = 9) => {
+  const utc = Date.parse(`${dag(n)}T${String(timme).padStart(2, '0')}:12:00Z`)
+  const sv = new Date(utc).toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' }).replace(' ', 'T')
+  return new Date(utc - (Date.parse(sv + 'Z') - utc)).toISOString()
+}
 const idag = () => dag(0)
 const nu = () => new Date().toISOString()
 const nyttId = () => crypto.randomUUID()
@@ -197,13 +202,21 @@ export function borjaOm() {
     dok('d1', 'protokoll', `Styrelsemöte ${dagOrd(-22)}`, dag(-22), 20, 'p2', ['§ 6 Belysningen i trapphusen byts till LED med närvarostyrning.', '§ 7 Offert på takomläggning begärs in.']),
     dok('d2', 'avtal', 'Städning och fastighetsskötsel, Lindgrens', '2024-04-01', 90, 'p1', ['Avtalet löper i två år och förlängs ett år i taget.', 'Uppsägningstid tre månader.']),
     dok('d3', 'avtal', 'Hisservice, Lyftkraft Hiss AB', '2025-01-01', 120, 'p3', ['Service fyra gånger per år.', 'Uppsägningstid sex månader.']),
-    dok('d4', 'stadgar', 'Stadgar, registrerade 2019', '2019-06-12', 200, 'p1', ['Föreningens stadgar enligt bostadsrättslagen.']),
-    dok('d5', 'arsredovisning', 'Årsredovisning 2025', '2026-03-15', 180, 'p3', ['Resultaträkning, balansräkning och förvaltningsberättelse.']),
+    dok('d4', 'stadgar', 'Stadgar, registrerade 2019', '2019-06-12', 200, 'p1', ['Föreningens stadgar enligt bostadsrättslagen.'], { for_boende: true }),
+    dok('d5', 'arsredovisning', 'Årsredovisning 2025', '2026-03-15', 180, 'p3', ['Resultaträkning, balansräkning och förvaltningsberättelse.'], { for_boende: true }),
     dok('d6', 'forsakring', 'Fastighetsförsäkring 2026', '2026-01-01', 150, 'p3', ['Fullvärde, inklusive kollektivt bostadsrättstillägg.']),
     dok('d7', 'energideklaration', 'Energideklaration', '2019-10-01', 200, 'p1', ['Gäller till 2029.']),
     dok('d8', 'ovrigt', 'Gammal offert på cykelställ', '2023-05-10', 60, 'p4', ['Offerten gäller inte längre.'],
       { borttagen: tid(-5), borttagen_av: 'p4', radering_begard: tid(-5), radering_begard_av: 'p4' }),
   ]
+  // Från styrelsen: två nyheter till de boende, och tre boende som har bekräftat att de vill ha mejl.
+  db.nyheter = [
+    { id: 'n1', forening_id: F, rubrik: 'Vattnet stängs av på tisdag', text: 'På tisdag mellan klockan 9 och 12 är vattnet avstängt i hela huset, eftersom stamventilerna i källaren byts.\n\nTappa gärna upp vatten kvällen innan.',
+      publicerad: tid(-2, 17), andrad: null, visas_till: dag(5), av: 'p1', mejlad: tid(-2, 17), mejlade: 3 },
+    { id: 'n2', forening_id: F, rubrik: 'Städdag i gården', text: 'Välkommen på städdag i gården på lördag klockan 10. Styrelsen bjuder på kaffe och korv. Containern står vid soprummet hela helgen.',
+      publicerad: tid(-9, 19), andrad: null, visas_till: null, av: 'p2', mejlad: null, mejlade: null },
+  ]
+  db.nyhetsmejl = [1, 2, 3].map((i) => ({ id: `nm${i}`, forening_id: F, epost: `boende${i}@exempel.se`, bekraftad: tid(-30) }))
   db.avtal = [
     { id: 'av1', forening_id: F, motpart: 'Lindgrens Fastighetsservice', dokument_id: 'd2', start: '2024-04-01', slut: plusManader(dag(19), 3), uppsagningstid_manader: 3, forlangs_automatiskt: true, kategori: 'stad', kostnad_per_ar: 225000, uppsagd: null },
     { id: 'av2', forening_id: F, motpart: 'Lyftkraft Hiss AB', dokument_id: 'd3', start: '2025-01-01', slut: dag(420), uppsagningstid_manader: 6, forlangs_automatiskt: true, kategori: 'hiss', kostnad_per_ar: 37600, uppsagd: null },
@@ -525,7 +538,7 @@ function rensaProtokoll(p: unknown): Rad | string {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -742,6 +755,27 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
     for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
     return ok(undefined, 204)
   }
+  if (namn === 'dokument') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    if (Object.keys(kropp).some((k) => !['typ', 'titel', 'datum', 'utdrag', 'for_boende'].includes(k))) return fel('permission denied for table dokument', '42501')
+    for (const r of rader) {
+      if (kropp.for_boende && ['ansokan', 'motesutskrift', 'protokollforslag'].includes(String(kropp.typ ?? r.typ).toLowerCase()))
+        return fel('new row for relation "dokument" violates check constraint "dokument_for_boende_check"', '23514')
+      Object.assign(r, kropp); logga('dokument', r.id as string, 'UPDATE', pid)
+    }
+    return ok(undefined, 204)
+  }
+  if (namn === 'nyheter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    const t = (v: unknown) => String(v ?? '').trim()
+    if (Object.keys(kropp).some((k) => !['rubrik', 'text', 'visas_till'].includes(k))) return fel('permission denied for table nyheter', '42501')
+    for (const r of rader) {
+      const andrat = ('rubrik' in kropp && t(kropp.rubrik) !== r.rubrik) || ('text' in kropp && t(kropp.text) !== r.text)
+      Object.assign(r, kropp, 'rubrik' in kropp ? { rubrik: t(kropp.rubrik) } : {}, 'text' in kropp ? { text: t(kropp.text) } : {}, andrat ? { andrad: nu() } : {})
+      logga('nyheter', r.id as string, 'UPDATE', pid)
+    }
+    return ok(undefined, 204)
+  }
   if (namn === 'stammor' || namn === 'motioner' || namn === 'moten') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
@@ -774,6 +808,13 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
 }
 
 function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
+  if (namn === 'nyheter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    const bort = new Set(filtrera(db.nyheter, q).map((r) => r.id))
+    db.nyheter = db.nyheter.filter((r) => !bort.has(r.id))
+    for (const id of bort) logga('nyheter', id as string, 'DELETE', pid)
+    return ok(undefined, 204)
+  }
   if (namn === 'inbjudningar') {
     if (!farHantera(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.inbjudningar, q).map((r) => r.id))
@@ -1697,6 +1738,41 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       db.arende_lankar.push({ nyckel, arende_id: id })
       // Visningsläget skickar inga mejl.
       return ok([{ kod: id.replace(/-/g, '').slice(0, 6).toUpperCase(), lank: nyckel, mejlad: false }])
+    }
+    case 'boendesidan': {
+      const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
+      if (!f) return fel('Sidan hittades inte. Länken kan vara felskriven eller gammal.', '22023')
+      const idag0 = idag()
+      return ok({ forening: f.namn, samfallighet: f.typ === 'samfallighet', jour: f.jour_telefon ?? null,
+        nyheter: db.nyheter.filter((n) => !n.visas_till || String(n.visas_till) >= idag0).sort((x, y) => String(y.publicerad).localeCompare(String(x.publicerad))).slice(0, 30)
+          .map((n) => ({ id: n.id, rubrik: n.rubrik, text: n.text, publicerad: n.publicerad, andrad: n.andrad ?? null })),
+        dokument: db.dokument.filter((d) => d.for_boende && !d.borttagen).slice(0, 60).map((d) => ({ id: d.id, titel: d.titel, typ: d.typ, datum: d.datum, filvag: d.filvag })) })
+    }
+    case 'prenumerera_nyheter': {
+      const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
+      if (!f) return fel('Sidan hittades inte. Länken kan vara felskriven eller gammal.', '22023')
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t(a.p_epost))) return fel('Skriv hela e-postadressen, till exempel namn@exempel.se', '22023')
+      // Visningsläget skickar inga mejl och sparar inga adresser.
+      return ok(undefined, 204)
+    }
+    case 'nyhetsmejl_status': case 'bekrafta_nyhetsmejl': case 'sluta_nyhetsmejl':
+      return fel('Länken fungerar inte. Du kanske redan har slutat få mejl, eller så bekräftades adressen aldrig.', '22023')
+    case 'nyhetsmejl_antal':
+      return ok(harRoll(pid) ? db.nyhetsmejl.filter((x) => x.bekraftad).length : null)
+    case 'publicera_nyhet': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen kan skriva till de boende', '42501')
+      const rubrik = t(a.p_rubrik).replace(/\s+/g, ' '), text = t(a.p_text)
+      if (rubrik.length < 2 || rubrik.length > 120) return fel('Skriv en rubrik, högst 120 tecken', '22023')
+      if (!text || text.length > 4000) return fel('Skriv texten, högst 4 000 tecken', '22023')
+      if (a.p_visas_till && String(a.p_visas_till) < idag()) return fel('Datumet har redan varit', '22023')
+      const idag0 = idag()
+      if (a.p_mejla && db.nyheter.filter((n) => n.mejlad && String(n.mejlad).slice(0, 10) === idag0).length >= 3) return fel('Styrelsen har redan mejlat tre nyheter i dag. Publicera utan mejl, eller vänta till i morgon.', '54000')
+      const mottagare = a.p_mejla ? db.nyhetsmejl.filter((x) => x.bekraftad).length : 0
+      const id = nyttId()
+      // Visningsläget skickar inga mejl. Därför står det att inget mejl gick iväg, som när e-posten inte är inställd.
+      db.nyheter.push({ id, forening_id: FORENING, rubrik, text, publicerad: nu(), andrad: null, visas_till: a.p_visas_till ?? null, av: pid, mejlad: a.p_mejla ? nu() : null, mejlade: a.p_mejla ? 0 : null })
+      logga('nyheter', id, 'INSERT', pid)
+      return ok({ id, mejlade: 0, mottagare })
     }
     case 'mitt_arende': {
       const r = arendeForLank(a.p_nyckel)
