@@ -220,7 +220,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
 
       {lev && jav && minDekl && !andrar && (
         <Kort ton="klar" className="mb-10">
-          <p className="flex items-center gap-2 font-bold"><Ikon namn="klar" className="size-5 text-ok" />Du lämnade din deklaration för {ar} den {dag(minDekl.lamnad)}.</p>
+          <p className="flex items-start gap-2 font-bold"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />Du lämnade din deklaration för {ar} den {dag(minDekl.lamnad)}.</p>
           <p className="mt-1 text-muted">{Object.keys(val).length === 0 ? 'Du har ingen koppling till någon leverantör.' : `Du har jäv mot ${Object.keys(val).map(levNamn).join(' och ')}.`}</p>
           {farSkriva && <div className="mt-3"><Knapp variant="lank" onClick={() => setAndrar(true)}>Ändra deklarationen</Knapp></div>}
         </Kort>

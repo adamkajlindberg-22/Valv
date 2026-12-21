@@ -107,7 +107,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
                         <p className="mt-1 text-help text-muted">{datumMedAr(n.publicerad)}{n.andrad ? `, ändrad ${datumMedAr(n.andrad)}` : ''}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {syns
-                            ? <Markning ton="klar">{n.visasTill ? `Syns till och med ${datumMedAr(n.visasTill)}` : 'Syns för de boende'}</Markning>
+                            ? <Markning ton="mässing">{n.visasTill ? `Syns till och med ${datumMedAr(n.visasTill)}` : 'Syns för de boende'}</Markning>
                             : <Markning>Syns inte längre</Markning>}
                           {n.mejlad && <Markning>{n.mejlade ? `Mejlad till ${n.mejlade}` : 'Inget mejl gick iväg'}</Markning>}
                         </div>

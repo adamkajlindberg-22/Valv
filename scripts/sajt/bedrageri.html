@@ -10,15 +10,17 @@
   <link rel="icon" type="image/svg+xml" href="%BAS%favicon.svg" />
   <!-- Sidan är öppen för alla styrelser, också de som inte använder Styrsam. %BAS% och %ADRESS% byts när sidan läggs upp. -->
   <style>
+    @font-face { font-family: "Jost"; src: url("%BAS%typsnitt/jost.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Atkinson"; src: url("%BAS%typsnitt/atkinson.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
     :root { color-scheme: light; --ink: #0F1626; --muted: #525A66; --linje: #DDDCD5; --massing: #A8853F; --bg: #F4F3EF; --kort: #FFFFFF; --fel: #A53E2D; }
     html, body { margin: 0; }
-    body { background: var(--bg); color: var(--ink); font: 18px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--ink); font: 18px/1.65 Atkinson, system-ui, -apple-system, "Segoe UI", sans-serif; }
     header { background: var(--ink); color: #F4F3EF; }
     header div { max-width: 46rem; margin: 0 auto; padding: .75rem 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
     header a { color: #F4F3EF; }
     main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-    h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.08 "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.012em; margin: 0 0 1.25rem; }
-    h2 { font: 400 1.75rem/1.2 "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; margin: 3.25rem 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--massing); }
+    h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.08 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.012em; margin: 0 0 1.25rem; }
+    h2 { font: 400 1.75rem/1.2 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; margin: 3.25rem 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--massing); }
     p { margin: 0 0 1rem; }
     .ingress { font-size: 1.2rem; color: var(--muted); }
     ul, ol { margin: 0 0 1rem; padding-left: 1.4rem; }
@@ -38,7 +40,7 @@
 <body>
   <header>
     <div>
-      <a href="%BAS%" style="font: 400 1.5rem 'Avenir Next', 'Century Gothic', Futura, system-ui, sans-serif; letter-spacing: .02em; text-decoration: none; min-height: 48px; display: inline-flex; align-items: center">Styrsam</a>
+      <a href="%BAS%" style="font: 400 1.5rem Jost, 'Avenir Next', 'Century Gothic', Futura, system-ui, sans-serif; letter-spacing: .02em; text-decoration: none; min-height: 48px; display: inline-flex; align-items: center; gap: .5rem"><svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" fill="none" stroke="#C9A45A" stroke-width="1.6" stroke-linecap="round"><path d="M20.1 7.2A5.4 5.4 0 1 0 16 16" /><path d="M16 16A5.4 5.4 0 1 1 11.9 24.8" /></svg>Styrsam</a>
       <a href="%BAS%app/" style="min-height: 48px; display: inline-flex; align-items: center">Logga in</a>
     </div>
   </header>
@@ -51,7 +53,7 @@
     <div class="bratt">
       <ol>
         <li><strong>Ring er bank direkt.</strong> Be dem stoppa eller återkalla betalningen. Ju förr ni ringer, desto större är chansen att få tillbaka pengarna.</li>
-        <li><strong>Anmäl till polisen.</strong> På polisen.se eller på telefon 114 14.</li>
+        <li><strong>Anmäl till polisen.</strong> På polisen.se eller på telefon 114&nbsp;14.</li>
         <li><strong>Bestrid fakturan skriftligen.</strong> Skriv till avsändaren att föreningen inte har beställt det som fakturan gäller och inte kommer att betala. Spara en kopia.</li>
         <li><strong>Spara allt.</strong> Fakturan, kuvertet, mejlen och kontoutdraget behövs för anmälan.</li>
         <li><strong>Berätta för revisorn och resten av styrelsen.</strong> Ta upp det på nästa möte och skriv det i protokollet.</li>

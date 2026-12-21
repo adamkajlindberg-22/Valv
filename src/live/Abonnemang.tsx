@@ -152,7 +152,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
       <Sidhuvud tillbaka={() => ga('foreningen')} titel="Abonnemang" ingress={lageText(ab)} />
 
       {harBestallt && (
-        <dl className="mb-10 grid gap-x-6 gap-y-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr]">
+        <dl className="mb-10 grid gap-x-6 gap-y-0 [&>dd+dt]:mt-3 border-t border-line pt-5 sm:grid-cols-[auto_1fr] sm:gap-y-3 sm:[&>dd+dt]:mt-0">
           <dt className="text-muted">{ab.typ === 'samfallighet' ? 'Antal fastigheter' : 'Antal hushåll'}</dt><dd className="font-bold">{ab.hushall}</dd>
           <dt className="text-muted">Pris per år</dt><dd className="font-bold">{kr(inklMoms(ab.prisPerAr ?? 0))} med moms ({kr(ab.prisPerAr ?? 0)} utan moms)</dd>
           <dt className="text-muted">Fakturan skickas</dt><dd className="font-bold">{ab.leverans === 'peppol' ? 'Som e-faktura till ' : 'Som pdf till '}{ab.mottagare}</dd>
@@ -167,9 +167,9 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
         <p className="mt-1 text-help text-muted">Så mycket blir fakturan, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
         <ul className="mt-4 ark">
           {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
-            <li key={p.text} className={`flex flex-wrap items-baseline justify-between gap-2 ${niva === p ? 'font-bold' : ''}`}>
+            <li key={p.text} className={`flex items-baseline justify-between gap-4 ${niva === p ? 'font-bold' : ''}`}>
               <span>{p.text}{niva === p ? ' (er förening)' : ''}</span>
-              <span className="text-right tabular-nums">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
+              <span className="shrink-0 text-right tabular-nums">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
             </li>
           ))}
         </ul>

@@ -10,18 +10,20 @@
   <!-- GitHub Pages visar den här sidan för alla adresser som inte finns, på vilken nivå som helst.
        Därför pekar länkarna på hela sökvägen. %BAS% byts när sidan läggs upp. -->
   <style>
+    @font-face { font-family: "Jost"; src: url("%BAS%typsnitt/jost.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Atkinson"; src: url("%BAS%typsnitt/atkinson.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
     :root { color-scheme: dark; }
     html, body { margin: 0; }
     body {
       min-height: 100svh; display: grid; place-items: center; padding: 2rem 1.25rem;
       background: linear-gradient(180deg, #0B1020 0%, #151D3C 55%, #2B3658 100%);
-      color: #F4F3EF; font: 18px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #F4F3EF; font: 18px/1.6 Atkinson, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     main { max-width: 34rem; }
     .fonster { display: grid; grid-template-columns: repeat(3, 1.4rem); gap: .55rem; margin-bottom: 2rem; }
     .fonster span { height: 1.9rem; border-radius: 3px; background: #232B52; }
     .fonster span.tand { background: #F7CC7E; box-shadow: 0 0 12px rgb(247 204 126 / .5); }
-    h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.1 "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.01em; margin: 0 0 1rem; }
+    h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.1 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.01em; margin: 0 0 1rem; }
     p { margin: 0 0 1rem; color: #BCC2D2; }
     nav { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: 2rem; align-items: center; }
     a { color: #F4F3EF; min-height: 48px; display: inline-flex; align-items: center; text-underline-offset: 5px; text-decoration-color: #A8853F; }

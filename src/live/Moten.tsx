@@ -132,7 +132,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Styrelsemöten"
-        ingress="Bestäm nästa möte, skicka kallelsen och spela in mötet. Efteråt skriver Styrsam ut det och föreslår ett protokoll."
+        ingress={farSkriva ? 'Bestäm nästa möte, skicka kallelsen och spela in mötet. Efteråt skriver Styrsam ut det och föreslår ett protokoll.' : 'När nästa styrelsemöte är, vilka som kommer och vad som ska tas upp.'}
         forklaring={<>
           <p>När ni bestämmer ett möte föreslår Styrsam en dagordning: de punkter varje styrelsemöte har, och det som väntar på styrelsen just nu. Ändra den som ni vill.</p>
           <p>Styrsam skickar inte kallelsen. Du skickar den från din egen e-post, eller skriver ut den, och trycker sedan på ”Kallelsen är skickad”. Då ser alla i styrelsen att den har gått ut.</p>

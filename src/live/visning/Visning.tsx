@@ -48,18 +48,21 @@ const RUNDTUR: { vem: string; sida: string; rubrik: string; text: string; knapp:
     knapp: 'Visa kontrollrapporten' },
 ]
 
+// Raden överst ska ta så lite plats som möjligt: valen under personen är korta länkar på en rad.
+const LITEN_LANK = 'inline-flex min-h-11 cursor-pointer items-center text-[1rem] font-bold underline decoration-brass decoration-1 underline-offset-4 hover:decoration-2 after:!hidden'
+
 function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
   const [steg, setSteg] = useState(0)
   const [lage, setLage] = useState<'av' | 'pa' | 'klar'>('av')
   // Rundturen börjar hopfälld, så att raden överst inte skjuter ner appen på telefonen.
   if (lage === 'klar') return null
   if (lage === 'av') return (
-    <Knapp variant="lank" onClick={() => { setLage('pa'); visa(RUNDTUR[0].vem, RUNDTUR[0].sida) }}>Gå en rundtur</Knapp>
+    <button type="button" className={LITEN_LANK} onClick={() => { setLage('pa'); visa(RUNDTUR[0].vem, RUNDTUR[0].sida) }}>Gå en rundtur</button>
   )
   const s = RUNDTUR[steg]
   const sist = steg === RUNDTUR.length - 1
   return (
-    <div data-test="rundtur" className="basis-full rounded-card border border-line bg-card p-4 md:max-w-xl">
+    <div data-test="rundtur" className="mb-3 mt-2 basis-full rounded-card border border-line bg-card p-4 md:max-w-xl">
       <p className="text-help text-muted">Rundtur, steg {steg + 1} av {RUNDTUR.length}</p>
       <h2 className="mt-1 text-h3">{s.rubrik}</h2>
       <p className="mt-2">{s.text}</p>
@@ -96,6 +99,7 @@ export function Visning() {
   const bytLage = (l: Abonnemangslage) => { sattLage(l); setLage(l); setVersion((n) => n + 1) }
   // Den nya ledamoten har tackat ja: då visas appen som hon ser den, inloggad.
   const efterJa = () => { location.hash = 'idag'; setVemId('ny') }
+  const styrelsevy = vem.vy === 'styrelse'
   const lageOm = LAGEN.find((l) => l.id === lage)!
   const visa = (vemNy: string, sida: string) => {
     location.hash = sida
@@ -105,26 +109,34 @@ export function Visning() {
 
   return (
     <>
-      <section aria-label="Visningsläge" className="utskrift-dold border-b-2 border-brass bg-brass-soft px-5 py-4 md:px-10">
+      <section aria-label="Visningsläge" className="utskrift-dold border-b-2 border-brass bg-brass-soft px-5 pb-1 pt-3 md:px-10">
         <div className="mx-auto max-w-5xl">
+          <div className="md:flex md:items-end md:justify-between md:gap-10">
           {/* Länken står i meningen, så att rutan inte blir högre på telefonen. */}
-          <p data-test="visning-registrera"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
+          <p data-test="visning-registrera" className="md:pb-3"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
             <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
-          <div className="mt-3 md:max-w-xl">
-            <Falt etikett="Du ser appen som" hjalp={vem.om}>
+          <div className="mt-2 md:mt-0 md:w-[25rem] md:shrink-0">
+            <Falt etikett="Du ser appen som" hjalp={styrelsevy ? undefined : vem.om}>
               <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>
                 {vemId === 'ny' && <option value="" disabled>{NY.namn}</option>}
                 {VEM.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
               </select>
             </Falt>
           </div>
-          <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-3">
+          </div>
+          <div className="flex flex-wrap items-start gap-x-5">
+          {styrelsevy && (
+            <details className="open:basis-full">
+              <summary className={LITEN_LANK}>Om rollen</summary>
+              <p data-test="om-rollen" className="mb-3 max-w-prose">{vem.om}</p>
+            </details>
+          )}
           <Rundtur visa={visa} />
           <details className="open:basis-full">
-            <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-brass decoration-1 underline-offset-4">
+            <summary className={LITEN_LANK}>
               {lage === 'aktiv' ? 'Prova läsläge' : `Abonnemang: ${lageOm.namn.toLowerCase()}`}
             </summary>
-            <div className="mt-3 space-y-4 md:max-w-xl">
+            <div className="mb-4 mt-2 space-y-4 md:max-w-xl">
               <Falt etikett="Föreningens abonnemang" hjalp={lageOm.om}>
                 <select className={inmatning} value={lage} onChange={(e) => bytLage(e.target.value as Abonnemangslage)}>
                   {LAGEN.map((l) => <option key={l.id} value={l.id}>{l.namn}</option>)}

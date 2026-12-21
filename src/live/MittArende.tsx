@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, Logo, inmatning } from '../ui'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
+import { dagOchTid } from './text'
 
 // Medlemmens sida för ett ärende. Nås med den egna länken från formuläret eller mejlet, utan inloggning.
 // Visar bara det här ärendet: hur långt det har kommit och det medlemmen och styrelsen har skrivit.
 // Vem i styrelsen som skrev visas aldrig, och inte heller styrelsens interna anteckningar.
 
 const KATEGORI: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande' }
-const tid = (iso: string) => new Date(iso).toLocaleString('sv-SE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+const tid = dagOchTid
 const dag = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
 const felText = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 

@@ -37,6 +37,11 @@ const ikonVagar: Record<string, ReactNode> = {
   procent: <><path d="M18.5 5.5 5.5 18.5" /><circle cx="7" cy="7" r="2.2" /><circle cx="17" cy="17" r="2.2" /></>,
   sigill: <><circle cx="12" cy="12" r="8.5" /><path d="m8.2 12.3 2.6 2.6 5-5.6" /></>,
   faktura: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
+  rostkort: <><path d="M12 3.5v8.5M8.5 7 12 3.5 15.5 7" /><path d="M6.5 10H5a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 5 20h14a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 19 10h-1.5" /><path d="M8 15.5h8" /></>,
+  bok: <><path d="M12 6.5C10 5 7 4.5 3.5 4.5v13c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-13C17 4.5 14 5 12 6.5Z" /><path d="M12 6.5v13" /></>,
+  anslag: <><rect x="4" y="5.5" width="16" height="15" rx="1.5" /><path d="M12 3v2.5M8 11h8M8 15h5" /></>,
+  prat: <><path d="M4 5.5h16v11h-9L6.5 20v-3.5H4Z" /><path d="M8 9.5h8M8 12.5h5" /></>,
+  undran: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 1 1 3.5 2.2c-.8.4-1.2.9-1.2 1.8M12 16.3v.2" /></>,
   nyckel: <><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2" /></>,
 }
 export function Ikon({ namn, className = 'size-6' }: { namn: string; className?: string }) {

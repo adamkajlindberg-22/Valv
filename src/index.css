@@ -147,7 +147,8 @@ body {
 h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 500; line-height: 1.14; letter-spacing: -0.008em; text-wrap: balance; margin: 0; overflow-wrap: break-word; }
 h1 { font-weight: 400; letter-spacing: -0.015em; line-height: 1.08; }
 h2 { font-weight: 400; letter-spacing: -0.012em; }
-p { margin: 0; }
+p { margin: 0; text-wrap: pretty; }
+.knapp { text-wrap: balance; }
 *:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 4px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }

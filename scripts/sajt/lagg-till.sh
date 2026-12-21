@@ -15,3 +15,8 @@ done
 # Den öppna sidan om bluffakturor, för alla styrelser.
 mkdir -p "$ut/bedrageri"
 sed -e "s#%BAS%#${bas}#g" -e "s#%ADRESS%#${adress}#g" "$mapp/bedrageri.html" > "$ut/bedrageri/index.html"
+# Samma typsnitt som resten av Styrsam, från den egna adressen. Inget hämtas från någon annan.
+mkdir -p "$ut/typsnitt"
+rot="$mapp/../../node_modules/@fontsource-variable"
+cp "$rot/jost/files/jost-latin-wght-normal.woff2" "$ut/typsnitt/jost.woff2"
+cp "$rot/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2" "$ut/typsnitt/atkinson.woff2"

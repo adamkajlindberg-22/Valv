@@ -8,7 +8,7 @@ import {
 } from './drift'
 import { FelRad } from './Sidor'
 import { ROLLNAMN } from './BjudIn'
-import { dag, datumMedAr, felText } from './text'
+import { dag, dagOchTid, datumMedAr, felText } from './text'
 
 // Sidan för den som driver Styrsam. Den syns bara för administratörer, och databasen släpper bara fram dem.
 // Här finns inget om föreningarnas fakturor, dokument eller ärenden.
@@ -18,7 +18,7 @@ type Kontroll = { id: string; titel: string; status: Status; text: string; gor?:
 
 const DYGN = 24 * 3600 * 1000
 const rollnamn = (r: string) => ROLLNAMN[r] ?? (r === 'forvaltare' ? 'Förvaltare' : 'Annat')
-const datumTid = (iso: string) => `${dag(iso)} kl. ${new Date(iso).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' })}`
+const datumTid = dagOchTid
 
 function kontroller(l: Driftlage, stangda: boolean | null, utskrift: boolean | null): Kontroll[] {
   const ut: Kontroll[] = []

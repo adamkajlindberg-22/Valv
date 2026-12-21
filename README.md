@@ -106,7 +106,7 @@ npm run test:kontroll # reglerna som räknar fram kontrollrapporten
 npm run test:bank   # reglerna som läser bankens kontoutdrag
 npm run test:forvaltning # reglerna som sammanställer underlaget till förvaltningsberättelsen
 npm run test:infor       # reglerna för vilka som kommer och om mötet blir beslutsfört
-kontroller/kor.sh        # webbläsarkontrollerna mot egna byggen, ungefär 25 minuter. Kräver Playwright och Python 3
+kontroller/kor.sh        # webbläsarkontrollerna mot egna byggen, ungefär 25 minuter, eller 10 med KONTROLL_SAMTIDIGT=4. Kräver Playwright och Python 3
 kontroller/kor.sh viktigast   # de åtta som körs vid varje publicering
 ```
 

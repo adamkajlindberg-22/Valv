@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Webbläsarkontrollerna: bygger appen med påhittad förening, hemsidan och prototypen, startar dem på den här
 # datorn och går igenom dem i Chrome som en användare skulle göra. Kräver Node, Python 3 och Playwright med Chromium.
-#   kontroller/kor.sh              alla kontroller, ungefär 25 minuter
+#   kontroller/kor.sh              alla kontroller, ungefär 25 minuter, eller 10 med KONTROLL_SAMTIDIGT=4
 #   kontroller/kor.sh viktigast    de sju som körs vid varje publicering
 #   kontroller/kor.sh moten nytt9  bara de namngivna
 # Varje kontroll skriver OK eller FEL per sak. Skriptet slutar med fel om någon kontroll gör det.
@@ -44,19 +44,26 @@ for port in 4180 4174 4190; do
   curl -s -o /dev/null "http://127.0.0.1:$port/" || { echo "Port $port svarar inte. Är den upptagen?"; exit 1; }
 done
 
-fel=0
-for c in $VAL; do
-  [ -f "kontroller/$c.cjs" ] || { echo "$c: finns ingen sådan kontroll"; fel=1; continue; }
-  (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?
-  n=$(grep -c '^FEL  ' "$KONTROLL_UT/$c.log"); ok=$(grep -c '^OK' "$KONTROLL_UT/$c.log")
+# En kontroll. Slutar med 1 om den hittar fel. Varje kontroll har en egen webbläsare och egen påhittad data,
+# så flera kan köras samtidigt: KONTROLL_SAMTIDIGT=4 kör fyra åt gången.
+en() {
+  c="$1"
+  [ -f "kontroller/$c.cjs" ] || { echo "$c: finns ingen sådan kontroll"; return 1; }
+  rakna() { n=$(grep -c '^FEL  ' "$KONTROLL_UT/$c.log"); ok=$(grep -c '^OK' "$KONTROLL_UT/$c.log"); }
+  (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?; rakna
   if [ -n "${KONTROLL_OM:-}" ] && { [ "$kod" -ne 0 ] || [ "$n" -gt 0 ]; }; then
     echo "$c: stannade ($n fel, slutkod $kod), körs en gång till"; grep '^FEL  ' "$KONTROLL_UT/$c.log" | head -4
     cp "$KONTROLL_UT/$c.log" "$KONTROLL_UT/$c-forsta.log"
-    (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?
-    n=$(grep -c '^FEL  ' "$KONTROLL_UT/$c.log"); ok=$(grep -c '^OK' "$KONTROLL_UT/$c.log")
+    (cd kontroller && timeout 600 node "$c.cjs") > "$KONTROLL_UT/$c.log" 2>&1; kod=$?; rakna
   fi
-  if [ "$kod" -ne 0 ] || [ "$n" -gt 0 ]; then fel=1; echo "$c: FEL ($n fel, $ok ok, slutkod $kod)"; grep '^FEL  ' "$KONTROLL_UT/$c.log" | head -8; [ "$n" -eq 0 ] && tail -5 "$KONTROLL_UT/$c.log"
-  else echo "$c: $ok ok"; fi
-done
+  if [ "$kod" -ne 0 ] || [ "$n" -gt 0 ]; then
+    echo "$c: FEL ($n fel, $ok ok, slutkod $kod)"; grep '^FEL  ' "$KONTROLL_UT/$c.log" | head -8; [ "$n" -eq 0 ] && tail -5 "$KONTROLL_UT/$c.log"
+    return 1
+  fi
+  echo "$c: $ok ok"
+}
+export -f en
+printf '%s\n' $VAL | xargs -P "${KONTROLL_SAMTIDIGT:-1}" -I{} bash -c 'en {}'
+fel=$?; [ "$fel" -eq 0 ] || fel=1
 echo "Loggar och skärmbilder ligger i $KONTROLL_UT"
 exit $fel

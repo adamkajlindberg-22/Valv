@@ -201,7 +201,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     await p.goto(B + '#besiktningar'); await vanta(p, 1500);
     m = await main();
     ok(m.includes('Ska åtgärdas: en anmärkning') && m.includes('Nödbelysningen i hisskorgen fungerar inte'), t('den öppna anmärkningen står överst'));
-    ok(await p.locator('[data-test=besiktning-rad]').count() === 4 && m.indexOf('Hissen i trapphus A.') < m.indexOf('Energideklarationen.'), t('de senaste besiktningarna står i den ordning de ska göras'));
+    ok(await p.locator('[data-test=besiktning-rad]').count() === 4 && (await p.locator('[data-test=besiktning-rad]').evaluateAll((r) => r.map((x) => x.querySelector('.font-bold').textContent)).then((n) => n.indexOf('Hissen i trapphus A') === 0 && n.indexOf('Energideklarationen') === 3)), t('de senaste besiktningarna står i den ordning de ska göras'));
     ok(await p.getByRole('button', { name: /Öppna intyget/ }).count() === 1, t('energideklarationen har sitt intyg'));
     await matt('besiktningarna');
     await p.getByRole('button', { name: /Det är åtgärdat/ }).click(); await vanta(p, 300);

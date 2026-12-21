@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   arOrdinarie, hamtaBeslut, hamtaFakturor, hamtaGenomfordaBeslut, hamtaNamn, hamtaRevisorsfragor, lokalIdag, stallRevisorsfraga,
   svaraRevisorsfraga, taTillbakaRevisorsfraga, type LiveBeslut, type LiveFaktura, type Mig, type Revisorsfraga,
@@ -93,7 +93,6 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
         <SvaraForm q={q} avbryt={() => setSvarar(null)} klar={() => { setSvarar(null); meddela('Svaret är sparat. Revisorn ser det här.'); setVersion((v) => v + 1) }} />
       ) : (
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Markning>Väntar på svar</Markning>
           {kanSvara && <Knapp onClick={() => setSvarar(q.id)}>Svara revisorn<span className="sr-only"> på frågan {kort(q.text, 60)}</span></Knapp>}
           {kanFraga && q.stalldAv === mig.personId && <Knapp variant="lank" disabled={arbetar === q.id} onClick={() => taTillbaka(q)}>Ta tillbaka frågan<span className="sr-only"> {kort(q.text, 60)}</span></Knapp>}
         </div>

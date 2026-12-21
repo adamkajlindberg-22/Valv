@@ -24,7 +24,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 
   // ---- Rundturen
   const ruta = await p.locator('section[aria-label="Visningsläge"]').boundingBox();
-  ok(ruta.height < 360, 'rundturen är hopfälld och raden överst är låg: ' + Math.round(ruta.height));
+  ok(ruta.height < 260, 'rundturen är hopfälld och raden överst är låg: ' + Math.round(ruta.height));
   await p.getByRole('button', { name: 'Gå en rundtur' }).click(); await vanta(p, 1300);
   ok(await p.getByText('Rundtur, steg 1 av 3').isVisible(), 'rundturen börjar på steg 1');
   ok((await p.getByLabel('Du ser appen som').inputValue()) === 'p4', 'steg 1 visar appen som Johan');

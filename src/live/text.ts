@@ -19,3 +19,8 @@ export const dagarText = (n: number) => (n === 1 ? 'en dag' : `${n} dagar`)
 
 // Klockslag skrivs med punkt, 18.30, på alla sidor och i kallelserna.
 export const klockan = (tid: string) => tid.replace(':', '.')
+// En tidpunkt med dag och klockslag: 20 december klockan 18.12.
+export const dagOchTid = (iso: string) =>
+  `${dag(iso)} klockan ${klockan(new Date(iso).toLocaleTimeString('sv-SE', { ...sv, hour: '2-digit', minute: '2-digit' }))}`
+// Telefonnummer hålls ihop, så att de aldrig bryts mitt i mellan två rader.
+export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (nr) => nr.replace(/ /g, '\u00a0'))

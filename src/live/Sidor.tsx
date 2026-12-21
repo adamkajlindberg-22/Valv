@@ -9,7 +9,7 @@ import {
   avvisaAttestregler, foreslaAttestregler, godkannAttestregler, hamtaAttestreglerHela, type AttestReglerHela,
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
-import { dag, dagarTill, felText, kr } from './text'
+import { dag, dagarTill, felText, ihop, kr } from './text'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
@@ -52,7 +52,7 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
     { till: 'protokoll', ikon: 'dokument', titel: 'Protokoll', text: 'Skriv protokollet själv, eller utgå från förslaget från ett inspelat möte.', roller: ALLA },
     { till: 'beslut', ikon: 'klocka', titel: 'Beslut att följa upp', text: 'Vem som gör vad, och när.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'forslag', ikon: 'rost', titel: 'Beslut mellan möten', text: 'En fråga som inte kan vänta till nästa möte.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot'] },
-    { till: 'stamma', ikon: 'brev', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
+    { till: 'stamma', ikon: 'rostkort', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
   ] },
   { id: 'm-huset', rubrik: OMRADEN.huset.namn, rader: [
     { till: 'dokument', ikon: 'mapp', titel: 'Dokument och avtal', text: 'Stadgar, försäkring, avtal och uppsägningstider.', roller: ALLA },
@@ -64,19 +64,19 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-kontroll', rubrik: OMRADEN.kontroll.namn, rader: [
     { till: 'avstamning', ikon: 'ekonomi', titel: 'Stäm av mot banken', text: 'Jämför kontoutdraget med attesterna.', roller: ['ordforande', 'kassor', 'revisor'] },
     { till: 'kontroll', ikon: 'sigill', titel: 'Kontrollrapport', text: 'Till revisorn och stämman.', roller: ['ordforande', 'kassor', 'revisor'] },
-    { till: 'revisorsfragor', ikon: 'rost', titel: 'Revisorns frågor', text: 'Frågor om en faktura eller ett beslut, och svaren.', roller: ['ordforande', 'kassor', 'revisor'] },
-    { till: 'forvaltning', ikon: 'brev', titel: 'Underlag till förvaltningsberättelsen', text: 'Året sammanställt till årsredovisningen.', roller: ['kassor', 'revisor'] },
+    { till: 'revisorsfragor', ikon: 'undran', titel: 'Revisorns frågor', text: 'Frågor om en faktura eller ett beslut, och svaren.', roller: ['ordforande', 'kassor', 'revisor'] },
+    { till: 'forvaltning', ikon: 'bok', titel: 'Underlag till förvaltningsberättelsen', text: 'Året sammanställt till årsredovisningen.', roller: ['kassor', 'revisor'] },
     { till: 'rutin', ikon: 'varning', titel: 'Rutin mot bedrägerier', text: 'Så hanterar styrelsen fakturor och bankgiron.', roller: ['revisor'] },
     { till: 'jav', ikon: 'koppling', titel: 'Jävsdeklaration', text: 'Kopplingar till leverantörer, en gång om året.', roller: [] },
     { till: 'behorigheter', ikon: 'nyckel', titel: 'Behörigheter', text: 'Bank, kort, nycklar och firmateckning.', roller: ['ordforande', 'kassor', 'revisor'] },
   ] },
   { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
     { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
-    { till: 'nyheter', ikon: 'brev', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
+    { till: 'nyheter', ikon: 'anslag', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
     { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },
     { till: 'foreningen', ikon: 'huset', titel: 'Föreningen', text: 'Abonnemang, överlämning och att ta ut uppgifterna.', roller: ['ordforande', 'kassor'] },
     { till: 'installningar', ikon: 'profil', titel: 'Inställningar', text: '', roller: ALLA },
-    { till: 'tycktill', ikon: 'brev', titel: 'Tyck till om Styrsam', text: 'Skriv vad som är krångligt eller saknas.', roller: ALLA },
+    { till: 'tycktill', ikon: 'prat', titel: 'Tyck till om Styrsam', text: 'Skriv vad som är krångligt eller saknas.', roller: ALLA },
   ] },
 ]
 
@@ -109,7 +109,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false
         </section>
       )}
       <button onClick={() => ga('sok')} data-test="meny-sok"
-        className="mb-8 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 text-left text-muted hover:border-ink sm:px-5">
+        className="mb-8 flex min-h-14 w-full items-center gap-3 rounded-card border border-kontroll bg-card px-4 py-3 text-left text-muted hover:border-ink sm:px-5">
         <Ikon namn="sok" className="size-6 shrink-0 text-ink" />
         <span><span className="font-bold text-ink">Sök i Styrsam.</span> Ett beslut, en faktura eller ett dokument.</span>
       </button>
@@ -251,7 +251,7 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
   return (
     <section aria-labelledby="attestregler" className="mt-12">
       <h2 id="attestregler" className="text-h3">Attestregler</h2>
-      <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr]">
+      <dl className="mt-4 grid gap-x-6 gap-y-0 [&>dd+dt]:mt-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr] sm:gap-y-3 sm:[&>dd+dt]:mt-0">
         <dt className="text-muted">En attest räcker upp till</dt><dd className="font-bold">{kr(r.grans)}</dd>
         <dt className="text-muted">Två attester krävs</dt><dd className="font-bold">Över {kr(r.grans)}, och första gången till ett nytt bankgiro</dd>
         <dt className="text-muted">Suppleanter</dt><dd className="font-bold">{r.suppleanter ? 'Får attestera' : 'Attesterar inte'}</dd>
@@ -319,9 +319,9 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
       {!u && !fel && <Skelett rader={2} />}
       {u && !utkast && (
         <>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted">Jourens nummer</dt><dd className="font-bold">{u.jourTelefon || 'Inte inlagt'}</dd>
-            <dt className="text-muted">Förvaltare</dt><dd className="font-bold">{u.forvaltare || 'Inte inlagd'}</dd>
+          <dl className="mt-4 grid gap-x-6 gap-y-0 [&>dd+dt]:mt-3 border-t border-line pt-4 sm:grid-cols-[auto_1fr] sm:gap-y-3 sm:[&>dd+dt]:mt-0">
+            <dt className="text-muted">Jourens nummer</dt><dd className="font-bold">{ihop(u.jourTelefon) || 'Inte inlagt'}</dd>
+            <dt className="text-muted">Förvaltare</dt><dd className="font-bold">{ihop(u.forvaltare) || 'Inte inlagd'}</dd>
             <dt className="text-muted">Fakturorna betalas av</dt><dd className="font-bold">{BETALAR(u.betalarSjalv)}</dd>
           </dl>
           {farSkriva && <div className="mt-4"><Knapp onClick={() => setUtkast(u)}>Ändra</Knapp></div>}

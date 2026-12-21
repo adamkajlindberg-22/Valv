@@ -23,7 +23,7 @@ import {
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
-import { dag, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
+import { dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
 import { AttBetala } from './Betala'
@@ -1571,13 +1571,13 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 : svarar === a.id && farSkriva
                 ? <SvarMedlem a={a} mig={mig} foreningNamn={foreningNamn} klar={(text) => { setSvarar(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 : (
-                  <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-0">
                     {klara.has(a.id)
                       ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
                       : las || !farSkriva ? null
                       : <>
                           {a.harLank && <Knapp onClick={() => { setSkriver(a.id); setSvarar(null) }}>Skriv till medlemmen</Knapp>}
-                          {!a.svar && <Knapp variant={a.harLank ? 'lank' : undefined} onClick={() => { setSvarar(a.id); setSkriver(null) }}>{a.harLank ? 'Svara med e-post, brev eller telefon' : 'Svara medlemmen'}</Knapp>}
+                          {!a.svar && <Knapp variant={a.harLank ? 'lank' : undefined} onClick={() => { setSvarar(a.id); setSkriver(null) }}>{a.harLank ? 'Svara på annat sätt' : 'Svara medlemmen'}</Knapp>}
                           <Knapp variant={a.svar ? undefined : 'lank'} onClick={() => avsluta(a)}>Markera som klart</Knapp>
                           {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
                         </>}
@@ -1660,7 +1660,7 @@ function Trad({ meddelanden, namn }: { meddelanden: Arendemeddelande[]; namn: (i
       {meddelanden.map((m) => (
         <li key={m.id} className={`rounded-card border p-4 ${m.fran === 'medlem' ? 'border-line bg-bg' : 'border-ink/40 bg-card'}`}>
           <p className="text-help"><span className="font-bold">{m.fran === 'medlem' ? 'Medlemmen' : `${namn(m.personId)}, för styrelsen`}</span>
-            <span className="text-muted">, {new Date(m.skapad).toLocaleString('sv-SE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span></p>
+            <span className="text-muted">, {dagOchTid(m.skapad)}</span></p>
           <p className="mt-2 whitespace-pre-line break-words">{m.text}</p>
         </li>
       ))}
@@ -1971,14 +1971,16 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
               <h3 className="font-bold">Inbjudningar som väntar</h3>
               <ul className="mt-3 ark">
                 {synliga.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-3">
-                    <span className="min-w-40 flex-1">
+                  <li key={i.id} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                    <span className="min-w-0 sm:min-w-40 sm:flex-1">
                       <span className="block font-bold">{rollnamn(i.roll)}</span>
                       <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, gäller till {datum(i.giltigTill)}.</span>
                       {inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
                     </span>
-                    {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Ny länk'}</Knapp>}
-                    <Knapp variant="lank" onClick={() => ta(i)}>Dra tillbaka</Knapp>
+                    <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                      {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Ny länk'}</Knapp>}
+                      <Knapp variant="lank" onClick={() => ta(i)}>Dra tillbaka</Knapp>
+                    </span>
                   </li>
                 ))}
               </ul>

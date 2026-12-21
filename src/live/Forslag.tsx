@@ -119,7 +119,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                         meddela(status === 'beslutat' ? 'Alla har svarat, och ingen har sagt nej. Beslutet är fattat och finns under Beslut att följa upp.' : status === 'till_mote' ? 'Frågan är flyttad till nästa möte.' : 'Ditt svar är sparat.')
                         setVersion((v) => v + 1)
                       }} />}
-                      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-0">
                         {farSkriva && epost.length > 0 && <a className="inline-flex min-h-12 items-center font-bold underline decoration-line decoration-2 underline-offset-4"
                           href={`mailto:${epost.join(',')}?subject=${encodeURIComponent(`Fråga till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(mejltext(f))}`}>Mejla frågan till styrelsen</a>}
                         {farSkriva && <Knapp variant="lank" onClick={() => kopiera(mejltext(f))}>Kopiera texten</Knapp>}

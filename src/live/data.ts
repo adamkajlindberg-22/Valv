@@ -1497,7 +1497,7 @@ export async function hamtaRevisorsfragor(foreningId: string): Promise<Revisorsf
     .select('id, faktura_id, beslut_id, galler, text, stalld, stalld_av, svar, svarad, svarad_av').eq('forening_id', foreningId).order('stalld')
   kasta(error)
   return (data ?? []).map((r) => ({
-    id: r.id, fakturaId: r.faktura_id ?? null, beslutId: r.beslut_id ?? null, galler: r.galler ?? null, text: r.text,
+    id: r.id, fakturaId: r.faktura_id ?? null, beslutId: r.beslut_id ?? null, galler: r.galler?.replace(/,00(?=\skr$)/, '') ?? null, text: r.text,
     stalld: r.stalld, stalldAv: r.stalld_av ?? null, svar: r.svar ?? null, svarad: r.svarad ?? null, svaradAv: r.svarad_av ?? null,
   }))
 }

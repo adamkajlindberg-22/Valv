@@ -11,12 +11,13 @@ export const FORENING = 'f0000000-0000-4000-8000-000000000001'
 export const FORMULAR_NYCKEL = 'b7c2e91a4d6f48a3a0e5c1d29f8b7a64'
 // Margaretas egen länk till sitt ärende, så att visningsläget kan visa sidan som medlemmen ser.
 export const ARENDE_NYCKEL = 'a3f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'
-const STAMMAR_SVAR = 'Hej Margareta\n\nStammarna byts våren 2028 enligt underhållsplanen. Kostnaden betalas ur föreningens fond, och styrelsen räknar inte med att höja avgiften för det. Vi berättar mer på stämman i maj.\n\nHälsningar\nStyrelsen i Brf Linden'
+const TAKET_SVAR = `Hej Margareta\n\nTaket läggs om ${new Date().getFullYear() + 3} enligt underhållsplanen och beräknas kosta 1 850 000 kronor. Vi tar in offerter nu och berättar på stämman hur det ska betalas.\n\nHälsningar\nStyrelsen i Brf Linden`
 export const INBJUDAN_NYCKEL = '5d1e8a2c7b9f4e60a3d2c1b0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0'
 export const NY_LEDAMOT_EPOST = 'sara.lindqvist@exempel.se'
 
 const dagStr = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 const dag = (n: number) => dagStr(new Date(Date.now() + n * 864e5))
+const dagOchManad = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
 // Dagen i ord, till exempel 26 november, så att en titel stämmer med datumet.
 const dagOrd = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
 // Klockslaget på dagen i Sverige, oavsett vilken tidszon webbläsaren har. Så stämmer dagarna med dag() även kring midnatt.
@@ -180,8 +181,8 @@ export function borjaOm() {
   db.arenden = [
     arende('a1', 'andrahand', 'Andrahand från lägenhet 1203', 'Jag ska arbeta i Umeå i ett år och vill hyra ut lägenheten i andra hand från 1 februari.', 'Karin Andersson', 'karin.andersson@exempel.se', 6),
     arende('a2', 'renovering', 'Ombyggnad från lägenhet 1305', 'Vi vill byta golv och kakel i badrummet under mars. Behöver vi ansöka?', 'Eva Carlsson', 'eva.carlsson@exempel.se', 4),
-    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska stammarna bytas, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2,
-      { status: 'pagar', svar: STAMMAR_SVAR, svar_via: 'styrsam', besvarad: tid(-1, 18), besvarad_av: 'p1' }),
+    arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska taket läggas om, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2,
+      { status: 'pagar', svar: TAKET_SVAR, svar_via: 'styrsam', besvarad: tid(-1, 18), besvarad_av: 'p1' }),
     arende('a4', 'felanmalan', 'Felanmälan från lägenhet 1101', 'Kranen i tvättstugan droppar hela tiden.', 'Lars Berg', '070-174 06 13', 3,
       { status: 'pagar', svar: 'Fastighetsskötaren byter packningen i morgon.', svar_via: 'telefon', besvarad: tid(-2), besvarad_av: 'p4', vantar_pa_svar: false }),
     arende('a6', 'storning', 'Störning från lägenhet 1306', 'Det spelas hög musik från lägenheten ovanför efter midnatt, tre kvällar den här veckan.', 'Sofia Lind', 'sofia.lind@exempel.se', 1),
@@ -190,8 +191,8 @@ export function borjaOm() {
   ]
   // Margareta har fått svar i Styrsam och skrivit tillbaka. Därför väntar ärendet på styrelsen igen.
   db.arende_meddelanden = [
-    { id: 'm1', forening_id: F, arende_id: 'a3', fran: 'styrelsen', person_id: 'p1', text: STAMMAR_SVAR, skapad: tid(-1, 18) },
-    { id: 'm2', forening_id: F, arende_id: 'a3', fran: 'medlem', person_id: null, text: 'Tack för svaret. Kommer vi att behöva flytta ut medan badrummet görs?', skapad: tid(0, 8) },
+    { id: 'm1', forening_id: F, arende_id: 'a3', fran: 'styrelsen', person_id: 'p1', text: TAKET_SVAR, skapad: tid(-1, 18) },
+    { id: 'm2', forening_id: F, arende_id: 'a3', fran: 'medlem', person_id: null, text: 'Tack för svaret. Kommer det att stå byggställningar framför balkongerna?', skapad: tid(0, 8) },
   ]
   db.arende_lankar = [{ nyckel: ARENDE_NYCKEL, arende_id: 'a3' }]
   const dok = (id: string, typ: string, titel: string, datum: string | null, dagar: number, av: string, rader: string[], extra: Rad = {}) => ({
@@ -336,8 +337,8 @@ export function borjaOm() {
   const bes = (id: string, typ: string, namn: string, utford: string, resultat: string, nasta: string | null, extra: Rad = {}) =>
     ({ id, forening_id: F, typ, namn, utford, utford_av: null, resultat, nasta, dokument_id: null, anteckning: null, skapad: tid(-150), skapad_av: 'p1', andrad: tid(-150), ...extra })
   db.besiktningar = [
-    bes('bs1', 'hiss', 'Hissen i trapphus A', dag(-335), 'med', dag(30), { utford_av: 'Ackrediterat besiktningsorgan' }),
-    bes('bs2', 'ovk', 'Ventilationen', dag(-1790), 'utan', dag(400), { utford_av: 'Certifierad funktionskontrollant', anteckning: 'Frånluft med återvinning. Kontrolleras vart sjätte år.' }),
+    bes('bs1', 'hiss', 'Hissen i trapphus A', dag(-335), 'med', dag(30), { utford_av: 'ett ackrediterat besiktningsorgan' }),
+    bes('bs2', 'ovk', 'Ventilationen', dag(-1790), 'utan', dag(400), { utford_av: 'en certifierad funktionskontrollant', anteckning: 'Frånluft med återvinning. Kontrolleras vart sjätte år.' }),
     bes('bs3', 'energideklaration', 'Energideklarationen', '2019-10-01', 'utan', '2029-10-01', { dokument_id: 'd7' }),
     bes('bs4', 'brandskydd', 'Brandskyddet, styrelsens egen kontroll', dag(-320), 'med', dag(45), { utford_av: 'Johan Nilsson och Leila Haddad' }),
   ]
@@ -435,7 +436,7 @@ function abonnemangsrad(): Rad {
   if (lage === 'prov') return { ...bas, prov_till: dag(45) }
   if (lage === 'respit') return { ...bas, prov_till: dag(-10) }
   if (lage === 'last') return { ...bas, prov_till: dag(-40) }
-  return { ...bas, prov_till: dag(-120), hushall: 42, fakturaadress: 'Brf Linden, Lindvägen 4, 722 10 Västerås', leverans: 'pdf', mottagare: 'faktura@exempel.se', pris_per_ar: 4000, bestalld: tid(-130), bestalld_av_namn: 'Birgitta Holm', bestallt_enligt: 'Styrelsemöte 15 augusti § 4', faktura_belopp: 5000, faktura_forfaller: dag(-100), faktura_betald: dag(-105), betald_till: dag(235) }
+  return { ...bas, prov_till: dag(-120), hushall: 42, fakturaadress: 'Brf Linden, Lindvägen 4, 722 10 Västerås', leverans: 'pdf', mottagare: 'faktura@exempel.se', pris_per_ar: 4000, bestalld: tid(-130), bestalld_av_namn: 'Birgitta Holm', bestallt_enligt: `Styrelsemöte ${dagOchManad(-137)}, § 4`, faktura_belopp: 5000, faktura_forfaller: dag(-100), faktura_betald: dag(-105), betald_till: dag(235) }
 }
 
 export const formularNyckel = () => db.foreningar[0].formular_nyckel as string

@@ -101,7 +101,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   await m.goto(B + '?visning'); await m.waitForTimeout(1500);
   await vemSom(m, 'En medlem som följer sitt ärende');
   ok(await m.getByRole('heading', { name: 'Hej Margareta' }).isVisible(), 'Margareta ser sitt ärende');
-  ok(await m.getByText(/Kommer vi att behöva flytta ut/).isVisible() && await m.getByText(/Stammarna byts våren 2028/).isVisible(), 'tråden med styrelsen syns i ordning');
+  ok(await m.getByText(/Kommer det att stå byggställningar/).isVisible() && await m.getByText(/Taket läggs om \d{4}/).isVisible(), 'tråden med styrelsen syns i ordning');
 
   // Del 2: en stor förening och en trasig länk, i det riktiga läget.
   const dagar = (n) => new Date(Date.now() - n * 864e5).toISOString();

@@ -103,7 +103,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
           </div>
         </form>
       ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-0">
           {farSkriva && <Knapp variant="lank" onClick={() => setSkriver(true)}>Skriv i händelseloggen<span className="sr-only"> för ärende {nr}</span></Knapp>}
           {rader.length > 0 && <Knapp variant="lank" onClick={() => { if (!skrivUt(window.open('', '_blank'), foreningNamn, a, nr, rader, namn)) meddela(POPUP) }}>Skriv ut händelseloggen<span className="sr-only"> för ärende {nr}</span></Knapp>}
         </div>
