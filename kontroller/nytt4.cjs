@@ -44,7 +44,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // ---- Överlämningen
   const ordf = andra.find((x) => /ordförande/i.test(x));
   await som(ordf); await flik('Meny');
-  await p.getByRole('button', { name: /^Föreningen/ }).click(); await vanta(p, 900);
+  await p.getByRole('button', { name: /^Föreningen(?!s)/ }).click(); await vanta(p, 900);
   await p.getByRole('button', { name: /^Överlämning vid styrelsebyte/ }).click(); await vanta(p, 1500);
   let t = await text();
   ok(/attesterad faktura är inte markerad som betald|attesterade fakturor är inte markerade som betalda/.test(t), 'överlämningen tar upp attesterade fakturor som inte är betalda');

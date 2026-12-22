@@ -6,6 +6,7 @@ import { t, tempo, ease } from './motion'
 const ikonVagar: Record<string, ReactNode> = {
   idag: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
   moten: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  kalender: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01" /></>,
   minne: <><path d="M5 20V9a7 7 0 0 1 14 0v11" /><path d="M9 20v-9a3 3 0 0 1 6 0v9" /><path d="M3 20h18" /></>,
   huset: <><path d="M4 20V10l8-6 8 6v10" /><path d="M10 20v-5h4v5M3 20h18" /></>,
   ekonomi: <><path d="M4 19h16" /><path d="M7 16v-5M12 16V7M17 16v-8" /></>,
@@ -179,15 +180,51 @@ export function Etikett({ children }: { children: ReactNode }) {
    när man trycker på "Så fungerar det", så att sidan börjar med det man ska göra. */
 // Området sidan hör till, till exempel Möten och beslut. Appen sätter det, och då står det överst på sidan.
 export const OmradeCtx = createContext<{ namn: string; ikon: string } | null>(null)
+// Rummet ur Styrsams hus som hör till sidan. Appen sätter det, och då ligger rubriken på ett band med rummets bild.
+export const RumCtx = createContext<{ bild: string; ton: string; lage: string } | null>(null)
 
 export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: string; ingress?: ReactNode; tillbaka?: () => void; forklaring?: ReactNode }) {
   const omrade = useContext(OmradeCtx)
+  const rum = useContext(RumCtx)
   const [oppen, setOppen] = useState(false)
   // Förklaringen öppnas med en länk i slutet av ingressen, så att den inte tar en egen rad på varje sida.
   const lank = forklaring && (
     <button type="button" aria-expanded={oppen} onClick={() => setOppen(!oppen)} data-test="sa-fungerar-det"
       className="utskrift-dold -my-3.5 inline rounded-knapp py-3.5 font-bold text-ink underline decoration-line decoration-2 underline-offset-4">Så fungerar det</button>
   )
+  const under = <>
+    {ingress ? <p className="mt-3 max-w-[60ch] text-body text-muted">{ingress}{lank && <>{' '}{lank}</>}</p>
+      : lank ? <p className="mt-3 text-body">{lank}</p> : null}
+    {forklaring && oppen && <div className="utskrift-dold mt-2 max-w-[60ch] space-y-3 pb-2 text-body text-muted">{forklaring}</div>}
+  </>
+  if (rum) {
+    return (
+      <header className="mb-8">
+        <div className="kvallsband rumsband" style={{ backgroundColor: rum.ton }}>
+          <img key={rum.bild} src={rum.bild} alt="" className="rumsbild" style={{ objectPosition: rum.lage }} />
+          <div className="bandinne rumstext">
+            {(tillbaka || omrade) && (
+              <div className="utskrift-dold flex min-h-12 items-center justify-between gap-3">
+                {tillbaka ? (
+                  <button onClick={tillbaka} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
+                    <Ikon namn="tillbaka" className="size-5" />
+                    Tillbaka
+                  </button>
+                ) : <span />}
+                {omrade && (
+                  <span data-test="omrade" className="inline-flex items-center gap-2 rounded-knapp px-2.5 py-1 text-body rumsskylt">
+                    <Ikon namn={omrade.ikon} className="size-5 shrink-0 text-ljus" />{omrade.namn}
+                  </span>
+                )}
+              </div>
+            )}
+            <h1 className="mt-auto pt-5 text-[2.25rem] font-light leading-[1.1] md:text-[2.875rem]">{titel}</h1>
+          </div>
+        </div>
+        <div className="pt-3">{under}</div>
+      </header>
+    )
+  }
   return (
     <header className="mb-8 pt-1 md:pt-4">
       {(tillbaka || omrade) && (
@@ -206,9 +243,7 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
         </div>
       )}
       <h1 className="text-[2.125rem] leading-[1.15] md:text-h1">{titel}</h1>
-      {ingress ? <p className="mt-3 max-w-[60ch] text-body text-muted">{ingress}{lank && <>{' '}{lank}</>}</p>
-        : lank ? <p className="mt-3 text-body">{lank}</p> : null}
-      {forklaring && oppen && <div className="utskrift-dold mt-2 max-w-[60ch] space-y-3 pb-2 text-body text-muted">{forklaring}</div>}
+      {under}
     </header>
   )
 }
@@ -260,7 +295,7 @@ export function Ordlista({ ord }: { ord: (keyof typeof ORD)[] }) {
 
 export function Falt({ etikett, hjalp, children }: { etikett: string; hjalp?: string; children: ReactNode }) {
   return (
-    <label className="block">
+    <label className="block max-w-[42rem]">
       <span className="mb-2 block font-bold">{etikett}</span>
       {children}
       {hjalp && <span className="mt-2 block text-help text-muted">{hjalp}</span>}
@@ -449,7 +484,7 @@ type App = {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['installningar', 'nyheter', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
+const SIDOR = ['installningar', 'nyheter', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande

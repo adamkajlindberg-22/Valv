@@ -441,14 +441,14 @@ export function InspelningsRad() {
   useLaget()
   const dold = (moteId: string) => (synliga.get(moteId) ?? 0) > 0
   if (live && !dold(live.mote.id)) {
-    return <div className="utskrift-dold border-b border-line bg-card px-5 py-3 md:px-10"><div className="mx-auto max-w-3xl"><Pagar l={live} kompakt /></div></div>
+    return <div className="utskrift-dold border-b border-line bg-card px-5 py-3 md:px-10"><div className="mx-auto max-w-[calc(var(--innehall,48rem)-5rem)]"><Pagar l={live} kompakt /></div></div>
   }
   const a = [...arbeten.values()].find((x) => !dold(x.mote.id))
   if (!a) return null
   const stang = () => { arbeten.delete(a.mote.id); andrat() }
   return (
     <div className="utskrift-dold border-b border-line bg-card px-5 py-3 md:px-10" data-test="inspelning-rad">
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="mx-auto flex max-w-[calc(var(--innehall,48rem)-5rem)] flex-wrap items-center gap-x-5 gap-y-2">
         {a.klart ? <p className="font-bold" role="status">Det som sades är nedskrivet. Utskriften och förslaget till protokoll finns under Dokument.</p>
           : a.fel ? <p className="font-bold" role="alert">Det som sades kunde inte skrivas ner. {a.fel} Öppna mötet under Styrelsemöten och tryck på Försök igen.</p>
             : <p className="font-bold" role="status">{a.text}</p>}

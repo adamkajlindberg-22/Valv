@@ -66,6 +66,8 @@ jobs:
         run: npm run test:infor
       - name: Utskriften av inspelade möten och förslaget till protokoll
         run: npm run test:utskrift
+      - name: Kommande, kalenderfilen och föreningens lån
+        run: npm run test:kommande
       - name: Språkvakten
         run: |
           npm i --no-save playwright

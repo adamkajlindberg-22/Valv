@@ -17,7 +17,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ctx.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/localhost|data:|blob:)/.test(u)) nat.push(u) });
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
   const flik = async (namn) => { await p.getByRole('navigation', { name: 'Huvudmeny' }).last().getByRole('button', { name: namn, exact: true }).click(); await vanta(p) };
-  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await vanta(p, 1000) };
+  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await vanta(p, 1000) };
   const text = () => p.locator('main').innerText();
   const ryms = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

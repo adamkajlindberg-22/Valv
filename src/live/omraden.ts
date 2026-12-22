@@ -8,7 +8,7 @@ export const OMRADEN = {
 
 const SIDANS_OMRADE: Record<string, keyof typeof OMRADEN> = {
   moten: 'moten', protokoll: 'moten', beslut: 'moten', forslag: 'moten', stamma: 'moten', underlag: 'moten',
-  dokument: 'huset', aret: 'huset', underhall: 'huset', besiktningar: 'huset', leverantorer: 'huset',
+  dokument: 'huset', aret: 'huset', underhall: 'huset', besiktningar: 'huset', leverantorer: 'huset', kommande: 'huset', lan: 'huset', handelse: 'huset',
   avstamning: 'kontroll', kontroll: 'kontroll', revisorsfragor: 'kontroll', forvaltning: 'kontroll', rutin: 'kontroll', jav: 'kontroll', behorigheter: 'kontroll',
   styrelsen: 'du', nyheter: 'du', ny: 'du', foreningen: 'du', installningar: 'du', tycktill: 'du', abonnemang: 'du', overlamning: 'du',
 }

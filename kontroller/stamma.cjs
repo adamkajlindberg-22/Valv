@@ -14,7 +14,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   p.on('pageerror', (e) => fel.push('PAGE ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) });
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
-  const meny = async (titel) => { await p.getByRole('button', { name: 'Meny', exact: true }).click(); await vanta(p); await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await vanta(p, 1000) };
+  const meny = async (titel) => { await p.getByRole('button', { name: 'Meny', exact: true }).click(); await vanta(p); await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await vanta(p, 1000) };
   await p.goto(B + '#idag'); await vanta(p, 1500);
 
   await som('Birgitta Holm, ordförande'); await meny('Stämman');

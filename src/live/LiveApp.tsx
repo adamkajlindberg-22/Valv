@@ -6,19 +6,23 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
 import { Lamna } from '../screens/Lamna'
-import { HusBild } from '../HusBild'
-import { FONSTER } from '../huset'
+import { HUSETS_FONSTER, Kvallshus } from './Kvallshus'
+import { rumFor } from './rum'
+import { Sidomeny, useBred } from './Sidomeny'
+import { KommandeSida, Framover } from './Kommande'
+import { LanSida } from './Lan'
+import { HandelseSida } from './Handelse'
 import {
   arLasLage, iRespit, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaLan, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
@@ -107,7 +111,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill']
+const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -183,14 +187,17 @@ export function Styrelsen() {
   return <Inloggad userId={session.user.id} />
 }
 
-function Ram({ children, hoger, meny, brevhuvud }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode; brevhuvud?: string }) {
-  return (
-    <div className="min-h-dvh">
-      <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line bg-card px-5 py-3 md:min-h-[4.5rem] md:px-10 md:py-0">
-        <Logo />
-        {meny}
-        {hoger}
-      </div>
+function Ram({ children, hoger, meny, sidomeny, brevhuvud, bred, ovanfor }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode; sidomeny?: ReactNode; brevhuvud?: string; bred?: boolean; ovanfor?: ReactNode }) {
+  const dator = useBred()
+  const sida = (
+    <div className="min-w-0">
+      {!(dator && sidomeny) && (
+        <div className="utskrift-dold flex items-center justify-between gap-4 border-b border-line bg-card px-5 py-3 md:min-h-[4.5rem] md:px-10 md:py-0">
+          <Logo />
+          {meny}
+          {hoger}
+        </div>
+      )}
       {/* Brevhuvudet syns bara på papper: vem utskriften kommer från och vilken dag den togs ut. */}
       <div className="bara-utskrift brevhuvud">
         <Logo />
@@ -198,12 +205,18 @@ function Ram({ children, hoger, meny, brevhuvud }: { children: ReactNode; hoger?
       </div>
       {/* Ett möte som spelas in, eller skrivs ut, syns på alla sidor. */}
       {meny && <InspelningsRad />}
-      <main id="innehall" tabIndex={-1} className={`mx-auto w-full max-w-3xl px-5 pt-8 focus:outline-none md:px-10 md:pb-24 md:pt-14 ${meny ? 'pb-64' : 'pb-24'}`}>{children}</main>
+      <main id="innehall" tabIndex={-1} className={`innehall focus:outline-none ${meny ? 'pb-64 md:pb-24' : 'pb-24'}`}>
+        {ovanfor && <div className="ovanfor">{ovanfor}</div>}
+        {children}
+      </main>
     </div>
   )
+  return sidomeny
+    ? <div className={`app min-h-dvh${bred ? ' app-bred' : ''}`}>{dator && sidomeny}{sida}</div>
+    : <div className="min-h-dvh">{sida}</div>
 }
 
-// Samma fyra val på alla skärmar: uppe i listen på en dator, längst ner på telefonen.
+// Samma fyra val på alla skärmar: i sidomenyn på en dator, uppe i listen på en surfplatta och längst ner på telefonen.
 function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
   const { sida, ga } = useApp()
   const aktiv = huvudval(sida)
@@ -319,9 +332,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
   return (
     <div className="mx-auto max-w-md">
       <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-      <div className="-mx-5 -mt-6 mb-6 himmel px-5 pt-10 sm:-mx-8 sm:-mt-8 sm:px-8">
-        <HusBild tanda={FONSTER} className="mx-auto -mb-px w-56" />
-      </div>
+      <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
         : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
@@ -375,9 +386,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
   return (
     <div className="mx-auto max-w-md" data-test="valkommen">
       <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-        <div className="-mx-5 -mt-6 mb-6 himmel px-5 pt-10 sm:-mx-8 sm:-mt-8 sm:px-8">
-          <HusBild tanda={FONSTER} className="mx-auto -mb-px w-56" />
-        </div>
+        <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
         <Sidhuvud titel="Välkommen till Styrsam" ingress="Enklare och tryggare styrelsearbete. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
         <ul className="mb-7 space-y-3">
           {STARTPUNKTER.map((t) => (
@@ -487,7 +496,10 @@ function Inloggad({ userId }: { userId: string }) {
   const ordinarie = !!mig.roll && ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(mig.roll)
   const bestallRatt: BestallRatt = farHantera ? 'fri' : ordinarie ? 'beslut' : 'nej'
   return (
-    <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} hoger={<span className="flex min-w-0 items-center gap-2">
+    <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} bred={!SIDOR.includes(sida) || sida === 'idag'}
+      sidomeny={<Sidomeny sida={sida} aktiv={huvudval(sida)} val={HUVUDVAL} mig={mig} admin={admin} loggaUt={() => supabase.auth.signOut()} />}
+      ovanfor={<>{ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}{admin && sida === 'idag' && <DriftPaIdag />}</>}
+      hoger={<span className="flex min-w-0 items-center gap-2">
       {mig.foreningar.length > 1
         ? <button data-test="byt-forening" onClick={() => { ga('meny'); setTimeout(() => document.getElementById('dina-foreningar')?.scrollIntoView({ block: 'start' }), 60) }}
             className="inline-flex min-h-12 min-w-0 items-center gap-1.5 rounded-knapp px-2 text-help font-bold underline decoration-1 underline-offset-4">
@@ -495,9 +507,8 @@ function Inloggad({ userId }: { userId: string }) {
           </button>
         : <span className="min-w-0 truncate text-help text-muted md:hidden lg:inline">{forening.namn}</span>}
       {loggaUtBred}</span>}>
-      {ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}
-      {admin && sida === 'idag' && <DriftPaIdag />}
       <OmradeCtx.Provider key={forening.id} value={omradeFor(sida)}>
+      <RumCtx.Provider value={rumFor(sida)}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
         : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} />
@@ -517,6 +528,9 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'rutin' ? <RutinSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'moten' ? <MotenSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'underhall' ? <UnderhallSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'kommande' ? <KommandeSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'lan' ? <LanSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
+        : sida === 'handelse' ? <HandelseSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'sok' ? <SokSida foreningId={forening.id} />
         : sida === 'avstamning' ? <AvstamningSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'forslag' ? <ForslagSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
@@ -530,6 +544,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
         : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} bytForening={bytForening} />}
+      </RumCtx.Provider>
       </OmradeCtx.Provider>
       <Huvudmeny plats="nere" />
     </Ram>
@@ -545,7 +560,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
-    ofo: { moteId: string }[]; mtb: string[] } | null>(null)
+    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -558,8 +573,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaBesiktningar(foreningId).catch(() => [] as Besiktning[]), hamtaAvstamning(foreningId).catch(() => null),
       hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[]),
       // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
-      hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[])])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[]),
+      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null)])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -767,6 +783,13 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       titel: data.mtb.length === 1 ? 'Ett dokument från ett inspelat möte kan tas bort' : `${data.mtb.length} dokument från inspelade möten kan tas bort`,
       text: 'Protokollet är justerat, så utskriften och förslaget behövs inte längre. De återger ordagrant det som sades. Styrsam föreslår att ni lägger dem i papperskorgen, men tar aldrig bort något själv.',
     })
+    // Räntan på ett lån som ska bindas om: tre månader innan, så att styrelsen hinner fråga banken och bestämma.
+    const lan = farSkriva ? data.lan.filter((l) => l.bundenTill && dagarTill(l.bundenTill) <= 90) : []
+    if (lan.length > 0) uppgifter.push({
+      id: 'lan', sida: 'lan', knapp: 'Se lånen',
+      titel: lan.length === 1 ? `Räntan på ${lan[0].namn} är bunden till ${dag(lan[0].bundenTill!)}` : `Räntan på ${lan.length} lån ska snart bindas om`,
+      text: lan.some((l) => dagarTill(l.bundenTill!) < 0) ? 'Dagen har passerat. Skriv in den ränta och den dag som gäller nu.' : 'Bestäm i styrelsen vad som ska gälla sedan, och fråga banken i god tid.',
+    })
     const gallra = farSkriva ? data.d.filter(kanGallras) : []
     if (gallra.length > 0) uppgifter.push({
       id: 'gallra', sida: 'dokument', knapp: 'Gå till dokumenten',
@@ -803,23 +826,23 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
 
   return (
     <div>
-      {/* Kvällsbandet: huset med ett fönster per hushåll. Ett släckt fönster är något som väntar, och när inget
-          väntar lyser alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
-      <header className="himmel kvallsband relative -mt-8 mb-8 overflow-hidden text-pa-natt md:-mt-14">
-        <div className="mx-auto flex max-w-3xl items-end justify-between gap-4 px-5 pt-6 md:px-10 md:pt-9">
-          <div className="min-w-0 pb-6 md:pb-8">
-            <p className="text-help text-pa-natt-svag">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
-            <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
-            <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
-            {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
-            {(las || (data && uppgifter.length === 0 && farSkriva && !!komKvar)) && (
-              <p className="mt-2 max-w-[46ch] text-pa-natt-svag">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
-                : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
-            )}
-          </div>
-          <HusBild tanda={data ? FONSTER - Math.min(FONSTER, uppgifter.length) : 0} className="-mb-px w-32 shrink-0 md:w-56" />
+      {/* Kvällsbandet: Styrsams hus i skymningen. Ett släckt fönster är något som väntar, och när inget väntar lyser
+          alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
+      <header className="idagsband kvallsband text-pa-natt">
+        <Kvallshus slackta={data ? Math.min(HUSETS_FONSTER, uppgifter.length) : 0} className="kvallshus-ton" />
+        <div className="bandinne idagstext">
+          <p className="text-help">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
+          <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3.25rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
+          <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+          {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
+          {(las || (data && uppgifter.length === 0 && farSkriva && !!komKvar)) && (
+            <p className="mt-2 max-w-[34ch] md:max-w-[46ch]">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
+              : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
+          )}
         </div>
       </header>
+      <div className="idagsytor">
+      <div className="min-w-0">
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!data && !fel && <Skelett rader={2} />}
       {data && uppgifter.length === 0 && farSkriva && <KomIgangKort foreningId={foreningId} onKvar={setKomKvar} forst />}
@@ -858,15 +881,28 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       {!allt && uppgifter.length > FORST && (
         <div className="mt-4"><Knapp variant="lank" onClick={() => setAllt(true)}>{uppgifter.length - FORST === 1 ? 'En sak till kan vänta. Visa den' : `${uppgifter.length - FORST} saker till kan vänta. Visa dem`}</Knapp></div>
       )}
-      {nastaMote && (
-        <p className="mt-6 max-w-prose" data-test="idag-mote">
-          Nästa styrelsemöte är {moteRubrik(nastaMote).replace(/^./, (c) => c.toLowerCase())}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.
-          <br /><button className="py-3 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
-        </p>
-      )}
       <AndraForeningar mig={mig} foreningId={foreningId} byt={bytForening} />
       {data && farSkriva && uppgifter.length > 0 && <KomIgangKort foreningId={foreningId} />}
       {ab && <div className="mt-4"><ProvKort ab={ab} /></div>}
+      </div>
+      {data && (
+        <aside aria-label="Framöver" className="idagssida">
+          {nastaMote && (
+            <section aria-labelledby="idag-mote" className="ark-ruta" data-test="idag-mote">
+              <h2 id="idag-mote" className="text-h4">Nästa styrelsemöte</h2>
+              <p className="mt-1">{moteRubrik(nastaMote)}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.</p>
+              <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
+            </section>
+          )}
+          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan }} />
+          <section aria-labelledby="idag-handelse" className="ark-ruta">
+            <h2 id="idag-handelse" className="text-h4">Om något händer</h2>
+            <p className="mt-1 text-muted">Vattenläcka, brand eller hisstopp: vem man ringer och vad man gör först.</p>
+            <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('handelse')}>Se vad som gäller</button>
+          </section>
+        </aside>
+      )}
+      </div>
     </div>
   )
 }

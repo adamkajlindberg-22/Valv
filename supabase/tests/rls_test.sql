@@ -5142,4 +5142,68 @@ begin
   raise notice 'ok 69: bara den som driver Styrsam ser driftläget, felen, registreringarna och synpunkterna, och felrapporterna är tvättade från e-post, id, nycklar och siffror';
 end $$;
 
+-- ---------------------------------------------------------------- 70. Föreningens lån och Om något händer
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare a uuid := '20000000-0000-0000-0000-00000000000a'; b uuid := '20000000-0000-0000-0000-00000000000b'; h uuid;
+begin
+  insert into public.lan (forening_id, namn, kreditgivare, belopp, ranta, bunden_till, amortering, anteckning)
+    values (a, 'Taklånet', 'Banken', 4000000, 3.1, current_date + 80, 40000, 'Ring i god tid');
+  update public.foreningar set boarea = 2940 where id = a;
+  if (select boarea from public.foreningar where id = a) <> 2940 then raise exception 'FEL: ytan sparades inte'; end if;
+  begin update public.foreningar set boarea = 2 where id = a; raise exception 'FEL: en orimlig yta sparades';
+  exception when check_violation then null; end;
+  update public.foreningar set boarea = 500 where id = b;
+  if found then raise exception 'FEL: A ändrade ytan i B'; end if;
+  insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, telefon, for_boende) values (a, 'ring', 'hiss', 'Hissfirman', '08-465 00 99', true);
+  insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, text) values (a, 'plats', 'vatten', 'Huvudkranen', 'I källaren, till höger om tvättstugan') returning id into h;
+  update public.handelseuppgifter set text = 'I källaren, till vänster', andrad = now() where id = h;
+  if (select text from public.handelseuppgifter where id = h) <> 'I källaren, till vänster' then raise exception 'FEL: platsen ändrades inte'; end if;
+  begin insert into public.handelseuppgifter (forening_id, slag, typ, rubrik) values (a, 'ring', 'el', 'Elektriker'); raise exception 'FEL: ett nummer saknas men raden sparades';
+  exception when check_violation then null; end;
+  begin insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, text, for_boende) values (a, 'plats', 'nycklar', 'Nycklar', 'Hos Eva', true); raise exception 'FEL: nycklarnas plats visas för de boende';
+  exception when check_violation then null; end;
+  begin insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, telefon) values (b, 'ring', 'el', 'Elektriker', '112'); raise exception 'FEL: A skrev i B';
+  exception when insufficient_privilege then null; end;
+  if not exists (select 1 from public.logg where tabell = 'handelseuppgifter' and rad_id = h) then raise exception 'FEL: ändringen loggades inte'; end if;
+end $$;
+reset role;
+do $$
+declare s jsonb; n text; antal int;
+begin
+  -- Föreningen behöver vara kontrollerad för att sidan ska visas.
+  update public.foreningar set verifierad = coalesce(verifierad, now()) where id = '20000000-0000-0000-0000-00000000000a' returning formular_nyckel::text into n;
+  s := public.boendesidan(n);
+  if jsonb_array_length(s->'handelse') <> 1 or s->'handelse'->0->>'rubrik' <> 'Hissfirman' then
+    raise exception 'FEL: de boende ser fel uppgifter: %', s->'handelse';
+  end if;
+  select count(*) into antal from public.handelseuppgifter where forening_id = '20000000-0000-0000-0000-00000000000a';
+  insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, telefon)
+    select '20000000-0000-0000-0000-00000000000a', 'ring', 'annat', 'Rad ' || i, '08-1' from generate_series(1, 60 - antal) i;
+  begin
+    insert into public.handelseuppgifter (forening_id, slag, typ, rubrik, telefon) values ('20000000-0000-0000-0000-00000000000a', 'ring', 'annat', 'En för mycket', '08-1');
+    raise exception 'FEL: fler än 60 rader';
+  exception when program_limit_exceeded then null; end;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.handelseuppgifter where forening_id = '20000000-0000-0000-0000-00000000000a')
+     or exists (select 1 from public.lan where forening_id = '20000000-0000-0000-0000-00000000000a') then
+    raise exception 'FEL: B ser lånen eller uppgifterna i A';
+  end if;
+end $$;
+reset role;
+set local role anon;
+do $$
+begin
+  begin perform 1 from public.handelseuppgifter; raise exception 'FEL: utan inloggning går uppgifterna att läsa';
+  exception when insufficient_privilege then null; end;
+  raise notice 'ok 70: lånen och det som gäller när något händer skyddas, och de boende ser bara det styrelsen har valt';
+end $$;
+reset role;
+
 rollback;

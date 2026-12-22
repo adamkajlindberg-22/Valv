@@ -46,7 +46,7 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
 const HELA_MENYN = 'valv-hela-menyn'
 const ALLA = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant', 'revisor']
 type Rad = { till: string; ikon: string; titel: string; text: string; roller: string[] }
-const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
+export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-moten', rubrik: OMRADEN.moten.namn, rader: [
     { till: 'moten', ikon: 'moten', titel: 'Styrelsemöten', text: 'Nästa möte, kallelsen, underlaget och inspelningen.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'protokoll', ikon: 'dokument', titel: 'Protokoll', text: 'Skriv protokollet själv, eller utgå från förslaget från ett inspelat möte.', roller: ALLA },
@@ -55,10 +55,13 @@ const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
     { till: 'stamma', ikon: 'rostkort', titel: 'Stämman', text: 'Dagen, fristerna, kallelsen och motionerna.', roller: ALLA },
   ] },
   { id: 'm-huset', rubrik: OMRADEN.huset.namn, rader: [
+    { till: 'kommande', ikon: 'kalender', titel: 'Kommande', text: 'Allt som har ett datum, på ett ställe och i din kalender.', roller: ALLA },
+    { till: 'handelse', ikon: 'varning', titel: 'Om något händer', text: 'Vattenläcka, brand eller hisstopp: vem man ringer och var kranen sitter.', roller: ALLA },
     { till: 'dokument', ikon: 'mapp', titel: 'Dokument och avtal', text: 'Stadgar, försäkring, avtal och uppsägningstider.', roller: ALLA },
     { till: 'aret', ikon: 'hjul', titel: 'Årets uppgifter', text: 'Det som kommer tillbaka varje år.', roller: ['ordforande', 'sekreterare', 'kassor'] },
     { till: 'underhall', ikon: 'verktyg', titel: 'Underhållsplan', text: 'Större arbeten i huset, år för år.', roller: ['ordforande', 'kassor', 'ledamot'] },
     { till: 'besiktningar', ikon: 'besiktning', titel: 'Besiktningar', text: 'Ventilation, hiss, brandskydd och annat.', roller: ['ordforande', 'ledamot'] },
+    { till: 'lan', ikon: 'ekonomi', titel: 'Föreningens lån', text: 'Vad ni är skyldiga, räntan och när den ska bindas om.', roller: ['ordforande', 'kassor', 'revisor'] },
     { till: 'leverantorer', ikon: 'telefon', titel: 'Leverantörer', text: 'De styrelsen litar på, och deras bankgiron.', roller: ['ordforande', 'kassor', 'ledamot', 'revisor'] },
   ] },
   { id: 'm-kontroll', rubrik: OMRADEN.kontroll.namn, rader: [

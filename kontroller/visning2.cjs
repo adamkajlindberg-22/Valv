@@ -19,7 +19,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ctx.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) nat.push(r.url()) });
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
   const flik = async (namn) => { await p.getByRole('button', { name: namn, exact: true }).click(); await vanta(p) };
-  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await vanta(p, 1000) };
+  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await vanta(p, 1000) };
   await p.goto(B + '#idag'); await vanta(p, 1500);
 
   // Kassören lägger in en faktura med foto från en ny leverantör.

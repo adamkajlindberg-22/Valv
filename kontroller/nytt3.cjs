@@ -17,7 +17,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ctx.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) nat.push(r.url()) });
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
   const flik = async (namn) => { await p.getByRole('navigation', { name: 'Huvudmeny' }).last().getByRole('button', { name: namn, exact: true }).click(); await vanta(p) };
-  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await vanta(p, 1000) };
+  const meny = async (titel) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await vanta(p, 1000) };
   const text = () => p.locator('main').innerText();
   const tab = async (namn) => { await p.getByRole('tab', { name: namn }).click(); await vanta(p, 300) };
   const allt = async () => { const k = p.getByRole('button', { name: /^(En sak till kan vänta\. Visa den|\d+ saker till kan vänta\. Visa dem)$/ }); if (await k.count()) { await k.click(); await vanta(p, 300) } };

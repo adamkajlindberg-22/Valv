@@ -93,7 +93,7 @@ const S = UT;
   };
   const meny = async (p, titel) => {
     await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(600);
-    await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await p.waitForTimeout(1000);
+    await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await p.waitForTimeout(1000);
   };
   const ryms = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   arenden.push({ id: 'a5', rubrik: 'Fråga från lägenhet 1401', kategori: 'fraga', meddelande: 'Hej', avsandare_namn: 'Lura Lurén', avsandare_kontakt: 'x@exempel.se?cc=elak@exempel.se', skapad: iso(-2) + 'T09:00:00Z', status: 'nytt', svar: null, svar_via: null, besvarad: null, besvarad_av: null });

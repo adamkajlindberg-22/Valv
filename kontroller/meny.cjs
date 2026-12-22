@@ -5,8 +5,8 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
-const ROLLER = [['Birgitta Holm, ordförande', 19], ['Erik Sandberg, sekreterare', 11], ['Anna Ek, kassör', 17], ['Johan Nilsson, ledamot', 13], ['Per Åström, suppleant', 9], ['Gunnar Berglund, revisor', 13]];
-const ALLA = 23;
+const ROLLER = [['Birgitta Holm, ordförande', 22], ['Erik Sandberg, sekreterare', 13], ['Anna Ek, kassör', 20], ['Johan Nilsson, ledamot', 15], ['Per Åström, suppleant', 11], ['Gunnar Berglund, revisor', 16]];
+const ALLA = 26;
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {
@@ -41,12 +41,12 @@ const ALLA = 23;
     ok(/Sök i Styrsam/.test(m), t('Meny: sökningen står kvar överst'));
     ok((await sma()).length === 0 && !(await bredare()), t('Meny: tryckytorna är minst 44 och sidan sticker inte ut'));
     await p.locator('[data-test=meny-hela] button').click(); await vanta(p, 400);
-    ok(await rader() === ALLA, t('Visa hela menyn: alla 22 rader syns'));
+    ok(await rader() === ALLA, t('Visa hela menyn: alla 26 rader syns'));
     ok(/Styrelsemöten/.test(await main()) && /Det som inte behövs varje dag/.test(await main()), t('Visa hela menyn: också styrelsemöten syns, och ingressen ändras'));
     await p.reload(); await vanta(p, 1500); await som('Gunnar Berglund, revisor'); await sida('meny');
     ok(await rader() === ALLA, t('Valet att se hela menyn sparas på enheten'));
     await p.getByRole('button', { name: 'Visa bara det jag brukar behöva' }).click(); await vanta(p, 400);
-    ok(await rader() === 13, t('Visa bara det jag brukar behöva: tillbaka till urvalet'));
+    ok(await rader() === 16, t('Visa bara det jag brukar behöva: tillbaka till urvalet'));
     // En sida som inte står i urvalet går ändå att nå.
     await sida('moten');
     ok(/Styrelsemöten/.test(await p.locator('main h1').innerText()), t('Revisorn: en sida utanför urvalet går att öppna med sin adress'));

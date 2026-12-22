@@ -273,6 +273,22 @@ export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: () => v
         ? <>:<br /><a href={`tel:${jourTel}`} className="inline-flex min-h-12 items-center font-bold text-ink underline underline-offset-4">{s.jour}</a></>
         : s.samfallighet ? '. Numret finns hos styrelsen.' : '. Numret sitter på anslagstavlan.'}</p>
 
+      {s.handelse.length > 0 && (
+        <section aria-labelledby="handelse" className="mt-12" data-test="boende-handelse">
+          <h2 id="handelse" className="text-h3">Om något händer</h2>
+          <a href="tel:112" className="mt-1 inline-flex min-h-12 items-center font-bold text-err underline underline-offset-4">Är någon i fara, ring 112</a>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {s.handelse.map((h) => (
+              <li key={h.id} className="py-3">
+                <span className="font-bold">{h.rubrik}</span>
+                {h.telefon && <a href={`tel:${h.telefon.replace(/[^\d+]/g, '')}`} className="flex min-h-12 w-fit items-center font-bold underline underline-offset-4">{h.telefon}</a>}
+                {h.text && <span className="block whitespace-pre-line">{h.text}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="nyheter" className="mt-12">
         <h2 id="nyheter" className="text-h3">Nyheter</h2>
         {s.nyheter.length === 0

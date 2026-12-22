@@ -94,7 +94,7 @@ const S = UT;
   };
   const meny = async (p, titel) => {
     await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(600);
-    await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await p.waitForTimeout(1000);
+    await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await p.waitForTimeout(1000);
   };
   const ryms = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -218,7 +218,7 @@ const S = UT;
   ok(!(await p.getByText('Ta ut föreningens uppgifter').count()), 'Styrelsen visar bara styrelsen');
   await p.getByRole('button', { name: 'Tillbaka' }).click(); await p.waitForTimeout(600);
   ok(await p.getByRole('heading', { name: 'Meny', level: 1 }).isVisible(), 'Tillbaka leder till Meny');
-  await p.getByRole('button', { name: /^Föreningen/ }).click(); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: /^Föreningen(?!s)/ }).click(); await p.waitForTimeout(800);
   ok(await p.getByRole('heading', { name: 'Ta ut föreningens uppgifter' }).isVisible() && await p.getByRole('button', { name: /^Abonnemang/ }).isVisible(), 'Föreningen har abonnemang, överlämning och uttag');
   await p.close();
 

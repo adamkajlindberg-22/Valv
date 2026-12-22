@@ -53,6 +53,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (p === '/rest/v1/dokument' && new URL(route.request().url()).searchParams.get('borttagen') === 'not.is.null') return svara(route, 200, []);
     if (p === '/rest/v1/dokument') return svara(route, 200, [{ id: 'd1', typ: 'stadgar', titel: 'Stadgar 2024', datum: '2024-05-20', filvag: 'f1/dokument/x.pdf', uppladdad: '2026-12-01T10:00:00Z', uppladdad_av: 'p1' }]);
     if (p === '/rest/v1/avtal') return svara(route, 200, []);
+    if (p === '/rest/v1/lan') return svara(route, 200, [{ id: 'la1', namn: 'Taklånet', belopp: 6200000, ranta: 2.85, bunden_till: '2027-03-15' }]);
+    if (p === '/rest/v1/handelseuppgifter') return svara(route, 200, [{ id: 'h1', slag: 'plats', typ: 'vatten', rubrik: 'Huvudkranen', text: 'I källaren', for_boende: false }]);
     if (['/rest/v1/moten', '/rest/v1/nyheter', '/rest/v1/arende_meddelanden', '/rest/v1/underhall', '/rest/v1/stammor', '/rest/v1/motioner', '/rest/v1/bedrageri_rapporter', '/rest/v1/varnade_bankgiron', '/rest/v1/behorigheter', '/rest/v1/jav', '/rest/v1/javsdeklarationer', '/rest/v1/rutin_lasningar', '/rest/v1/avstamningar', '/rest/v1/bankrader', '/rest/v1/forslag', '/rest/v1/forslag_svar', '/rest/v1/besiktningar', '/rest/v1/besiktningsanmarkningar', '/rest/v1/motessvar', '/rest/v1/moteshandlingar', '/rest/v1/arendehandelser', '/rest/v1/revisorsfragor'].includes(p)) return svara(route, 200, []);
     if (p === '/rest/v1/arshjul') return svara(route, 200, [{ id: 'ar1', handelse: 'Föreningsstämma', datum: '2027-05-31', upprepning: 'arligen', typ: 'mote', ansvarig_person_id: 'p2', senast_klar: null, klar_av: null, avslutad: false }]);
     if (p === '/rest/v1/beslut') return svara(route, 200, [{ id: 'b1', mote_id: null, paragraf: null, beslutstext: 'Byta lås', ansvarig_person_id: 'p2', uppfoljning: '2027-01-15', status: 'beslutat' }]);
@@ -93,7 +95,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
 
   // Ta ut
   await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Föreningen/ }).click(); await p.waitForTimeout(1000);
+  await p.getByRole('button', { name: /^Föreningen(?!s)/ }).click(); await p.waitForTimeout(1000);
   ok(await p.getByRole('heading', { name: 'Ta ut föreningens uppgifter' }).isVisible(), 'Föreningen har Ta ut föreningens uppgifter');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Ladda ner attestlistan' }).click()]);
   ok(/^brf-testlinden-\d{4}-\d\d-\d\d-attestlista\.csv$/.test(dl.suggestedFilename()), 'filnamnet: ' + dl.suggestedFilename());
@@ -118,7 +120,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(/Fakturor\/2026-12-01 Testlumen El AB T-1004\.pdf/.test(lasmig) && !lista.some((n) => n.startsWith('Fakturor/')), 'en fil som inte gick att hämta står i läs mig: ' + lasmig.slice(-300));
   ok(await p.getByText(/en fil gick inte att hämta/).isVisible(), 'beskedet säger att en fil saknas');
   const allt = JSON.parse(execFileSync('unzip', ['-p', zipfil, 'styrsam-uppgifter.json']).toString());
-  ok(['roller', 'fakturor', 'attester', 'leverantorer', 'logg', 'arenden', 'attestordning', 'dokument', 'avtal', 'beslut'].every((t) => anrop.some((a) => a.startsWith('GET /rest/v1/' + t + '?') && a.includes('forening_id=eq.f1'))), 'varje fråga gäller bara föreningen');
+  ok(allt.lan?.[0]?.namn === 'Taklånet' && allt.handelseuppgifter?.[0]?.rubrik === 'Huvudkranen', 'lånen och Om något händer följer med i uttaget');
+  ok(['roller', 'fakturor', 'attester', 'leverantorer', 'logg', 'arenden', 'attestordning', 'dokument', 'avtal', 'beslut', 'lan', 'handelseuppgifter'].every((t) => anrop.some((a) => a.startsWith('GET /rest/v1/' + t + '?') && a.includes('forening_id=eq.f1'))), 'varje fråga gäller bara föreningen');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sidan får plats på mobilen');
   ok(fel.length === 0, 'inga fel i konsolen ' + fel.join(' | '));
   await b.close();

@@ -15,7 +15,7 @@ const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' 
   p.on('pageerror', (e) => fel.push('PAGE ' + e.message));
   p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) });
   await p.clock.install({ time: new Date() });
-  const meny = async (titel) => { await p.getByRole('button', { name: 'Meny', exact: true }).click(); await vanta(p); await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await vanta(p, 1000) };
+  const meny = async (titel) => { await p.getByRole('button', { name: 'Meny', exact: true }).click(); await vanta(p); await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await vanta(p, 1000) };
   await p.goto(B + '#idag'); await vanta(p, 1500);
   await p.getByLabel('Du ser appen som').selectOption({ label: 'Birgitta Holm, ordförande' }); await vanta(p, 1100);
   // Trettio dagar efter stämman.

@@ -34,11 +34,11 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // Menyn i två grupper
   await flik('Meny');
   ok(await p.getByRole('heading', { name: 'Möten och beslut' }).isVisible() && await p.getByRole('heading', { name: 'Huset och pappren' }).isVisible() && await p.getByRole('heading', { name: 'Kontroll', exact: true }).isVisible() && await p.getByRole('heading', { name: 'Föreningen och du' }).isVisible(), 'Meny: fyra grupper med rubrik');
-  ok((await p.locator('main ul.ark').evaluateAll((l) => l.map((u) => u.children.length))).join() === '5,5,7,6', 'Meny: fem, fem, sju och sex rader i grupperna');
+  ok((await p.locator('main ul.ark').evaluateAll((l) => l.map((u) => u.children.length))).join() === '5,8,7,6', 'Meny: fem, åtta, sju och sex rader i grupperna');
   const laga = await p.locator('main ul.ark button').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().height < 48).length);
   ok(laga === 0, 'Meny: varje rad är minst 48 punkter hög');
   for (const t of ['Dokument och avtal', 'Beslut att följa upp', 'Styrelsemöten', 'Underhållsplan', 'Årets uppgifter', 'Leverantörer', 'Styrelsen', 'Föreningen']) {
-    await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + t) }).click(); await vanta(p, 700);
+    await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + t + '(?!s )') }).click(); await vanta(p, 700);
     ok(await p.getByRole('heading', { level: 1 }).innerText() !== 'Meny', `Meny: raden ${t} öppnar sin sida`);
   }
 

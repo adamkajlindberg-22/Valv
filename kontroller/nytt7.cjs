@@ -17,7 +17,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ctx.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/localhost|data:|blob:)/.test(u)) nat.push(u) });
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
   const flik = async (namn) => { await p.getByRole('navigation', { name: 'Huvudmeny' }).filter({ visible: true }).first().getByRole('button', { name: namn, exact: true }).click(); await vanta(p) };
-  const meny = async (rad) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + rad) }).click(); await vanta(p, 1000) };
+  const meny = async (rad) => { await flik('Meny'); await p.getByRole('button', { name: new RegExp('^' + rad + '(?!s )') }).click(); await vanta(p, 1000) };
   const main = () => p.locator('main').innerText();
 
   await p.goto(B + '?visning#idag'); await vanta(p, 1600);

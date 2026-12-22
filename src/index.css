@@ -186,10 +186,10 @@ input::-webkit-datetime-edit { padding: 0; }
   .mer > summary::-webkit-details-marker { display: none; }
   .mer[open] { flex-basis: 100%; }
   /* Det som fälls ut får samma vinkel som resten av appen, inte webbläsarens triangel. */
-  details:not(.mer) > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-  details:not(.mer) > summary::-webkit-details-marker { display: none; }
-  details:not(.mer) > summary::after { content: ""; flex-shrink: 0; width: 0.55rem; height: 0.55rem; margin: 0 0.375rem 0.25rem 0; border-right: 2px solid var(--c-muted); border-bottom: 2px solid var(--c-muted); transform: rotate(45deg); transition: transform 200ms var(--ease-valv); }
-  details[open]:not(.mer) > summary::after { transform: rotate(-135deg); margin-bottom: -0.25rem; }
+  details:not(.mer):not(.egen) > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  details:not(.mer):not(.egen) > summary::-webkit-details-marker { display: none; }
+  details:not(.mer):not(.egen) > summary::after { content: ""; flex-shrink: 0; width: 0.55rem; height: 0.55rem; margin: 0 0.375rem 0.25rem 0; border-right: 2px solid var(--c-muted); border-bottom: 2px solid var(--c-muted); transform: rotate(45deg); transition: transform 200ms var(--ease-valv); }
+  details[open]:not(.mer):not(.egen) > summary::after { transform: rotate(-135deg); margin-bottom: -0.25rem; }
   /* Flikar: ett streck i mässing under den som är vald. */
   .flikar { display: flex; flex-wrap: wrap; column-gap: 1.5rem; border-bottom: 1px solid var(--c-line); }
   .flik { position: relative; min-height: 3rem; padding: 0 0.125rem; font-family: var(--font-serif); font-size: 1.1875rem; font-weight: 500; letter-spacing: 0.01em; color: var(--c-muted); }
@@ -236,50 +236,93 @@ input::-webkit-datetime-edit { padding: 0; }
   a { text-decoration: none; }
 }
 
-/* Huset i skymningen (src/huset.ts). Ett stenhus med takfot, sockel, port och franska balkonger.
-   Fönstren tänds med en liten förskjutning var, i en fast ordning. */
-.hus { display: block; width: 100%; height: auto; overflow: visible; }
-.hus-fasad { fill: #3E4777; }
-.hus-sockel { fill: #333B66; }
-.hus-skugga { fill: #1A2040; opacity: .45; }
-.hus-tak, .hus-skorsten, .hus-kupa { fill: #272F5C; }
-.hus-kupfonster { fill: #262E55; }
-.hus-takfot { fill: #59639A; }
-.hus-tandsnitt { stroke: #59639A; stroke-width: 2.4; stroke-dasharray: 2.4 3.6; fill: none; }
-.hus-list { stroke: #59639A; stroke-width: 1.6; fill: none; }
-.hus-fog { stroke: #2A3159; stroke-width: 1; fill: none; }
-.hus-mark { stroke: #59639A; stroke-width: 1.5; fill: none; }
-.hus-racke { stroke: #0F1428; stroke-width: 1; fill: none; }
-.hus-portal { fill: #20274B; }
-.hus-dorr { fill: #F3B866; }
-.hus-overljus { stroke: #7A4E24; stroke-width: 1; fill: none; opacity: .7; }
-.hus-port { fill: #151A33; }
-.hus-portglas { fill: #E9A552; opacity: .85; }
-.hus-skarm { stroke: #0B0F20; stroke-width: 1.2; fill: none; }
-.hus-lykta { fill: #FFE9B8; }
-.hus-lykta-sken { fill: #F7CC7E; opacity: .16; }
-.hus-f rect { fill: #1A2142; transition: fill .6s var(--ease-mjuk, ease), filter .6s; transition-delay: calc(var(--i) * 45ms); }
-.hus-sprojs { stroke: #3E4777; stroke-width: 1.3; fill: none; }
-.hus-karm { stroke: #6A74AA; stroke-width: .9; fill: none; opacity: .8; }
-.hus-bank { stroke: #6A74AA; stroke-width: 1.6; fill: none; stroke-linecap: round; }
-.hus-inne { fill: #B56B2A; opacity: 0; transition: opacity .6s; transition-delay: calc(var(--i) * 45ms); }
-.hus-lampa { fill: #FFF3D6; opacity: 0; transition: opacity .6s; transition-delay: calc(var(--i) * 45ms); }
-.hus-f.tand rect { fill: var(--c-ljus); filter: drop-shadow(0 0 5px rgb(247 204 126 / .6)); }
-.hus-f.tand.t1 rect { fill: #FBDDA2; }
-.hus-f.tand.t2 rect { fill: #F1B45F; }
-.hus-f.tand .hus-inne { opacity: .42; }
-.hus-f.tand .hus-lampa { opacity: 1; }
-.hus-f.tand .hus-sprojs { stroke: #6B4A2A; }
-@media (prefers-reduced-motion: reduce) { .hus-f rect, .hus-inne, .hus-lampa { transition: none; } }
-
 /* Knappen: en gravyrskylt. Den mörka har en tunn mässingslinje en bit innanför kanten. */
 .knapp-primar { box-shadow: inset 0 0 0 3px var(--c-primary), inset 0 0 0 4px color-mix(in srgb, var(--c-brass) 80%, transparent); }
 .knapp-primar:hover:not(:disabled) { background: color-mix(in srgb, var(--c-primary) 86%, var(--c-brass)); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--c-primary) 86%, var(--c-brass)), inset 0 0 0 4px var(--c-brass); }
 /* Himlen i skymningen, för kvällsbandet på Idag och inloggningen. */
 .himmel { background: radial-gradient(120% 75% at 76% 122%, rgb(240 180 124 / .55), rgb(150 100 122 / .3) 36%, transparent 64%), var(--himmel-lag); }
-/* Kvällsbandet går över hela bredden, också när sidans innehåll är smalt. */
-.kvallsband { margin-inline: calc(50% - 50vw); }
-@media print { .kvallsband { margin-inline: 0; background: none; color: #000; } }
+/* Banden överst på sidorna går över hela spalten, också när sidans innehåll är smalt. På datorn står sidomenyn
+   till vänster, och då är spalten det som är kvar. */
+.app { --rals: 17.5rem; }
+.innehall { --topp: 2rem; width: 100%; max-width: var(--innehall, 48rem); margin-inline: auto; padding-top: var(--topp); padding-inline: 1.25rem; }
+@media (min-width: 768px) { .innehall { --topp: 3.5rem; padding-inline: 2.5rem; } }
+@media (min-width: 1024px) { .app { --innehall: 58rem; } .app-bred { --innehall: 72rem; } }
+.kvallsband { margin-inline: calc(50% - var(--spalt, 100vw) / 2); margin-top: calc(var(--topp, 2rem) * -1); }
+.bandinne { width: 100%; max-width: var(--innehall, 48rem); margin-inline: auto; padding-inline: 1.25rem; }
+/* Står det en ruta ovanför, till exempel att Styrsam är i läsläge, börjar bandet under den. */
+.ovanfor:not(:empty) ~ * .kvallsband { margin-top: 0; }
+@media (min-width: 768px) { .bandinne { padding-inline: 2.5rem; } }
+@media print { .kvallsband { margin: 0; background: none !important; color: #000; } }
+
+/* Rumsbandet: rubriken står i rummets skugga till vänster, och rummet lyser till höger. */
+.rumsband { position: relative; overflow: hidden; color: var(--c-pa-natt); isolation: isolate; }
+.rumsbild { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); animation: rum-in 900ms var(--ease-mjuk) both; }
+.rumstext { display: flex; flex-direction: column; min-height: 9.5rem; padding-block: .75rem 1.25rem; }
+.rumstext h1 { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
+.rumsskylt { background: rgb(10 14 26 / .62); }
+@media (min-width: 768px) {
+  .rumsbild { width: 68%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
+  .rumstext { min-height: 13rem; padding-block: 1.25rem 1.75rem; }
+}
+@keyframes rum-in { from { opacity: 0; transform: scale(1.05); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rumsbild { animation: none; } }
+/* På papper är rubriken svart, utan bild och indrag, och hopfällda steg står öppna. */
+@media print {
+  .rumsbild, .idagsband .kvallshus { display: none; }
+  .kvallsband, .kvallsband * { color: #000 !important; text-shadow: none !important; }
+  .bandinne.bandinne { max-width: none; min-height: 0; padding: 0; }
+  .grupp-lage::details-content { content-visibility: visible; block-size: auto; }
+  .grupp-lage summary svg:last-child { display: none; }
+}
+
+/* Kvällshuset på Idag och vid inloggningen. Glasen mörknar när något väntar. */
+.kvallshus { position: relative; }
+.kvallshus img { display: block; width: 100%; height: auto; }
+.kvallshus i { position: absolute; background: #1B2244; mix-blend-mode: multiply; opacity: 0; transition: opacity .7s var(--ease-mjuk); }
+.kvallshus i.slackt { opacity: 1; }
+.kvallshus-ton { -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%); mask-image: linear-gradient(90deg, transparent, #000 42%); }
+@media (prefers-reduced-motion: reduce) { .kvallshus i { transition: none !important; } }
+
+/* Idag: hälsningen i mörkret till vänster, huset till höger. */
+.idagsband { position: relative; overflow: hidden; margin-bottom: 2rem; background: #2A3152; isolation: isolate; }
+.idagsband .kvallshus { position: absolute; z-index: -1; right: -9%; top: -14%; width: 74%; min-width: 17rem; }
+.idagstext { padding-block: 1.5rem 1.625rem; text-shadow: 0 1px 12px rgb(12 16 34 / .7); }
+@media (min-width: 768px) {
+  .idagsband .kvallshus { right: 0; top: 50%; width: min(33rem, 56%); translate: 0 -46%; }
+  .idagstext { padding-block: 2.25rem 2.25rem; }
+}
+.idagssida { margin-top: 2.5rem; display: grid; gap: 1rem; align-content: start; }
+.ark-ruta { border: 1px solid var(--c-line); border-radius: var(--radius-card, 6px); background: var(--c-card); padding: 1.125rem 1.25rem .5rem; }
+@media (min-width: 768px) and (max-width: 1099px) { .idagssida { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) {
+  .idagsytor { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
+  .idagssida { margin-top: 0; }
+}
+
+/* Händelserna på Om något händer: pilen vänds när stegen är utfällda. */
+.grupp-lage .lage-pil { transition: rotate .2s; }
+.grupp-lage[open] .lage-pil { rotate: 90deg; }
+summary::-webkit-details-marker { display: none; }
+
+/* Kalenderbladet: dagen och månaden för något som har ett datum. */
+.kalblad { display: flex; width: 3.75rem; flex: none; flex-direction: column; align-items: center; border: 1px solid var(--c-line); border-radius: 4px; background: var(--c-bg); padding-block: .3rem .35rem; line-height: 1.1; }
+.kalblad b { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 560; font-variant-numeric: tabular-nums; }
+.kalblad span { font-size: 1.125rem; color: var(--c-muted); }
+.kalblad-sen { border-color: var(--c-err); }
+.kalblad-sen b { color: var(--c-err); }
+
+/* Sidomenyn på datorn: natten utanför huset. Alla sidor är ett eller två tryck bort. */
+.rals { display: none; }
+@media (min-width: 1024px) {
+  .app { display: grid; grid-template-columns: var(--rals) minmax(0, 1fr); --spalt: calc(100vw - var(--rals)); }
+  .rals { position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; background: linear-gradient(180deg, #0B1020 0%, #131B35 55%, #232C52 100%); color: var(--c-pa-natt); }
+}
+.rals-val { position: relative; display: flex; width: 100%; min-height: 2.875rem; align-items: center; gap: .75rem; padding: .25rem 1.25rem; text-align: left; text-decoration: none; color: var(--c-pa-natt-svag); transition: color .2s, background-color .2s; }
+.rals-val:hover { color: var(--c-pa-natt); background: rgb(255 255 255 / .05); }
+.rals-val[aria-current="page"] { color: #fff; font-weight: 620; background: rgb(255 255 255 / .09); }
+.rals-val[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: .5rem; bottom: .5rem; width: 3px; border-radius: 0 2px 2px 0; background: var(--c-ljus); }
+.rals-under { padding-left: 3.5rem; min-height: 2.75rem; }
+@media print { .app { display: block; --spalt: 100vw; } .rals { display: none !important; } }
 
 /* Avsnitten på långa sidor ligger tätt när de är stängda. I utskriften står de öppna med luft emellan. */
 .avsnitt { margin-block: 0 !important; }

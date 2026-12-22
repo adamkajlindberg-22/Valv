@@ -91,7 +91,7 @@ export function borjaOm() {
   for (const k of Object.keys(db)) delete db[k]
   filer.clear()
   const F = FORENING
-  db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '08-465 004 10', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 08-465 004 20', betalar_sjalv: true, verifierad: tid(-300) }]
+  db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '08-465 004 10', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 08-465 004 20', betalar_sjalv: true, boarea: 2940, verifierad: tid(-300) }]
   db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost }))
   db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(p.id === 'p6' ? -12 : -200), mandat_till: null }))
   // Per Åström valdes in för tolv dagar sedan, så att genomgången för den som är ny syns på hans Idag.
@@ -342,6 +342,20 @@ export function borjaOm() {
     bes('bs3', 'energideklaration', 'Energideklarationen', '2019-10-01', 'utan', '2029-10-01', { dokument_id: 'd7' }),
     bes('bs4', 'brandskydd', 'Brandskyddet, styrelsens egen kontroll', dag(-320), 'med', dag(45), { utford_av: 'Johan Nilsson och Leila Haddad' }),
   ]
+  // Föreningens lån. Alla dagar ligger så långt fram att påminnelsen på Idag inte har börjat än.
+  db.lan = [
+    { id: 'ln1', forening_id: F, namn: 'Taklånet', kreditgivare: 'Exempelbanken', belopp: 6200000, ranta: 2.85, bunden_till: dag(210), amortering: 62000, anteckning: null, skapad: tid(-280) },
+    { id: 'ln2', forening_id: F, namn: 'Stamlånet', kreditgivare: 'Exempelbanken', belopp: 8400000, ranta: 3.12, bunden_till: dag(900), amortering: 84000, anteckning: null, skapad: tid(-280) },
+    { id: 'ln3', forening_id: F, namn: 'Fönsterlånet', kreditgivare: 'Exempelbanken', belopp: 1900000, ranta: 3.4, bunden_till: null, amortering: 40000, anteckning: 'Rörligt, så att det kan lösas när som helst.', skapad: tid(-120) },
+  ]
+  db.handelseuppgifter = ([
+    ['ring', 'hiss', 'Lyftkraft Hiss AB, jouren', '08-465 004 30', 'Svarar dygnet runt. Uppge trapphus A.', true],
+    ['ring', 'las', 'Exempellås AB', '08-465 004 40', null, false],
+    ['ring', 'forsakring', 'Försäkringsbolaget, skadeanmälan', '08-465 004 50', 'Försäkringsbrevet ligger under Dokument och avtal.', false],
+    ['plats', 'vatten', 'Huvudkranen för vattnet', null, 'I källaren under trapphus A, till höger innanför den grå dörren. Röd ratt, stängs medsols.', false],
+    ['plats', 'el', 'Elcentralen', null, 'I källaren under trapphus B, rummet bredvid tvättstugan.', false],
+    ['plats', 'brand', 'Brandsläckarna', null, 'I tvättstugan, vid garageporten och på vinden.', true],
+  ] as [string, string, string, string | null, string | null, boolean][]).map(([slag, typ, rubrik, telefon, text, for_boende], i) => ({ id: 'hu' + i, forening_id: F, slag, typ, rubrik, telefon, text, for_boende, skapad: tid(-200 + i), andrad: tid(-200 + i) }))
   db.besiktningsanmarkningar = [
     { id: 'an1', forening_id: F, besiktning_id: 'bs1', text: 'Nödbelysningen i hisskorgen fungerar inte', skapad: tid(-335), atgardad: null, atgardad_av: null, atgard: null },
     { id: 'an2', forening_id: F, besiktning_id: 'bs1', text: 'Skylten med högsta tillåtna last saknas', skapad: tid(-335), atgardad: tid(-300), atgardad_av: 'p4', atgard: 'Ny skylt uppsatt vid servicen' },
@@ -539,7 +553,7 @@ function rensaProtokoll(p: unknown): Rad | string {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'lan', 'handelseuppgifter'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -725,6 +739,15 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       db[namn].push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
       continue
     }
+    if (namn === 'lan' || namn === 'handelseuppgifter') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      const brist = namn === 'lan' ? lanFel(in_) : handelseFel(in_)
+      if (brist) return brist
+      if (namn === 'handelseuppgifter' && db.handelseuppgifter.length >= 60) return fel('Det finns redan 60 rader. Ta bort någon först.', '54000')
+      const rad = { id: nyttId(), skapad: nu(), andrad: nu(), ...in_, forening_id: FORENING }
+      db[namn].push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
+      continue
+    }
     if (namn === 'underhall') {
       if (!farSkriva(pid)) return ingenRatt(namn)
       const brist = underhallFel(in_)
@@ -785,7 +808,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
   if (namn === 'foreningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter ändrar jour, förvaltare och vem som betalar', '42501')
-    for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv']) if (k in kropp) r[k] = kropp[k]
+    for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv', 'boarea']) if (k in kropp) r[k] = kropp[k]
     return ok(undefined, 204)
   }
   if (namn === 'arshjul') {
@@ -794,6 +817,15 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
     if ('avslutad' in kropp || 'senast_klar' in kropp || 'klar_av' in kropp) return fel('permission denied for table arshjul', '42501')
     if (kropp.ansvarig_person_id && !db.roller.some((r) => r.person_id === kropp.ansvarig_person_id)) return fel('Den ansvariga ska ha ett uppdrag i föreningen', '42501')
     for (const r of rader) { Object.assign(r, kropp); logga('arshjul', r.id as string, 'UPDATE', pid) }
+    return ok(undefined, 204)
+  }
+  if (namn === 'lan' || namn === 'handelseuppgifter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    for (const r of rader) {
+      const brist = namn === 'lan' ? lanFel({ ...r, ...kropp }) : handelseFel({ ...r, ...kropp })
+      if (brist) return brist
+      Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid)
+    }
     return ok(undefined, 204)
   }
   if (namn === 'underhall') {
@@ -828,6 +860,13 @@ function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
     db.arshjul = db.arshjul.filter((r) => !bort.has(r.id))
     return ok(undefined, 204)
   }
+  if (namn === 'lan' || namn === 'handelseuppgifter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    const bort = new Set(filtrera(db[namn], q).map((r) => r.id))
+    db[namn] = db[namn].filter((r) => !bort.has(r.id))
+    for (const id of bort) logga(namn, id as string, 'DELETE', pid)
+    return ok(undefined, 204)
+  }
   if (namn === 'underhall') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.underhall, q).map((r) => r.id))
@@ -835,6 +874,17 @@ function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
     return ok(undefined, 204)
   }
   return ingenRatt(namn)
+}
+
+// Samma gränser som databasens regler för lånen och för Om något händer.
+function lanFel(r: Rad): Svar | null {
+  const namn = String(r.namn ?? '').trim(), b = Number(r.belopp), ranta = r.ranta == null ? 0 : Number(r.ranta), a = r.amortering == null ? 0 : Number(r.amortering)
+  return namn && namn.length <= 80 && b >= 0 && ranta >= 0 && ranta <= 30 && a >= 0 ? null : fel('new row for relation "lan" violates check constraint', '23514')
+}
+function handelseFel(r: Rad): Svar | null {
+  const rubrik = String(r.rubrik ?? '').trim()
+  const fint = !!rubrik && rubrik.length <= 80 && (r.slag === 'ring' ? /^[0-9 +()-]{3,20}$/.test(String(r.telefon ?? '')) : r.slag === 'plats' && !!String(r.text ?? '').trim()) && !(r.for_boende && r.typ === 'nycklar')
+  return fint ? null : fel('new row for relation "handelseuppgifter" violates check constraint', '23514')
 }
 
 // Samma gränser som databasens regler för underhållsplanen.
@@ -1747,7 +1797,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       return ok({ forening: f.namn, samfallighet: f.typ === 'samfallighet', jour: f.jour_telefon ?? null,
         nyheter: db.nyheter.filter((n) => !n.visas_till || String(n.visas_till) >= idag0).sort((x, y) => String(y.publicerad).localeCompare(String(x.publicerad))).slice(0, 30)
           .map((n) => ({ id: n.id, rubrik: n.rubrik, text: n.text, publicerad: n.publicerad, andrad: n.andrad ?? null })),
-        dokument: db.dokument.filter((d) => d.for_boende && !d.borttagen).slice(0, 60).map((d) => ({ id: d.id, titel: d.titel, typ: d.typ, datum: d.datum, filvag: d.filvag })) })
+        dokument: db.dokument.filter((d) => d.for_boende && !d.borttagen).slice(0, 60).map((d) => ({ id: d.id, titel: d.titel, typ: d.typ, datum: d.datum, filvag: d.filvag })),
+        handelse: db.handelseuppgifter.filter((h) => h.for_boende).sort((x, y) => String(y.slag).localeCompare(String(x.slag))).map((h) => ({ id: h.id, slag: h.slag, typ: h.typ, rubrik: h.rubrik, telefon: h.telefon, text: h.text })) })
     }
     case 'prenumerera_nyheter': {
       const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)

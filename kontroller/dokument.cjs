@@ -99,7 +99,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   };
   const meny = async (p, titel) => {
     await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(600);
-    await p.getByRole('button', { name: new RegExp('^' + titel) }).click(); await p.waitForTimeout(1000);
+    await p.getByRole('button', { name: new RegExp('^' + titel + '(?!s )') }).click(); await p.waitForTimeout(1000);
   };
   const ryms = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const rad = (p, text) => p.locator('main li', { hasText: text });
