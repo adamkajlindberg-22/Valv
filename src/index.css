@@ -283,6 +283,17 @@ input::-webkit-datetime-edit { padding: 0; }
 .kvallshus-ton { -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%); mask-image: linear-gradient(90deg, transparent, #000 42%); }
 @media (prefers-reduced-motion: reduce) { .kvallshus i { transition: none !important; } }
 
+/* Inloggningen: huset överst på telefonen, och till vänster om texten på en dator. */
+.porten { max-width: 28rem; }
+@media (min-width: 1000px) {
+  .innehall:has(.porten) { --innehall: 70rem; --topp: 2.5rem; }
+  .porten { max-width: 65rem; }
+  .porten-kort.porten-kort { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: min(38rem, 72vh); padding: 2.5rem 3rem 2.5rem calc(50% + 3rem); }
+  .porten-kort > .kvallshus.kvallshus { position: absolute; inset: 0 50% 0 0; margin: 0; }
+  .porten-kort > .kvallshus img { height: 100%; object-fit: cover; object-position: 60% 50%; }
+  .porten-mer.porten-mer { margin-top: 1.5rem; padding-left: calc(50% + 3rem); padding-right: 0; }
+}
+
 /* Idag: hälsningen i mörkret till vänster, huset till höger. */
 .idagsband { position: relative; overflow: hidden; margin-bottom: 2rem; background: #2A3152; isolation: isolate; }
 .idagsband .kvallshus { position: absolute; z-index: -1; right: -9%; top: -14%; width: 74%; min-width: 17rem; }

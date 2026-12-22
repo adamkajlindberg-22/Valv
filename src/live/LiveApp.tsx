@@ -330,8 +330,8 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
   if (steg === 'start') return <Valkommen loggaIn={() => setSteg('epost')} />
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+    <div className="porten mx-auto">
+      <div className="porten-kort overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
       <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
@@ -363,7 +363,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
       )}
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
       </div>
-      <div className="mt-8 px-1 text-muted sm:px-8">
+      <div className="porten-mer mt-8 px-1 text-muted sm:px-8">
         <p>Inget mejl? Titta i skräpposten. Har du ingen inbjudan? Be ordföranden eller en firmatecknare bjuda in dig.</p>
         <Kontakt />
         <p className="mt-5">
@@ -384,8 +384,8 @@ const STARTPUNKTER = [
 ]
 function Valkommen({ loggaIn }: { loggaIn: () => void }) {
   return (
-    <div className="mx-auto max-w-md" data-test="valkommen">
-      <div className="overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+    <div className="porten mx-auto" data-test="valkommen">
+      <div className="porten-kort overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
         <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
         <Sidhuvud titel="Välkommen till Styrsam" ingress="Enklare och tryggare styrelsearbete. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
         <ul className="mb-7 space-y-3">
@@ -396,7 +396,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
         <Knapp variant="primar" full onClick={loggaIn}>Logga in</Knapp>
         <p className="mt-3 text-center text-help text-muted">Med en kod till din e-post. Inget lösenord att komma ihåg.</p>
       </div>
-      <div className="mt-8 px-1 text-muted sm:px-8">
+      <div className="porten-mer mt-8 px-1 text-muted sm:px-8">
         <p>
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
           {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
