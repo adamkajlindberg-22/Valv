@@ -26,12 +26,26 @@ async function tre(namn, viewport) {
     if (i > 1 && i < 9) ok(l.plan === 1, `${namn}: planritningen visar rummet`);
     bilder.add(crypto.createHash('md5').update(await p.locator('.resa-duk').screenshot()).digest('hex'));
   }
+  // Mellan två rum flyttar sig kameran. Då ska texten vara borta, inte glida upp över rummet.
+  for (const i of [2, 5, 7]) {
+    const glid = await p.evaluate(async (i) => { const k = document.querySelectorAll('.kapitel')[i], r = k.getBoundingClientRect(); scrollTo(0, scrollY + r.top + r.height * 0.9 - innerHeight / 2); await new Promise((f) => setTimeout(f, 1600)); return [...document.querySelectorAll('.kapitel-text')].filter((t) => +getComputedStyle(t).opacity > 0.05).length }, i);
+    ok(glid === 0, `${namn}: texten är borta medan kameran lämnar rum ${i - 1}`);
+  }
+  // Menyn kommer tillbaka när man rullar uppåt, och bara då.
+  const meny = () => p.locator('.hs-huvud').evaluate((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).visibility === 'visible' && r.top > -1 && r.bottom > 40 });
+  ok(!(await meny()), `${namn}: menyn är borta när man rullar nedåt`);
+  await p.evaluate(() => scrollBy(0, -160)); await p.waitForTimeout(700);
+  ok(await meny(), `${namn}: menyn kommer tillbaka när man rullar uppåt`);
   // När resan tar slut ska huset följa med texten upp, inte ligga kvar bakom den.
   const slut = await p.evaluate(async () => { const r = document.querySelector('.resa'); scrollTo(0, scrollY + r.getBoundingClientRect().bottom - innerHeight / 2); await new Promise((k) => setTimeout(k, 300)); return Math.abs(document.querySelector('.resa-scen').getBoundingClientRect().bottom - r.getBoundingClientRect().bottom) });
   ok(slut < 2, `${namn}: huset släpper taget samtidigt som texten`);
   ok(bilder.size === 10, `${namn}: huset ser olika ut i varje bild`);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${namn}: inget sticker ut i sidled`);
   ok(konsol.length === 0, `${namn}: inga fel i konsolen ${konsol.join(' | ').slice(0, 200)}`);
+  // Inbjudan på första bilden leder in i huset
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500);
+  const inbjudan = p.getByRole('link', { name: 'Gå in i huset' });
+  if (viewport.height > 619) { await inbjudan.click(); await p.waitForTimeout(1200); ok(await p.evaluate(() => Math.abs(document.getElementById('ingar').getBoundingClientRect().top) < 4) && !(await inbjudan.isVisible()), `${namn}: Gå in i huset öppnar huset`) }
   // En länk rakt till ett rum
   const q = await (await b.newContext({ viewport })).newPage(); await q.goto(B + '?resa=3d#protokollet'); await q.waitForTimeout(1500);
   ok(await q.evaluate(() => { const r = document.getElementById('protokollet').getBoundingClientRect(); return r.top <= innerHeight / 2 && r.bottom > innerHeight / 2 }), `${namn}: länken #protokollet öppnar styrelserummet`);
@@ -59,6 +73,9 @@ async function stilla() {
   await b.close();
 }
 (async () => {
-  await tre('mobil', { width: 390, height: 844 }); await tre('mobil med Safaris fält', { width: 390, height: 664 }); await tre('liten mobil', { width: 375, height: 553 }); await tre('dator', { width: 1280, height: 800 }); await stilla();
+  // Två i taget, annars hinner en långsam dator inte rita
+  await Promise.all([tre('mobil', { width: 390, height: 844 }), tre('mobil med Safaris fält', { width: 390, height: 664 })]);
+  await Promise.all([tre('liten mobil', { width: 375, height: 553 }), tre('dator', { width: 1280, height: 800 })]);
+  await Promise.all([tre('surfplatta', { width: 1024, height: 768 }), stilla()]);
   console.log(fel ? fel + ' fel' : 'Allt gick igenom'); process.exit(fel ? 1 : 0);
 })();

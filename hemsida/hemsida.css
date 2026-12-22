@@ -13,6 +13,7 @@
 */
 
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
+html.resa3d { scroll-padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { font-size: 1.1875rem; }
 
@@ -61,6 +62,12 @@ body { font-size: 1.1875rem; }
 
 /* ---- Huvudet ligger ovanpå himlen */
 .hs-huvud { position: absolute; inset: 0 0 auto; z-index: 20; }
+/* Längre ned på sidan kommer menyn fram när man rullar uppåt (meny.ts). */
+.hs-huvud.fast { position: fixed; background: rgb(11 16 32 / .96); box-shadow: 0 1px 0 rgb(168 133 63 / .5); transform: translateY(-105%); visibility: hidden; transition: transform .35s var(--ease-mjuk), visibility 0s .35s; }
+.hs-huvud.fast > div { padding-block: .5rem; }
+.hs-huvud.fast.visa, .hs-huvud.fast:focus-within { transform: none; visibility: visible; transition: transform .35s var(--ease-mjuk); }
+@media (prefers-reduced-motion: reduce) { .hs-huvud.fast { transition: none; } }
+@media print { .hs-huvud.fast { position: absolute; } }
 .hs-marke { display: inline-flex; min-height: 3rem; align-items: center; gap: .625rem; color: var(--c-pa-natt); text-decoration: none; }
 .hs-marke span { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: .03em; }
 
@@ -85,6 +92,16 @@ body { font-size: 1.1875rem; }
 .kapitel-lista li { padding: .8rem 0; border-top: 1px solid rgb(168 133 63 / .55); color: #D5D8E2; text-wrap: balance; }
 .kapitel-lista li:last-child { border-bottom: 1px solid rgb(168 133 63 / .55); }
 .kapitel-lank { margin-top: .75rem; }
+/* Inbjudan att gå in. Den finns bara när huset går att öppna. */
+.resa-in { display: none; }
+html.resa3d .resa-in { position: absolute; z-index: 2; top: calc(100svh - 4.75rem); left: max(3rem, 4vw); display: inline-flex; min-height: 2.875rem; align-items: center; gap: .75rem; font-family: var(--font-serif); font-size: 1.1875rem; letter-spacing: .012em; color: var(--c-pa-natt); text-decoration: none; }
+html.resa3d .resa-in::before { content: ""; width: .8rem; height: 1.05rem; background: #F7CC7E; box-shadow: 0 0 14px rgb(247 204 126 / .55); animation: tand 3.2s ease-in-out infinite; }
+html.resa3d .resa-in:hover { text-decoration: underline; text-decoration-color: var(--c-brass); text-underline-offset: 6px; }
+html.resa3d .resa.rullat .resa-in:not(:focus-visible) { opacity: 0; visibility: hidden; }
+html.resa3d .resa-in { transition: opacity .25s, visibility .25s; }
+@keyframes tand { 50% { background: #B98D46; box-shadow: none; } }
+@media (max-width: 899px) { html.resa3d .resa-in { left: 50%; top: calc(100svh - 4.25rem); transform: translateX(-50%); padding: 0 1.25rem; border-radius: 3px; background: rgb(11 16 32 / .86); white-space: nowrap; } }
+@media (max-height: 619px) { html.resa3d .resa-in { display: none; } }
 .kapitel-bild { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 2.25rem; border-radius: 3px; }
 /* Rummen som länkar, i samma ordning som i huset: vinden överst och porten längst ned. */
 .kapitel-rum { list-style: none; margin: 1.75rem 0 0; padding: 0; max-width: 25rem; }
@@ -118,24 +135,31 @@ html.js .kapitel-topp .kapitel-text > :nth-child(3) { animation-delay: .28s; }
 
 /* Med huset i tre dimensioner står scenen kvar medan texterna rullar förbi. */
 html.resa3d .resa-ram { position: absolute; inset: 0; }   /* lika hög som resan, så att huset släpper taget samtidigt som texten */
-html.resa3d .resa-scen { position: sticky; top: 0; }
+html.resa3d .resa-scen { position: sticky; top: 0; height: 100lvh; }
 html.resa3d .resa-duk { display: block; }
 html.resa3d .resa-duk.klar { opacity: 1; }
 html.resa3d .kapitel-bild { display: none; }
+html.resa3d .resa-scen.flyger .resa-dis { opacity: .3; }   /* mellan två rum finns ingen text att skydda, och då får hela huset synas */
 html.resa3d .kapitel { min-height: 175svh; padding-block: 0; }
 html.resa3d .kapitel-topp { min-height: 135svh; display: block; padding: 0; }
-html.resa3d .kapitel-text { position: sticky; opacity: 0; transition: opacity .55s; }
+html.resa3d .kapitel-text { position: sticky; opacity: 0; transition: opacity .4s; }
 /* Bara texten till rummet man är i syns. Den som går med tangentbordet ser alltid texten där länken står. */
 html.resa3d .kapitel.har .kapitel-text, html.resa3d .kapitel-text:focus-within { opacity: 1; }
 html.resa3d .kapitel-topp .kapitel-text { padding-top: 7rem; top: 0; }
 html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 @media (min-width: 900px) {
-  html.resa3d .kapitel-text { top: 0; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  /* Hela bredden används: texten har sin tredjedel och rummet resten. --h är textens höjd, uppmätt av resa.ts. */
+  html.resa3d .kapitel-text { max-width: none; padding-inline: max(3rem, 4vw); top: calc(50svh - var(--h, 24rem) / 2); display: flex; flex-direction: column; align-items: flex-start; }
+  html.resa3d .kapitel-topp .kapitel-text { top: 0; min-height: 100svh; justify-content: center; }
+  html.resa3d .kapitel-topp .kapitel-text > * { max-width: min(34rem, 38vw); }
+  html.resa3d .kapitel-lista { font-size: clamp(1.1875rem, 1.2vw, 1.5rem); }
+  html.resa3d .kapitel-slut .kapitel-text { padding-bottom: calc(50svh - var(--h, 24rem) / 2); }
+  html.resa3d .kapitel:not(.kapitel-topp) .kapitel-text > * { max-width: none; width: min(100%, 29vw); }
+  html.resa3d .kapitel h2 { font-size: clamp(2.25rem, 4.5vw, 5rem); }
   html.resa3d .kapitel-topp .kapitel-text { padding-top: 0; }
-  html.resa3d .kapitel[data-sida="h"] .kapitel-text > * { margin-left: auto; width: min(100%, 27rem); }
-  html.resa3d .kapitel[data-sida="v"] .kapitel-lista, html.resa3d .kapitel[data-sida="v"] .kapitel-rum { width: 100%; }
-  html.resa3d .kapitel[data-sida="v"]:not(.kapitel-topp) h2 { max-width: 8.4em; }
-  html.resa3d .kapitel[data-sida="v"]:not(.kapitel-topp) h2 + p { max-width: 24rem; }
+  html.resa3d .kapitel[data-sida="h"] .kapitel-text > * { margin-left: auto; }
+  html.resa3d .kapitel-slut h2 { width: min(100%, 36vw) !important; }
+  html.resa3d .hs-huvud:not(.fast) > div { max-width: none; padding-inline: max(3rem, 4vw); }
   .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(270deg, rgb(11 16 32 / .93) 6%, rgb(11 16 32 / .72) 32%, transparent 56%); }
   html.resa3d .resa-scen[data-sida="h"] .resa-dis { background: none; }
   html.resa3d .resa-scen[data-sida="h"] .resa-dis::before { opacity: 1; }
@@ -175,7 +199,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
   html.resa3d.kort .kapitel-rum { margin-top: .5rem; }
   html.resa3d.kort .kapitel-rum a { font-size: 1rem; }
   html.resa3d.kort .resa-scen .resa-dis::before { background: linear-gradient(0deg, #0B1020 46%, rgb(11 16 32 / .9) 56%, transparent 68%); }
-  html.resa3d.kort .kapitel.kapitel-slut .kapitel-text { top: 72svh; min-height: 28svh; }
+  html.resa3d.kort .kapitel.kapitel-slut .kapitel-text { top: 68svh; min-height: 32svh; }
   /* Sista bilden: hela huset i morgonljuset, med två rader text under. */
   html.resa3d .kapitel.kapitel-slut .kapitel-text { top: 76svh; min-height: 24svh; }
   html.resa3d .resa-scen.nere[data-nr="9"] .resa-dis::before { background: linear-gradient(0deg, #0B1020 12%, rgb(11 16 32 / .88) 24%, transparent 40%); }
@@ -345,8 +369,8 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-fragor details:last-child { border-bottom: 1px solid var(--c-line); }
 .hs-fragor summary { display: flex; min-height: 4.5rem; cursor: pointer; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1rem 0; list-style: none; font-family: var(--font-serif); font-size: clamp(1.375rem, 1.9vw, 1.625rem); font-weight: 400; line-height: 1.2; }
 .hs-fragor summary::-webkit-details-marker { display: none; }
-.hs-fragor summary::after { content: ""; flex: none; width: 1.125rem; height: 1.125rem; margin: 0 .25rem 0 0; border: 0; transform: none; background: linear-gradient(var(--c-ink), var(--c-ink)) center / 100% 1.5px no-repeat, linear-gradient(var(--c-ink), var(--c-ink)) center / 1.5px 100% no-repeat; transition: transform .35s var(--ease-mjuk); }
-.hs-fragor details[open] summary::after { transform: rotate(45deg); }
+.hs-fragor details:not(.mer) > summary::after { content: ""; flex: none; width: 1.125rem; height: 1.125rem; margin: 0 .25rem 0 0; border: 0; transform: none; background: linear-gradient(var(--c-ink), var(--c-ink)) center / 100% 1.5px no-repeat, linear-gradient(var(--c-ink), var(--c-ink)) center / 1.5px 100% no-repeat; transition: transform .35s var(--ease-mjuk); }
+.hs-fragor details[open]:not(.mer) > summary::after { transform: rotate(45deg); }
 .hs-fragor details p { max-width: 36em; padding: 0 0 1.75rem; color: var(--c-muted); }
 
 /* ---- Kom igång: stegen på mörk botten, formuläret på ett vitt ark */

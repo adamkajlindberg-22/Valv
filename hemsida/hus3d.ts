@@ -100,6 +100,16 @@ class Del {
     for (const m of this.metall) m.envMapIntensity = 0.15 + ljus * 1.35
     for (const s of this.sken) s.opacity = ljus * 0.75
   }
+  /** Allt som står framför huset på trottoaren kan lösas upp, prick för prick. Marken ligger kvar. */
+  losUpp(hur: { value: number }) {
+    const m = this.bas[0].m
+    m.onBeforeCompile = (s) => {
+      s.uniforms.bortom = hur
+      s.vertexShader = 'varying vec3 vPlats;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlats=position;')
+      s.fragmentShader = 'varying vec3 vPlats; uniform float bortom;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(bortom>0. && vPlats.z>1.7 && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>')
+    }
+  }
+  dampa(k: number) { for (const s of this.sken) s.opacity *= k; for (const o of this.grupp.children) if (o instanceof Mesh && o.material !== this.bas[0].m) o.visible = k > 0.5 }
   bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture) {
     const bak = new MeshBasicMaterial({ map: bild }); this.bas.push({ m: bak, c: new Color(1, 1, 1) })
     for (const b of bitar) {
@@ -189,6 +199,8 @@ export class Hus3D {
   private nu = { oppen: 0, tid: 0, k: 0 }
   private lampor: Record<string, number> = {}
   private forsta = true
+  private synlig = 1
+  private bortom = { value: 0 }   // hur mycket av träden, bänkarna och lyktorna som har lösts upp
   private bredd = 0
   private hojd = 0
   private punkter = 1
@@ -216,6 +228,7 @@ export class Hus3D {
       const d = await hamtaDel(namn, this.liten), del = new Del(); del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken)
       this.r.initTexture(d.bild)
       if (namn === 'fasadV' || namn === 'fasadH') { const s = namn === 'fasadV' ? -1 : 1; const g = new Group(); g.position.set(s * HB, 0, 0); del.grupp.position.set(-s * HB, 0, 0); g.add(del.grupp); this.scen.add(g); del.grupp.userData.gangjarn = g } else this.scen.add(del.grupp)
+      if (namn === 'gata') del.losUpp(this.bortom)
       this.delar[namn] = del
       if (namn in PLATS) this.tillbehor(namn as Rum)
       return del
@@ -249,21 +262,24 @@ export class Hus3D {
     }
   }
 
-  mata(b: number, h: number) {
-    this.bredd = b; this.hojd = h; this.smal = b / h < 1
+  /** b och h är ytan som ritas, synlig höjden som alltid syns också när webbläsarens fält är framme. */
+  mata(b: number, h: number, synlig: number) {
+    this.bredd = b; this.hojd = h; this.synlig = synlig; this.smal = b / synlig < 1
     this.punkter = Math.min(window.devicePixelRatio || 1, this.liten ? 1.75 : 2); this.storlek()
   }
   private storlek() { this.r.setPixelRatio(this.punkter); this.r.setSize(this.bredd, this.hojd, false); this.kam.aspect = this.bredd / this.hojd }
 
   // Var på skärmen huset står, i andelar. Texten står alltid ute i natten bredvid rummet.
-  private ruta(kap: number) {
+  private ruta(kap: number) { const r = this.plats(kap), f = this.synlig / this.hojd; return { x: r.x, y: r.y * f, b: r.b, h: r.h * f } }
+  private plats(kap: number) {
     // Låga telefoner, och vanliga där webbläsarens fält tar plats: rummet högre upp, och huset i första bilden under knapparna.
-    if (this.smal && this.hojd < 760) {
-      const f = this.bredd / this.hojd
+    if (this.smal && this.synlig < 760) {
+      const f = this.bredd / this.synlig
       return kap === 0 ? { x: 0.5, y: Math.min(1.2, Math.max(0.81, 1.76 * f)), b: 1.1, h: 1.093 * f } : kap === KAPITEL - 1 ? { x: 0.5, y: 0.39, b: 1.16, h: 0.58 } : kap === 1 ? { x: 0.5, y: 0.235, b: 0.98, h: 0.37 } : { x: 0.5, y: 0.225, b: 1.02, h: 0.34 }
     }
     if (this.smal) return kap === 0 ? { x: 0.5, y: 0.805, b: 1.1, h: 0.505 } : kap === KAPITEL - 1 ? { x: 0.5, y: 0.43, b: 1.22, h: 0.66 } : kap === 1 ? { x: 0.5, y: 0.34, b: 0.98, h: 0.5 } : { x: 0.5, y: 0.325, b: 1.06, h: 0.44 }
-    if (kap === 0 || kap === 1 || kap === KAPITEL - 1) return { x: 0.71, y: 0.52, b: 0.56, h: 0.9 }
+    if (kap === 0) return { x: 0.71, y: 0.555, b: 0.56, h: 0.83 }   // spiran går fri från menyn
+    if (kap === 1 || kap === KAPITEL - 1) return { x: 0.71, y: 0.52, b: 0.56, h: 0.9 }
     const hoger = kap >= 2 && PLATS[RUM[kap - 2]][0] > 0
     return hoger ? { x: 0.34, y: 0.52, b: 0.64, h: 0.86 } : { x: 0.66, y: 0.52, b: 0.64, h: 0.86 }
   }
@@ -299,13 +315,17 @@ export class Hus3D {
     // Ljuset: det rum man är i lyser, de andra vilar.
     const natt = new Color(0.1, 0.125, 0.22), dag = new Color(1, 1, 1), ute = new Color(1 + tid * 0.75, 1 + tid * 0.5, 1 + tid * 0.28)
     RUM.forEach((n, j) => {
-      const avst = Math.abs(i - (j + 2)), mal = i <= 1 ? (i < 0.25 ? 0 : mellan(l.kapitel === 1 ? l.k : s * 0.3 - 0.1, 0.1 + j * 0.09, 0.3 + j * 0.09)) : i > sist - 1 ? 1 : Math.max(0.16, 1 - avst * 1.25)
+      const avst = Math.abs(i - (j + 2)), mal = i <= 1 ? (i < 0.25 ? 0 : mellan(l.kapitel === 1 ? l.k : s * 0.3 - 0.1, 0.1 + j * 0.09, 0.3 + j * 0.09)) : i > sist - 1 ? 1 : Math.max(0.2, 1 - avst * 0.85)
       this.lampor[n] = lin(this.lampor[n] ?? 0, mal, fl); const d = this.delar[n]
       if (d) { d.tona(this.lampor[n], natt, dag); d.grupp.visible = this.nu.oppen > 0.01 }
     })
     for (const n of ['stomme', 'gata', 'fasadV', 'fasadH']) this.delar[n]?.tona(1, natt, ute)
     let nr = 0
     for (const n of ['fasadV', 'fasadH']) for (const o of this.delar[n]?.rutor ?? []) { nr++; o.material.uniforms.pa.value = mjuk((t - 0.25 - ((nr * 5) % 14) * 0.13) / 0.7) }
+
+    // Träden, bänkarna och lyktorna på gatan löses upp när kameran går in i huset, så att de inte skymmer rummen.
+    this.bortom.value = mellan(i, 1.05, 1.5) * (1 - mellan(i, sist - 0.55, sist - 0.1))
+    this.delar.gata?.dampa(1 - this.bortom.value)
 
     this.rorelser(l, t, i)
     this.himmel.uniforms.mane.value.set(this.smal ? 0.315 : -0.15, this.smal ? 0.31 : 0.29, -1)

@@ -24,6 +24,7 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     kolla(liten.length === 0, `${namn}: ingen text under 16 punkter ${liten.join(' | ')}`)
     kolla(await p.locator('main .hs-primar, main .hs-ljus').count() === 1, `${namn}: en huvudknapp`)
     kolla((await p.locator('#pris dl > div').count()) === 6, `${namn}: sex prisrader`)
+    kolla(await p.locator('.hs-fragor summary').first().evaluate((e) => { const g = getComputedStyle(e, '::after'); return g.borderBottomWidth === '0px' && parseFloat(g.width) > 16 }), `${namn}: frågorna har ett plustecken, inget annat`)
     kolla(konsol.length === 0, `${namn}: inga fel i konsolen ${konsol.join(' | ').slice(0, 200)}`)
     const text = await p.locator('body').innerText()
     kolla(!/!/.test(text), `${namn}: inga utropstecken`)
