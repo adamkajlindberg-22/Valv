@@ -84,7 +84,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   ok(await p.getByText(/Ni provar Styrsam gratis till .*, 10 dagar kvar\. Inget betalas om ni inte beställer\./).isVisible(), 'ingressen säger vad som gäller');
   ok(await p.getByText('Priset visas när du har skrivit antalet.').isVisible(), 'utan antal visas inget pris');
   await p.getByLabel('Antal hushåll i föreningen').fill('32');
-  ok(await p.getByText(/Fakturan blir 5\s000 kr per år: 4\s000 kr plus 1\s000 kr i moms\./).isVisible(), 'priset räknas när antalet skrivs, med moms först');
+  ok(await p.getByText(/Fakturan blir 5\s000\skr per år: 4\s000\skr plus 1\s000\skr i moms\./).isVisible(), 'priset räknas när antalet skrivs, med moms först');
   ok(await p.getByText('31–50 hushåll (er förening)').isVisible(), 'prislistan visar föreningens nivå');
   await p.getByLabel('Antal hushåll i föreningen').fill('32 st');
   ok(await p.getByLabel('Antal hushåll i föreningen').inputValue() === '32', 'bara siffror tas emot');
@@ -109,11 +109,11 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/rpc/bestall')), 'inget skickas under ångra-tiden');
   await p.waitForTimeout(10800);
   ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-11', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
-  ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000 kr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
+  ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000\skr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
   ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Beställt av').isVisible(), 'det syns vem som godkände');
   ok(!(await p.getByLabel('Antal hushåll i föreningen').count()), 'formuläret är borta efter beställningen');
-  ok(await p.getByText(/5\s000 kr med moms \(4\s000 kr utan moms\)/).isVisible(), 'beställningen visar priset med och utan moms');
-  ok(await p.getByText('Så mycket blir fakturan, med 25 procent moms', { exact: false }).isVisible() && await p.getByText(/^9\s600 kr utan moms$/).isVisible() && (await p.locator('li', { hasText: 'Fler än 120 hushåll' }).innerText()).replace(/\s/g, ' ').includes('12 000 kr'), 'prislistan visar priset med moms först');
+  ok(await p.getByText(/5\s000\skr med moms \(4\s000\skr utan moms\)/).isVisible(), 'beställningen visar priset med och utan moms');
+  ok(await p.getByText('Så mycket blir fakturan, med 25 procent moms', { exact: false }).isVisible() && await p.getByText(/^9\s600\skr utan moms$/).isVisible() && (await p.locator('li', { hasText: 'Fler än 120 hushåll' }).innerText()).replace(/\s/g, ' ').includes('12 000 kr'), 'prislistan visar priset med moms först');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sidan får plats på mobilen');
   if (process.env.BILD) await p.screenshot({ path: UT + 'abonnemang.png', fullPage: true });
 
@@ -135,9 +135,9 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByRole('button', { name: /^Föreningen(?!s)/ }).click(); await p.waitForTimeout(900);
   await p.getByRole('button', { name: /Överlämning vid styrelsebyte/ }).click(); await p.waitForTimeout(900);
   ok(await p.getByRole('heading', { name: 'Överlämning i Brf Testlinden', level: 1 }).isVisible(), 'överlämningen öppnas');
-  ok(await p.getByText(/Testgrens Fastighetsservice, 18\s750 kr, förfaller/).isVisible(), 'fakturan som väntar står med');
+  ok(await p.getByText(/Testgrens Fastighetsservice, 18\s750\skr, förfaller/).isVisible(), 'fakturan som väntar står med');
   ok(await p.getByText(/Felanmälan från lägenhet 1102, kom in/).isVisible(), 'ärendet som väntar står med');
-  ok(await p.getByText(/Attestgränsen är 25\s000 kr/).isVisible(), 'attestgränsen står med');
+  ok(await p.getByText(/Attestgränsen är 25\s000\skr/).isVisible(), 'attestgränsen står med');
   ok(await p.getByRole('button', { name: 'Skriv ut överlämningen' }).isVisible(), 'den kan skrivas ut');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'överlämningen får plats på mobilen');
   ok(await p.getByRole('button', { name: 'Meny', exact: true }).getAttribute('aria-current') === 'page', 'menyn längst ner visar Meny');

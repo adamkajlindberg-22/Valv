@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp } from '../ui'
+import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat } from '../ui'
 import {
   andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, lokalIdag,
   nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet,
@@ -149,6 +149,7 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
   const [text, setText] = useState('')
   const [visasTill, setVisasTill] = useState('')
   const [mejla, setMejla] = useState(false)
+  useOsparat(rubrik.trim() !== '' || text.trim() !== '')
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const skicka = async (e: FormEvent) => {

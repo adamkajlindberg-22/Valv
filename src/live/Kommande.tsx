@@ -5,7 +5,7 @@ import {
   type Mig,
 } from './data'
 import { grupper, kalenderfil, kommande, manadsnamn, type Handelse, type Kallor, type Slag } from './kommande'
-import { dagarText, dagarTill, klockan } from './text'
+import { dagarText, dagarTill, ihopBelopp, klockan } from './text'
 
 const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi' }
 const SLAG: Record<Slag, string> = { faktura: 'Fakturor', beslut: 'Beslut', avtal: 'Avtal', aret: 'Årets uppgifter', mote: 'Möten', stamma: 'Möten', besiktning: 'Besiktningar', forslag: 'Beslut', lan: 'Lån' }
@@ -28,7 +28,7 @@ function Rad({ h, mig }: { h: Handelse; mig: Mig }) {
         <Kalenderblad datum={h.datum} />
         <span className="min-w-0 flex-1">
           <span className="sr-only">{talat(h.datum)}. </span>
-          <span className="block font-bold [overflow-wrap:anywhere]">{h.titel}</span>
+          <span className="block font-bold [overflow-wrap:anywhere]">{ihopBelopp(h.titel)}</span>
           <span className="block text-muted">{h.tid ? `Klockan ${klockan(h.tid)}${h.plats ? `, ${h.plats}` : ''}. ` : ''}{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}</span>
           <span className={`block text-help ${h.datum < lokalIdag() ? 'font-bold text-err' : 'text-muted'}`}>{nar(h.datum)}</span>
         </span>
@@ -124,7 +124,7 @@ export function Framover({ mig, kallor }: { mig: Mig; kallor: Kallor }) {
             <Kalenderblad datum={h.datum} />
             <span className="min-w-0">
               <span className="sr-only">{talat(h.datum)}. </span>
-              <span className="line-clamp-2 font-bold leading-snug">{h.titel}</span>
+              <span className={`font-bold leading-snug ${h.slag === 'faktura' ? 'block' : 'line-clamp-2'}`}>{ihopBelopp(h.titel)}</span>
               <span className="block text-help text-muted">{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}</span>
             </span>
           </li>

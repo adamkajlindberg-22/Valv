@@ -1245,6 +1245,13 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       logga('javsdeklarationer', FORENING, 'INSERT', pid)
       return ok(undefined, 204)
     }
+    case 'spara_protokollutkast': {
+      const pr = db.protokoll.find((x) => x.id === a.p_protokoll && x.status === 'utkast')
+      if (pr && farSkriva(pid) && a.p_sedan !== pr.andrad) return fel('Någon annan i styrelsen har sparat utkastet medan du skrev', 'PT409')
+      const s = funktion('spara_protokoll', a, pid)
+      if (s.status >= 300) return s
+      return ok({ id: s.kropp, andrad: db.protokoll.find((x) => x.id === s.kropp)!.andrad })
+    }
     case 'spara_protokoll': {
       if (!farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
       const datum = String(a.p_datum ?? '')
@@ -1681,11 +1688,14 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const standard = new Set(['', 'Ordföranden öppnade mötet.', 'Dagordningen godkändes.', 'Föregående protokoll lades till handlingarna.', 'Ordföranden avslutade mötet.'])
       const inn = pr.innehall as { punkter: { text?: string; beslut?: unknown[] }[] }
       const egen = inn.punkter.some((p) => !standard.has(String(p.text ?? '').trim()) || (p.beslut ?? []).length > 0)
-      if (egen && a.p_ersatt !== true && !pr.ai_utkast) return fel('Protokollet har redan egen text. Bekräfta att punkterna ska bytas mot förslaget.', '22023')
+      // Ett förslag som ingen har rört sedan det lades in får bytas utan fråga.
+      const inlagt = db.motesinspelningar.filter((x) => x.mote_id === i.mote_id && x.anvant).map((x) => String(x.anvant)).sort().pop()
+      const orord = !!pr.ai_utkast && !!inlagt && String(pr.andrad) <= inlagt
+      if (egen && a.p_ersatt !== true && !orord) return fel('Protokollet har redan egen text. Bekräfta att punkterna ska bytas mot förslaget.', '22023')
       const ren = rensaProtokoll({ ...(pr.innehall as Rad), punkter: f.punkter.map((p) => ({ rubrik: p.rubrik, text: p.text, beslut: p.beslut.map((b) => ({ text: b.text })) })) })
       if (typeof ren === 'string') return fel(ren, '22023')
-      Object.assign(pr, { innehall: ren, ai_utkast: true, andrad: nu() })
       i.anvant = nu()
+      Object.assign(pr, { innehall: ren, ai_utkast: true, andrad: i.anvant })
       logga('protokoll', pr.id as string, 'UPDATE', pid)
       return ok(pr.id)
     }

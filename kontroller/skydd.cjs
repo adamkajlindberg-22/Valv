@@ -13,6 +13,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   const fel = [];
   p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) });
   p.on('pageerror', (e) => fel.push('PAGE ' + e.message));
+  // Provet lämnar ett halvskrivet svar till en medlem. Appen frågar då först, och här svarar man ja.
+  p.on('dialog', (d) => d.accept());
   const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
   const main = () => p.locator('main').innerText();
   const ga = async (h) => { await p.goto(B + '#' + h); await vanta(p, 1300); if (h === 'idag') { const v = p.getByRole('button', { name: /Visa dem/ }); if (await v.count()) { await v.click(); await vanta(p, 300) } } };

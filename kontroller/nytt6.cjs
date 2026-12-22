@@ -54,7 +54,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(/^Attesterade 8 fakturor, 146 730 kr$/.test(await rad('Attesterade')), 'Rapport: 8 attesterade, 146 730 kr');
   ok(/^Väntar på attest 3 fakturor, 81 220 kr$/.test(await rad('Väntar på attest')), 'Rapport: 3 väntar på attest');
   ok(/^Spärrade i dag 2 fakturor, 14 300 kr$/.test(await rad('Spärrade i dag')), 'Rapport: 2 spärrade i dag');
-  ok(/En faktura över 25\s000 kr kräver två ledamöter/.test(t), 'Rapport: attestgränsen står med');
+  ok(/En faktura över 25\s000\skr kräver två ledamöter/.test(t), 'Rapport: attestgränsen står med');
   ok(/2 attesterade fakturor krävde två ledamöter, sammanlagt 47 800 kr: 1 över gränsen och 1 efter ett nytt eller ändrat bankgiro\./.test((await p.locator('[data-test="tva"]').innerText()).replace(/\s+/g, ' ')), 'Rapport: två fakturor krävde två ledamöter');
   ok(/LH-5377[\s\S]*Leila Haddad bekräftade bankgirot[\s\S]*talade med Karin Sjöberg/.test(t), 'Rapport: det bekräftade bankgirot visar vem som ringde och vad som sades');
   ok(/LH-5521[\s\S]*Spärrad\. Ingen har bekräftat bankgirot än\./.test(t), 'Rapport: den spärrade fakturan står som spärrad');

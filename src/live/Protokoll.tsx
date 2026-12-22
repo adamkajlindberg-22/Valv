@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { useEffect, useRef, useState } from 'react'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat } from '../ui'
 import {
   STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaInforMotet, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
   type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
@@ -100,6 +100,17 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const vantar = (lista ?? []).filter((p) => p.status === 'for_justering' && !p.underskrivet)
   const klara = (lista ?? []).filter((p) => p.status === 'justerat' || (p.status === 'for_justering' && p.underskrivet))
 
+  // Utkastet hämtas på nytt när det öppnas, så att man inte börjar från en text som någon annan redan har ändrat.
+  const fortsatt = async (p: Protokoll) => {
+    setArbetar(p.id)
+    try {
+      const l = await hamtaProtokoll(foreningId)
+      const nu = l.find((x) => x.id === p.id)
+      if (nu?.status === 'utkast') setRedigerar(nu)
+      else { setLista(l); meddelaFel(nu ? 'Protokollet är redan klart och går inte att ändra.' : 'Utkastet är borttaget.') }
+    } catch (e) { meddelaFel(`Utkastet öppnades inte. ${felText(e)}`) }
+    setArbetar('')
+  }
   const taBort = async (p: Protokoll) => {
     setArbetar(p.id)
     try { await taBortProtokollutkast(p.id); meddela(`Utkastet från ${dag(p.datum)} är borttaget.`); setVersion((v) => v + 1) }
@@ -143,7 +154,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                     <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length === 1 ? 'en punkt' : `${p.innehall.punkter.length} punkter`} och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
                     {farSkriva && (
                       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <Knapp onClick={() => setRedigerar(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>
+                        <Knapp disabled={arbetar === p.id} onClick={() => fortsatt(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>
                         <Knapp variant="lank" disabled={arbetar === p.id} onClick={() => taBort(p)}>Ta bort utkastet</Knapp>
                       </div>
                     )}
@@ -266,6 +277,12 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
     punkter: MALL.map((p) => ({ ...p, beslut: [] })),
   })
   const [andrat, setAndrat] = useState(false)
+  useOsparat(andrat)
+  // När utkastet senast sparades. Har någon annan sparat efter det visas deras text innan något skrivs över.
+  const sedan = useRef<string | null>(protokoll?.andrad ?? null)
+  const [annans, setAnnans] = useState<Protokoll | null>(null)
+  const krock = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (annans) krock.current?.focus() }, [annans])
   const [sparar, setSparar] = useState(false)
   const [fraga, setFraga] = useState(false)
   const [klartMed, setKlartMed] = useState<{ p: Protokoll; antal: number } | null>(null)
@@ -285,9 +302,17 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
       const ren: ProtokollInnehall = { ...inn, punkter: inn.punkter.map((p) => ({ ...p, beslut: p.beslut.filter((b) => b.text.trim() !== '')
         .map((b) => ({ ...b, reservationer: (b.reservationer ?? []).filter((r) => r.person) })) })) }
       if (!ren.punkter.some((p) => arAnmalan(p.rubrik))) delete ren.anmalda
-      const nytt = await sparaProtokoll(foreningId, id, datum, plats, ren)
+      const svar = await sparaProtokoll(foreningId, id, datum, plats, ren, sedan.current)
+      if ('krock' in svar) {
+        const deras = (await hamtaProtokoll(foreningId)).find((x) => x.id === id) ?? null
+        setAnnans(deras); setFraga(false); setSparar(false)
+        if (!deras) meddelaFel('Utkastet sparades inte. Någon annan i styrelsen har ändrat eller tagit bort det. Kopiera din text innan du lämnar sidan.')
+        return null
+      }
+      const nytt = svar.id
+      sedan.current = svar.andrad
       setInn(ren)
-      setId(nytt); setAndrat(false); setSparar(false)
+      setId(nytt); setAndrat(false); setAnnans(null); setSparar(false)
       if (!moteId) hamtaProtokoll(foreningId).then((l) => setMoteId(l.find((x) => x.id === nytt)?.moteId ?? null), () => {})
       return nytt
     } catch (e) { meddelaFel(`Utkastet sparades inte. ${felText(e)}`); setSparar(false); return null }
@@ -307,9 +332,21 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
   const efterForslag = async (pid: string) => {
     try {
       const p = (await hamtaProtokoll(foreningId)).find((x) => x.id === pid)
-      if (p) { setInn(p.innehall); setId(p.id); setAiUtkast(true); setAndrat(false) }
+      if (p) { setInn(p.innehall); setId(p.id); setAiUtkast(true); setAndrat(false); sedan.current = p.andrad }
     } catch (e) { meddelaFel(`Protokollet kunde inte läsas in. ${felText(e)}`) }
   }
+
+  const tagDeras = (p: Protokoll) => {
+    setInn(p.innehall); setDatum(p.datum); setPlats(p.plats); setAiUtkast(!!p.aiUtkast)
+    sedan.current = p.andrad; setAndrat(false); setAnnans(null)
+  }
+  const behallMin = async (p: Protokoll) => {
+    sedan.current = p.andrad
+    await spara()
+  }
+  // Punkterna i den andras version som inte är likadana här, så att man ser vad som skiljer innan man väljer.
+  const likadan = (x: ProtokollPunkt) => JSON.stringify([x.rubrik.trim(), x.text.trim(), x.beslut.map((b) => [b.text.trim(), b.ansvarig ?? null, b.uppfoljning ?? null, (b.reservationer ?? []).length])])
+  const skiljer = annans ? annans.innehall.punkter.filter((x) => !inn.punkter.some((y) => likadan(y) === likadan(x))) : []
 
   if (klartMed) {
     return (
@@ -467,7 +504,34 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
             : { ...i, punkter: [...i.punkter, ny] }
         })}>Lägg till en punkt</Knapp>
 
-        <Kort>
+        {annans && (
+          <div ref={krock} tabIndex={-1} className="scroll-mt-24 outline-none">
+          <Kort ton="varning">
+            <div data-test="protokoll-krock" role="alert">
+              <h2 className="text-h3">Någon annan har sparat utkastet medan du skrev</h2>
+              <p className="mt-2 max-w-prose">Därför sparades ingenting nu. Din text är kvar här på sidan. {skiljer.length === 0 ? 'Punkterna i den andra versionen är likadana som dina eller saknas.' : 'Det här står i den andra versionen och skiljer sig från din:'}</p>
+              {skiljer.length > 0 && (
+                <ul className="mt-4 space-y-3">
+                  {skiljer.map((x, k) => (
+                    <li key={k} className="rounded-card border border-line bg-bg px-4 py-3">
+                      <p className="font-bold">{x.rubrik}</p>
+                      {x.text.trim() && <p className="mt-1 whitespace-pre-line break-words">{x.text}</p>}
+                      {x.beslut.map((b, j) => <p key={j} className="mt-1"><span className="font-bold">Beslut: </span>{b.text}</p>)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-4 max-w-prose">Skriv in det du vill ha med i din text ovanför och spara sedan din version. Då ersätter den den andra. Eller fortsätt från den andra versionen. Då försvinner det du har skrivit sedan du öppnade utkastet.</p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Knapp variant="primar" disabled={sparar} onClick={() => void behallMin(annans)}>Spara min version</Knapp>
+                <Knapp disabled={sparar} onClick={() => tagDeras(annans)}>Fortsätt från den andra</Knapp>
+              </div>
+            </div>
+          </Kort>
+          </div>
+        )}
+
+        {!annans && <Kort>
           {fraga ? (
             <div data-test="protokoll-fraga">
               <p className="flex items-start gap-2 font-bold"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />När protokollet är klart går det inte att ändra.</p>
@@ -485,7 +549,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
               {andrat ? <Markning>Inte sparat</Markning> : id ? <Markning ton="klar">Sparat</Markning> : null}
             </div>
           )}
-        </Kort>
+        </Kort>}
       </div>
     </div>
   )

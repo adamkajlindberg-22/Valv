@@ -6,7 +6,7 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
@@ -1270,7 +1270,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
           })}
         </ul>
       )}
-      {flik === 'attestera' && synas.length > 0 && <div className="mt-6"><Etikett>Jämför bankgirot här med det på fakturan. Stämmer det inte ska fakturan inte attesteras. Säg till kassören eller förvaltaren.</Etikett></div>}
+      {flik === 'attestera' && synas.length > 0 && <div className="mt-6"><Etikett>Jämför bankgirot här med det på fakturan. Stämmer det inte ska fakturan inte attesteras. Säg till {mig.roll === 'kassor' ? 'ordföranden' : 'kassören'} eller förvaltaren.</Etikett></div>}
       {flik === 'betala' && fakturor && (
         <AttBetala fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId}
           farBetala={farBetala} farSkriva={farSkriva} vantar={vantar} ladda={ladda}
@@ -1607,7 +1607,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 : svarar === a.id && farSkriva
                 ? <SvarMedlem a={a} mig={mig} foreningNamn={foreningNamn} klar={(text) => { setSvarar(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 : (
-                  <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-0">
+                  <div className={`mt-4 flex flex-wrap items-center gap-x-6 ${a.svar ? 'gap-y-3' : 'gap-y-0'}`}>
                     {klara.has(a.id)
                       ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
                       : las || !farSkriva ? null
@@ -1709,6 +1709,7 @@ function SkrivTillMedlem({ a, foreningNamn, klar, tappat }: { a: LiveArende; for
   const fornamn = a.avsandare?.trim().split(' ')[0]
   const tom = `Hej${fornamn ? ' ' + fornamn : ''}\n\n\n\nHälsningar\nStyrelsen i ${foreningNamn}`
   const [text, setText] = useState(tom)
+  useOsparat(text.trim() !== tom.trim() && text !== '')
   const [valdMall, setValdMall] = useState('')
   const [senaste, setSenaste] = useState('')
   const [fel, setFel] = useState('')
@@ -1781,6 +1782,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
   const fornamn = a.avsandare?.trim().split(' ')[0]
   const mall = (v: typeof via) => v === 'telefon' ? '' : `Hej${fornamn ? ' ' + fornamn : ''}\n\n\n\nHälsningar\n${mig.namn}\nStyrelsen i ${foreningNamn}`
   const [text, setText] = useState(mall(via))
+  useOsparat(text.trim() !== mall(via).trim() && text.trim() !== '')
   // Byter man sätt innan man skrivit något följer mallen med. Det man skrivit själv rörs inte.
   const byt = (v: typeof via) => { if (text === mall(via) || !text.trim()) setText(mall(v)); setVia(v) }
   // Ett färdigt svar. Väljer man ett annat innan man ändrat något byts det, annars läggs det till före underskriften.

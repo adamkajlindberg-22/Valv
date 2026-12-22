@@ -1,7 +1,7 @@
 import { Fel, lokalIdag } from './data'
 
 // Små hjälpare för hur tal, datum och fel skrivs i det riktiga läget.
-export const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kr'
+export const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0kr'
 // Ett datum (ÅÅÅÅ-MM-DD) visas som det står. En tidpunkt visas som dagen i Sverige.
 const tidpunkt = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00:00')
 const sv = { timeZone: 'Europe/Stockholm' } as const
@@ -15,7 +15,12 @@ export const dagarTill = (iso: string) => {
   const idag = new Date(lokalIdag() + 'T12:00:00').getTime()
   return Math.round((new Date(svDatum(iso) + 'T12:00:00').getTime() - idag) / 864e5)
 }
-export const dagarText = (n: number) => (n === 1 ? 'en dag' : `${n} dagar`)
+// Upp till ett år räknas i dagar. Längre fram än så är år och månader lättare att förstå än 1 014 dagar.
+export const dagarText = (n: number) => {
+  if (n < 365) return n === 1 ? 'en dag' : `${n} dagar`
+  const manader = Math.round(n / 30.4375), ar = Math.floor(manader / 12), rest = manader % 12
+  return `${ar === 1 ? 'ett år' : `${ar} år`}${rest === 0 ? '' : ` och ${rest === 1 ? 'en månad' : `${rest} månader`}`}`
+}
 
 // Klockslag skrivs med punkt, 18.30, på alla sidor och i kallelserna.
 export const klockan = (tid: string) => tid.replace(':', '.')
@@ -23,4 +28,6 @@ export const klockan = (tid: string) => tid.replace(':', '.')
 export const dagOchTid = (iso: string) =>
   `${dag(iso)} klockan ${klockan(new Date(iso).toLocaleTimeString('sv-SE', { ...sv, hour: '2-digit', minute: '2-digit' }))}`
 // Telefonnummer hålls ihop, så att de aldrig bryts mitt i mellan två rader.
+// Belopp som någon har skrivit själv, 12 000 kr, hålls också ihop.
+export const ihopBelopp = (text: string) => text.replace(/\d[\d \u00a0]*(kr|kronor)\b/g, (b) => b.replace(/ /g, '\u00a0'))
 export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (nr) => nr.replace(/ /g, '\u00a0'))

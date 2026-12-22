@@ -90,7 +90,7 @@ export function Logo() {
 export const LANK_SOM_KNAPP = 'knapp knapp-primar inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp bg-primary px-7 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-on-primary no-underline'
 type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean }
 export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled }: KnappProps) {
-  const bas = 'knapp utskrift-dold inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp font-serif text-[1.1875rem] font-semibold tracking-[0.01em] transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-50'
+  const bas = 'knapp utskrift-dold inline-flex min-h-[3.25rem] py-2 items-center justify-center gap-2 rounded-knapp font-serif text-[1.1875rem] font-semibold tracking-[0.01em] transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-50'
   const stil = {
     primar: 'knapp-primar px-7 bg-primary text-on-primary',
     sekundar: 'px-6 border border-kontroll bg-card text-ink hover:border-ink',
@@ -481,6 +481,26 @@ type App = {
   meddelaFel: (text: string) => void
   ringOss: () => void
 }
+/* Text som inte är sparad. Så länge en sida har sådan frågar Styrsam innan man går till en annan sida eller stänger fliken. */
+const osparat = new Set<symbol>()
+const LAMNA = 'Det du har skrivit är inte sparat. Vill du lämna sidan utan att spara?'
+const farLamna = () => {
+  if (osparat.size === 0) return true
+  if (!window.confirm(LAMNA)) return false
+  osparat.clear()
+  return true
+}
+export function useOsparat(aktivt: boolean) {
+  useEffect(() => {
+    if (!aktivt) return
+    const jag = Symbol('osparat')
+    const stopp = (e: BeforeUnloadEvent) => { if (osparat.has(jag)) { e.preventDefault(); e.returnValue = '' } }
+    osparat.add(jag)
+    addEventListener('beforeunload', stopp)
+    return () => { osparat.delete(jag); removeEventListener('beforeunload', stopp) }
+  }, [aktivt])
+}
+
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
@@ -528,6 +548,7 @@ const lasTid = (text: string) => Math.min(20000, Math.max(6000, text.split(/\s+/
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [sida, setSida] = useState(lasHash)
+  const sidaNu = useRef(sida)
   const [storlek, setStorlekState] = useState(() => Number(hamta('valv-storlek')) || 1)
   // Kvällsläget följer telefonens eller datorns inställning tills man har valt själv.
   const [kvall, setKvallState] = useState(() => {
@@ -540,7 +561,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ring, setRing] = useState(false)
 
   useEffect(() => {
-    const f = () => setSida((nu) => lasHash(nu))
+    // Bakåtknappen och länkar byter adressen först. Vill man stanna läggs den gamla adressen tillbaka.
+    const f = () => {
+      const ny = lasHash(sidaNu.current)
+      if (ny !== sidaNu.current && !farLamna()) { history.pushState(null, '', '#' + sidaNu.current); return }
+      sidaNu.current = ny
+      setSida(ny)
+    }
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
@@ -550,6 +577,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const stangAngra = useCallback(() => setAngra(null), [])
   const angrat = useCallback(() => setAngra({ id: Date.now(), text: 'Ångrat. Allt är som innan.' }), [])
   const ga = (s: string) => {
+    if (s !== sidaNu.current && !farLamna()) return
+    sidaNu.current = s
     if (location.hash !== '#' + s) location.hash = s
     setSida(s)
     window.scrollTo({ top: 0 })

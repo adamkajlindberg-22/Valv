@@ -274,6 +274,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   }, [foreningId])
   const idag = lokalIdag()
   const vantar = d?.fakturor.filter((f) => f.status !== 'attesterad') ?? []
+  const sparrade = vantar.filter((f) => f.status === 'sparrad').length
   // Attesterade fakturor som ingen har markerat som betalda. Visas bara när styrelsen betalar själv.
   const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald) : []
   // Det som kommer tillbaka varje år och infaller inom ett år, så att den nya styrelsen ser hela året.
@@ -305,7 +306,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
 
           <section aria-labelledby="o-vantar">
             <h2 id="o-vantar" className="text-h3">Det som väntar</h2>
-            <p className="mt-2">{vantar.length === 0 ? 'Inga fakturor väntar på attest.' : `${vantar.length === 1 ? 'En faktura väntar' : `${vantar.length} fakturor väntar`} på attest:`}</p>
+            <p className="mt-2">{vantar.length === 0 ? 'Inga fakturor väntar på attest.' : `${vantar.length === 1 ? 'En faktura är' : `${vantar.length} fakturor är`} inte attesterad${vantar.length === 1 ? '' : 'e'} än${sparrade ? `, och ${sparrade === vantar.length ? (sparrade === 1 ? 'den är spärrad' : 'alla är spärrade') : sparrade === 1 ? 'en av dem är spärrad' : `${sparrade} av dem är spärrade`}` : ''}:`}</p>
             {vantar.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-6">
                 {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad' : ''}</li>)}

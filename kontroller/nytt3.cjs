@@ -164,7 +164,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // ---- Föreningen: vem betalar och attestregler
   await som('Birgitta Holm, ordförande'); await meny('Föreningen');
   t = await text();
-  ok(t.includes('Styrelsen betalar själv i banken') && t.includes('Attestregler') && /25\s000 kr/.test(t) && t.includes('Attesterar inte'), 'Föreningen visar vem som betalar och attestreglerna');
+  ok(t.includes('Styrelsen betalar själv i banken') && t.includes('Attestregler') && /25\s000\skr/.test(t) && t.includes('Attesterar inte'), 'Föreningen visar vem som betalar och attestreglerna');
   await p.getByRole('button', { name: 'Ändra', exact: true }).click(); await vanta(p, 300);
   await p.getByLabel('Vem betalar fakturorna').selectOption({ label: 'Förvaltaren betalar' });
   await p.getByRole('button', { name: 'Spara', exact: true }).click(); await vanta(p, 1000);

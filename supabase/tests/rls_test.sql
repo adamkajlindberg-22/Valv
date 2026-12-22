@@ -4523,6 +4523,21 @@ begin
     raise exception 'FEL: förslaget ändrade vilka som var med';
   end if;
 
+  -- Ett förslag som ingen har rört får bytas utan fråga. Har någon sparat sedan dess är texten styrelsens.
+  if public.anvand_protokollforslag(i, false) <> pr then raise exception 'FEL: ett orört förslag gick inte att byta'; end if;
+  -- Den som har läst in en äldre version skriver inte över den andras text.
+  begin
+    perform public.spara_protokollutkast(f, pr, current_date, 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', now() - interval '1 minute');
+    raise exception 'FEL: en äldre version skrev över utkastet';
+  exception when sqlstate 'PT409' then null; end;
+  begin
+    perform public.spara_protokollutkast(f, pr, current_date, 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', null);
+    raise exception 'FEL: utkastet skrevs över utan att säga vilken version';
+  exception when sqlstate 'PT409' then null; end;
+  if public.spara_protokollutkast(f, pr, current_date, 'Lokalen', (select innehall from public.protokoll where id = pr), (select andrad from public.protokoll where id = pr)) ->> 'id' <> pr::text then
+    raise exception 'FEL: utkastet sparades inte med rätt version';
+  end if;
+
   -- Utskriften och förslaget blir dokument i föreningens mapp, en gång var.
   perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'utskrift', '20000000-0000-0000-0000-000000000ee2/moten/u.pdf', 'Utskrift'), 'utskriften sparades i grannens mapp');
   perform pg_temp.nekas(format('select public.spara_motesdokument(%L, %L, %L, %L)', i, 'utskrift', f || '/moten/u.exe', 'Utskrift'), 'en fil som inte är pdf sparades');
@@ -5203,6 +5218,22 @@ begin
   begin perform 1 from public.handelseuppgifter; raise exception 'FEL: utan inloggning går uppgifterna att läsa';
   exception when insufficient_privilege then null; end;
   raise notice 'ok 70: lånen och det som gäller när något händer skyddas, och de boende ser bara det styrelsen har valt';
+end $$;
+reset role;
+
+-- 71. Protokollets text skyddas: ett förslag som styrelsen har ändrat byts inte utan fråga, och en utomstående sparar inget utkast.
+update public.motesinspelningar set anvant = now() - interval '1 minute' where id = (select id from insp where namn = 'inspelning');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+begin
+  perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, false)', (select id from insp where namn = 'inspelning')), 'förslaget skrev över det styrelsen hade ändrat');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  perform pg_temp.nekas(format('select public.spara_protokollutkast(%L, null, current_date, %L, %L, null)', '20000000-0000-0000-0000-000000000ee1', '', '{"punkter":[]}'), 'en utomstående sparade ett utkast');
+  raise notice 'ok 71: protokollets text skrivs inte över av ett förslag eller av en äldre version';
 end $$;
 reset role;
 

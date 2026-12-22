@@ -13,7 +13,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     const fel = [];
     p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) });
     p.on('pageerror', (e) => fel.push('PAGE ' + e.message));
-    p.on('dialog', (d) => d.accept());
+    let svar = 'ja'; const fragor = [];
+    p.on('dialog', (d) => { fragor.push(d.message()); return svar === 'ja' ? d.accept() : d.dismiss() });
     const som = async (namn) => { await p.getByLabel('Du ser appen som').selectOption({ label: namn }); await vanta(p, 1100) };
     const main = () => p.locator('main').innerText();
     const bredare = () => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
@@ -27,8 +28,44 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     ok(m.includes('Utkast med 5 punkter och ett beslut'), t('utkastet säger hur långt det har kommit'));
     ok(await p.getByRole('button', { name: /Öppna det underskrivna/ }).count() === 1, t('det underskrivna går att öppna'));
 
-    // Erik fortsätter på utkastet och gör det klart.
+    // Texten försvinner inte om man råkar gå till en annan sida, och två som skriver samtidigt skriver inte över varandra.
     await som('Erik Sandberg, sekreterare');
+    await p.getByRole('button', { name: /Fortsätt skriva/ }).click(); await vanta(p);
+    const falt = () => p.locator('[data-test=protokoll-punkt] textarea').nth(1);
+    await falt().fill('Eriks text om ekonomin.');
+    svar = 'nej'; fragor.length = 0;
+    await p.getByRole('link', { name: 'Ärenden' }).or(p.getByRole('button', { name: 'Ärenden' })).first().click(); await vanta(p, 500);
+    ok(fragor.length === 1 && /inte sparat/.test(fragor[0]) && await falt().inputValue() === 'Eriks text om ekonomin.', t('Styrsam frågar innan osparad text lämnas, och texten står kvar'));
+    await p.evaluate(() => { location.hash = 'idag' }); await vanta(p, 500);
+    ok(fragor.length === 2 && await falt().inputValue() === 'Eriks text om ekonomin.' && await p.evaluate(() => location.hash) === '#protokoll', t('samma sak när adressen byts, som med bakåtknappen'));
+    svar = 'ja';
+    const annanSparar = (text) => p.evaluate(async (text) => {
+      const vag = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x));
+      const alla = Object.values(await import(vag)).filter((x) => typeof x === 'function');
+      const svara = alla.find((x) => /Authorization/.test(x.toString()));
+      const huvud = { Authorization: 'Bearer ' + JSON.parse(JSON.stringify(alla.find((x) => /access_token/.test(x.toString()))('u-p1'))).access_token, 'Content-Type': 'application/json' };
+      const fraga = async (v, kropp) => (await svara('https://visning.styrsam.invalid/rest/v1/' + v, { method: kropp ? 'POST' : 'GET', headers: huvud, body: kropp && JSON.stringify(kropp) })).json();
+      const pr = (await fraga('protokoll?select=*&status=eq.utkast')).find((x) => x.status === 'utkast');
+      const inn = structuredClone(pr.innehall); inn.punkter[1].text = text;
+      return fraga('rpc/spara_protokollutkast', { p_forening: pr.forening_id, p_protokoll: pr.id, p_datum: '2026-12-20', p_plats: '', p_innehall: inn, p_sedan: pr.andrad });
+    }, text);
+    const sparat = await annanSparar('Birgittas text om ekonomin.');
+    ok(!!sparat.id, t('en annan i styrelsen sparar samma utkast' + (sparat.id ? '' : ': ' + JSON.stringify(sparat))));
+    await p.getByRole('button', { name: 'Spara utkastet' }).click(); await vanta(p, 900);
+    const krock = p.locator('[data-test=protokoll-krock]');
+    ok(await krock.count() === 1 && (await krock.innerText()).includes('Birgittas text om ekonomin.') && await falt().inputValue() === 'Eriks text om ekonomin.', t('Styrsam visar den andras text och skriver inte över den'));
+    ok(!(await bredare()), t('inget sticker ut när texterna jämförs'));
+    if (process.env.KONTROLL_UT) await krock.screenshot({ path: `${process.env.KONTROLL_UT}/protokoll-krock-${bredd}.png` }).catch(() => {});
+    await p.getByRole('button', { name: 'Fortsätt från den andra' }).click(); await vanta(p, 400);
+    ok(await falt().inputValue() === 'Birgittas text om ekonomin.' && await krock.count() === 0, t('det går att fortsätta från den andras text'));
+    await falt().fill('Birgittas och Eriks text om ekonomin.');
+    await annanSparar('Birgitta igen.');
+    await p.getByRole('button', { name: 'Spara utkastet' }).click(); await vanta(p, 900);
+    await p.getByRole('button', { name: 'Spara min version' }).click(); await vanta(p, 900);
+    ok(await krock.count() === 0 && (await main()).includes('Sparat') && await falt().inputValue() === 'Birgittas och Eriks text om ekonomin.', t('det går att spara sin egen version efter att ha läst den andras'));
+    await p.getByRole('button', { name: 'Tillbaka' }).first().click(); await vanta(p, 600);
+
+    // Erik fortsätter på utkastet och gör det klart.
     await p.getByRole('button', { name: /Fortsätt skriva/ }).click(); await vanta(p);
     ok(await p.locator('[data-test=protokoll-punkt]').count() === 5, t('utkastet öppnas med sina fem punkter'));
     ok((await p.locator('[data-test=protokoll-beslut] input').first().inputValue()) === 'Byta lås till cykelrummet', t('beslutet står under sin punkt'));

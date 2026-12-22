@@ -1345,10 +1345,12 @@ export async function hamtaProtokoll(foreningId: string): Promise<Protokoll[]> {
   }).sort((a, b) => (b.datum.localeCompare(a.datum) || b.andrad.localeCompare(a.andrad)))
 }
 
-export async function sparaProtokoll(foreningId: string, id: string | null, datum: string, plats: string, innehall: ProtokollInnehall): Promise<string> {
-  const { data, error } = await supabase.rpc('spara_protokoll', { p_forening: foreningId, p_protokoll: id, p_datum: datum, p_plats: plats, p_innehall: innehall })
+// Har någon annan sparat utkastet sedan det lästes in (sedan) sparas ingenting, och svaret säger att det krockar.
+export async function sparaProtokoll(foreningId: string, id: string | null, datum: string, plats: string, innehall: ProtokollInnehall, sedan: string | null): Promise<{ id: string; andrad: string } | { krock: true }> {
+  const { data, error } = await supabase.rpc('spara_protokollutkast', { p_forening: foreningId, p_protokoll: id, p_datum: datum, p_plats: plats, p_innehall: innehall, p_sedan: sedan })
+  if (error?.code === 'PT409') return { krock: true }
   kasta(error)
-  return data as string
+  return data as { id: string; andrad: string }
 }
 export async function protokollKlart(id: string): Promise<number> {
   const { data, error } = await supabase.rpc('protokoll_klart', { p_protokoll: id })

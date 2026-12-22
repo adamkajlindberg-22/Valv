@@ -11,7 +11,7 @@ export type Handelse = {
   ansvarigId?: string | null
 }
 
-const kronor = (n: number) => `${n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kr`
+const kronor = (n: number) => `${n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0kr`
 
 export function kommande(k: Kallor, idag: string): Handelse[] {
   const ut: Handelse[] = []

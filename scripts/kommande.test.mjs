@@ -11,7 +11,7 @@ test('betalda och avvisade fakturor och passerade uppsägningar är inte med', (
   const l = kommande({ ...tomt, f: [faktura(), faktura({ id: 'f2', betald: '2026-12-01' }), faktura({ id: 'f3', status: 'avvisad' })],
     av: [{ id: 'a1', motpart: 'Hiss AB', sagUppSenast: '2026-12-01' }, { id: 'a2', motpart: 'Städ AB', sagUppSenast: '2026-12-22' }] }, IDAG)
   assert.deepEqual(l.map((x) => x.id), ['a2', 'f1'])
-  assert.match(l[1].titel, /Exempel AB, 1\s250,50 kr/)
+  assert.match(l[1].titel, /Exempel AB, 1\s250,50\skr/)
 })
 test('stämman står en gång, med klockslaget, även när den finns i Årets uppgifter', () => {
   const st = { id: 's1', datum: '2027-05-20', tid: '18:30', plats: 'Lokalen', kallelseSkickad: null }
