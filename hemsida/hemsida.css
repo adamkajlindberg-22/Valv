@@ -6,11 +6,10 @@
 @layer components {
 
 /*
-  Hemsidan: kvarteret i skymningen. Överst vad Styrsam är, under en himmel som går från natt till en varm rand
-  vid horisonten, med Styrsams hus mellan sina grannar och ljuset som speglas i gatan. Sedan vem det är för,
-  som en namntavla i porten, filmerna ur appen som man scrollar igenom, vad som ingår, skyddet mot bluffakturor,
-  vanorna, priset, säkerheten och frågorna. Allt som rör sig startas av hemsida/film.ts och står stilla för den
-  som har bett om minskade rörelser.
+  Hemsidan. Överst går man genom huset: sju rum, ett för varje del av styrelsens arbete, från kväll till morgon.
+  Med skript och en skärm som orkar ritas huset i tre dimensioner av hemsida/resa.ts, och kameran följer rullningen.
+  Annars står samma texter i ordning, var och en med en bild av sitt rum. Sedan vem det är för, filmerna ur appen,
+  skyddet mot bluffakturor, vanorna, priset, säkerheten och frågorna.
 */
 
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
@@ -65,70 +64,136 @@ body { font-size: 1.1875rem; }
 .hs-marke { display: inline-flex; min-height: 3rem; align-items: center; gap: .625rem; color: var(--c-pa-natt); text-decoration: none; }
 .hs-marke span { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: .03em; }
 
-/* ---- Överst: himlen, rubriken, kvarteret och gatan */
-.hs-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100svh; overflow: hidden; background: var(--himmel); color: var(--c-pa-natt); }
-/* Ett svagt korn över himlen, som i en bild tagen i skymningen. */
-.hs-hero::after, .hs-slut::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .11; mix-blend-mode: overlay;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23k)'/%3E%3C/svg%3E"); }
-.hs-hero-text { position: relative; z-index: 3; padding-top: 7.5rem; }
-/* På breda skärmar går husen upp bakom texten, så att gatan syns utan att man rullar. */
-@media (min-width: 1000px) { .hs-hero-text { padding-top: clamp(7rem, 14svh, 11rem); margin-bottom: -8.5vw; } }
-.hs-hero-text .hs-ingress { margin-top: 1.75rem; max-width: 36rem; }
-.hs-hero-val { margin-top: 2.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; }
-
-/* Stjärnorna: två lager som tindrar i otakt, tätast högst upp. */
-.hs-stjarnor { position: absolute; inset: 0 0 35%; z-index: 0; pointer-events: none; -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
-.hs-stjarnor::before, .hs-stjarnor::after { content: ""; position: absolute; inset: 0; background-repeat: repeat; }
-.hs-stjarnor::before { background-size: 760px 520px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='760' height='520'%3E%3Ccircle cx='247.5' cy='81.2' r='0.8' fill='%23FFF1D6' opacity='0.53'/%3E%3Ccircle cx='74.8' cy='302.4' r='1.15' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='330.1' cy='39.8' r='0.5' fill='%23FFF1D6' opacity='0.42'/%3E%3Ccircle cx='97.1' cy='118.3' r='0.8' fill='%23FFF1D6' opacity='0.93'/%3E%3Ccircle cx='444.3' cy='29.4' r='0.5' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='221.8' cy='77.9' r='0.5' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='81.5' cy='296.5' r='0.5' fill='%23fff' opacity='0.31'/%3E%3Ccircle cx='428.4' cy='320.9' r='0.5' fill='%23E9ECFF' opacity='0.46'/%3E%3Ccircle cx='354.1' cy='476.8' r='0.5' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='529.6' cy='129.0' r='0.5' fill='%23E9ECFF' opacity='0.46'/%3E%3Ccircle cx='552.5' cy='151.4' r='1.15' fill='%23DADFFF' opacity='0.55'/%3E%3Ccircle cx='128.1' cy='179.1' r='1.15' fill='%23fff' opacity='0.69'/%3E%3Ccircle cx='579.0' cy='297.4' r='0.8' fill='%23E9ECFF' opacity='0.64'/%3E%3Ccircle cx='451.0' cy='300.9' r='0.5' fill='%23E9ECFF' opacity='0.57'/%3E%3Ccircle cx='360.5' cy='344.0' r='0.5' fill='%23FFF1D6' opacity='0.52'/%3E%3Ccircle cx='750.8' cy='424.8' r='0.5' fill='%23E9ECFF' opacity='0.41'/%3E%3Ccircle cx='21.0' cy='240.4' r='0.5' fill='%23fff' opacity='0.32'/%3E%3Ccircle cx='168.1' cy='151.2' r='0.8' fill='%23DADFFF' opacity='0.68'/%3E%3Ccircle cx='64.6' cy='234.0' r='0.5' fill='%23DADFFF' opacity='0.58'/%3E%3Ccircle cx='653.7' cy='146.6' r='0.5' fill='%23DADFFF' opacity='0.4'/%3E%3Ccircle cx='724.2' cy='81.3' r='0.5' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='13.1' cy='429.5' r='0.5' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='319.0' cy='193.1' r='0.5' fill='%23FFF1D6' opacity='0.6'/%3E%3Ccircle cx='718.6' cy='339.3' r='0.8' fill='%23FFF1D6' opacity='0.71'/%3E%3Ccircle cx='299.1' cy='208.3' r='0.5' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='147.3' cy='508.1' r='0.5' fill='%23FFF1D6' opacity='0.32'/%3E%3Ccircle cx='43.5' cy='4.1' r='0.5' fill='%23E9ECFF' opacity='0.31'/%3E%3Ccircle cx='465.5' cy='40.0' r='0.5' fill='%23E9ECFF' opacity='0.41'/%3E%3Ccircle cx='722.5' cy='312.4' r='0.5' fill='%23DADFFF' opacity='0.32'/%3E%3Ccircle cx='750.8' cy='242.6' r='0.5' fill='%23fff' opacity='0.31'/%3E%3Ccircle cx='567.8' cy='383.1' r='0.5' fill='%23FFF1D6' opacity='0.52'/%3E%3Ccircle cx='21.4' cy='490.9' r='0.5' fill='%23FFF1D6' opacity='0.33'/%3E%3Ccircle cx='691.4' cy='392.2' r='0.5' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='527.5' cy='137.7' r='0.5' fill='%23fff' opacity='0.34'/%3E%3Ccircle cx='404.5' cy='402.9' r='0.5' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='610.2' cy='423.0' r='0.8' fill='%23FFF1D6' opacity='0.6'/%3E%3Ccircle cx='374.6' cy='378.3' r='1.15' fill='%23DADFFF' opacity='0.86'/%3E%3Ccircle cx='198.9' cy='358.6' r='1.15' fill='%23E9ECFF' opacity='0.7'/%3E%3Ccircle cx='722.2' cy='190.7' r='0.5' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='258.0' cy='251.1' r='1.15' fill='%23fff' opacity='0.77'/%3E%3Ccircle cx='364.6' cy='338.3' r='0.8' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='688.2' cy='404.5' r='0.8' fill='%23fff' opacity='0.72'/%3E%3Ccircle cx='330.3' cy='329.6' r='0.5' fill='%23DADFFF' opacity='0.6'/%3E%3Ccircle cx='352.3' cy='384.6' r='0.5' fill='%23fff' opacity='0.33'/%3E%3Ccircle cx='24.7' cy='306.5' r='0.5' fill='%23FFF1D6' opacity='0.5'/%3E%3Ccircle cx='625.5' cy='505.9' r='0.8' fill='%23FFF1D6' opacity='0.66'/%3E%3Ccircle cx='416.3' cy='15.0' r='0.8' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='400.0' cy='482.0' r='0.5' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='25.1' cy='112.9' r='0.5' fill='%23E9ECFF' opacity='0.54'/%3E%3Ccircle cx='199.0' cy='218.5' r='0.5' fill='%23E9ECFF' opacity='0.59'/%3E%3Ccircle cx='679.1' cy='343.2' r='0.8' fill='%23FFF1D6' opacity='0.73'/%3E%3Ccircle cx='102.3' cy='81.7' r='0.5' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='461.6' cy='401.3' r='0.5' fill='%23FFF1D6' opacity='0.33'/%3E%3Ccircle cx='549.3' cy='288.9' r='0.5' fill='%23FFF1D6' opacity='0.46'/%3E%3Ccircle cx='366.8' cy='401.6' r='0.8' fill='%23fff' opacity='0.53'/%3E%3Ccircle cx='212.2' cy='399.4' r='0.5' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='337.3' cy='317.6' r='0.5' fill='%23E9ECFF' opacity='0.45'/%3E%3Ccircle cx='344.2' cy='277.0' r='0.5' fill='%23FFF1D6' opacity='0.6'/%3E%3C/svg%3E"); animation: tindra 7s ease-in-out infinite alternate; }
-.hs-stjarnor::after { background-size: 1010px 640px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1010' height='640'%3E%3Ccircle cx='682.5' cy='500.1' r='0.5' fill='%23DADFFF' opacity='0.45'/%3E%3Ccircle cx='351.9' cy='338.5' r='0.5' fill='%23fff' opacity='0.48'/%3E%3Ccircle cx='265.0' cy='210.9' r='0.5' fill='%23E9ECFF' opacity='0.32'/%3E%3Ccircle cx='903.0' cy='18.4' r='0.5' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='118.1' cy='291.9' r='0.8' fill='%23fff' opacity='0.53'/%3E%3Ccircle cx='419.3' cy='66.8' r='0.8' fill='%23DADFFF' opacity='0.84'/%3E%3Ccircle cx='445.2' cy='629.2' r='0.5' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='797.5' cy='606.9' r='0.5' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='807.1' cy='250.7' r='0.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='552.3' cy='293.5' r='1.15' fill='%23FFF1D6' opacity='0.91'/%3E%3Ccircle cx='124.0' cy='307.5' r='0.5' fill='%23FFF1D6' opacity='0.41'/%3E%3Ccircle cx='871.8' cy='566.8' r='0.5' fill='%23DADFFF' opacity='0.29'/%3E%3Ccircle cx='456.7' cy='431.1' r='0.8' fill='%23DADFFF' opacity='0.92'/%3E%3Ccircle cx='288.3' cy='259.0' r='0.8' fill='%23E9ECFF' opacity='0.71'/%3E%3Ccircle cx='312.9' cy='487.8' r='0.5' fill='%23DADFFF' opacity='0.39'/%3E%3Ccircle cx='105.5' cy='46.0' r='0.5' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='179.5' cy='414.1' r='0.5' fill='%23DADFFF' opacity='0.32'/%3E%3Ccircle cx='290.4' cy='299.2' r='0.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='433.7' cy='601.9' r='0.5' fill='%23FFF1D6' opacity='0.58'/%3E%3Ccircle cx='657.9' cy='604.5' r='1.15' fill='%23FFF1D6' opacity='0.76'/%3E%3Ccircle cx='361.3' cy='163.9' r='0.5' fill='%23fff' opacity='0.39'/%3E%3Ccircle cx='780.1' cy='417.1' r='0.5' fill='%23FFF1D6' opacity='0.35'/%3E%3Ccircle cx='470.9' cy='321.8' r='1.15' fill='%23E9ECFF' opacity='0.86'/%3E%3Ccircle cx='567.3' cy='456.9' r='0.8' fill='%23FFF1D6' opacity='0.64'/%3E%3Ccircle cx='290.0' cy='323.0' r='0.5' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='877.4' cy='145.3' r='0.5' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='518.0' cy='552.9' r='0.5' fill='%23DADFFF' opacity='0.44'/%3E%3Ccircle cx='691.5' cy='212.3' r='0.5' fill='%23E9ECFF' opacity='0.57'/%3E%3Ccircle cx='976.9' cy='63.8' r='0.8' fill='%23DADFFF' opacity='0.74'/%3E%3Ccircle cx='622.6' cy='554.9' r='0.5' fill='%23DADFFF' opacity='0.43'/%3E%3Ccircle cx='598.7' cy='236.0' r='0.5' fill='%23fff' opacity='0.37'/%3E%3Ccircle cx='396.6' cy='618.9' r='0.5' fill='%23FFF1D6' opacity='0.51'/%3E%3Ccircle cx='111.1' cy='381.0' r='0.5' fill='%23DADFFF' opacity='0.29'/%3E%3Ccircle cx='50.7' cy='435.4' r='0.5' fill='%23FFF1D6' opacity='0.36'/%3E%3Ccircle cx='841.4' cy='179.2' r='0.5' fill='%23FFF1D6' opacity='0.38'/%3E%3Ccircle cx='849.5' cy='85.1' r='0.8' fill='%23DADFFF' opacity='0.64'/%3E%3Ccircle cx='583.9' cy='227.6' r='0.8' fill='%23E9ECFF' opacity='0.8'/%3E%3Ccircle cx='141.8' cy='294.9' r='0.5' fill='%23E9ECFF' opacity='0.47'/%3E%3Ccircle cx='63.8' cy='540.8' r='0.5' fill='%23FFF1D6' opacity='0.61'/%3E%3Ccircle cx='67.9' cy='83.6' r='0.5' fill='%23DADFFF' opacity='0.45'/%3E%3Ccircle cx='53.8' cy='273.0' r='0.5' fill='%23FFF1D6' opacity='0.5'/%3E%3Ccircle cx='248.2' cy='502.1' r='0.5' fill='%23FFF1D6' opacity='0.33'/%3E%3Ccircle cx='234.5' cy='293.2' r='0.8' fill='%23E9ECFF' opacity='0.71'/%3E%3Ccircle cx='762.2' cy='281.3' r='0.5' fill='%23fff' opacity='0.51'/%3E%3Ccircle cx='744.0' cy='535.8' r='1.15' fill='%23DADFFF' opacity='0.62'/%3E%3Ccircle cx='168.1' cy='333.0' r='0.5' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='143.8' cy='113.2' r='0.8' fill='%23DADFFF' opacity='0.62'/%3E%3Ccircle cx='938.8' cy='627.6' r='0.5' fill='%23fff' opacity='0.34'/%3E%3Ccircle cx='549.5' cy='196.4' r='0.5' fill='%23fff' opacity='0.3'/%3E%3Ccircle cx='539.2' cy='43.8' r='0.5' fill='%23DADFFF' opacity='0.56'/%3E%3Ccircle cx='315.0' cy='625.9' r='0.5' fill='%23FFF1D6' opacity='0.33'/%3E%3Ccircle cx='59.8' cy='233.3' r='0.5' fill='%23DADFFF' opacity='0.5'/%3E%3Ccircle cx='356.7' cy='456.9' r='0.5' fill='%23FFF1D6' opacity='0.46'/%3E%3Ccircle cx='213.2' cy='380.6' r='0.5' fill='%23E9ECFF' opacity='0.48'/%3E%3Ccircle cx='22.0' cy='344.0' r='0.8' fill='%23DADFFF' opacity='0.51'/%3E%3Ccircle cx='231.9' cy='382.4' r='0.5' fill='%23DADFFF' opacity='0.34'/%3E%3Ccircle cx='174.4' cy='341.9' r='0.8' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='168.6' cy='312.2' r='1.15' fill='%23FFF1D6' opacity='0.69'/%3E%3Ccircle cx='76.6' cy='381.2' r='0.5' fill='%23E9ECFF' opacity='0.49'/%3E%3Ccircle cx='526.6' cy='402.9' r='0.5' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='836.5' cy='30.3' r='0.5' fill='%23DADFFF' opacity='0.38'/%3E%3Ccircle cx='473.2' cy='438.9' r='0.8' fill='%23DADFFF' opacity='0.74'/%3E%3Ccircle cx='505.4' cy='19.3' r='0.5' fill='%23DADFFF' opacity='0.5'/%3E%3Ccircle cx='586.0' cy='332.9' r='0.8' fill='%23DADFFF' opacity='0.75'/%3E%3C/svg%3E"); opacity: .8; animation: tindra 11s ease-in-out 2s infinite alternate-reverse; }
-@keyframes tindra { from { opacity: .3; } to { opacity: .85; } }
-/* Månen: en tunn skära. */
-/* Ett ord i rubriken som aldrig ska delas med bindestreck. */
+/* ---- Resan genom huset */
 .hs-hel { hyphens: manual; -webkit-hyphens: manual; }
-.hs-mane { position: absolute; z-index: 1; right: 7%; top: 4.3rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; box-shadow: inset .44rem -.24rem 0 0 #F5EBCD; filter: drop-shadow(0 0 18px rgb(245 235 205 / .35)); transform: rotate(-18deg); }
-@media (min-width: 900px) { .hs-mane { right: 12%; top: 17svh; width: 3.5rem; height: 3.5rem; box-shadow: inset .7rem -.38rem 0 0 #F5EBCD; } }
-
-/* Kvarteret. På en telefon är bilden bredare än skärmen och Styrsams hus står i mitten. */
-.hs-scen { position: relative; z-index: 2; margin-top: auto; padding-top: 2.5rem; translate: 0 calc(var(--rull, 0) * .06px); }
-@media (min-width: 900px) { .hs-scen { margin-top: auto; padding-top: 0; } }
-.kvarter { --w: max(100%, 66rem); display: block; width: var(--w); height: auto; margin-left: max(calc(100% - var(--w)), min(0px, calc(50% - .65 * var(--w)))); margin-bottom: -1px; overflow: visible; }
-.kv-fjarran { fill: #222A54; opacity: .6; }
-.kv-tak { fill: #171D3D; }
-.kv-fasad.kv-ton0 { fill: #2B3361; } .kv-fasad.kv-ton1 { fill: #313968; } .kv-fasad.kv-ton2 { fill: #272E59; }
-.kv-list { stroke: #434C80; stroke-width: 1.6; fill: none; }
-.kv-port { fill: #141932; }
-.kv-f { fill: #181E3D; }
-.kv-f.lyser { fill: #D9A862; opacity: .62; } .kv-f.lyser.l1 { fill: #E8C285; opacity: .7; } .kv-f.lyser.l2 { fill: #C98F4C; opacity: .5; }
-.kv-stolpe { stroke: #0D1226; stroke-width: 2.4; fill: none; }
-.kv-lykta { fill: #FFEBBE; }
-.kv-pol { opacity: .7; }
-.kv-gata { fill: #0A0E1D; }
-.kv-spegel { opacity: .55; }
-.kv-kant { stroke: #4B5590; stroke-width: 1.5; fill: none; }
-/* Fönstren tänds ett efter ett när sidan öppnas. */
-html.js .hus.pa-vag .hus-f.tand rect { animation: tand 1s var(--ease-mjuk) both; animation-delay: calc(.5s + var(--i) * 70ms); }
-html.js .hus.pa-vag .hus-f.tand .hus-inne, html.js .hus.pa-vag .hus-f.tand .hus-lampa { animation: tona 1s both; animation-delay: calc(.9s + var(--i) * 70ms); }
-@keyframes tand { from { fill: #1A2142; filter: none; } }
-@keyframes tona { from { opacity: 0; } }
-html.js .hus.vid-syn:not(.synlig) .hus-f.tand rect { fill: #1A2142; filter: none; }
-html.js .hus.vid-syn:not(.synlig) .hus-f.tand .hus-inne, html.js .hus.vid-syn:not(.synlig) .hus-f.tand .hus-lampa { opacity: 0; }
+.hs-hero-val { margin-top: 2.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; }
+.resa { position: relative; background: #0B1020; color: var(--c-pa-natt); }
+.resa-scen { position: absolute; inset: 0 0 auto; height: 100svh; overflow: hidden; }
+.resa-bild, .resa-bild img, .resa-duk { position: absolute; inset: 0; width: 100%; height: 100%; }
+.resa-bild img { object-fit: cover; }
+@media (max-width: 500px) { .resa-bild img { object-position: 50% 0; } }
+.resa-duk { display: none; opacity: 0; transition: opacity 1.4s; }
+.resa-plan { display: none; }
+/* Mörkret bakom texten. Det byter sida med texten, som alltid står ute i natten bredvid rummet. */
+.resa-dis, .resa-dis::before { position: absolute; inset: 0; transition: opacity .9s; }
+.resa-dis { background: linear-gradient(90deg, rgb(11 16 32 / .93) 6%, rgb(11 16 32 / .72) 32%, transparent 56%); }
+.kapitel { position: relative; }
+.kapitel-text { position: relative; width: 100%; max-width: 82rem; margin-inline: auto; padding-inline: 1.375rem; }
+.kapitel h2 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.5rem, 5.4vw, 4.75rem); line-height: 1; letter-spacing: -.022em; }
+.kapitel h2 + p { margin-top: 1.125rem; max-width: 24em; font-size: clamp(1.25rem, 1.75vw, 1.5625rem); line-height: 1.4; }
+.kapitel-lista { list-style: none; margin: 1.75rem 0 0; padding: 0; max-width: 27rem; }
+.kapitel-lista li { padding: .8rem 0; border-top: 1px solid rgb(168 133 63 / .55); color: #D5D8E2; text-wrap: balance; }
+.kapitel-lista li:last-child { border-bottom: 1px solid rgb(168 133 63 / .55); }
+.kapitel-lank { margin-top: .75rem; }
+.kapitel-bild { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 2.25rem; border-radius: 3px; }
+/* Rummen som länkar, i samma ordning som i huset: vinden överst och porten längst ned. */
+.kapitel-rum { list-style: none; margin: 1.75rem 0 0; padding: 0; max-width: 25rem; }
+.kapitel-rum a { display: flex; min-height: 2.875rem; align-items: center; gap: .875rem; font-family: var(--font-serif); font-size: 1.3125rem; color: var(--c-pa-natt); text-decoration: none; border-top: 1px solid rgb(168 133 63 / .55); }
+.kapitel-rum li:last-child a { border-bottom: 1px solid rgb(168 133 63 / .55); }
+.kapitel-rum a::before { content: ""; flex: none; width: .8rem; height: 1.05rem; background: #F7CC7E; box-shadow: 0 0 14px rgb(247 204 126 / .55); transition: transform .25s var(--ease-mjuk); }
+.kapitel-rum a:hover::before { transform: scale(1.3); }
+.kapitel-topp { min-height: 100svh; padding-top: 7rem; }
+.kapitel-topp .hs-ingress { margin-top: 1.5rem; max-width: 27rem; }
+.kapitel:not(.kapitel-topp) { padding-block: 3.5rem; }
 /* Rubriken och texten kommer in en gång, i tur och ordning, när sidan öppnas. */
-html.js .hs-hero-text > * { animation: in-topp 1.1s var(--ease-mjuk) both; }
-html.js .hs-hero-text > :nth-child(2) { animation-delay: .14s; }
-html.js .hs-hero-text > :nth-child(3) { animation-delay: .28s; }
+html.js .kapitel-topp .kapitel-text > * { animation: in-topp 1.1s var(--ease-mjuk) both; }
+html.js .kapitel-topp .kapitel-text > :nth-child(2) { animation-delay: .14s; }
+html.js .kapitel-topp .kapitel-text > :nth-child(3) { animation-delay: .28s; }
 @keyframes in-topp { from { opacity: 0; transform: translateY(1.25rem); } }
-@media (prefers-reduced-motion: reduce) {
-  .hus.pa-vag .hus-f.tand rect, html.js .hus.pa-vag .hus-f.tand .hus-inne, html.js .hus.pa-vag .hus-f.tand .hus-lampa, html.js .hs-hero-text > *, .hs-stjarnor::before, .hs-stjarnor::after { animation: none; }
-  .hs-scen { translate: none; }
+@media (prefers-reduced-motion: reduce) { html.js .kapitel-topp .kapitel-text > * { animation: none; } }
+@media (min-width: 900px) {
+  .kapitel-text { padding-inline: 3rem; }
+  .kapitel-text > * { max-width: 34rem; }
+  .kapitel-topp { display: grid; align-items: center; padding-top: 4rem; }
+  html:not(.resa3d) .kapitel:not(.kapitel-topp):not(.kapitel-slut) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; align-items: center; max-width: 82rem; margin-inline: auto; padding: 5rem 3rem; }
+  html:not(.resa3d) .kapitel:not(.kapitel-topp, .kapitel-slut) .kapitel-text { padding: 0; }
+  html:not(.resa3d) .kapitel[data-sida="v"] .kapitel-bild { order: 2; }
+  html:not(.resa3d) .kapitel[data-sida="v"]:not(.kapitel-topp):not(.kapitel-slut) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .kapitel-bild { margin: 0; }
+}
+/* På telefonen står texten överst i första bilden och under rummet i de andra. */
+@media (max-width: 899px) {
+  .resa-dis { background: linear-gradient(180deg, rgb(11 16 32 / .8), rgb(11 16 32 / .5) 42%, transparent 60%); }
 }
 
-/* Etiketten: en liten skylt vid fönstret som just tändes. */
-.hs-etikett { position: absolute; z-index: 4; left: 0; top: 0; display: none; align-items: center; gap: .5rem; padding: .4rem .8rem .4rem .6rem; border-radius: 4px; background: #F3F1EA; color: #161B24; font-size: 1rem; font-weight: 620; white-space: nowrap; box-shadow: 0 10px 30px -8px rgb(0 0 0 / .55), inset 0 0 0 1px rgb(168 133 63 / .55); opacity: 0; transform: translateY(6px) scale(.96); transform-origin: 1.25rem 100%; transition: opacity .35s, transform .45s var(--ease-mjuk); pointer-events: none; }
-html.levande .hs-etikett { display: inline-flex; }
-.hs-etikett.syns { opacity: 1; transform: none; }
-.hs-etikett-bock { width: 1.05rem; height: 1.05rem; border-radius: 50%; background: #23513F no-repeat center / .62rem url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.4l2.6 2.6L10 3.4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* Med huset i tre dimensioner står scenen kvar medan texterna rullar förbi. */
+html.resa3d .resa-ram { position: absolute; inset: 0; }   /* lika hög som resan, så att huset släpper taget samtidigt som texten */
+html.resa3d .resa-scen { position: sticky; top: 0; }
+html.resa3d .resa-duk { display: block; }
+html.resa3d .resa-duk.klar { opacity: 1; }
+html.resa3d .kapitel-bild { display: none; }
+html.resa3d .kapitel { min-height: 175svh; padding-block: 0; }
+html.resa3d .kapitel-topp { min-height: 135svh; display: block; padding: 0; }
+html.resa3d .kapitel-text { position: sticky; opacity: 0; transition: opacity .55s; }
+/* Bara texten till rummet man är i syns. Den som går med tangentbordet ser alltid texten där länken står. */
+html.resa3d .kapitel.har .kapitel-text, html.resa3d .kapitel-text:focus-within { opacity: 1; }
+html.resa3d .kapitel-topp .kapitel-text { padding-top: 7rem; top: 0; }
+html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
+@media (min-width: 900px) {
+  html.resa3d .kapitel-text { top: 0; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  html.resa3d .kapitel-topp .kapitel-text { padding-top: 0; }
+  html.resa3d .kapitel[data-sida="h"] .kapitel-text > * { margin-left: auto; width: min(100%, 27rem); }
+  html.resa3d .kapitel[data-sida="v"] .kapitel-lista, html.resa3d .kapitel[data-sida="v"] .kapitel-rum { width: 100%; }
+  html.resa3d .kapitel[data-sida="v"]:not(.kapitel-topp) h2 { max-width: 8.4em; }
+  html.resa3d .kapitel[data-sida="v"]:not(.kapitel-topp) h2 + p { max-width: 24rem; }
+  .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(270deg, rgb(11 16 32 / .93) 6%, rgb(11 16 32 / .72) 32%, transparent 56%); }
+  html.resa3d .resa-scen[data-sida="h"] .resa-dis { background: none; }
+  html.resa3d .resa-scen[data-sida="h"] .resa-dis::before { opacity: 1; }
+  /* Den lilla planritningen visar vilket rum man är i. */
+  html.resa3d .resa-plan { display: block; position: absolute; right: 2.25rem; bottom: 2rem; width: 3.25rem; opacity: 0; transition: opacity .6s; }
+  html.resa3d .resa-scen[data-sida="h"] .resa-plan { right: auto; left: 2.25rem; }
+  html.resa3d .resa-scen.inne .resa-plan { opacity: 1; }
+}
+.resa-plan .plan-tak { fill: rgb(11 16 32 / .7); stroke: #B8964F; stroke-width: 1; }
+.resa-plan rect { fill: #27325A; transition: fill .5s; }
+.resa-plan rect.varit { fill: #A67C3C; }
+.resa-plan rect.har { fill: #FFD892; }
+@media (max-width: 899px) {
+  html.resa3d .kapitel:not(.kapitel-topp) .kapitel-text { top: 55svh; min-height: 45svh; padding-bottom: 1.5rem; }
+  html.resa3d .kapitel:not(.kapitel-topp) { min-height: 165svh; }
+  html.resa3d .kapitel-oppet .kapitel-text { top: 50svh; }
+  html.resa3d .kapitel h2 { font-size: clamp(2.125rem, 10vw, 2.75rem); }
+  html.resa3d .kapitel-oppet h2, html.resa3d .kapitel-slut h2 { font-size: clamp(1.875rem, 8.4vw, 2.375rem); }
+  html.resa3d .kapitel h2 + p { margin-top: .625rem; font-size: 1.1875rem; }
+  html.resa3d .kapitel-lista { margin-top: .875rem; font-size: 1.0625rem; line-height: 1.35; }
+  html.resa3d .kapitel-lista li { padding: .5rem 0; }
+  html.resa3d .kapitel-lank { margin-top: 0; }
+  html.resa3d .kapitel-rum { margin-top: .875rem; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; }
+  html.resa3d .kapitel-rum li:first-child { grid-column: 1 / -1; }
+  html.resa3d .kapitel-rum a { font-size: 1.0625rem; line-height: 1.15; border-bottom: 0; }
+  html.resa3d .resa-scen .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(0deg, #0B1020 22%, rgb(11 16 32 / .9) 40%, transparent 56%); }
+  html.resa3d .resa-scen.nere .resa-dis { background: none; }
+  html.resa3d .resa-scen.nere .resa-dis::before { opacity: 1; }
+  /* Låga skärmar, klassen sätts av resa.ts: texten börjar högre upp och raderna står tätare. */
+  html.resa3d.kort .kapitel-topp .kapitel-text { padding-top: 5.75rem; }
+  html.resa3d.kort .kapitel-topp h1 { font-size: min(2.625rem, 10.4vw); }
+  html.resa3d.kort .kapitel:not(.kapitel-topp) .kapitel-text { top: 42svh; min-height: 58svh; padding-bottom: .75rem; }
+  html.resa3d.kort .kapitel h2 { font-size: 1.875rem; }
+  html.resa3d.kort .kapitel h2 + p { margin-top: .375rem; font-size: 1.0625rem; line-height: 1.4; }
+  html.resa3d.kort .kapitel-lista { margin-top: .625rem; font-size: 1rem; line-height: 1.3; }
+  html.resa3d.kort .kapitel-lista li { padding: .375rem 0; }
+  html.resa3d.kort .kapitel-rum { margin-top: .5rem; }
+  html.resa3d.kort .kapitel-rum a { font-size: 1rem; }
+  html.resa3d.kort .resa-scen .resa-dis::before { background: linear-gradient(0deg, #0B1020 46%, rgb(11 16 32 / .9) 56%, transparent 68%); }
+  html.resa3d.kort .kapitel.kapitel-slut .kapitel-text { top: 72svh; min-height: 28svh; }
+  /* Sista bilden: hela huset i morgonljuset, med två rader text under. */
+  html.resa3d .kapitel.kapitel-slut .kapitel-text { top: 76svh; min-height: 24svh; }
+  html.resa3d .resa-scen.nere[data-nr="9"] .resa-dis::before { background: linear-gradient(0deg, #0B1020 12%, rgb(11 16 32 / .88) 24%, transparent 40%); }
+}
 
-/* Gatan under husen bär tre fakta. */
+/* ---- Stora bilder ur huset, från kant till kant. De glider lite långsammare än sidan där webbläsaren kan det. */
+.hs-bild { position: relative; overflow: hidden; height: clamp(17rem, 44vw, 40rem); background: #0B1020; }
+.hs-bild img { position: absolute; inset: -9% 0; width: 100%; height: 118%; object-fit: cover; }
+@media (max-width: 899px) { .hs-bild { height: 68vw; } #bedragerier .hs-bild img { object-position: 78% 50%; } #kontakt .hs-bild img { object-position: 12% 50%; } }
+.hs-nattsida .hs-bild::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #0B1020); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hs-bild img { animation: glid linear both; animation-timeline: view(); }
+    @keyframes glid { from { transform: translateY(-7%) scale(1.03); } to { transform: translateY(7%) scale(1.03); } }
+  }
+}
+
+/* ---- Fyra fakta på gatan */
 .hs-gata { position: relative; z-index: 3; background: #0A0E1D; }
 .hs-fakta { list-style: none; margin: 0 auto; display: grid; gap: 1.125rem; padding-block: 1.5rem 2.25rem; }
 @media (min-width: 700px) { .hs-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0; padding-block: 1.25rem 2.75rem; } }
@@ -172,6 +237,13 @@ html.levande .hs-etikett { display: inline-flex; }
 .telefon::before, .telefon::after { content: ""; position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #3A4064, #161A2E); }
 .telefon::before { left: -2px; top: 20%; height: 7%; box-shadow: 0 calc(var(--tw) * .2) 0 #20253F; }
 .telefon::after { right: -2px; top: 27%; height: 11%; }
+/* Telefonen vrids in från sidan och vänder sig mot läsaren när första filmen börjar. */
+@media (prefers-reduced-motion: no-preference) {
+  html.rorlig .film-bild { perspective: 1500px; }
+  html.rorlig .telefon { transform: rotateY(-7deg) rotateX(2deg); }
+  html.rorlig .film[data-steg="2"] .telefon, html.rorlig .film[data-steg="4"] .telefon { transform: rotateY(5deg) rotateX(1deg); }
+  @media (max-width: 899px) { html.rorlig .film:not([data-steg="0"]) .telefon { transform: none; } }
+}
 .skarm { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--tw) * .108); background: #F4F3EF; }
 .skarm::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(118deg, rgb(255 255 255 / .13), rgb(255 255 255 / 0) 32%); box-shadow: inset 0 0 0 1px rgb(10 13 25 / .35); }
 .film-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; display: none; background: #F4F3EF; }
@@ -206,9 +278,9 @@ html.rorlig .film-text { position: relative; order: 2; min-height: 12.5rem; }
 html.rorlig .film-bild { min-height: 0; }
 html.rorlig .film-prickar { order: 3; }
 @media (min-width: 900px) { html.rorlig .film-prickar { order: 0; grid-column: 2; margin-top: 0; } }
-html.rorlig .telefon { --tw: min(17rem, 64vw, calc((100svh - 19.5rem) / 2)); transition: transform 1s var(--ease-mjuk), opacity .6s; }
+html.rorlig .telefon { --tw: min(17rem, 64vw, calc((100svh - 19.5rem) / 2)); transition: transform 1.3s var(--ease-mjuk), opacity .6s; }
 @media (min-width: 900px) { html.rorlig .telefon { --tw: min(26rem, calc((100svh - 8.5rem) / 2)); } }
-html.rorlig .film[data-steg="0"] .telefon { transform: translateY(1.5rem) scale(.94); opacity: .55; }
+html.rorlig .film[data-steg="0"] .telefon { transform: rotateY(-34deg) rotateX(9deg) translateZ(-60px); opacity: .7; }
 html.rorlig .film-titel { font-size: clamp(2.5rem, 5.4vw, 4.75rem); max-width: 9em; transition: opacity .5s, transform .7s var(--ease-mjuk); }
 html.rorlig .film-titel::after { content: "Scrolla vidare"; display: block; margin-top: 1.5rem; font-family: var(--font-sans); font-size: 1.125rem; font-weight: 400; letter-spacing: 0; color: var(--c-pa-natt-svag); }
 html.rorlig .film.e1 .film-titel { opacity: 0; transform: translateY(-1rem); pointer-events: none; }
@@ -235,15 +307,6 @@ html.rorlig .film.e1 .film-not { opacity: 1; }
 html.rorlig .film-video { display: block; opacity: 0; transition: opacity .6s; }
 html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[data-film="2"] .film-video[data-film="2"], html.rorlig .film[data-film="3"] .film-video[data-film="3"], html.rorlig .film[data-film="4"] .film-video[data-film="4"], html.rorlig .film[data-film="5"] .film-video[data-film="5"] { opacity: 1; }
 
-/* ---- Det här ingår: sex delar i ett rutnät med tunna linjer */
-.hs-delar { list-style: none; margin: 4rem 0 0; padding: 0; display: grid; }
-@media (min-width: 700px) { .hs-delar { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem; } }
-@media (min-width: 1100px) { .hs-delar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.hs-delar li { padding: 2rem 0 2.5rem; border-top: 1px solid var(--c-line); }
-.hs-delar svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: var(--c-brass); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.hs-delar h3 { margin-top: 1.25rem; font-family: var(--font-serif); font-weight: 400; font-size: 1.625rem; }
-.hs-delar p { margin-top: .625rem; color: var(--c-muted); font-size: 1.125rem; }
-
 /* ---- Skyddet mot bluffakturor: sju rader */
 .hs-skydd { list-style: none; margin: 0; padding: 0; }
 .hs-skydd li { display: grid; gap: .5rem 2.5rem; padding: 1.625rem 0; border-top: 1px solid var(--c-line); }
@@ -260,12 +323,6 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 @media (min-width: 1000px) { .hs-vanor li { padding: 2.25rem 0 0; border-left: 0; } .hs-vanor li::before { left: 0; top: -5px; box-shadow: 0 0 0 6px var(--c-bg); } }
 .hs-vanor h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; }
 .hs-vanor p { margin-top: .625rem; color: var(--c-muted); font-size: 1.125rem; }
-
-/* ---- Huset med alla fönster tända */
-.hs-slut { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 70% at 78% 112%, rgb(240 180 124 / .6), rgb(150 100 122 / .32) 34%, transparent 62%), var(--himmel-lag); color: var(--c-pa-natt); }
-.hs-slut-rutnat { position: relative; z-index: 2; display: grid; gap: 3.5rem 4rem; padding-top: 6rem; }
-@media (min-width: 900px) { .hs-slut-rutnat { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; padding-top: 9rem; } .hs-slut-rutnat > :first-child { padding-bottom: 9rem; } }
-.hs-hus-slut { width: min(30rem, 100%); margin-inline: auto; margin-bottom: -1px; }
 
 /* ---- Priset */
 .hs-prislista { margin: 0; }
@@ -288,7 +345,7 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-fragor details:last-child { border-bottom: 1px solid var(--c-line); }
 .hs-fragor summary { display: flex; min-height: 4.5rem; cursor: pointer; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1rem 0; list-style: none; font-family: var(--font-serif); font-size: clamp(1.375rem, 1.9vw, 1.625rem); font-weight: 400; line-height: 1.2; }
 .hs-fragor summary::-webkit-details-marker { display: none; }
-.hs-fragor summary::after { content: ""; flex: none; width: 1.125rem; height: 1.125rem; background: linear-gradient(var(--c-ink), var(--c-ink)) center / 100% 1.5px no-repeat, linear-gradient(var(--c-ink), var(--c-ink)) center / 1.5px 100% no-repeat; transition: transform .35s var(--ease-mjuk); }
+.hs-fragor summary::after { content: ""; flex: none; width: 1.125rem; height: 1.125rem; margin: 0 .25rem 0 0; border: 0; transform: none; background: linear-gradient(var(--c-ink), var(--c-ink)) center / 100% 1.5px no-repeat, linear-gradient(var(--c-ink), var(--c-ink)) center / 1.5px 100% no-repeat; transition: transform .35s var(--ease-mjuk); }
 .hs-fragor details[open] summary::after { transform: rotate(45deg); }
 .hs-fragor details p { max-width: 36em; padding: 0 0 1.75rem; color: var(--c-muted); }
 

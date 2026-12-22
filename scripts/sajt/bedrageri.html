@@ -18,6 +18,7 @@
     header { background: var(--ink); color: #F4F3EF; }
     header div { max-width: 46rem; margin: 0 auto; padding: .75rem 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
     header a { color: #F4F3EF; }
+    .bild { display: block; width: 100%; height: clamp(14rem, 36vw, 30rem); object-fit: cover; object-position: 78% 50%; background: var(--ink); }
     main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
     h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.08 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.012em; margin: 0 0 1.25rem; }
     h2 { font: 400 1.75rem/1.2 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; margin: 3.25rem 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--massing); }
@@ -34,7 +35,7 @@
     .knapp { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.5rem; border-radius: 6px; background: var(--ink); color: #FFFFFF; font-weight: 600; text-decoration: none; }
     .rad { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; margin-top: 1.5rem; }
     .rad a:not(.knapp) { min-height: 48px; display: inline-flex; align-items: center; }
-    @media print { header, .rad, .skriv { display: none; } body { background: #fff; font-size: 12pt; } main { padding: 0; } h2 { break-after: avoid; } }
+    @media print { header, .bild, .rad, .skriv { display: none; } body { background: #fff; font-size: 12pt; } main { padding: 0; } h2 { break-after: avoid; } }
   </style>
 </head>
 <body>
@@ -44,6 +45,7 @@
       <a href="%BAS%app/" style="min-height: 48px; display: inline-flex; align-items: center">Logga in</a>
     </div>
   </header>
+  <img class="bild" src="%BAS%bilder/kupa.webp" width="2200" height="1000" alt="En falsk faktura under en glaskupa." />
   <main>
     <h1>Bluffakturor till bostadsrätts&shy;föreningar</h1>
     <p class="ingress">Varningstecken, vad styrelsen gör om föreningen redan har betalat, och rutiner som skyddar föreningens pengar. Sidan är till för alla styrelser, också de som inte använder Styrsam.</p>

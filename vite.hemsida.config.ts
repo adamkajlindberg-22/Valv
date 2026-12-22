@@ -1,10 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { PRISER, inklMoms } from './src/pris'
-import { FONSTER, husSvg, kvarterSvg } from './src/huset'
 
-// Hemsidan på roten, med samma färger och typsnitt som appen. Kvarteret och huset ritas in när sidan byggs,
-// och hemsida/film.ts sköter det som rör sig. Utan skript eller med minskade rörelser står allt stilla och går att läsa.
+// Hemsidan på roten, med samma färger och typsnitt som appen. Huset ritas av hemsida/resa.ts
+// och filmerna sköts av hemsida/film.ts. Utan skript eller med minskade rörelser står allt stilla och går att läsa.
 // Priserna hämtas ur src/pris.ts och kontaktuppgifterna ur samma variabler som appen, så att de aldrig skiljer sig.
 
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/ | /g, ' ') + ' kr'
@@ -32,9 +31,7 @@ function innehall(mode: string): Plugin {
   const kontakt = rader
   return {
     name: 'styrsam-hemsida',
-    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress))
-      .replace('<!--KVARTER-->', kvarterSvg({ tanda: FONSTER - 4, titel: 'Ett kvarter i skymningen. I huset i mitten tänds fönstren ett efter ett, och ljuset speglas i gatan.' }))
-      .replace('<!--HUS:slut-->', husSvg({ tanda: FONSTER, klass: 'vid-syn', titel: 'Huset med alla fönster tända' })),
+    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress)),
   }
 }
 

@@ -4,3 +4,4 @@ dist
 .DS_Store
 dist-live
 dist-hemsida
+__pycache__

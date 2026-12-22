@@ -16,13 +16,11 @@
     html, body { margin: 0; }
     body {
       min-height: 100svh; display: grid; place-items: center; padding: 2rem 1.25rem;
-      background: linear-gradient(180deg, #0B1020 0%, #151D3C 55%, #2B3658 100%);
+      background: linear-gradient(90deg, rgb(11 16 32 / .94) 20%, rgb(11 16 32 / .7) 55%, rgb(11 16 32 / .35)), #0B1020 url("%BAS%bilder/port.webp") 20% 50% / cover no-repeat;
       color: #F4F3EF; font: 18px/1.6 Atkinson, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
-    main { max-width: 34rem; }
-    .fonster { display: grid; grid-template-columns: repeat(3, 1.4rem); gap: .55rem; margin-bottom: 2rem; }
-    .fonster span { height: 1.9rem; border-radius: 3px; background: #232B52; }
-    .fonster span.tand { background: #F7CC7E; box-shadow: 0 0 12px rgb(247 204 126 / .5); }
+    main { width: 100%; max-width: 68rem; }
+    main p { max-width: 34rem; }
     h1 { font: 300 clamp(2.25rem, 6vw, 3.25rem)/1.1 Jost, "Avenir Next", "Century Gothic", Futura, system-ui, sans-serif; letter-spacing: -.01em; margin: 0 0 1rem; }
     p { margin: 0 0 1rem; color: #BCC2D2; }
     nav { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: 2rem; align-items: center; }
@@ -33,7 +31,6 @@
 </head>
 <body>
   <main>
-    <div class="fonster" aria-hidden="true"><span></span><span class="tand"></span><span></span><span></span><span></span><span class="tand"></span></div>
     <h1>Sidan finns inte</h1>
     <p>Adressen kan vara felskriven, eller så har sidan flyttats. Inget är borta: allt som föreningen har sparat finns kvar i appen.</p>
     <nav>

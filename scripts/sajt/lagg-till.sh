@@ -20,3 +20,7 @@ mkdir -p "$ut/typsnitt"
 rot="$mapp/../../node_modules/@fontsource-variable"
 cp "$rot/jost/files/jost-latin-wght-normal.woff2" "$ut/typsnitt/jost.woff2"
 cp "$rot/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2" "$ut/typsnitt/atkinson.woff2"
+# Två bilder ur huset, till felsidan och sidan om bluffakturor.
+mkdir -p "$ut/bilder"
+cp "$mapp/../../hemsida/hus/bild-port.webp" "$ut/bilder/port.webp"
+cp "$mapp/../../hemsida/hus/bild-kupa.webp" "$ut/bilder/kupa.webp"

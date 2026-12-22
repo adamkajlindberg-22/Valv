@@ -1,8 +1,8 @@
 // Huset i skymningen: Styrsams bild. Ett stenhus från tjugotalet med 34 lägenheter där fönstren tänds ett i taget.
-// Samma hus på hemsidan, i filmen och på Idag, så det byggs här som text och används på båda ställena.
+// Det används i appen, på Idag och vid inloggningen. Hemsidans hus är gjort i tre dimensioner, se scripts/scen.
 // Ett tänt fönster är ett hushåll vars ärende är i ordning. På Idag är ett släckt fönster något som väntar.
 // Fönstren har tre lite olika varma toner (t0, t1, t2), som lampor i riktiga lägenheter, och bakom glaset
-// skymtar en gardin, en rullgardin eller en lampa. Hemsidan ställer huset i ett helt kvarter (kvarterSvg).
+// skymtar en gardin, en rullgardin eller en lampa.
 
 export const FONSTER = 34
 const KOLUMNER = 7, VANINGAR = 5
@@ -86,83 +86,4 @@ function husDelar(tanda: number): string {
 export function husSvg({ tanda = 0, klass = '', titel }: { tanda?: number; klass?: string; titel?: string } = {}): string {
   const tillganglig = titel ? `role="img" aria-label="${titel}"` : 'aria-hidden="true"'
   return `<svg class="hus ${klass}" viewBox="0 0 360 300" ${tillganglig} focusable="false">${husDelar(tanda)}</svg>`
-}
-
-/* ---------------------------------------------------------------- kvarteret på hemsidan */
-
-// Ett grannhus: fasad, tak, list och fönster där några lyser. Allt bestäms av ett frö, så att bilden är densamma varje gång.
-type Granne = { x: number; b: number; vaningar: number; tak: 'sadel' | 'mansard' | 'platt'; ton: number; fro: number }
-
-function granne({ x, b, vaningar, tak, ton, fro }: Granne, mark: number): string {
-  let s = fro
-  const slump = () => { s = (s * 9301 + 49297) % 233280; return s / 233280 }
-  const vh = 37, h = vaningar * vh + 26
-  const y = mark - h
-  const kolumner = Math.max(2, Math.round(b / 40))
-  const kol = (b - 16) / kolumner
-  const fb = 12, fh = 19
-  const ut: string[] = []
-  if (tak === 'sadel') ut.push(`<path class="kv-tak" d="M${x - 3} ${y + 2}l${r1(b * 0.12)}-22h${r1(b * 0.76 + 6)}l${r1(b * 0.12)} 22z"/>`)
-  if (tak === 'mansard') ut.push(`<path class="kv-tak" d="M${x - 3} ${y + 2}l10-30h${b - 14}l10 30z"/><rect class="kv-tak" x="${r1(x + b * 0.2)}" y="${y - 42}" width="10" height="16"/>`)
-  if (tak === 'platt') ut.push(`<rect class="kv-tak" x="${x - 2}" y="${y - 7}" width="${b + 4}" height="10"/><rect class="kv-tak" x="${r1(x + b * 0.62)}" y="${y - 22}" width="11" height="16"/>`)
-  ut.push(`<rect class="kv-fasad kv-ton${ton}" x="${x}" y="${y}" width="${b}" height="${h}"/>`)
-  ut.push(`<path class="kv-list" d="M${x - 2} ${y + 1}h${b + 4}M${x} ${mark - 44}h${b}"/>`)
-  for (let v = 0; v < vaningar; v++) {
-    for (let k = 0; k < kolumner; k++) {
-      const fx = r1(x + 8 + k * kol + (kol - fb) / 2)
-      const fy = y + 14 + v * vh
-      const nedre = v === vaningar - 1
-      // En port i bottenvåningen, ungefär i mitten.
-      if (nedre && k === Math.floor(kolumner / 2)) { ut.push(`<path class="kv-port" d="M${fx - 2.5} ${mark}v-27a8.5 8.5 0 0 1 17 0v27z"/>`); slump(); continue }
-      const lyser = slump() < (nedre ? 0.22 : 0.4)
-      ut.push(`<rect class="kv-f${lyser ? ' lyser l' + Math.floor(slump() * 3) : ''}" x="${fx}" y="${fy}" width="${fb}" height="${fh}" rx=".8"/>`)
-    }
-  }
-  return ut.join('')
-}
-
-const GRANNAR_V: Granne[] = [
-  { x: -30, b: 150, vaningar: 3, tak: 'sadel', ton: 1, fro: 11 },
-  { x: 120, b: 190, vaningar: 4, tak: 'mansard', ton: 0, fro: 23 },
-  { x: 310, b: 130, vaningar: 3, tak: 'platt', ton: 2, fro: 37 },
-  { x: 440, b: 185, vaningar: 4, tak: 'sadel', ton: 1, fro: 41 },
-  { x: 625, b: 222, vaningar: 5, tak: 'mansard', ton: 0, fro: 59 },
-]
-const GRANNAR_H: Granne[] = [
-  { x: 1235, b: 200, vaningar: 5, tak: 'sadel', ton: 2, fro: 67 },
-  { x: 1435, b: 195, vaningar: 4, tak: 'mansard', ton: 1, fro: 83 },
-]
-
-function lykta(x: number, mark: number): string {
-  return `<path class="kv-stolpe" d="M${x} ${mark}v-62"/><circle class="kv-sken" cx="${x}" cy="${mark - 66}" r="64" fill="url(#kv-ljus)"/>`
-    + `<circle class="kv-lykta" cx="${x}" cy="${mark - 66}" r="3.2"/><ellipse class="kv-pol" cx="${x}" cy="${mark + 4}" rx="62" ry="5" fill="url(#kv-ljus)"/>`
-}
-
-// Kvarteret: Styrsams hus mellan sina grannar, med staden bakom, gatlyktor och ljuset som speglas i den blöta gatan.
-// Husets mitt står vid 65 procent av bredden, så att rubriken får himlen till vänster.
-export function kvarterSvg({ tanda = 0, titel }: { tanda?: number; titel: string }): string {
-  const MARK = 400, SKALA = 1.25, HX = 815
-  const hus = `<g class="hus pa-vag" transform="translate(${HX} ${MARK - 294 * SKALA}) scale(${SKALA})">${husDelar(tanda)}</g>`
-  // Staden långt bort: taklinjer, en kyrkspira och en kupol.
-  const fjarran = `<path class="kv-fjarran" d="M0 400V300h60v-16h50v22h70v-30h36v18h44v-40l8-6 8 6v40h50v-20h64v26h60v-18h40v-52l5-42 5 42v52h70v-14h80v20h90V236h70v40h190v-22h60v-30h46v30h70v-44q26-34 52 0v44h60v-18h50v24h82v140z"/>`
-  return `<svg class="kvarter" viewBox="0 0 1600 480" role="img" aria-label="${titel}" focusable="false" preserveAspectRatio="xMidYMax meet">`
-    + `<defs>`
-    + `<linearGradient id="kv-glod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDB37E" stop-opacity="0"/><stop offset=".55" stop-color="#B9727A" stop-opacity=".28"/><stop offset="1" stop-color="#F0B47C" stop-opacity=".95"/></linearGradient>`
-    + `<linearGradient id="kv-ton" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
-    + `<radialGradient id="kv-ljus"><stop offset="0" stop-color="#FFE3A8" stop-opacity=".55"/><stop offset=".18" stop-color="#F7CC7E" stop-opacity=".26"/><stop offset=".55" stop-color="#F7CC7E" stop-opacity=".07"/><stop offset="1" stop-color="#F7CC7E" stop-opacity="0"/></radialGradient>`
-    + `<mask id="kv-mask"><rect x="0" y="400" width="1600" height="80" fill="url(#kv-ton)"/></mask>`
-    + `<filter id="kv-vatten" x="-2%" y="-10%" width="104%" height="130%"><feGaussianBlur stdDeviation="1.6 7"/></filter>`
-    + `</defs>`
-    + `<rect class="kv-glod" x="0" y="150" width="1600" height="250" fill="url(#kv-glod)"/>`
-    + fjarran
-    + `<g id="kv-hus">`
-    + GRANNAR_V.map((g) => granne(g, MARK)).join('')
-    + GRANNAR_H.map((g) => granne(g, MARK)).join('')
-    + hus
-    + lykta(262, MARK) + lykta(708, MARK) + lykta(1378, MARK)
-    + `</g>`
-    + `<rect class="kv-gata" x="0" y="400" width="1600" height="80"/>`
-    + `<g class="kv-spegel" mask="url(#kv-mask)"><use href="#kv-hus" transform="translate(0 800) scale(1 -1)" filter="url(#kv-vatten)"/></g>`
-    + `<path class="kv-kant" d="M0 400h1600"/>`
-    + `</svg>`
 }
