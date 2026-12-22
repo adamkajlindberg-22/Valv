@@ -31,7 +31,7 @@ const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockhol
     // Idag säger när nästa möte är.
     await p.goto(B + '#idag'); await vanta(p, 1500);
     const rad = await p.locator('[data-test=idag-mote]').innerText();
-    ok(/Nästa styrelsemöte är .+ klockan 18\.30, Föreningslokalen, Lindvägen 4\./.test(rad), t('Idag säger när nästa möte är'));
+    ok(/^Nästa styrelsemöte\s+\S+ \d+ \S+.* klockan 18\.30, Föreningslokalen, Lindvägen 4\./.test(rad), t('Idag säger när nästa möte är'));
     const lh = await p.locator('[data-test=idag-mote] button').boundingBox();
     ok(lh.height >= 44, t(`länken Se dagordningen är minst 44 hög (${Math.round(lh.height)})`));
     await p.locator('[data-test=idag-mote] button').click(); await vanta(p, 1200);
