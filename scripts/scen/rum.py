@@ -7,6 +7,7 @@ B, D, H = 5.4, 4.3, 3.1      # rummets bredd, djup och höjd
 BILD = {}
 
 def material():
+    MAPP[0] = BILD['mapp']
     M = {
         'massing': mat('massing', '#C79A4B', .24, 1), 'massingmatt': mat('massingmatt', '#A8853F', .42, 1),
         'valnot': mat('valnot', '#6A4128', .38, sorts='tra', skala=1.4), 'mork': mat('mork', '#33201A', .34, sorts='tra', skala=1.4),
@@ -17,7 +18,7 @@ def material():
         'blasammet': mat('blasammet', '#27407A', .85, sheen=.7), 'gronsammet': mat('gronsammet', '#1F5A45', .85, sheen=.7), 'rodsammet': mat('rodsammet', '#8E2A22', .85, sheen=.7), 'ockra': mat('ockra', '#C08A34', .85, sheen=.5),
         'glasvatten': mat('glasvatten', '#C9D8DA', .08), 'lader': mat('lader', '#7A3E22', .42, sorts='puts'), 'vit': mat('vit', '#F1EEE4', .6),
     }
-    for k in ('faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'tavla1', 'tavla2', 'tavla3', 'urtavla'): M[k] = bildmat(k, f"{BILD['mapp']}/{k}.png")
+    for k in ('faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'tavla1', 'tavla2', 'tavla3', 'tavla4', 'urtavla'): M[k] = bildmat(k, f"{BILD['mapp']}/{k}.png")
     return M
 
 def skal(M, cx, z, vagg, golv, panel=None, panelh=1.0, tak=None, lister=True, sidor=True):
@@ -142,7 +143,7 @@ def trapphus(M, cx, z):
         lada(cx + u, v, z + w, .36, .012, .24, M['papper'], .004, rot=(math.radians(-14 + i * 6), math.radians(-12 + i * 9), math.radians(i * 11 - 16)), namn=f'd_brev{i}')
 
 def kassor(M, cx, z):
-    skal(M, cx, z, mat('v_kass', '#B27C2E', .85, sorts='puts', skala=.5), mat('g_kass', '#8A5A35', .3, sorts='parkett'), M['mork'], 1.0)
+    skal(M, cx, z, mat('v_kass', '#B27C2E', .85, sorts='tapet'), mat('g_kass', '#8A5A35', .3, sorts='fiskben'), M['mork'], 1.0)
     matta(M, cx, 1.9, z, 3.6, 2.5, mat('matta2', '#22345A', .95), M['ockra']); skrivbord(M, cx, 1.95, z, 2.7, 1.25, .84, 'valnot')
     b = z + .85
     ark(cx + .1, 1.72, b, .52, .735, M['faktura'], .06, .006, 'fakturan')
@@ -163,7 +164,7 @@ def kassor(M, cx, z):
     for i in range(4):
         for j in range(5): lada(x - .43 + i * .287, D - .54, z + .12 + j * .35, .262, .03, .32, M['ek'], .008); klot(x - .43 + i * .287, D - .565, z + .22 + j * .35, .016, M['massing'], sidor=10); lada(x - .43 + i * .287, D - .56, z + .3 + j * .35, .14, .01, .05, M['papper'], .002)
     lada(x, D - .28, z + 1.97, .34, .2, .36, M['mork'], .02); yta([(x - .13, D - .385, z + 2.02), (x + .13, D - .385, z + 2.02), (x + .13, D - .385, z + 2.28), (x - .13, D - .385, z + 2.28)], M['urtavla'], [(0, 0), (1, 0), (1, 1), (0, 1)]); ring(x, D - .39, z + 2.15, .135, .012, M['massing'], rot=(math.pi / 2, 0, 0))
-    for i in range(3): tavla(cx - 1.75 + i * .86, D, z + 1.45, .52, .66, M[('tavla2', 'tavla3', 'tavla2')[i]], M['massing'], .03, .035)
+    for i in range(3): tavla(cx - 1.75 + i * .86, D, z + 1.45, .52, .66, M[('tavla4', 'tavla2', 'tavla3')[i]], M['massing'], .03, .035)
     vaxt(M, cx - 2.25, D - .5, z, 1.45, 11, 'gront'); pendel(M, cx - .3, 1.9, z + H, .5, .16, 70)
 
 def sparren(M, cx, z):
@@ -187,12 +188,12 @@ def sparren(M, cx, z):
     ror([(tx - .2, ty, t + .245), (tx - .11, ty, t + .3), (tx + .11, ty, t + .3), (tx + .2, ty, t + .245)], .021, M['svart'], 'd_lur')
     for s in (-1, 1): svarv(tx + s * .2, ty, t + .2, [(0, 0), (.055, 0), (.058, .025), (.03, .06), (0, .065)], M['svart'], 24, f'd_lurdel{s}')
     ark(tx + .16, ty - .28, t, .16, .22, M['papper'], .3, .004); lampa('telefonljus', tx, ty - .6, z + 2.5, 150, '#FFD9A8', .12, 56, (tx, ty, z + .9))
-    for i in range(3): tavla(cx - 1.85 + i * 1.05 + (1.1 if i > 1 else 0) - (0 if i < 2 else .25), D, z + 1.42, .56, .74, M[('tavla3', 'tavla2', 'tavla3')[i]], M['massing'], .03, .035)
+    for i in range(3): tavla(cx - 1.85 + i * 1.05 + (1.1 if i > 1 else 0) - (0 if i < 2 else .25), D, z + 1.42, .56, .74, M[('tavla3', 'tavla4', 'tavla2')[i]], M['massing'], .03, .035)
     for s in (-1, 1):
         lada(cx + 2.35 if s > 0 else cx - 2.35, D - .1, z + 1.7, .1, .1, .3, M['massing'], .01); klot(cx + s * 2.35, D - .2, z + 2.1, .085, M['glob']); lampa('vagg', cx + s * 2.35, D - .24, z + 2.12, 38, r=.08)
 
 def styrelserum(M, cx, z):
-    skal(M, cx, z, mat('v_styr', '#3E5EAA', .7, sorts='puts', skala=.4), mat('g_styr', '#7A4B2C', .28, sorts='parkett'), mat('p_styr', '#2A427E', .4), 1.0)
+    skal(M, cx, z, mat('v_styr', '#3E5EAA', .7, sorts='tapet'), mat('g_styr', '#7A4B2C', .28, sorts='fiskben'), mat('p_styr', '#2A427E', .4), 1.0)
     matta(M, cx, 2.05, z, 4.4, 2.9, mat('matta3', '#5E2430', .95), M['ockra'])
     # Bordet är ovalt
     n = 64; v = []; f = []
@@ -226,7 +227,7 @@ def styrelserum(M, cx, z):
     for i in range(5): u = cx - .84 + i * .42; klot(u, 2.05, z + 2.3, .105, M['glob'], sidor=28); lampa('klotljus', u, 2.05, z + 2.3, 34, r=.1)
 
 def arkiv(M, cx, z):
-    skal(M, cx, z, mat('v_ark', '#1D4637', .7, sorts='puts', skala=.4), mat('g_ark', '#6E4527', .3, sorts='parkett'), None, 1.0)
+    skal(M, cx, z, mat('v_ark', '#1D4637', .7, sorts='puts', skala=.4), mat('g_ark', '#6E4527', .3, sorts='fiskben'), None, 1.0)
     f = [mat(f'parm{i}', c, .55) for i, c in enumerate(('#1E3B63', '#7E2C25', '#C08A34', '#1F5A45', '#3B2A44'))]; y = D - .2
     lada(cx, D - .02, z, B - .1, .03, H - .15, M['valnot'], 0)
     for i in range(6): lada(cx - B / 2 + .1 + i * (B - .2) / 5, y, z + .1, .055, .38, H - .3, M['valnot'], .008)
@@ -253,7 +254,7 @@ def arkiv(M, cx, z):
     vaxt(M, cx - 2.2, 1.35, z, 1.2, 21, 'massingmatt'); pendel(M, cx - .9, 1.9, z + H, .45, .17, 80); pendel(M, cx + 1.6, 2.2, z + H, .45, .17, 60)
 
 def revisor(M, cx, z):
-    skal(M, cx, z, mat('v_rev', '#7A4262', .75, sorts='puts', skala=.4), mat('g_rev', '#70452A', .28, sorts='parkett'), mat('p_rev', '#59304E', .4), 1.0)
+    skal(M, cx, z, mat('v_rev', '#7A4262', .75, sorts='tapet'), mat('g_rev', '#70452A', .28, sorts='fiskben'), mat('p_rev', '#59304E', .4), 1.0)
     # Öppna spisen
     x = cx + 1.45; my = M['marmor']
     for s in (-1, 1): lada(x + s * .72, D - .22, z, .26, .44, 1.12, my, .02)
@@ -299,7 +300,7 @@ def vind(M, cx, z):
     lada(ux, uy - .09, uz - .1, .05, .02, .78, M['svart'], .008, namn='d_visare'); klot(ux, uy - .1, uz, .06, M['massing'])
     lada(ux, uy + .1, z, 1.1, .5, .42, M['valnot'], .03); lada(ux, uy + .1, z + .42, .8, .36, .1, M['valnot'], .02)
     # Kistan, lådorna och nyckeln
-    lada(cx + 1.75, 2.5, z, 1.05, .62, .48, M['lader'], .03); cyl(cx + 1.75, 2.5, z + .48 - .525, .31, 1.05, M['lader'], rot=(0, math.pi / 2, 0), sidor=40)
+    lada(cx + 1.75, 2.5, z, 1.05, .62, .48, M['lader'], .03); cyl(cx + 1.75, 2.5, z + .48 - .535, .31, 1.07, M['lader'], rot=(0, math.pi / 2, 0), sidor=40)
     for s in (-1, 0, 1): lada(cx + 1.75 + s * .4, 2.5, z, .06, .65, .5, M['massing'], .01); ring(cx + 1.75 + s * .4, 2.5, z + .48, .315, .012, M['massing'], rot=(0, math.pi / 2, 0))
     for i in range(3): lada(cx - 2.05 + .05 * i, 2.8 - .1 * i, z + i * .3, .7 - .1 * i, .5, .29, M['papper2'], .01, rot=(0, 0, .1 * i - .1)); lada(cx - 2.05 + .05 * i, 2.54 - .1 * i, z + .1 + i * .3, .2, .012, .1, M['papper'], .002, rot=(0, 0, .1 * i - .1))
     kx, ky, kz = cx + 1.55, 1.35, z + 1.35; ring(kx, ky, kz + .3, .13, .03, M['massing'], rot=(math.pi / 2, 0, 0), namn='d_nyckel'); cyl(kx, ky, kz - .32, .025, .5, M['massing'], sidor=20, namn='d_nyckel1'); ring(kx, ky, kz + .15, .035, .014, M['massing'], namn='d_nyckel4', sidor=24)

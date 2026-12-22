@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Logo, Markning, Sidhuvud, skjutUpp, useApp } from '../ui'
+import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp } from '../ui'
 import {
   andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, lokalIdag,
   nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet,
 } from './data'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { FelRad } from './Sidor'
+import { BOENDERUBRIK, Boendeband } from './Boendeband'
 import { datumMedAr, felText } from './text'
 
 // Från styrelsen: styrelsen skriver nyheter till de boende och väljer vilka dokument de ser.
@@ -220,15 +221,12 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
 
 const lokalFel = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 
-function Sida({ forening, children }: { forening: string; children: ReactNode }) {
+function Sida({ forening, titel, children }: { forening: string; titel?: string; children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg">
-      <main className="mx-auto max-w-xl px-5 py-8 md:py-14">
-        <div className="flex items-center justify-between gap-4">
-          <Logo />
-          {forening && <span className="text-right font-bold">{forening}</span>}
-        </div>
-        {children}
+      <main>
+        <Boendeband forening={forening}>{titel && <h1 className={BOENDERUBRIK}>{titel}</h1>}</Boendeband>
+        <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">{children}</div>
       </main>
     </div>
   )
@@ -245,14 +243,13 @@ export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: () => v
 
   if (fel && !s) {
     return (
-      <Sida forening="">
-        <h1 className="mt-10 text-h2 md:text-h1">Sidan hittades inte</h1>
+      <Sida forening="" titel="Sidan hittades inte">
         <p className="mt-4">{fel}</p>
         <p className="mt-4">Kontrollera att hela länken kom med. Den finns också som QR-kod på anslaget i trapphuset. Styrelsen kan ha bytt länken, och då sätter de upp ett nytt anslag.</p>
       </Sida>
     )
   }
-  if (!s) return <Sida forening=""><p className="mt-10 text-muted" role="status">Hämtar sidan</p></Sida>
+  if (!s) return <Sida forening=""><p className="text-muted" role="status">Hämtar sidan</p></Sida>
 
   const jourTel = s.jour?.replace(/[^\d+]/g, '')
   const oppna = async (vag: string) => {
@@ -263,8 +260,7 @@ export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: () => v
   }
 
   return (
-    <Sida forening={s.forening}>
-      <h1 className="mt-10 text-h2 md:text-h1">Från styrelsen</h1>
+    <Sida forening={s.forening} titel="Från styrelsen">
       <p className="mt-3">Här skriver styrelsen till alla som bor i {s.samfallighet ? 'samfälligheten' : 'föreningen'}. Har du en felanmälan eller en fråga skriver du till styrelsen, så blir det ett ärende som du kan följa.</p>
       <div className="mt-6">{skriv
         ? <Knapp variant="primar" onClick={skriv}>Skriv till styrelsen</Knapp>
@@ -376,14 +372,13 @@ export function Nyhetsmejl({ nyckel }: { nyckel: string }) {
 
   if (fel && !s) {
     return (
-      <Sida forening="">
-        <h1 className="mt-10 text-h2 md:text-h1">Länken fungerar inte</h1>
+      <Sida forening="" titel="Länken fungerar inte">
         <p className="mt-4">{fel}</p>
         <p className="mt-4">Vill du ha mejl kan du anmäla dig igen på sidan Från styrelsen. Länken finns som QR-kod på anslaget i trapphuset.</p>
       </Sida>
     )
   }
-  if (!s) return <Sida forening=""><p className="mt-10 text-muted" role="status">Hämtar</p></Sida>
+  if (!s) return <Sida forening=""><p className="text-muted" role="status">Hämtar</p></Sida>
 
   const bekrafta = async () => {
     try { await bekraftaNyhetsmejl(nyckel); setS({ ...s, bekraftad: true }); setStatus(`Klart. Du får ett mejl till ${s.epost} när styrelsen skriver en nyhet.`) }
@@ -397,16 +392,14 @@ export function Nyhetsmejl({ nyckel }: { nyckel: string }) {
 
   if (slutat) {
     return (
-      <Sida forening={s.forening}>
-        <h1 className="mt-10 text-h2 md:text-h1">Du får inga fler mejl</h1>
+      <Sida forening={s.forening} titel="Du får inga fler mejl">
         <p className="mt-4">Adressen {s.epost} är borttagen. Nyheterna finns kvar på sidan, och du kan anmäla dig igen där när du vill.</p>
         {tillSidan}
       </Sida>
     )
   }
   return (
-    <Sida forening={s.forening}>
-      <h1 className="mt-10 text-h2 md:text-h1">Mejl från styrelsen</h1>
+    <Sida forening={s.forening} titel="Mejl från styrelsen">
       {s.bekraftad ? (
         <>
           <p className="mt-4" role="status">{status || `Du får ett mejl till ${s.epost} när styrelsen skriver en nyhet.`}</p>

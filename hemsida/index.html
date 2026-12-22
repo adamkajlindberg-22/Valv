@@ -27,6 +27,7 @@
     <script type="module" src="./meny.ts"></script>
     <script type="module" src="./resa.ts"></script>
     <script type="module" src="./film.ts"></script>
+    <script type="module" src="./pris.ts"></script>
     <script type="module" src="./anmalan.ts"></script>
   </head>
   <body id="topp">
@@ -56,7 +57,7 @@
         <div class="resa-scen" aria-hidden="true">
           <picture class="resa-bild">
             <source media="(orientation: portrait)" srcset="./hus/hem-hog.webp" />
-            <img src="./hus/hem-bred.webp" width="1600" height="900" alt="" fetchpriority="high" />
+            <img src="./hus/hem-bred.webp" width="2400" height="1350" alt="" fetchpriority="high" />
           </picture>
           <canvas class="resa-duk"></canvas>
           <div class="resa-dis"></div>
@@ -75,7 +76,7 @@
           <a class="resa-in" href="#ingar">Gå in i huset</a>
         </div>
         <div class="kapitel kapitel-oppet" id="ingar" data-sida="v">
-          <img class="kapitel-bild" src="./hus/r-hus.webp" width="1200" height="1200" loading="lazy" decoding="async" alt="Huset i genomskärning. Sju upplysta rum, från trapphuset längst ned till vinden." />
+          <img class="kapitel-bild" src="./hus/r-hus.webp" width="1440" height="1440" loading="lazy" decoding="async" alt="Huset i genomskärning. Sju upplysta rum, från trapphuset längst ned till vinden." />
           <div class="kapitel-text">
             <h2>Allt styrelsen gör får plats i ett hus</h2>
             <p>Styrsam har ett rum för varje del av uppdraget. Allt ingår i priset.</p>
@@ -91,7 +92,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="v" id="trapphuset">
-          <img class="kapitel-bild" src="./hus/r-trapphus.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Trapphuset med brevlådor, en trappa och ett anslag med en QR-kod. Brev är på väg till styrelsen." />
+          <img class="kapitel-bild" src="./hus/r-trapphus.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Trapphuset med brevlådor, en trappa och ett anslag med en QR-kod. Brev är på väg till styrelsen." />
           <div class="kapitel-text">
             <h2>Trapphuset</h2>
             <p>Medlemmarna skannar koden på anslagstavlan och skriver till styrelsen.</p>
@@ -103,7 +104,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="h" id="kassoren">
-          <img class="kapitel-bild" src="./hus/r-kassor.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Kassörens skrivbord med en faktura och en stämpel i mässing." />
+          <img class="kapitel-bild" src="./hus/r-kassor.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Kassörens skrivbord med en faktura och en stämpel i mässing." />
           <div class="kapitel-text">
             <h2>Kassörens rum</h2>
             <p>Fotografera fakturan. Styrsam fyller i belopp, bankgiro och förfallodag när de går att läsa.</p>
@@ -115,7 +116,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="v" id="sparren">
-          <img class="kapitel-bild" src="./hus/r-sparren.webp" width="1200" height="744" loading="lazy" decoding="async" alt="En falsk faktura på en piedestal bakom rep, bredvid en telefon." />
+          <img class="kapitel-bild" src="./hus/r-sparren.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="En falsk faktura på en piedestal bakom rep, bredvid en telefon." />
           <div class="kapitel-text">
             <h2>Spärren</h2>
             <p>En bluffaktura kommer hit, men inte längre.</p>
@@ -128,7 +129,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="h" id="protokollet">
-          <img class="kapitel-bild" src="./hus/r-styrelserum.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Styrelserummet med ett ovalt bord. Ett protokoll reser sig över inspelaren mitt på bordet." />
+          <img class="kapitel-bild" src="./hus/r-styrelserum.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Styrelserummet med ett ovalt bord. Ett protokoll reser sig över inspelaren mitt på bordet." />
           <div class="kapitel-text">
             <h2>Styrelserummet</h2>
             <p>Tryck på Spela in när mötet börjar. Efteråt väntar ett förslag till protokoll efter er dagordning.</p>
@@ -140,7 +141,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="v" id="arkivet">
-          <img class="kapitel-bild" src="./hus/r-arkiv.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Arkivet med pärmar från golv till tak och en stege." />
+          <img class="kapitel-bild" src="./hus/r-arkiv.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Arkivet med pärmar från golv till tak och en stege." />
           <div class="kapitel-text">
             <h2>Arkivet</h2>
             <p>Protokoll, stadgar, avtal och beslut på samma hylla, även när styrelsen byts.</p>
@@ -152,7 +153,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="h" id="revisorn">
-          <img class="kapitel-bild" src="./hus/r-revisor.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Revisorns rum med en öppen spis och en kontrollrapport under ett förstoringsglas." />
+          <img class="kapitel-bild" src="./hus/r-revisor.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Revisorns rum med en öppen spis och en kontrollrapport under ett förstoringsglas." />
           <div class="kapitel-text">
             <h2>Revisorns rum</h2>
             <p>Revisorn läser fakturor, beslut och protokoll utan att kunna ändra något.</p>
@@ -164,7 +165,7 @@
           </div>
         </div>
         <div class="kapitel" data-sida="v" id="vinden">
-          <img class="kapitel-bild" src="./hus/r-vind.webp" width="1200" height="744" loading="lazy" decoding="async" alt="Vinden med en stor klocka där siffrorna är årets månader, en kista och en nyckel." />
+          <img class="kapitel-bild" src="./hus/r-vind.webp" width="1800" height="1116" loading="lazy" decoding="async" alt="Vinden med en stor klocka där siffrorna är årets månader, en kista och en nyckel." />
           <div class="kapitel-text">
             <h2>Vinden</h2>
             <p>Här går årets klocka, och här ligger nyckeln till nästa styrelse.</p>
@@ -282,8 +283,8 @@
       </section>
 
 
-      <section id="bedragerier" class="hs-papper" aria-labelledby="r-bedr">
-        <div class="hs-bild"><img src="./hus/bild-kupa.webp" width="2200" height="1000" loading="lazy" decoding="async" alt="En falsk faktura under en glaskupa i spärren." /></div>
+      <section id="bedragerier" class="hs-rum hs-rum-sparr" aria-labelledby="r-bedr">
+        <div class="hs-bild"><img src="./hus/bild-kupa.webp" width="2560" height="1164" loading="lazy" decoding="async" alt="En falsk faktura under en glaskupa i spärren." /></div>
         <div class="hs-bredd hs-luft hs-sida">
           <div class="hs-sida-rubrik">
             <h2 id="r-bedr" class="hs-rubrik-2">Bluffakturor stoppas innan någon betalar</h2>
@@ -293,7 +294,7 @@
             </p>
             <p class="mt-5">Nästan var tredje förening saknade rutiner för fakturor eller följde dem inte.</p>
             <p class="mt-5">Styrsam gör rutinerna till något som händer av sig själv, så att ingen behöver komma ihåg dem.</p>
-            <p class="mt-8"><a class="hs-lank hs-rad" href="./bedrageri/">Varningstecken, och vad ni gör om ni redan har betalat</a></p>
+            <p class="mt-8"><a class="hs-lank-ljus hs-rad" href="./bedrageri/">Varningstecken, och vad ni gör om ni redan har betalat</a></p>
             <p class="mt-3 text-help text-muted">Källa: Brå, Bostadsrättsföreningars utsatthet och sårbarhet för ekonomisk brottslighet, mars 2026. Urvalet var inte slumpmässigt, så siffrorna visar mönstret snarare än exakt hur vanligt det är.</p>
           </div>
           <ul class="hs-skydd">
@@ -309,8 +310,8 @@
       </section>
 
 
-      <section id="vardag" class="hs-papper" aria-labelledby="r-vardag">
-        <div class="hs-bild"><img src="./hus/bild-skrivbord.webp" width="2200" height="1000" loading="lazy" decoding="async" alt="Kassörens skrivbord. Stämpeln är på väg ned mot en faktura." /></div>
+      <section id="vardag" class="hs-ljust" aria-labelledby="r-vardag">
+        <div class="hs-bild"><img src="./hus/bild-skrivbord.webp" width="2560" height="1164" loading="lazy" decoding="async" alt="Kassörens skrivbord. Stämpeln är på väg ned mot en faktura." /></div>
         <div class="hs-bredd hs-luft">
           <div class="hs-tva">
             <h2 id="r-vardag" class="hs-rubrik-2">Så använder ni Styrsam</h2>
@@ -335,12 +336,26 @@
             <p class="mt-5">Ni provar gratis till efter ert nästa styrelsemöte, högst 90 dagar, utan kort. Provperioden går inte över i ett abonnemang av sig själv.</p>
             <p class="mt-7"><a class="hs-lank hs-rad" href="#registrera">Registrera föreningen och börja prova</a></p>
           </div>
-          <dl class="hs-prislista"><!--PRISER-->
-          </dl>
+          <div>
+            <div class="prisval" hidden>
+              <svg viewBox="-2 0 612 202" aria-hidden="true"></svg>
+              <div class="prisval-in">
+                <label for="hushall-val"><span>Antal hushåll</span> <b data-falt="antal">32</b></label>
+                <input id="hushall-val" type="range" min="5" max="150" value="32" />
+                <p class="prisval-pris"><span data-falt="pris"></span><small>om året, med moms</small></p>
+                <p class="prisval-rad"><span data-falt="utan"></span><span data-falt="var"></span></p>
+              </div>
+            </div>
+            <details class="prisalla egen" open>
+              <summary>Hela prislistan</summary>
+              <dl class="hs-prislista"><!--PRISER-->
+              </dl>
+            </details>
+          </div>
         </div>
       </section>
 
-      <section id="sakerhet" aria-labelledby="r-sak" class="hs-ljust">
+      <section id="sakerhet" aria-labelledby="r-sak" class="hs-rum hs-rum-arkiv">
         <div class="hs-bredd hs-luft">
           <h2 id="r-sak" class="hs-rubrik-2">Säkerhet och era uppgifter</h2>
           <ul class="hs-tre">
@@ -349,9 +364,9 @@
             <li><h3>Vi ber aldrig om koder</h3><p>Styrsam ber aldrig att ni lämnar ut en kod i ett mejl eller ett samtal, och byter aldrig sitt bankgiro i ett mejl.</p></li>
           </ul>
           <p class="mt-10 flex flex-wrap gap-x-8 gap-y-2">
-            <a class="hs-lank hs-rad" href="./villkor.txt">Villkoren</a>
-            <a class="hs-lank hs-rad" href="./bitradesavtal.txt">Personuppgiftsbiträdesavtalet</a>
-            <a class="hs-lank hs-rad" href="./integritet.txt">Integritetspolicyn</a>
+            <a class="hs-lank-ljus hs-rad" href="./villkor.txt">Villkoren</a>
+            <a class="hs-lank-ljus hs-rad" href="./bitradesavtal.txt">Personuppgiftsbiträdesavtalet</a>
+            <a class="hs-lank-ljus hs-rad" href="./integritet.txt">Integritetspolicyn</a>
           </p>
           <p class="mt-2 text-help text-muted">Alla tre är utkast tills en jurist har läst dem.</p>
         </div>
@@ -403,7 +418,7 @@
     </main>
 
     <section id="kontakt" class="hs-nattsida" aria-labelledby="r-kontakt">
-      <div class="hs-bild"><img src="./hus/bild-port.webp" width="2200" height="1300" loading="lazy" decoding="async" alt="Husets port om kvällen, med två tända lampor." /></div>
+      <div class="hs-bild"><img src="./hus/bild-port.webp" width="2560" height="1510" loading="lazy" decoding="async" alt="Husets port om kvällen, med två tända lampor." /></div>
         <div class="hs-bredd hs-luft hs-kontakt">
         <div>
           <h2 id="r-kontakt" class="hs-rubrik-2">Kom igång</h2>
@@ -420,7 +435,7 @@
             <h3 id="r-anmalan" class="hs-rubrik-3">Registrera er förening</h3>
             <p class="mt-2 text-help text-muted">Det kostar ingenting och binder er inte till något.</p>
             <label class="hs-falt mt-6"><span>Föreningens namn</span><input name="forening" required minlength="2" maxlength="200" autocomplete="organization" /></label>
-            <div class="mt-5 grid gap-5 sm:grid-cols-[1fr_9rem]">
+            <div class="mt-5 grid gap-5 sm:grid-cols-[1fr_12.5rem]">
               <label class="hs-falt"><span>Organisationsnummer <small>(tio siffror)</small></span><input name="orgnr" required inputmode="numeric" maxlength="13" pattern="\s*\d{6}[\s\-]?\d{4}\s*" autocomplete="off" /></label>
               <label class="hs-falt"><span>Antal hushåll <small>(valfritt)</small></span><input name="hushall" type="number" inputmode="numeric" min="1" max="10000" /></label>
             </div>

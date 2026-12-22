@@ -33,6 +33,22 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     if (namn === 'mobil') await p.screenshot({ path: `${UT}hs/mobil-topp.png` })
     await c.close()
   }
+  // Prisväljaren: ett fönster per hushåll, samma pris som i appen, och antalet följer med till registreringen
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await c.newPage(); await p.goto(B); await p.waitForLoadState('networkidle')
+    const val = p.getByRole('slider', { name: 'Antal hushåll' }), ruta = p.locator('.prisval'), text = async () => (await ruta.innerText()).replace(/\s+/g, ' ')
+    const satt = (n) => val.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) }, n)
+    for (const [n, med, utan] of [[15, '2 000 kr', '1 600 kr'], [16, '3 500 kr', '2 800 kr'], [50, '5 000 kr', '4 000 kr'], [51, '7 000 kr', '5 600 kr'], [120, '9 000 kr', '7 200 kr'], [150, '12 000 kr', '9 600 kr']]) {
+      await satt(n); const t = await text()
+      kolla(t.includes(med + ' om året, med moms') && t.includes(utan + ' utan moms') && await ruta.locator('rect.tand').count() === n, `prisväljaren: ${n} hushåll kostar ${med} och tänder ${n} fönster`)
+    }
+    kolla((await text()).includes('150 eller fler') && !(await text()).includes('per hushåll'), 'prisväljaren: sista läget säger 150 eller fler')
+    await satt(40); kolla((await text()).includes('125 kr per hushåll'), 'prisväljaren: priset per hushåll räknas'); kolla(await p.locator('#anmalan [name=hushall]').inputValue() === '40', 'prisväljaren: antalet följer med till registreringen')
+    await val.focus(); await p.keyboard.press('ArrowRight'); kolla((await val.getAttribute('aria-valuetext')) === '41 hushåll, 5\u00a0000\u00a0kr om året med moms', 'prisväljaren: går att ställa med tangentbordet och läses upp')
+    kolla(!(await p.locator('.prisalla dl').isVisible()), 'prislistan är hopfälld'); await p.getByText('Hela prislistan').click(); kolla(await p.getByText('Fler än 120 hushåll').isVisible(), 'prislistan går att öppna')
+    await c.close()
+    const u = await b.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }); const q = await u.newPage(); await q.goto(B); kolla(await q.getByText('Fler än 120 hushåll').isVisible() && !(await q.locator('.prisval').isVisible()), 'utan skript visas hela prislistan'); await u.close()
+  }
   // 2. Kvällsläge
   {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })

@@ -4,6 +4,7 @@ from mathutils import Vector, Matrix, Euler
 
 GRUPP = [None]          # den samling nya delar hamnar i, till exempel rummets namn
 MAT = {}
+MAPP = ['']              # var bilderna från bilder.py ligger
 
 def rensa():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -52,6 +53,22 @@ def mat(namn, farg='#ffffff', grov=.7, metall=0, ljus=0, sorts=None, skala=1., b
             t = n.new('ShaderNodeTexBrick'); t.inputs['Scale'].default_value = 1; t.inputs['Brick Width'].default_value = 1.1; t.inputs['Row Height'].default_value = .16
             t.inputs['Mortar Size'].default_value = .004; t.inputs['Color1'].default_value = tona(.72); t.inputs['Color2'].default_value = tona(1.22); t.inputs['Mortar'].default_value = tona(.25)
             l.new(mp.outputs[0], t.inputs['Vector']); l.new(t.outputs['Color'], b.inputs['Base Color']); ramp = None
+        elif sorts == 'fiskben':
+            mp.inputs['Rotation'].default_value = (0, 0, math.radians(45)); mp.inputs['Scale'].default_value = (skala, skala, skala); t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(MAPP[0] + '/fiskben.png', check_existing=True); t.image.colorspace_settings.name = 'Non-Color'
+            x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[7].default_value = tona(1.75); l.new(mp.outputs[0], t.inputs[0]); l.new(t.outputs[0], x.inputs[6]); l.new(x.outputs[2], b.inputs['Base Color']); ramp = None
+        elif sorts == 'tapet':
+            # Ton i ton: breda ränder och en liten ruter mitt i varannan
+            def r(op, a, c=None, k=0.):
+                q = n.new('ShaderNodeMath'); q.operation = op; l.new(a, q.inputs[0]); q.inputs[1].default_value = k
+                if c is not None: l.new(c, q.inputs[1])
+                return q.outputs[0]
+            sx = n.new('ShaderNodeSeparateXYZ'); l.new(tc.outputs['Object'], sx.inputs[0]); u = r('MULTIPLY', r('ADD', sx.outputs[0], sx.outputs[1]), k=1 / .3); fu = r('FRACT', u); rand = r('LESS_THAN', fu, k=.5)
+            du = r('ABSOLUTE', r('SUBTRACT', fu, k=.25)); fz = r('ABSOLUTE', r('SUBTRACT', r('FRACT', r('MULTIPLY', sx.outputs[2], k=1 / .24)), k=.5)); ruter = r('LESS_THAN', r('ADD', r('MULTIPLY', du, k=2.2), r('MULTIPLY', fz, k=1.)), k=.17); prick = r('LESS_THAN', r('ADD', r('MULTIPLY', du, k=2.2), fz), k=.07)
+            v = r('ADD', r('ADD', r('MULTIPLY', rand, k=.13), r('MULTIPLY', ruter, k=.34)), r('MULTIPLY', prick, k=-.34)); ramp.color_ramp.elements[0].position = 0; ramp.color_ramp.elements[1].position = 1; ramp.color_ramp.elements[0].color = tona(.9); ramp.color_ramp.elements[1].color = tona(1.75); l.new(v, ramp.inputs[0]); t = None
+        elif sorts == 'hallar':
+            t = n.new('ShaderNodeTexBrick'); t.inputs['Scale'].default_value = skala; t.inputs['Brick Width'].default_value = .92; t.inputs['Row Height'].default_value = .62; t.inputs['Bias'].default_value = -.1
+            t.inputs['Mortar Size'].default_value = .012; t.inputs['Color1'].default_value = tona(.8); t.inputs['Color2'].default_value = tona(1.16); t.inputs['Mortar'].default_value = tona(.32)
+            l.new(mp.outputs[0], t.inputs['Vector']); l.new(t.outputs['Color'], b.inputs['Base Color']); ramp = None
         elif sorts == 'rutor':
             t = n.new('ShaderNodeTexChecker'); t.inputs['Scale'].default_value = skala; t.inputs['Color1'].default_value = c; t.inputs['Color2'].default_value = tona(.28)
             mp.inputs['Rotation'].default_value = (0, 0, math.radians(45)); mp.inputs['Location'].default_value = (0, 0, .013)
@@ -66,7 +83,7 @@ def mat(namn, farg='#ffffff', grov=.7, metall=0, ljus=0, sorts=None, skala=1., b
             ramp.color_ramp.elements[0].color = tona(.82); ramp.color_ramp.elements[1].color = tona(1.12)
             l.new(mp.outputs[0], t.inputs['Vector']); l.new(t.outputs['Fac'], ramp.inputs[0])
         if ramp: l.new(ramp.outputs[0], b.inputs['Base Color'])
-        if bump:
+        if bump and t:
             bu = n.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = bump; bu.inputs['Distance'].default_value = .02
             ut = t.outputs.get('Fac') or t.outputs.get('Distance'); l.new(ut, bu.inputs['Height']); l.new(bu.outputs[0], b.inputs['Normal'])
     return m
@@ -77,6 +94,32 @@ def bildmat(namn, fil, grov=.75):
     n = m.node_tree.nodes; l = m.node_tree.links; b = n['Principled BSDF']; b.inputs['Roughness'].default_value = grov
     t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(fil); u = n.new('ShaderNodeUVMap'); u.uv_map = 'bild'
     l.new(u.outputs[0], t.inputs[0]); l.new(t.outputs[0], b.inputs['Base Color'])
+    return m
+
+def fonstermat(namn, ljust):
+    """Grannarnas fönster. uv-lagret 'bild' är platsen i rutan, och heltalet i u skiljer fönstren åt."""
+    if namn in MAT: return MAT[namn]
+    m = bpy.data.materials.new(namn); m.use_nodes = True; MAT[namn] = m; n = m.node_tree.nodes; l = m.node_tree.links; b = n['Principled BSDF']
+    def nod(sort, op=None, **k):
+        q = n.new('ShaderNode' + sort)
+        if op: q.operation = op
+        for i, v in k.items(): q.inputs[int(i[1:])].default_value = v
+        return q
+    def r(op, a, c=None, **k):
+        q = nod('Math', op, **k); l.new(a, q.inputs[0])
+        if c is not None: l.new(c, q.inputs[1])
+        return q.outputs[0]
+    uv = nod('UVMap'); uv.uv_map = 'bild'; sx = nod('SeparateXYZ'); l.new(uv.outputs[0], sx.inputs[0]); u = r('FRACT', sx.outputs[0]); nr = r('FLOOR', sx.outputs[0]); v = sx.outputs[1]
+    wn = nod('TexWhiteNoise'); wn.noise_dimensions = '1D'; l.new(nr, wn.inputs['W']); slump = wn.outputs['Value']
+    ramp = nod('ValToRGB'); e = ramp.color_ramp.elements
+    if ljust:
+        dx = r('SUBTRACT', u, _1=.5); dy = r('SUBTRACT', v, _1=.66); d = r('SQRT', r('ADD', r('MULTIPLY', dx, dx), r('MULTIPLY', r('MULTIPLY', dy, dy), _1=.45)))   # ljuset från en taklampa
+        e[0].position = .02; e[0].color = rgb('#FFE9BE'); e[1].position = .62; e[1].color = rgb('#9A5A26'); q = e.new(.24); q.color = rgb('#F2B768'); l.new(d, ramp.inputs[0])
+        kant = r('ABSOLUTE', dx); gard = r('GREATER_THAN', r('ADD', kant, r('MULTIPLY', slump, _1=.12)), _1=.40); veck = r('ADD', r('MULTIPLY', r('SINE', r('MULTIPLY', u, _1=90.)), _1=.14), _1=.52)
+        styrka = nod('Mix'); styrka.data_type = 'FLOAT'; l.new(gard, styrka.inputs[0]); styrka.inputs[2].default_value = 1; l.new(veck, styrka.inputs[3]); st = r('MULTIPLY', styrka.outputs[0], r('ADD', r('MULTIPLY', slump, _1=1.1), _1=.55))
+    else:
+        e[0].color = rgb('#0B1122'); e[1].color = rgb('#33416E'); l.new(r('ADD', r('MULTIPLY', v, _1=.75), r('MULTIPLY', r('ADD', u, slump), _1=.16)), ramp.inputs[0]); st = r('ADD', r('MULTIPLY', slump, _1=.18), _1=.16)
+    b.inputs['Base Color'].default_value = rgb('#141a2c'); b.inputs['Roughness'].default_value = .5; l.new(ramp.outputs[0], b.inputs['Emission Color']); l.new(st, b.inputs['Emission Strength'])
     return m
 
 def _fas(ob, r, seg=2):
@@ -197,3 +240,20 @@ def kamera(pos, mot, lins=50, dof=None, bl=2.8):
     o.rotation_euler = (Vector(mot) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.collection.objects.link(o)
     if dof: c.dof.use_dof = True; c.dof.focus_distance = dof; c.dof.aperture_fstop = bl
     bpy.context.scene.camera = o; return o
+
+def lov(punkter, m, namn='lov'):
+    """Många små blad i en enda form. punkter: (x, y, z, storlek, riktning)."""
+    v = []; f = []; mi = []
+    for i, (x, y, z, s, n, k) in enumerate(punkter):
+        a = n.cross(Vector((.31, .17, 1))).normalized(); b = n.cross(a); w = math.cos(k), math.sin(k); a, b = a * w[0] + b * w[1], b * w[0] - a * w[1]; p = Vector((x, y, z))
+        v += [p - a * s, p - b * s * .52 + n * s * .16, p + a * s, p + b * s * .52 + n * s * .16]; f.append((i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3)); mi.append(i % len(m))
+    me = bpy.data.meshes.new(namn); me.from_pydata(v, [], f); [me.materials.append(q) for q in m]; me.polygons.foreach_set('material_index', mi); me.update()
+    ob = bpy.data.objects.new(namn, me); GRUPP[0].objects.link(ob); return ob
+
+def krona(r, x, y, z, rx, rz, antal, storlek, farger, knolig=.16):
+    """En lövkrona: en mörk kärna och blad i ett ojämnt skal runt den."""
+    klot(x, y, z, 1, farger[-1], skala=(rx * .8, rx * .8, rz * .8), sidor=20, namn='karna'); P = []; bul = [(Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized(), r.uniform(.5, 1)) for _ in range(16)]
+    for i in range(antal):
+        d = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized(); u = 1 + knolig * (sum(k * max(0, d.dot(q)) ** 7 for q, k in bul) - .45) - r.random() ** 2 * .24
+        n = (d + Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))) * .42).normalized(); P.append((x + d.x * rx * u, y + d.y * rx * u, z + d.z * rz * u, storlek * r.uniform(.7, 1.25), n, r.uniform(0, 6.28)))
+    return lov(P, farger[:-1])

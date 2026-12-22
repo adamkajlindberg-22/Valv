@@ -109,7 +109,11 @@ const ALLA = 26;
     // Idag: lägre band, och rött bara som ram och siffra.
     await sida('idag');
     const band = await p.locator('main header.kvallsband').boundingBox();
-    ok(band.height < (bredd < 700 ? 215 : 260), t(`Idag: bandet är lågt (${Math.round(band.height)})`));
+    // Bandet får ta plats på en stor skärm, men det första som ska göras måste synas utan att man rullar.
+    ok(band.height < (bredd < 700 ? 215 : hojd * 0.36), t(`Idag: bandet tar högst en dryg tredjedel av skärmen (${Math.round(band.height)} av ${hojd})`));
+    await p.evaluate(() => scrollTo(0, 0));
+    const forsta = await p.locator('main .knapp').first().boundingBox();
+    if (bredd >= 700) ok(forsta && forsta.y + forsta.height <= hojd, t(`Idag: första uppgiftens knapp syns utan att rulla (${Math.round(forsta?.y ?? -1)} av ${hojd})`));
     ok(/^\d+ saker väntar$/.test((await p.locator('[data-test=idag-antal]').innerText()).trim()), t('Idag: bandet säger hur många saker som väntar'));
     const farger = await p.evaluate(() => { const li = document.querySelector('main ol > li'); const s = (e) => getComputedStyle(e).color; return { titel: s(li.querySelector('p.font-bold')), siffra: s(li.querySelector('span[aria-hidden]')), text: s(document.querySelector('main ol > li p.text-muted')) } });
     ok(farger.titel !== farger.siffra, t('Idag: varningens rubrik är inte röd, bara siffran'));

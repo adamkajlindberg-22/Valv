@@ -257,18 +257,21 @@ input::-webkit-datetime-edit { padding: 0; }
 /* Rumsbandet: rubriken står i rummets skugga till vänster, och rummet lyser till höger. */
 .rumsband { position: relative; overflow: hidden; color: var(--c-pa-natt); isolation: isolate; }
 .rumsbild { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); animation: rum-in 900ms var(--ease-mjuk) both; }
+/* Mjukt mörker under rubriken, så att den går att läsa var bilden än är ljus. */
+.rumsband::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgb(8 12 24 / .62), rgb(8 12 24 / .25) 38%, transparent 66%); }
 .rumstext { display: flex; flex-direction: column; min-height: 9.5rem; padding-block: .75rem 1.25rem; }
 .rumstext h1 { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
 .rumsskylt { background: rgb(10 14 26 / .62); }
+.boendeband h1, .boendeband p { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
 @media (min-width: 768px) {
   .rumsbild { width: 68%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
-  .rumstext { min-height: 13rem; padding-block: 1.25rem 1.75rem; }
+  .rumstext { min-height: 15rem; padding-block: 1.25rem 2rem; }
 }
 @keyframes rum-in { from { opacity: 0; transform: scale(1.05); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rumsbild { animation: none; } }
 /* På papper är rubriken svart, utan bild och indrag, och hopfällda steg står öppna. */
 @media print {
-  .rumsbild, .idagsband .kvallshus { display: none; }
+  .rumsbild, .rumsband::after, .idagsband .kvallshus { display: none; }
   .kvallsband, .kvallsband * { color: #000 !important; text-shadow: none !important; }
   .bandinne.bandinne { max-width: none; min-height: 0; padding: 0; }
   .grupp-lage::details-content { content-visibility: visible; block-size: auto; }
@@ -280,7 +283,7 @@ input::-webkit-datetime-edit { padding: 0; }
 .kvallshus img { display: block; width: 100%; height: auto; }
 .kvallshus i { position: absolute; background: #1B2244; mix-blend-mode: multiply; opacity: 0; transition: opacity .7s var(--ease-mjuk); }
 .kvallshus i.slackt { opacity: 1; }
-.kvallshus-ton { -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%); mask-image: linear-gradient(90deg, transparent, #000 42%); }
+.kvallshus-ton { -webkit-mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 58%); mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 58%); }
 @media (prefers-reduced-motion: reduce) { .kvallshus i { transition: none !important; } }
 
 /* Inloggningen: huset överst på telefonen, och till vänster om texten på en dator. */
@@ -290,8 +293,28 @@ input::-webkit-datetime-edit { padding: 0; }
   .porten { max-width: 65rem; }
   .porten-kort.porten-kort { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: min(38rem, 72vh); padding: 2.5rem 3rem 2.5rem calc(50% + 3rem); }
   .porten-kort > .kvallshus.kvallshus { position: absolute; inset: 0 50% 0 0; margin: 0; }
-  .porten-kort > .kvallshus img { height: 100%; object-fit: cover; object-position: 60% 50%; }
+  .porten-kort > .kvallshus img { height: 100%; object-fit: cover; object-position: 50% 50%; }
   .porten-mer.porten-mer { margin-top: 1.5rem; padding-left: calc(50% + 3rem); padding-right: 0; }
+}
+
+/* Visningslägets rad överst. Mörk i båda lägena, så att den hör till ramen och inte till sidan. */
+.visningsrad { --c-ink: #F3F1EA; --c-muted: #BCC2D2; --c-card: #161D36; --c-kontroll: #7F89A6; --c-line: rgb(243 241 234 / .2); --c-err: #F0A497; color-scheme: dark; color: var(--c-ink); background: #0B1020; border-bottom: 1px solid rgb(168 133 63 / .7); }
+@media (min-width: 768px) {
+  .visningsrad { padding-block: .625rem; }
+  .visningsrad-val { display: flex; align-items: center; justify-content: space-between; gap: 2.5rem; }
+  .visningsrad-vem { flex-shrink: 0; }
+  .visningsrad-vem > label { display: grid; grid-template-columns: auto 20rem; align-items: center; gap: 0 1rem; }
+  .visningsrad-vem > label > span:first-child { margin: 0; }
+}
+/* På en bred skärm får allt plats på en rad. Öppnas en länk läggs den under. */
+@media (min-width: 1360px) {
+  .visningsrad-in { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 2rem; }
+  .visningsrad-val { display: contents; }
+  .visningsrad-om { grid-area: 3 / 1 / 4 / -1; margin: 0 0 .25rem; }
+  .visningsrad-text { grid-area: 1 / 1; }
+  .visningsrad-vem { grid-area: 1 / 3; }
+  .visningsrad-lankar { grid-area: 1 / 2; }
+  .visningsrad-lankar:has(> [open], > :not(details):not(button)) { grid-area: 2 / 1 / 3 / -1; }
 }
 
 /* Idag: hälsningen i mörkret till vänster, huset till höger. */
@@ -301,6 +324,15 @@ input::-webkit-datetime-edit { padding: 0; }
 @media (min-width: 768px) {
   .idagsband .kvallshus { right: 0; top: 50%; width: min(33rem, 56%); translate: 0 -46%; }
   .idagstext { padding-block: 2.25rem 2.25rem; }
+}
+/* På dator får rummen och huset ta plats. Området står i sidomenyn, så skylten behövs inte över bilden. */
+@media (min-width: 1100px) {
+  .rumstext { min-height: clamp(15rem, 30svh, 20rem); padding-bottom: 2.5rem; }
+  .rumstext h1 { font-size: 3.75rem; letter-spacing: -.02em; }
+  .rumsskylt { display: none; }
+  .idagstext { display: flex; min-height: clamp(16rem, 34svh, 22rem); flex-direction: column; justify-content: center; }
+  .idagstext h1 { font-size: 4.25rem; letter-spacing: -.02em; }
+  .idagsband .kvallshus { width: min(46rem, 62%); translate: 0 -45%; }
 }
 .idagssida { margin-top: 2.5rem; display: grid; gap: 1rem; align-content: start; }
 .ark-ruta { border: 1px solid var(--c-line); border-radius: var(--radius-card, 6px); background: var(--c-card); padding: 1.125rem 1.25rem .5rem; }

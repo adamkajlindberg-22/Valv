@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Ikon, Knapp, LANK_SOM_KNAPP, Logo, inmatning } from '../ui'
+import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning } from '../ui'
+import { BOENDERUBRIK, Boendeband } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
 import { dagOchTid } from './text'
 
@@ -27,24 +28,21 @@ export function MittArende({ nyckel }: { nyckel: string }) {
 
   if (fel && !a) {
     return (
-      <Sida forening="">
-        <h1 className="text-h2 md:text-h1">Länken fungerar inte</h1>
+      <Sida forening="" titel="Länken fungerar inte">
         <p className="mt-4">{fel}</p>
         <p className="mt-4">Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte kan du skriva ett nytt ärende med QR-koden på anslagstavlan, eller lägga en lapp i styrelsens brevlåda.</p>
       </Sida>
     )
   }
-  if (!a) return <Sida forening=""><p className="mt-10 text-muted" role="status">Hämtar ditt ärende</p></Sida>
+  if (!a) return <Sida forening=""><p className="text-muted" role="status">Hämtar ditt ärende</p></Sida>
 
   const styrelsenHarSkrivit = !!a.tidigtSvar || a.meddelanden.some((m) => m.fran === 'styrelsen')
   const steg = a.status === 'klart' ? 3 : a.status === 'pagar' || styrelsenHarSkrivit ? 2 : 1
   const jourTel = a.jour?.replace(/[^\d+]/g, '')
 
   return (
-    <Sida forening={a.forening}>
-      <p className="mt-10 text-help text-muted">Ärende {a.kod}. {KATEGORI[a.kategori] ?? 'Meddelande'}</p>
-      <h1 className="mt-1 text-h2 md:text-h1">{a.namn ? `Hej ${a.namn.trim().split(' ')[0]}` : 'Ditt ärende'}</h1>
-      <p className="mt-3">{steg === 3
+    <Sida forening={a.forening} under={`Ärende ${a.kod}. ${KATEGORI[a.kategori] ?? 'Meddelande'}`} titel={a.namn ? `Hej ${a.namn.trim().split(' ')[0]}` : 'Ditt ärende'}>
+      <p>{steg === 3
         ? `Styrelsen har markerat ärendet som klart${a.avslutad ? ` ${dag(a.avslutad)}` : ''}.`
         : steg === 2 ? 'Styrelsen arbetar med ditt ärende.'
         : 'Styrelsen har fått ditt ärende men inte svarat än. Styrelsen är ideell och svarar så snart någon har tittat på det.'}</p>
@@ -85,15 +83,12 @@ export function MittArende({ nyckel }: { nyckel: string }) {
   )
 }
 
-function Sida({ forening, children }: { forening: string; children: React.ReactNode }) {
+function Sida({ forening, titel, under, children }: { forening: string; titel?: string; under?: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg">
-      <main className="mx-auto max-w-xl px-5 py-8 md:py-14">
-        <div className="flex items-center justify-between gap-4">
-          <Logo />
-          {forening && <span className="text-right font-bold">{forening}</span>}
-        </div>
-        {children}
+      <main>
+        <Boendeband forening={forening} under={under}>{titel && <h1 className={BOENDERUBRIK}>{titel}</h1>}</Boendeband>
+        <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">{children}</div>
       </main>
     </div>
   )

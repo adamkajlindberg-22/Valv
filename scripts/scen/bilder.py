@@ -1,11 +1,24 @@
 # Papperen i huset: fakturor, protokoll, rapport och anslag. Allt är påhittat. Ritas med samma typsnitt som resten av Styrsam.
-import os, random, sys
-from PIL import Image, ImageDraw, ImageFont
+# Allt ritas i dubbel storlek (K), så att texten är skarp även när kameran går nära.
+import math, os, random, sys
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+K = 2
+class Rit:
+    """Som ImageDraw, men alla mått räknas om till den större bilden."""
+    def __init__(s, im): s.d = ImageDraw.Draw(im)
+    def __getattr__(s, namn):
+        f = getattr(s.d, namn); gor = lambda v: type(v)(gor(q) for q in v) if isinstance(v, (tuple, list)) else v * K
+        def kor(xy, *a, **k):
+            if namn == 'rounded_rectangle' and a: a = (a[0] * K, *a[1:])
+            if 'width' in k: k['width'] = max(1, round(k['width'] * K))
+            return f(gor(xy), *a, **k)
+        return kor
 
 def rita(ut, jost, brod):
     os.makedirs(ut, exist_ok=True)
     def J(s, v='Regular'):
-        f = ImageFont.truetype(jost, s)
+        f = ImageFont.truetype(jost, s * K)
         try: f.set_variation_by_name(v)
         except Exception: pass
         return f
@@ -14,7 +27,7 @@ def rita(ut, jost, brod):
         r = random.Random(seed)
         for i in range(n): d.rounded_rectangle((x, y + i * h, x + b * (r.uniform(.72, 1) if i < n - 1 else .45), y + i * h + 8), 4, fill=farg)
     def blad(b=840, h=1188, bg='#FBFAF6'):
-        im = Image.new('RGB', (b, h), bg); return im, ImageDraw.Draw(im)
+        im = Image.new('RGB', (b * K, h * K), bg); return im, Rit(im)
     # Den riktiga fakturan
     im, d = blad(); d.text((70, 70), 'Faktura', font=J(92, 'Light'), fill=INK); d.rectangle((70, 196, 770, 199), fill=MA)
     d.text((70, 226), 'Norrström Energi', font=J(44), fill=INK); rader(d, 70, 310, 300, 3); rader(d, 470, 310, 300, 3, seed=5)
@@ -50,32 +63,89 @@ def rita(ut, jost, brod):
             else: pa = r.random() < .47
             if pa: d.rectangle((ox + a * s, oy + b * s, ox + a * s + s, oy + b * s + s), fill=INK)
     d.text((420, 780), 'Skanna koden i trapphuset', font=J(48), fill=SV, anchor='ma'); rader(d, 180, 880, 480, 3, h=36, seed=8); im.save(f'{ut}/anslag.png')
-    # Tavlor: huset i skymningen, två landskap i brandens färger
-    def himmel(b, h, seed, a, z):
-        im = Image.new('RGB', (b, h)); d = ImageDraw.Draw(im)
-        for y in range(h):
-            t = y / h; d.line((0, y, b, y), fill=tuple(int(p + (q - p) * t) for p, q in zip(a, z)))
-        r = random.Random(seed)
-        for k in range(3):   # hustaken, rad för rad närmare
-            x = -20; f = (.95, .62, .36)[k]; y0 = h * (.62 + k * .1)
-            while x < b:
-                w = r.randint(b // 12, b // 7); y = int(y0 + r.uniform(-.06, .06) * h); c = (int(62 * f), int(66 * f), int(104 * f))
-                d.rectangle((x, y, x + w, h), fill=c); d.polygon([(x, y), (x + w / 2, y - w * .32), (x + w, y)], fill=c)
-                if k:
-                    for u in range(x + 10, x + w - 14, 22):
-                        for v in range(y + 14, h, 30):
-                            if r.random() < .3: d.rectangle((u, v, u + 8, v + 13), fill=(247, 204, 126))
-                x += w
-        return im
-    himmel(1200, 700, 3, (20, 28, 60), (232, 167, 114)).save(f'{ut}/tavla1.png')
-    himmel(600, 760, 5, (40, 66, 60), (247, 204, 126)).save(f'{ut}/tavla2.png')
-    himmel(600, 760, 9, (74, 43, 63), (237, 179, 126)).save(f'{ut}/tavla3.png')
+    # Tavlorna: huset som arkitektritning, en lindkvist ur en flora, skärgården i skymning och taken över staden
+    def papper(b, h, bg, seed):
+        im = Image.new('RGB', (b * K, h * K), bg); brus = Image.effect_noise(im.size, 26).filter(ImageFilter.GaussianBlur(1.2)).point(lambda v: 232 + (v - 128) // 5)
+        return ImageChops.multiply(im, Image.merge('RGB', (brus,) * 3))
+    im = papper(1200, 612, '#F3EAD6', 1); d = Rit(im); L = '#2A3350'; g = 470
+    def linje(*p, w=2): d.line(p, fill=L, width=w, joint='curve')
+    for x0, b, h, n, v in ((60, 250, 250, 4, 3), (330, 540, 300, 4, 3), (890, 250, 270, 4, 3)):
+        mitt = b == 540; d.rectangle((x0, g - h, x0 + b, g), fill='#E9D6B4' if mitt else '#EDE1CA', outline=L, width=3 if mitt else 2)
+        d.polygon([(x0 - 14, g - h), (x0 + b / 2, g - h - b * .27), (x0 + b + 14, g - h)], fill='#7C8F86' if mitt else '#C2BFB0', outline=L); linje(x0 - 14, g - h, x0 + b + 14, g - h, w=4)
+        for i in range(n):
+            for j in range(v):
+                u = x0 + b / n * (i + .5); y = g - h + 26 + j * h / v; w, hh = b / n * .42, h / v * .56
+                if mitt and j == v - 1 and i == 1: d.rectangle((u - 26, y - 8, u + 26, g), fill='#3C5A54', outline=L, width=2); linje(u, y - 8, u, g); continue
+                d.rectangle((u - w / 2, y, u + w / 2, y + hh), fill='#F7D79A' if mitt else '#FBF6EA', outline=L, width=2); linje(u, y, u, y + hh, w=1); linje(u - w / 2, y + hh * .36, u + w / 2, y + hh * .36, w=1); linje(u - w / 2 - 6, y - 6, u + w / 2 + 6, y - 6, w=3)
+        if mitt: d.ellipse((x0 + b / 2 - 30, g - h - 92, x0 + b / 2 + 30, g - h - 32), fill='#F7D79A', outline=L, width=3)
+    linje(30, g, 1170, g, w=4); linje(330, g + 44, 870, g + 44, w=1)
+    for x in (330, 465, 600, 735, 870): linje(x, g + 36, x, g + 52, w=1)
+    d.rectangle((14, 14, 1186, 598), outline='#A8853F', width=2); im.save(f'{ut}/tavla1.png')
+
+    im = papper(600, 760, '#F2EBDA', 2); d = Rit(im); r = random.Random(4)
+    def lov(x, y, l, v, f):
+        c, s_ = math.cos(v), math.sin(v); P = []
+        for k in range(61):   # lindens sneda hjärta med en liten spets
+            t = -math.pi + 2 * math.pi * k / 60; u = (1 - math.cos(t)) / 2; b = math.sin(t) * (.60 - .16 * u) * (1.1 if t > 0 else .94) * (1 if u < .8 else 1 - (u - .8) * 1.4); a = u * 1.04 - .16 * math.exp(-((abs(t) - .75) / .42) ** 2) * (abs(t) < 1.8)
+            P.append((x + (a * c - b * s_) * l, y + (a * s_ + b * c) * l))
+        d.polygon(P, fill=f); m = '#E4E0B8'; spets = (x + c * l * .96, y + s_ * l * .96); d.line([(x, y), spets], fill=m, width=2)
+        for q in range(1, 6):
+            for z in (-1, 1): bx, by = x + c * l * q * .14, y + s_ * l * q * .14; w = v + z * .82; e = l * (.40 - q * .05); d.line([(bx, by), (bx + math.cos(w) * e, by + math.sin(w) * e)], fill=m, width=1)
+    gren = [(330, 716), (322, 600), (296, 480), (304, 350), (280, 220), (300, 110)]; d.line(gren, fill='#6B4A32', width=7, joint='curve')
+    for (x, y), l, v, f in (((324, 620), 190, -.35, '#5E7F4C'), ((312, 540), 200, 3.45, '#4B6E45'), ((298, 440), 196, -.62, '#6F9256'), ((302, 372), 178, 3.75, '#5E7F4C'), ((294, 290), 170, -.9, '#4B6E45'), ((284, 230), 150, 3.95, '#7C9C5E'), ((298, 124), 118, -1.35, '#6F9256')): lov(x, y, l, v, f)
+    for x, y, v in ((306, 500, 1.35), (300, 330, 1.9)):   # frukterna på sitt ljusa skärmblad
+        e = (x + math.cos(v) * 120, y + math.sin(v) * 120); d.line([(x, y), e], fill='#A9A768', width=3); d.polygon([(x + 6, y + 8), (x + 34, y + 60), (x + 18, y + 118), (x + 2, y + 60)], fill='#D5D09A')
+        for a in range(4): d.ellipse((e[0] - 34 + a * 18, e[1] + 10 + 9 * (a % 2), e[0] - 18 + a * 18, e[1] + 26 + 9 * (a % 2)), fill='#8E9A56'); d.line([e, (e[0] - 26 + a * 18, e[1] + 14)], fill='#A9A768', width=2)
+    im.save(f'{ut}/tavla2.png')
+
+    im = Image.new('RGB', (600 * K, 760 * K)); d = Rit(im); r = random.Random(12); H_ = [(0, (38, 52, 96)), (.26, (104, 92, 132)), (.46, (222, 140, 108)), (.56, (250, 204, 140))]
+    def ton(t):
+        for (a, p), (b, q) in zip(H_, H_[1:]):
+            if t <= b: k = (t - a) / (b - a); return tuple(int(u + (v - u) * k) for u, v in zip(p, q))
+        return H_[-1][1]
+    for y in range(760): t = y / 760; d.line((0, y, 600, y), fill=ton(t) if t < .56 else tuple(int(v * (.92 - (t - .56) * 1.2)) for v in ton(max(0, 1.12 - t))), width=2)
+    d.ellipse((352, 340, 420, 408), fill=(255, 236, 190)); d.rectangle((0, 425, 600, 427), fill=(120, 84, 92))
+    for i in range(60): y = 432 + i * 4.6; w = r.uniform(12, 60) * (1 - i / 90); x = 386 + r.uniform(-16, 16) * (1 + i / 20); d.line((x - w, y, x + w, y), fill=(255, 218, 160), width=1.4)
+    for y0, hojd, f, n in ((426, 26, (92, 76, 104), 3), (440, 46, (54, 54, 86), 2), (474, 74, (24, 30, 56), 1)):   # öarna, rad för rad närmare
+        x = -60 if n % 2 else 260
+        for _ in range(n):
+            b = r.randint(220, 400); P = [(x, y0)] + [(x + b * k / 40, y0 - hojd * math.sin(math.pi * k / 40) ** .6 * (.7 + .3 * r.random()) - (r.uniform(4, 20) if k % 2 and n < 3 else 0)) for k in range(1, 40)] + [(x + b, y0)]; d.polygon(P, fill=f); x += b + r.randint(20, 90)
+    d.polygon([(150, 610), (232, 610), (216, 628), (164, 628)], fill=(20, 24, 44)); d.polygon([(190, 604), (190, 486), (240, 598)], fill=(250, 238, 214)); d.polygon([(184, 600), (184, 506), (152, 598)], fill=(236, 214, 190))
+    im = ImageChops.multiply(im.filter(ImageFilter.GaussianBlur(1.1)), papper(600, 760, '#ffffff', 3)); im.save(f'{ut}/tavla3.png')
+
+    im = Image.new('RGB', (600 * K, 760 * K)); d = Rit(im)
+    for y in range(760): t = y / 760; d.line((0, y, 600, y), fill=tuple(int(p + (q - p) * t) for p, q in zip((26, 34, 74), (214, 150, 128))), width=2)
+    for i in range(70): x, y = r.uniform(0, 600), r.uniform(0, 330); q = r.uniform(.6, 1.7); d.ellipse((x - q, y - q, x + q, y + q), fill=(236, 230, 214))
+    m = Image.new('L', im.size, 0); q = Rit(m); q.ellipse((396, 90, 488, 182), fill=255); q.ellipse((374, 76, 466, 168), fill=0); im.paste((250, 238, 208), (0, 0), m)
+    for k in range(3):   # taken, rad för rad närmare
+        x = -30; f = ((112, 98, 138), (62, 62, 104), (24, 30, 58))[k]; y0 = 430 + k * 105
+        while x < 600:
+            w = r.randint(70, 130); y = y0 + r.uniform(-34, 34); d.rectangle((x, y, x + w, 760), fill=f); d.polygon([(x - 4, y), (x + w / 2, y - w * r.uniform(.3, .55)), (x + w + 4, y)], fill=tuple(int(v * .8) for v in f)); d.rectangle((x + w * .7, y - w * .34, x + w * .82, y), fill=f)
+            if k:
+                for u in range(int(x) + 14, int(x + w) - 18, 24):
+                    for v in range(int(y) + 16, 760, 34):
+                        if r.random() < .34: d.rectangle((u, v, u + 9, v + 15), fill=(250, 208, 130))
+            x += w
+    im.filter(ImageFilter.GaussianBlur(.8)).save(f'{ut}/tavla4.png')
     # Urtavlan: tolv månader
-    im = Image.new('RGB', (1400, 1400), '#F4F0E4'); d = ImageDraw.Draw(im); import math
+    im = Image.new('RGB', (1400 * K, 1400 * K), '#F4F0E4'); d = Rit(im)
     for i, t in enumerate(['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']):
         a = math.radians(i * 30 - 90); d.text((700 + 520 * math.cos(a), 700 + 520 * math.sin(a)), t, font=J(104), fill=INK, anchor='mm')
     for i in range(60):
         a = math.radians(i * 6); r1 = 655 if i % 5 else 630; d.line((700 + r1 * math.cos(a), 700 + r1 * math.sin(a), 700 + 680 * math.cos(a), 700 + 680 * math.sin(a)), fill=MA, width=5 if i % 5 else 12)
     d.ellipse((330, 330, 1070, 1070), outline=MA, width=4); im.save(f'{ut}/urtavla.png')
 
-if __name__ == '__main__': rita(*sys.argv[1:4])
+def fiskben(ut):
+    """Fiskbensparkett som går ihop i kanterna: åtta stavbredder i fyrkant, stavarna är fyra bredder långa. Bara ljust och mörkt, färgen sätts i lib.py."""
+    import numpy as np
+    n, px = 4, 192; N = 2 * n * px; y, x = np.mgrid[0:N, 0:N]; i, j = x // px, y // px; k = (i - j) % (2 * n); lig = k < n
+    a = np.where(lig, i - k, i) % (2 * n); b = np.where(lig, j, j - (2 * n - 1 - k)) % (2 * n); nr = (a * 16 + b + lig * 300).astype(int); slump = np.random.default_rng(3).random(700)
+    langs = np.where(lig, (x - (i - k) * px), (y - (j - (2 * n - 1 - k)) * px)).astype('f'); tvars = np.where(lig, y % px, x % px).astype('f'); L = n * px
+    rng = np.random.default_rng(5); g = rng.random((64, 700)); fibr = np.zeros((N, N), 'f')
+    for f, st in ((3, .5), (9, .3), (22, .2)): t = tvars / px * f + slump[nr] * 60 + .35 * np.sin(langs / L * 5 + slump[nr] * 20); t0 = np.floor(t).astype(int) % 64; w = t - np.floor(t); w = w * w * (3 - 2 * w); fibr += st * (g[t0, nr] * (1 - w) + g[(t0 + 1) % 64, nr] * w)
+    kant = np.minimum(np.minimum(tvars, px - 1 - tvars), np.minimum(langs, L - 1 - langs)); v = (.62 + .5 * slump[nr] * .8 + .26 * (fibr - .5)) * (1 - .62 * np.exp(-(kant / 2.2) ** 2))
+    Image.fromarray(np.clip(v * 200, 0, 255).astype('uint8')).save(f'{ut}/fiskben.png')
+
+if __name__ == '__main__':
+    fiskben(sys.argv[1])
+    rita(*sys.argv[1:4])

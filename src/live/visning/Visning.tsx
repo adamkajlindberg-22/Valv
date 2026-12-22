@@ -109,14 +109,14 @@ export function Visning() {
 
   return (
     <>
-      <section aria-label="Visningsläge" className="utskrift-dold border-b-2 border-brass bg-brass-soft px-5 pb-1 pt-3 md:px-10">
-        <div className="mx-auto max-w-5xl">
-          <div className="md:flex md:items-end md:justify-between md:gap-10">
+      <section aria-label="Visningsläge" className="utskrift-dold visningsrad px-5 pb-1 pt-3 md:px-10">
+        <div className="visningsrad-in">
+          <div className="visningsrad-val">
           {/* Länken står i meningen, så att rutan inte blir högre på telefonen. */}
-          <p data-test="visning-registrera" className="md:pb-3"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
+          <p data-test="visning-registrera" className="visningsrad-text"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
             <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
-          <div className="mt-2 md:mt-0 md:w-[25rem] md:shrink-0">
-            <Falt etikett="Du ser appen som" hjalp={styrelsevy ? undefined : vem.om}>
+          <div className="visningsrad-vem mt-2 md:mt-0">
+            <Falt etikett="Du ser appen som" >
               <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>
                 {vemId === 'ny' && <option value="" disabled>{NY.namn}</option>}
                 {VEM.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
@@ -124,7 +124,8 @@ export function Visning() {
             </Falt>
           </div>
           </div>
-          <div className="flex flex-wrap items-start gap-x-5">
+          {!styrelsevy && <p className="visningsrad-om mt-2 text-help text-muted">{vem.om}</p>}
+          <div className="visningsrad-lankar flex flex-wrap items-start gap-x-5">
           {styrelsevy && (
             <details className="open:basis-full">
               <summary className={LITEN_LANK}>Om rollen</summary>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ikon, Knapp, LANK_SOM_KNAPP, Logo, inmatning, useApp } from '../ui'
+import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, useApp } from '../ui'
+import { BOENDERUBRIK, Boendeband } from '../live/Boendeband'
 import { t } from '../motion'
 
 const typer = [
@@ -80,17 +81,16 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
 
   return (
     <div className="min-h-dvh bg-bg">
-      <div className="mx-auto max-w-xl px-5 py-8 md:py-14">
-        <div className="flex items-center justify-between gap-4">
-          <Logo />
-          <span className="text-right font-bold">{foreningNamn}</span>
-        </div>
-
+      <Boendeband forening={foreningNamn}>
+        {ref
+          ? <h1 key="tack" ref={(el) => el?.focus()} tabIndex={-1} className={BOENDERUBRIK}>Tack, {namn.trim().split(' ')[0]}</h1>
+          : <h1 key="skriv" className={BOENDERUBRIK}>Skriv till styrelsen</h1>}
+      </Boendeband>
+      <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">
         <AnimatePresence mode="wait">
           {ref ? (
-            <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')} className="mt-10">
-              <h1 ref={(el) => el?.focus()} tabIndex={-1} className="text-h2 focus:outline-none md:text-h1">Tack, {namn.trim().split(' ')[0]}</h1>
-              <p className="mt-4">{!svarar
+            <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}>
+              <p>{!svarar
                 ? 'Ditt meddelande är sparat hos styrelsen. Styrelsen kan just nu inte svara härifrån, så lägg också en lapp i styrelsens brevlåda om du behöver ett svar.'
                 : kvitto?.lank
                   ? 'Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det. Svaret ser du med länken nedan.'
@@ -102,7 +102,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
                   <p className="mt-2 text-help">Spara numret om du vill fråga hur det går.</p>
                 </div>
               )}
-              <p className="mt-6 text-muted">Är något akut, som en vattenläcka, ring jouren dygnet runt{jour ? ` på ${jour.visas}` : '. Numret sitter på anslagstavlan'}.</p>
+              <p className="mt-6 text-muted">Är något akut, som en vattenläcka, ring jouren dygnet runt{jour ? <> på <span className="whitespace-nowrap">{jour.visas}</span></> : '. Numret sitter på anslagstavlan'}.</p>
               {!tillDatabasen && (
                 <div className="mt-8 border-t border-line pt-6">
                   <button onClick={() => ga('arenden')} className="min-h-12 font-bold underline decoration-line underline-offset-4">Visa ärendet som styrelsen ser det</button>
@@ -111,16 +111,15 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
               )}
             </motion.main>
           ) : (
-            <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')} className="mt-10">
-              <h1 className="text-h2 md:text-h1">Skriv till styrelsen</h1>
-              <p className="mt-3 text-muted">{svarar
+            <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')}>
+              <p className="text-muted">{svarar
                 ? 'Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.'
                 : 'Styrelsen kan just nu inte svara via det här formuläret. Behöver du ett svar, lägg en lapp i styrelsens brevlåda.'}</p>
 
               <div className="mt-6 flex items-start gap-3 rounded-card border border-err/50 bg-card p-5">
                 <Ikon namn="telefon" className="mt-0.5 size-6 shrink-0 text-err" />
                 <p><strong>Är det akut?</strong> {samfallighet ? 'Vid vattenläcka eller ett stopp i avloppet' : 'Vid vattenläcka, stopp i avloppet eller om någon är instängd i hissen'}: ring jouren dygnet runt{jour
-                  ? <> på <a href={`tel:${jour.tel}`} className="font-bold underline underline-offset-4">{jour.visas}</a>.</>
+                  ? <> på <a href={`tel:${jour.tel}`} className="whitespace-nowrap font-bold underline underline-offset-4">{jour.visas}</a>.</>
                   : samfallighet ? '. Numret finns hos styrelsen.' : '. Numret sitter på anslagstavlan i entrén.'}</p>
               </div>
 

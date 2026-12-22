@@ -1,10 +1,12 @@
 // Huset i tre dimensioner. Formerna och ljuset är gjorda i Blender (scripts/scen) och färdigbakade, så att även en
 // telefon orkar visa dem. Här finns kameran, det som rör sig i varje rum och himlen som går från kväll till morgon.
+// Skenet, filmtonen och speglingarna finns i ljus3d.ts.
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, LatheGeometry,
   LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points,
   Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer,
 } from 'three'
+import { Film, GOLV_FRAGMENT, GOLV_VERTEX, Spegel } from './ljus3d'
 
 const FILER = import.meta.glob('./hus/*.{hus,webp}', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 const fil = (namn: string) => FILER[`./hus/${namn}`]
@@ -62,7 +64,7 @@ async function hamtaDel(namn: string, liten: boolean): Promise<{ bitar: Bit[]; b
 async function hamtaBild(namn: string): Promise<Texture> {
   const blob = await (await fetch(fil(namn))).blob()
   const t = new Texture(await createImageBitmap(blob, { colorSpaceConversion: 'none' }))
-  t.colorSpace = SRGBColorSpace; t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true
+  t.colorSpace = SRGBColorSpace; t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 8; t.needsUpdate = true
   return t
 }
 
@@ -98,25 +100,28 @@ class Del {
     this.ljus = ljus
     for (const { m, c } of this.bas) m.color.copy(natt).lerp(dag, ljus).multiply(c)
     for (const m of this.metall) m.envMapIntensity = 0.15 + ljus * 1.35
-    for (const s of this.sken) s.opacity = ljus * 0.75
+    for (const s of this.sken) s.opacity = ljus * 0.34
   }
-  /** Allt som står framför huset på trottoaren kan lösas upp, prick för prick. Marken ligger kvar. */
-  losUpp(hur: { value: number }) {
-    const m = this.bas[0].m
-    m.onBeforeCompile = (s) => {
-      s.uniforms.bortom = hur
-      s.vertexShader = 'varying vec3 vPlats;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlats=position;')
-      s.fragmentShader = 'varying vec3 vPlats; uniform float bortom;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(bortom>0. && vPlats.z>1.7 && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>')
-    }
-  }
+  bortom = { value: 0 }   // hur mycket av det som står framför huset på trottoaren som har lösts upp. Marken ligger kvar.
+  /** Byter till en skarpare bild av samma yta, eller tillbaka till den vanliga när ingen anges. */
+  skarp(t: Texture | null) { if (this.extra && this.extra !== t) this.extra.dispose(); this.extra = t; this.bak.map = t ?? this.grund }
+  private extra: Texture | null = null
+  private grund!: Texture
+  private bak!: MeshBasicMaterial
   dampa(k: number) { for (const s of this.sken) s.opacity *= k; for (const o of this.grupp.children) if (o instanceof Mesh && o.material !== this.bas[0].m) o.visible = k > 0.5 }
-  bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture) {
-    const bak = new MeshBasicMaterial({ map: bild }); this.bas.push({ m: bak, c: new Color(1, 1, 1) })
+  bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture, golv: Spegel['uniforms']) {
+    const bak = new MeshBasicMaterial({ map: bild }); this.bas.push({ m: bak, c: new Color(1, 1, 1) }); this.bak = bak; this.grund = bild
+    bak.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, golv, { bortom: this.bortom })
+      s.vertexShader = GOLV_VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 plats4=modelMatrix*vec4(position,1.); vPlats=plats4.xyz; vSpegel=spegelMatris*plats4;')
+      s.fragmentShader = GOLV_FRAGMENT + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(bortom>0. && (vPlats.z>.7 || (vPlats.z>.25 && abs(vPlats.x)<4.6)) && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=golvspegel(gl_FragColor.rgb);')
+    }
     for (const b of bitar) {
       if (b.sort === 'lampor') {
         for (const [x, y, z, r] of b.lampor ?? []) {
           const m = new SpriteMaterial({ map: skenbild, blending: AdditiveBlending, depthWrite: false, transparent: true, color: 0xffb765 })
-          const s = new Sprite(m); s.position.set(x, y, z + r); s.scale.setScalar(r * 9); this.sken.push(m); this.grupp.add(s)
+          const s = new Sprite(m); s.position.set(x, y, z + r * 1.4); s.scale.setScalar(r * 10); this.sken.push(m); this.grupp.add(s)
         }
         continue
       }
@@ -124,8 +129,8 @@ class Del {
       let m: MeshBasicMaterial | MeshStandardMaterial | ShaderMaterial
       if (b.sort === 'bak') m = bak
       else if (b.sort === 'metall') { m = new MeshStandardMaterial({ color: 0xd9a951, metalness: 1, roughness: 0.27, side: DoubleSide }); this.metall.push(m) }
-      else if (b.sort === 'ljus') { m = new MeshBasicMaterial(); this.bas.push({ m, c: new Color(b.namn === 'glod' || b.namn.startsWith('d_eld') ? 0xff9a42 : b.namn === 'rodljus' ? 0xff5a3c : 0xffe2b0) }) }
-      else if (b.sort === 'ruta') m = rutmaterial(b)
+      else if (b.sort === 'ljus') { const eld = b.namn === 'glod' || b.namn.startsWith('d_eld'), rod = b.namn === 'rodljus'; m = new MeshBasicMaterial(); this.bas.push({ m, c: eld ? new Color(2.4, 0.75, 0.12) : rod ? new Color(2, 0.22, 0.1) : new Color(1.75, 1.4, 0.98) }); if (!eld && !rod) opalglas(m) }
+      else if (b.sort === 'ruta') m = rutmaterial(b, g)
       else { m = new MeshBasicMaterial({ map: papper.get(b.sort) ?? null, side: DoubleSide }); this.bas.push({ m, c: new Color(1, 0.94, 0.84) }) }
       const o = new Mesh(g, m); this.grupp.add(o)
       if (b.sort === 'ruta') this.rutor.push(o as Mesh<BufferGeometry, ShaderMaterial>)
@@ -135,18 +140,56 @@ class Del {
   }
 }
 
-// Ett fönster sett från gatan: varmt ljus, en gardin och en lampa bakom glaset.
-function rutmaterial(b: Bit) {
+// Lampglasen: ljusast mitt i, varmare ut mot kanten som opalglas.
+function opalglas(m: MeshBasicMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec3 gN; varying vec3 gV;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gN=normalMatrix*normal; gV=-mvPosition.xyz;')
+    s.fragmentShader = 'varying vec3 gN; varying vec3 gV;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n float gk=pow(clamp(dot(normalize(gN),normalize(gV)),0.,1.),.8); gl_FragColor.rgb*=mix(vec3(.55,.36,.20),vec3(1.06,1.03,.98),gk);')
+  }
+  m.customProgramCacheKey = () => 'opalglas'
+}
+
+// Ett fönster sett från gatan. Bakom glaset finns ett rum med djup: tapet, tavla eller bokhylla, taklampa, gardiner och
+// det som står på fönsterbrädan. Allt räknas ut i rutan, så inget extra behöver hämtas. I advent tänds ljusstakar.
+const ADVENT = { value: (() => { const d = new Date(), m = d.getMonth(), n = d.getDate(); return (m === 11 || (m === 10 && n > 27) || (m === 0 && n < 14)) ? 1 : 0 })() }
+function rutmaterial(b: Bit, g: BufferGeometry) {
+  g.computeBoundingBox(); const l = g.boundingBox!, mitt = l.getCenter(new Vector3()), hel = l.getSize(new Vector3())
+  if (hel.x < 1 && Math.abs(mitt.x) < 0.6) { mitt.x = 0; hel.x *= 2 }   // vindsfönstret ligger på båda portarna, och ska visa ett och samma rum
   return new ShaderMaterial({
-    uniforms: { pa: { value: 0 }, min: { value: new Vector3(...b.min) }, om: { value: b.om }, fro: { value: (Math.abs(b.min[0] * 7.31 + b.min[1] * 3.17) % 1) } },
-    vertexShader: 'varying vec3 p; uniform vec3 min; uniform float om; void main(){ p=(position-min)/om; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 p; uniform float pa; uniform float fro;
-      void main(){ float x=p.x/.655, y=p.y; vec3 varm=mix(vec3(1.,.80,.47),vec3(.93,.52,.20),smoothstep(.05,1.,y));
-        float lx=mix(.28,.72,fro); varm+=vec3(1.,.78,.42)*.55*exp(-14.*(pow((x-lx)*.62,2.)+pow(y-.34,2.)));
-        float k=.17+.10*smoothstep(.2,1.,y); float gardin=1.-smoothstep(k-.02,k+.02,min(x,1.-x)); float veck=.86+.14*sin(x*95.);
-        varm*=mix(1.,.66*veck,gardin); vec3 kall=mix(vec3(.045,.065,.13),vec3(.13,.18,.32),y);
-        gl_FragColor=vec4(mix(kall,varm,pa),1.); #include <colorspace_fragment>
-      }`.replace('#include', '\n#include').replace('<colorspace_fragment>', '<colorspace_fragment>\n'),
+    uniforms: { pa: { value: 0 }, advent: ADVENT, mitt: { value: mitt }, hel: { value: hel }, fro: { value: Math.abs(mitt.x * 0.731 + mitt.y * 0.317) % 1 }, dag: { value: 0 } },
+    vertexShader: 'varying vec3 q; varying vec3 d; uniform vec3 mitt; void main(){ q=position-mitt; d=position-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 q; varying vec3 d; uniform float pa; uniform float fro; uniform vec3 hel; uniform float advent; uniform float dag;
+      float h1(float n){ return fract(sin(n*91.345+fro*47.13)*4375.85); }
+      float ruta(vec2 p, vec2 c, vec2 s){ vec2 e=abs(p-c)-s; return 1.-smoothstep(0.,.012,max(e.x,e.y)); }
+      float rund(vec2 p, float r){ return 1.-smoothstep(r-.008,r+.008,length(p)); }
+      void main(){ vec3 r=normalize(d); float hojd=hel.y, bas=-hojd*.5; vec2 p=q.xy; bool stor=hojd>1.2 && hel.x>1.; float a=h1(1.), b=h1(2.), c=h1(3.);
+        // Rummet bakom
+        float x0=-1.5-.5*a, x1=1.5+.5*b, y0=bas-.8, y1=bas+2.25, z1=-2.5; vec3 t3=vec3(((r.x>0.?x1:x0)-p.x)/r.x, ((r.y>0.?y1:y0)-p.y)/r.y, z1/r.z); float t=min(t3.x,min(t3.y,t3.z)); vec3 w=vec3(p,0.)+r*t;
+        vec3 tapet=a<.2?vec3(.62,.30,.20):a<.4?vec3(.36,.46,.36):a<.6?vec3(.74,.55,.32):a<.8?vec3(.36,.38,.52):vec3(.72,.62,.48); vec3 f;
+        if(t==t3.z){ f=tapet*(.93+.07*step(.5,fract(w.x*3.4))); vec2 m=vec2(mix(-.75,.75,b),bas+1.02);
+          if(c<.55){ f=mix(f,vec3(.62,.44,.18),ruta(w.xy,m,vec2(.36,.44))); f=mix(f,mix(vec3(.80,.70,.52),vec3(.22,.30,.42),smoothstep(m.y-.3,m.y+.3,w.y+.1*sin(w.x*9.))),ruta(w.xy,m,vec2(.32,.40))); }
+          else { float hy=ruta(w.xy,vec2(m.x,bas+.55),vec2(.66,1.15)); float rad=fract((w.y-bas)*2.7), bok=floor(w.x*19.); vec3 bf=mix(vec3(.55,.20,.14),mix(vec3(.18,.30,.34),vec3(.78,.64,.42),h1(bok*3.1+9.)),step(.45,h1(bok+floor((w.y-bas)*2.7)*7.))); f=mix(f,mix(vec3(.20,.12,.07),bf*.9,step(.12,rad)*step(rad,.62+.25*h1(bok*1.7))),hy); }
+          f*=mix(1.,.6,smoothstep(1.,0.,(w.y-y0)*2.)); }
+        else if(t==t3.y) f=r.y>0.?vec3(.90,.84,.74):vec3(.40,.24,.13); else f=tapet*.82;
+        vec3 lj=vec3(mix(-.35,.35,c),bas+1.42,-1.25); float av=length(w-lj); vec3 ton=mix(vec3(1.,.70,.38),vec3(1.,.82,.58),b); f*=ton*(.34+1.75/(1.+av*av*1.15));
+        // Taklampan
+        float tl=lj.z/r.z; vec2 e=p+r.xy*tl-lj.xy; float sl=c<.5?rund(e,.15):ruta(e,vec2(0.,.0),vec2(.20+.35*max(0.,-e.y),.11)); f=mix(f,ton*2.5,sl); f=mix(f,vec3(.10,.07,.05),ruta(e,vec2(0.,.6),vec2(.007,.46))); f+=ton*.34*exp(-dot(e,e)*7.);
+        if(stor){
+          // Gardinerna
+          vec2 g=p+r.xy*(-.09/r.z); float sida=hel.x*.5-abs(g.x), upp=(g.y-bas)/hojd, bredd=.12+.17*smoothstep(.15,1.,upp)+.05*a; float ga=1.-smoothstep(bredd-.012,bredd+.012,sida); float veck=.80+.20*sin(abs(g.x)*74.+sin(upp*5.)*1.2); vec3 gf=mix(vec3(.92,.80,.62),mix(vec3(.62,.28,.20),vec3(.46,.54,.46),step(.5,a)),step(.62,b)); f=mix(f,gf*ton*veck*(.62+.35*(1.-upp)),ga*.93);
+          float kap=ruta(g,vec2(0.,bas+hojd-.05),vec2(hel.x,.10)); f=mix(f,gf*ton*.62,kap);
+          // På fönsterbrädan: ljusstake i advent, annars krukväxt. I ett enda fönster sitter en katt.
+          vec2 s=p+r.xy*(-.17/r.z)-vec2(mix(-.16,.16,b),bas+.02);
+          if(fro>.30 && fro<.345){ float k=rund((s-vec2(0.,.15))*vec2(1.25,.82),.14); k=max(k,rund(s-vec2(.03,.34),.085)); vec2 o=vec2(abs(s.x-.03)-.052,s.y-.43); k=max(k,step(abs(o.x)*1.7+o.y,.035)*step(-.06,o.y)); k=max(k,1.-smoothstep(.014,.024,abs(length(s-vec2(-.19,.10))-.10))*1.-step(.06,s.y-.10+s.x*.0)); f=mix(f,vec3(.035,.03,.04),clamp(k,0.,1.)); }
+          else if(advent>.5 && c<.72){ float k=0.,lys=0.; for(int i=0;i<7;i++){ float n=float(i)-3.; vec2 o=s-vec2(n*.088,.36-abs(n)*.062); k=max(k,ruta(o,vec2(0.,-.045),vec2(.010,.04))); lys+=exp(-dot(o,o)*1500.)*2.6+exp(-dot(o,o)*120.)*.32; } float tr=step(abs(s.y-(.27-abs(s.x)*.70)),.013)*step(abs(s.x),.30); k=max(k,max(tr,ruta(s,vec2(0.,.045),vec2(.31,.016)))); f=mix(f,vec3(.30,.13,.06),k); f+=vec3(1.,.74,.40)*lys; }
+          else if(c>.25){ float k=ruta(s,vec2(0.,.055),vec2(.075+.03*s.y*4.,.055)); f=mix(f,vec3(.30,.16,.10),k); float bl=0.; for(int i=0;i<9;i++){ float n=float(i)-4.; vec2 o=s-vec2(0.,.10); float v=n*.27; o=mat2(cos(v),-sin(v),sin(v),cos(v))*o; bl=max(bl,1.-smoothstep(.75,1.05,length(vec2(o.x/.030,(o.y-.16-.02*h1(n))/.15)))); } f=mix(f,vec3(.10,.17,.08),bl); }
+        }
+        // Glaset: himlen speglas svagt, mer när det är släckt
+        vec3 kall=mix(vec3(.022,.032,.075),vec3(.11,.15,.30),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=mix(kall,f*mix(1.05,.8,dag)+kall*.10,pa);
+        if(r.z>0.) f=mix(vec3(.016,.022,.055),vec3(.050,.062,.140),clamp(q.y/hojd+.5,0.,1.));   // sett inifrån, när huset är öppet: kvällen utanför
+        gl_FragColor=vec4(f,1.);
+        #include <colorspace_fragment>
+      }`,
   })
 }
 
@@ -165,16 +208,20 @@ function stampelbild(text: string, farg: string): Texture {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t
 }
 
-const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3 mane;
-  float slump(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-  void main(){ vec3 d=normalize(r); float h=clamp(d.y*1.35+.10,0.,1.);
-    vec3 kv=mix(vec3(.66,.40,.30),vec3(.36,.27,.42),smoothstep(.0,.17,h)); kv=mix(kv,vec3(.115,.145,.31),smoothstep(.10,.38,h)); kv=mix(kv,vec3(.032,.045,.12),smoothstep(.34,.95,h));
+const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3 mane; uniform float mr;
+  float slump(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  float brus(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(slump(i),slump(i+vec2(1.,0.)),f.x),mix(slump(i+vec2(0.,1.)),slump(i+1.),f.x),f.y); }
+  float moln(vec2 p){ return .5*brus(p)+.25*brus(p*2.1+7.)+.125*brus(p*4.3+3.)+.0625*brus(p*8.7); }
+  vec3 stjarnor(vec2 p, float tat, float stor){ vec2 g=floor(p); float s=slump(g); vec2 u=fract(p)-.5-(vec2(slump(g+3.1),slump(g+7.7))-.5)*.7; float d=length(u), l=step(1.-tat,s)*pow(slump(g+1.7),3.)*(.75+.25*sin(t*(.8+s*2.)+s*60.)); return mix(vec3(1.,.86,.70),vec3(.78,.87,1.),slump(g+9.))*l*(exp(-d*d*stor)+.10*exp(-d*d*stor*.06)); }
+  void main(){ vec3 d=normalize(r); float h=clamp(d.y*1.35+.10,0.,1.); vec2 q=d.xy/max(.2,-d.z);
+    vec3 kv=mix(vec3(.60,.35,.26),vec3(.31,.225,.37),smoothstep(.0,.17,h)); kv=mix(kv,vec3(.085,.112,.26),smoothstep(.10,.38,h)); kv=mix(kv,vec3(.018,.028,.085),smoothstep(.34,.95,h));
     vec3 mo=mix(vec3(1.,.63,.34),vec3(.90,.49,.38),smoothstep(.0,.17,h)); mo=mix(mo,vec3(.42,.42,.60),smoothstep(.12,.46,h)); mo=mix(mo,vec3(.15,.25,.50),smoothstep(.40,1.,h));
     vec3 c=mix(kv,mo,tid);
-    vec2 q=d.xy/max(.2,-d.z)*46.; vec2 ruta=floor(q); float s=slump(ruta); vec2 u=fract(q)-.5-vec2(slump(ruta+3.1)-.5,slump(ruta+7.7)-.5)*.7;
-    float st=step(.90,s)*smoothstep(.075,.0,length(u))*(.55+.45*sin(t*1.4+s*60.))*smoothstep(.16,.5,h); c+=vec3(.95,.93,.85)*st*(1.-tid);
-    vec3 m=normalize(mane); float a=distance(d,m); float skiva=smoothstep(.040,.0375,a); float skugga=smoothstep(.036,.041,distance(d,normalize(mane+vec3(.018,.013,0.))));
-    c=mix(c,vec3(1.,.95,.83),skiva*skugga*(1.-tid)); c+=vec3(.9,.8,.6)*.16*exp(-a*13.)*(1.-tid);
+    c+=(stjarnor(q*34.,.16,260.)*1.25+stjarnor(q*78.+5.,.22,190.)*.7)*smoothstep(.14,.52,h)*(1.-tid);
+    float s=moln(vec2(q.x*1.5-t*.0035,q.y*7.5)); float slo=smoothstep(.50,.78,s)*smoothstep(.62,.12,h); c=mix(c,mix(vec3(.44,.27,.30),vec3(1.,.72,.55),tid),slo*.34);   // tunna molnslöjor nära horisonten
+    vec3 m=normalize(mane); vec3 mx=normalize(cross(vec3(0.,1.,0.),m)), my=cross(m,mx); vec2 l=vec2(dot(d,mx),dot(d,my))/mr; float a=length(l); float skiva=smoothstep(1.02,.985,a);
+    float z=sqrt(max(0.,1.-a*a)); float ljus=smoothstep(-.02,.16,dot(vec3(l,z),normalize(vec3(.74,-.34,-.58)))); float yta=.80+.32*moln(l*2.3+11.)-.30*smoothstep(.46,.66,moln(l*1.25+4.));
+    c=mix(c,mix(c*.985+vec3(.004,.006,.010),vec3(1.32,1.22,1.02)*yta,ljus),skiva*(1.-tid)*(1.-slo*.25)); float g=distance(d,m)/mr; c+=vec3(.80,.74,.66)*(.13*exp(-g*.62)+.045*exp(-g*.17))*(1.-tid)*(1.-skiva);
     vec3 so=normalize(vec3(-.5,.02,-1.)); c+=vec3(1.,.72,.42)*.55*exp(-distance(d,so)*3.2)*tid;
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
@@ -200,7 +247,11 @@ export class Hus3D {
   private lampor: Record<string, number> = {}
   private forsta = true
   private synlig = 1
-  private bortom = { value: 0 }   // hur mycket av träden, bänkarna och lyktorna som har lösts upp
+  private film: Film
+  private spegel = new Spegel()
+  private niva = 0          // 0 allt på, 1 mindre spegling, 2 ingen spegling
+  private skarpa = new Map<string, { t: Texture | null; vill: boolean }>()
+  private vantar: { namn: string; t: Texture; sedan: number }[] = []
   private bredd = 0
   private hojd = 0
   private punkter = 1
@@ -208,10 +259,10 @@ export class Hus3D {
   smal = false
 
   constructor(private duk: HTMLCanvasElement, private liten: boolean, tvinga: boolean) {
-    this.r = new WebGLRenderer({ canvas: duk, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !tvinga })
-    this.r.setClearColor(0x0b1020)
+    this.r = new WebGLRenderer({ canvas: duk, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !tvinga })
+    this.r.setClearColor(0x0b1020); this.film = new Film(this.r, liten)
     const pm = new PMREMGenerator(this.r), miljo = miljoscen(); this.scen.environment = pm.fromScene(miljo, 0.03).texture; pm.dispose()
-    this.himmel = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tid: { value: 0 }, t: { value: 0 }, mane: { value: new Vector3() } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: HIMMEL })
+    this.himmel = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tid: { value: 0 }, t: { value: 0 }, mane: { value: new Vector3() }, mr: { value: 0.03 } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: HIMMEL })
     const h = new Mesh(new SphereGeometry(150, 32, 20), this.himmel); h.renderOrder = -1; this.scen.add(h)
     const n = 90, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random(); p[i * 3 + 1] = Math.random(); p[i * 3 + 2] = Math.random() }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3))
@@ -225,19 +276,19 @@ export class Hus3D {
   /** Hämtar gatan och huset först, sedan rummen i den ordning man går genom dem. */
   async ladda(klart: () => void) {
     const lagg = async (namn: string) => {
-      const d = await hamtaDel(namn, this.liten), del = new Del(); del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken)
+      const d = await hamtaDel(namn, this.liten), del = new Del(); del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken, this.spegel.uniforms)
       this.r.initTexture(d.bild)
       if (namn === 'fasadV' || namn === 'fasadH') { const s = namn === 'fasadV' ? -1 : 1; const g = new Group(); g.position.set(s * HB, 0, 0); del.grupp.position.set(-s * HB, 0, 0); g.add(del.grupp); this.scen.add(g); del.grupp.userData.gangjarn = g } else this.scen.add(del.grupp)
-      if (namn === 'gata') del.losUpp(this.bortom)
       this.delar[namn] = del
       if (namn in PLATS) this.tillbehor(namn as Rum)
       return del
     }
     await Promise.all(FORST.map(lagg))
     klart()
-    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3'].map(async (n) => { this.papper.set(n, await hamtaBild('p-' + n + '.webp')) }))
+    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { this.papper.set(n, await hamtaBild('p-' + n + '.webp')) }))
     await document.fonts?.load('600 84px "Jost Variable"').catch(() => {})
     for (const r of RUM) { await lagg(r); await new Promise((k) => setTimeout(k, 40)) }   // ett andetag mellan rummen, så att sidan går att rulla under tiden
+    this.farSkarpt = true
   }
 
   // Det som inte är bakat: glaskupan över den falska fakturan och stämplarna.
@@ -267,7 +318,31 @@ export class Hus3D {
     this.bredd = b; this.hojd = h; this.synlig = synlig; this.smal = b / synlig < 1
     this.punkter = Math.min(window.devicePixelRatio || 1, this.liten ? 1.75 : 2); this.storlek()
   }
-  private storlek() { this.r.setPixelRatio(this.punkter); this.r.setSize(this.bredd, this.hojd, false); this.kam.aspect = this.bredd / this.hojd }
+  private storlek() {
+    this.r.setPixelRatio(this.punkter); this.r.setSize(this.bredd, this.hojd, false); this.kam.aspect = this.bredd / this.hojd
+    const b = Math.round(this.bredd * this.punkter), h = Math.round(this.hojd * this.punkter), k = this.liten ? 0.4 : this.niva ? 0.35 : 0.5
+    this.film.storlek(b, h); this.spegel.storlek(b * k, h * k)
+  }
+
+  // Det man står framför får bilder med fyra gånger så många punkter. De hämtas när man kommer dit och släpps när man
+  // har gått vidare, så att minnet räcker. En telefon får den vanliga storleken nära och en mindre längre bort.
+  private farSkarpt = false
+  private narmast(i: number): string[] {
+    if (!this.farSkarpt || (!this.liten && (this.bredd * this.punkter < 1500 || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) < 8))) return []
+    if (i < 1.2 || i > KAPITEL - 1.6) return ['fasadV', 'fasadH', 'gata']
+    const nu = Math.min(6, Math.max(0, Math.round(i) - 2)), n = Math.min(6, Math.max(0, i - 2 > nu ? nu + 1 : nu - 1)); return [RUM[nu], RUM[n]]
+  }
+  private skarpAlla(i: number, t: number, lugn: boolean) {
+    const vill = this.narmast(i)
+    for (const n of vill) if (!this.skarpa.has(n) && this.delar[n]) {
+      const post = { t: null as Texture | null, vill: true }; this.skarpa.set(n, post)
+      hamtaBild(n + (this.liten ? '' : '-stor') + '.webp').then((b) => { if (this.skarpa.get(n) === post) this.vantar.push({ namn: n, t: b, sedan: t }); else b.dispose() }).catch(() => {})
+    }
+    if (this.skarpa.size > 4) for (const n of this.skarpa.keys()) if (!vill.includes(n)) { this.delar[n]?.skarp(null); this.skarpa.delete(n); break }
+    // Själva bytet tar en stund för grafiken, så det görs när bilden står stilla
+    const v = this.vantar[0]
+    if (v && (lugn || t - v.sedan > 1.2)) { this.vantar.shift(); if (this.skarpa.has(v.namn)) { this.r.initTexture(v.t); this.delar[v.namn].skarp(v.t) } else v.t.dispose() }
+  }
 
   // Var på skärmen huset står, i andelar. Texten står alltid ute i natten bredvid rummet.
   private ruta(kap: number) { const r = this.plats(kap), f = this.synlig / this.hojd; return { x: r.x, y: r.y * f, b: r.b, h: r.h * f } }
@@ -319,20 +394,29 @@ export class Hus3D {
       this.lampor[n] = lin(this.lampor[n] ?? 0, mal, fl); const d = this.delar[n]
       if (d) { d.tona(this.lampor[n], natt, dag); d.grupp.visible = this.nu.oppen > 0.01 }
     })
-    for (const n of ['stomme', 'gata', 'fasadV', 'fasadH']) this.delar[n]?.tona(1, natt, ute)
+    for (const n of ['stomme', 'gata']) this.delar[n]?.tona(1, natt, ute)
+    // Står huset öppet vilar portarnas insidor, så att rummen är det som lyser.
+    const op = mjuk(this.nu.oppen), port = ute.clone().multiply(new Color(1 - 0.5 * op, 1 - 0.56 * op, 1 - 0.5 * op))
+    for (const n of ['fasadV', 'fasadH']) this.delar[n]?.tona(1, natt, port)
     let nr = 0
-    for (const n of ['fasadV', 'fasadH']) for (const o of this.delar[n]?.rutor ?? []) { nr++; o.material.uniforms.pa.value = mjuk((t - 0.25 - ((nr * 5) % 14) * 0.13) / 0.7) }
+    for (const n of ['fasadV', 'fasadH']) for (const o of this.delar[n]?.rutor ?? []) { nr++; o.material.uniforms.pa.value = mjuk((t - 0.25 - ((nr * 5) % 14) * 0.13) / 0.7); o.material.uniforms.dag.value = tid }
 
     // Träden, bänkarna och lyktorna på gatan löses upp när kameran går in i huset, så att de inte skymmer rummen.
-    this.bortom.value = mellan(i, 1.05, 1.5) * (1 - mellan(i, sist - 0.55, sist - 0.1))
-    this.delar.gata?.dampa(1 - this.bortom.value)
+    const bort = mellan(i, 1.05, 1.5) * (1 - mellan(i, sist - 0.55, sist - 0.1))
+    if (this.delar.gata) { this.delar.gata.bortom.value = bort; this.delar.gata.dampa(1 - bort) }
 
     this.rorelser(l, t, i)
     this.himmel.uniforms.mane.value.set(this.smal ? 0.315 : -0.15, this.smal ? 0.31 : 0.29, -1)
-    this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
+    this.himmel.uniforms.mr.value = this.smal ? 0.034 : 0.027; this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
     const rum = RUM[Math.min(6, Math.max(0, Math.round(i) - 2))], dm = (this.damm.material as ShaderMaterial).uniforms
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
-    this.r.render(this.scen, this.kam)
+    this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)
+    // Speglingen: gatan när man står ute, golvet i rummet när man är inne. Mellan två rum tonar den bort.
+    const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : 1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)
+    this.damm.visible = false
+    if (blank > 0.01) this.spegel.rita(this.r, this.scen, this.kam, ute2 ? -0.55 : PLATS[rum][1], blank, ute2); else this.spegel.av()
+    this.damm.visible = true
+    this.r.setRenderTarget(this.film.mal); this.r.clear(); this.r.render(this.scen, this.kam); this.film.rita(t, tid)
     this.anpassa(dt)
   }
 
@@ -381,15 +465,16 @@ export class Hus3D {
     }
   }
 
-  // Går det trögt ritas huset med färre bildpunkter i stället för att hacka.
+  // Går det trögt tas speglingen bort först, och sedan ritas huset med färre bildpunkter i stället för att hacka.
   private anpassa(dt: number) {
     if (dt > 0.25) return
     this.slo.push(dt)
     if (this.slo.length < 40) return
     const m = [...this.slo].sort((a, b) => a - b)[20]; this.slo = []
-    if (m > 0.024 && this.punkter > 0.9) { this.punkter = Math.max(0.85, this.punkter * 0.8); this.storlek() }
+    if (m <= 0.024) return
+    if (this.niva < 2) { this.niva++; this.storlek() } else if (this.punkter > 0.9) { this.punkter = Math.max(0.85, this.punkter * 0.8); this.storlek() }
   }
-  stang() { this.r.dispose() }
+  stang() { this.film.stang(); this.spegel.stang(); this.r.dispose() }
 }
 
 // Rummet som mässingen speglar: mörkt med några varma ytor.

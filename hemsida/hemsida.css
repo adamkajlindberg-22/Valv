@@ -18,12 +18,18 @@ html.resa3d { scroll-padding-top: 0; }
 body { font-size: 1.1875rem; }
 
 /* ---- Mått som återkommer */
-.hs-bredd { width: 100%; max-width: 82rem; margin-inline: auto; padding-inline: 1.375rem; }
+.hs-bredd { width: 100%; max-width: 88rem; margin-inline: auto; padding-inline: 1.375rem; }
 @media (min-width: 768px) { .hs-bredd { padding-inline: 3rem; } }
 .hs-luft { padding-block: 5.5rem; }
-@media (min-width: 900px) { .hs-luft { padding-block: 9rem; } }
+@media (min-width: 900px) { .hs-luft { padding-block: clamp(9rem, 12vw, 13rem); } }
 .hs-ljust { background: var(--c-bg); color: var(--c-ink); }
 .hs-papper { background: var(--c-card); color: var(--c-ink); }
+/* Avsnitt i samma färg som en stängd dörr i huset: vinrött där bluffakturorna stoppas och mörkgrönt där uppgifterna förvaras. Samma dag som kväll. */
+.hs-rum { --c-ink: #F6F1E8; --c-muted: #D9CDC4; --c-line: rgb(246 241 232 / .2); background: var(--rum); color: var(--c-ink); }
+.hs-rum-sparr { --rum: #2A1113; }
+.hs-rum-arkiv { --rum: #14302A; --c-muted: #C9D6CE; }
+.hs-rum .hs-bild { background: var(--rum); }
+.hs-rum .hs-bild::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, var(--rum)); }
 /* Rubrik till vänster och ingress till höger, på samma baslinje. */
 .hs-tva { display: grid; gap: 1.5rem 5rem; }
 @media (min-width: 900px) { .hs-tva { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: end; } }
@@ -35,10 +41,10 @@ body { font-size: 1.1875rem; }
 
 /* ---- Rubriker och text */
 .hs-rubrik { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.625rem, 6.4vw, 5.75rem); line-height: 1.02; letter-spacing: -0.022em; color: var(--c-pa-natt); max-width: 12.5em; }
-.hs-rubrik-2 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.125rem, 4.3vw, 3.75rem); line-height: 1.06; letter-spacing: -0.018em; max-width: 13em; }
+.hs-rubrik-2 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.375rem, 5.2vw, 5rem); line-height: 1.02; letter-spacing: -0.022em; max-width: 12em; text-wrap: balance; }
 .hs-rubrik-3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.75rem; line-height: 1.12; }
 .hs-ingress { max-width: 33em; font-size: clamp(1.1875rem, 1.55vw, 1.4375rem); line-height: 1.5; color: var(--c-pa-natt-svag); }
-.hs-ingress-ljus { max-width: 31em; font-size: clamp(1.1875rem, 1.5vw, 1.375rem); line-height: 1.5; color: var(--c-muted); }
+.hs-ingress-ljus { max-width: 29em; font-size: clamp(1.25rem, 1.7vw, 1.5625rem); line-height: 1.5; color: var(--c-muted); }
 
 /* ---- Knappar och länkar. Knappen är en gravyrskylt: rak kant, litet hörn. */
 .hs-knapp { display: inline-flex; min-height: 3.5rem; align-items: center; justify-content: center; gap: .5rem; border-radius: var(--radius-knapp); padding: 0 1.875rem; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 500; letter-spacing: .012em; text-decoration: none; transition: background-color .25s, border-color .25s, box-shadow .35s, color .25s; }
@@ -83,7 +89,7 @@ body { font-size: 1.1875rem; }
 .resa-plan { display: none; }
 /* Mörkret bakom texten. Det byter sida med texten, som alltid står ute i natten bredvid rummet. */
 .resa-dis, .resa-dis::before { position: absolute; inset: 0; transition: opacity .9s; }
-.resa-dis { background: linear-gradient(90deg, rgb(11 16 32 / .93) 6%, rgb(11 16 32 / .72) 32%, transparent 56%); }
+.resa-dis { background: linear-gradient(90deg, rgb(11 16 32 / .920) 0.0%, rgb(11 16 32 / .888) 7.3%, rgb(11 16 32 / .804) 14.7%, rgb(11 16 32 / .681) 22.0%, rgb(11 16 32 / .536) 29.3%, rgb(11 16 32 / .384) 36.7%, rgb(11 16 32 / .239) 44.0%, rgb(11 16 32 / .116) 51.3%, rgb(11 16 32 / .032) 58.7%, rgb(11 16 32 / .000) 66.0%); }
 .kapitel { position: relative; }
 .kapitel-text { position: relative; width: 100%; max-width: 82rem; margin-inline: auto; padding-inline: 1.375rem; }
 .kapitel h2 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.5rem, 5.4vw, 4.75rem); line-height: 1; letter-spacing: -.022em; }
@@ -160,7 +166,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
   html.resa3d .kapitel[data-sida="h"] .kapitel-text > * { margin-left: auto; }
   html.resa3d .kapitel-slut h2 { width: min(100%, 36vw) !important; }
   html.resa3d .hs-huvud:not(.fast) > div { max-width: none; padding-inline: max(3rem, 4vw); }
-  .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(270deg, rgb(11 16 32 / .93) 6%, rgb(11 16 32 / .72) 32%, transparent 56%); }
+  .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(270deg, rgb(11 16 32 / .920) 0.0%, rgb(11 16 32 / .888) 7.3%, rgb(11 16 32 / .804) 14.7%, rgb(11 16 32 / .681) 22.0%, rgb(11 16 32 / .536) 29.3%, rgb(11 16 32 / .384) 36.7%, rgb(11 16 32 / .239) 44.0%, rgb(11 16 32 / .116) 51.3%, rgb(11 16 32 / .032) 58.7%, rgb(11 16 32 / .000) 66.0%); }
   html.resa3d .resa-scen[data-sida="h"] .resa-dis { background: none; }
   html.resa3d .resa-scen[data-sida="h"] .resa-dis::before { opacity: 1; }
   /* Den lilla planritningen visar vilket rum man är i. */
@@ -185,7 +191,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
   html.resa3d .kapitel-rum { margin-top: .875rem; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; }
   html.resa3d .kapitel-rum li:first-child { grid-column: 1 / -1; }
   html.resa3d .kapitel-rum a { font-size: 1.0625rem; line-height: 1.15; border-bottom: 0; }
-  html.resa3d .resa-scen .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(0deg, #0B1020 22%, rgb(11 16 32 / .9) 40%, transparent 56%); }
+  html.resa3d .resa-scen .resa-dis::before { content: ""; opacity: 0; background: linear-gradient(0deg, #0B1020 26%, rgb(11 16 32 / .95) 40%, rgb(11 16 32 / .72) 46%, rgb(11 16 32 / .25) 53%, transparent 60%); }
   html.resa3d .resa-scen.nere .resa-dis { background: none; }
   html.resa3d .resa-scen.nere .resa-dis::before { opacity: 1; }
   /* Låga skärmar, klassen sätts av resa.ts: texten börjar högre upp och raderna står tätare. */
@@ -219,13 +225,13 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 
 /* ---- Fyra fakta på gatan */
 .hs-gata { position: relative; z-index: 3; background: #0A0E1D; }
-.hs-fakta { list-style: none; margin: 0 auto; display: grid; gap: 1.125rem; padding-block: 1.5rem 2.25rem; }
-@media (min-width: 700px) { .hs-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0; padding-block: 1.25rem 2.75rem; } }
+.hs-fakta { list-style: none; margin: 0 auto; display: grid; gap: 1.75rem; padding-block: 3rem 3.5rem; }
+@media (min-width: 700px) { .hs-fakta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem 0; padding-block: 3.5rem 4.5rem; } }
 @media (min-width: 1000px) { .hs-fakta { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; } }
 .hs-fakta li { display: grid; gap: .1rem; }
 @media (min-width: 700px) { .hs-fakta li { padding-left: 1.5rem; border-left: 1px solid rgb(168 133 63 / .6); } }
-.hs-fakta b { font-family: var(--font-serif); font-weight: 400; font-size: 1.375rem; letter-spacing: .005em; color: var(--c-pa-natt); }
-.hs-fakta span { color: var(--c-pa-natt-svag); font-size: 1.0625rem; }
+.hs-fakta b { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.625rem, 2.1vw, 2.125rem); font-weight: 300; line-height: 1.15; letter-spacing: -.005em; color: var(--c-pa-natt); }
+.hs-fakta span { color: var(--c-pa-natt-svag); font-size: 1.125rem; }
 
 /* ---- Vem det är för: namntavlan i porten. Svart räfflad filt i en mässingsram, vita bokstäver. */
 .hs-tavla { list-style: none; margin: 4rem 0 0; padding: .5rem 1.5rem; color: #F3F1EA; border-radius: 3px;
@@ -336,7 +342,7 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-skydd li { display: grid; gap: .5rem 2.5rem; padding: 1.625rem 0; border-top: 1px solid var(--c-line); }
 .hs-skydd li:last-child { border-bottom: 1px solid var(--c-line); }
 @media (min-width: 1100px) { .hs-skydd li { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); align-items: baseline; } }
-.hs-skydd h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.15; }
+.hs-skydd h3 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.12; text-wrap: balance; }
 .hs-skydd p { color: var(--c-muted); font-size: 1.125rem; }
 
 /* ---- Vanorna: fem tillfällen längs en linje */
@@ -345,7 +351,7 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-vanor li { position: relative; padding: 1.5rem 0 1.75rem 1.75rem; border-left: 1px solid var(--c-brass); }
 .hs-vanor li::before { content: ""; position: absolute; left: -5px; top: 2rem; width: 9px; height: 9px; border-radius: 50%; background: var(--c-brass); box-shadow: 0 0 0 5px var(--c-bg); }
 @media (min-width: 1000px) { .hs-vanor li { padding: 2.25rem 0 0; border-left: 0; } .hs-vanor li::before { left: 0; top: -5px; box-shadow: 0 0 0 6px var(--c-bg); } }
-.hs-vanor h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; }
+.hs-vanor h3 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.5rem, 1.9vw, 1.75rem); line-height: 1.15; }
 .hs-vanor p { margin-top: .625rem; color: var(--c-muted); font-size: 1.125rem; }
 
 /* ---- Priset */
@@ -357,11 +363,35 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-pris { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.625rem, 2.6vw, 2.125rem); letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
 .hs-pris small { font-family: var(--font-sans); font-size: 1.0625rem; font-weight: 400; letter-spacing: 0; color: var(--c-muted); }
 
+/* Kvarteret om kvällen, där ett fönster tänds för varje hushåll. */
+.prisval { overflow: hidden; border-radius: 3px; color: var(--c-pa-natt); background: linear-gradient(180deg, #0B1020, #1B2342 34%, #54476F 62%, #0E1428 62%); box-shadow: 0 0 0 1px #6F5827, 0 0 0 6px #B8964F, 0 0 0 7px #6F5827, 0 50px 80px -40px rgb(15 22 38 / .6); }
+.prisval svg { display: block; width: 100%; height: auto; padding: 2rem 1rem 0; box-sizing: border-box; background: linear-gradient(180deg, #0B1020, #1B2342 40%, #4E4570 76%, #9A6A78 100%); }
+.prisval rect { fill: rgb(8 12 26 / .72); transition: fill .5s; }
+.prisval rect.tand { fill: #FFD892; }
+.prisval-in { padding: 1.75rem 1.375rem 2rem; background: #0E1428; }
+@media (min-width: 640px) { .prisval svg { padding: 3rem 2.5rem 0; } .prisval-in { padding: 2.25rem 2.5rem 2.75rem; } }
+.prisval label { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 1.1875rem; color: var(--c-pa-natt-svag); }
+.prisval label b { font-family: var(--font-serif); font-weight: 400; font-size: 1.75rem; color: var(--c-pa-natt); font-variant-numeric: tabular-nums; }
+.prisval input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: .25rem 0 0; background: linear-gradient(90deg, #D9B568 calc(var(--del, .2) * 100%), rgb(243 241 234 / .26) 0) center / 100% 3px no-repeat; cursor: grab; touch-action: pan-y; }
+.prisval input:active { cursor: grabbing; }
+.prisval input::-webkit-slider-thumb { -webkit-appearance: none; width: 2.125rem; height: 2.125rem; border-radius: 50%; border: 1px solid #6F5827; background: radial-gradient(circle at 34% 28%, #FFF0C6, #D9B568 38%, #8E6D2E 100%); box-shadow: 0 6px 14px rgb(0 0 0 / .5); }
+.prisval input::-moz-range-thumb { width: 2.125rem; height: 2.125rem; border-radius: 50%; border: 1px solid #6F5827; background: radial-gradient(circle at 34% 28%, #FFF0C6, #D9B568 38%, #8E6D2E 100%); box-shadow: 0 6px 14px rgb(0 0 0 / .5); }
+.prisval input:focus-visible { outline: 3px solid var(--c-ljus); outline-offset: 4px; border-radius: 3px; }
+.prisval-pris { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-top: 1.25rem; font-family: var(--font-serif); font-weight: 300; font-size: clamp(3rem, 6.4vw, 5.25rem); line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.prisval-pris small { font-family: var(--font-sans); font-weight: 400; font-size: 1.1875rem; letter-spacing: 0; color: var(--c-pa-natt-svag); }
+.prisval-rad { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgb(243 241 234 / .18); color: var(--c-pa-natt-svag); font-variant-numeric: tabular-nums; }
+.prisalla { margin-top: 1.75rem; }
+.prisval[hidden] + .prisalla { margin-top: 0; }
+.prisalla summary { display: inline-flex; min-height: 2.875rem; align-items: center; cursor: pointer; list-style: none; font-weight: 620; text-decoration: underline; text-decoration-color: var(--c-brass); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.prisalla summary::-webkit-details-marker { display: none; }
+.prisalla summary:hover { text-decoration-thickness: 2px; }
+.prisalla .hs-prislista { margin-top: 1rem; }
+
 /* ---- Säkerheten: tre löften */
 .hs-tre { list-style: none; margin: 4rem 0 0; padding: 0; display: grid; }
 @media (min-width: 900px) { .hs-tre { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4rem; } }
 .hs-tre li { padding: 1.75rem 0 2rem; border-top: 1px solid var(--c-brass); }
-.hs-tre h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.625rem; }
+.hs-tre h3 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(1.75rem, 2.5vw, 2.375rem); line-height: 1.12; }
 .hs-tre p { margin-top: .625rem; color: var(--c-muted); }
 
 /* ---- Frågorna */
