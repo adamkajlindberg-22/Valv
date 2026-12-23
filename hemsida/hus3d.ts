@@ -232,10 +232,10 @@ const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3
   vec3 stjarnor(vec2 p, float tat, float stor){ vec2 g=floor(p); float s=slump(g); vec2 u=fract(p)-.5-(vec2(slump(g+3.1),slump(g+7.7))-.5)*.7; float d=length(u), l=step(1.-tat,s)*pow(slump(g+1.7),3.)*(.75+.25*sin(t*(.8+s*2.)+s*60.)); return mix(vec3(1.,.86,.70),vec3(.78,.87,1.),slump(g+9.))*l*(exp(-d*d*stor)+.10*exp(-d*d*stor*.06)); }
   void main(){ vec3 d=normalize(r); float h=clamp(d.y*1.35+.10,0.,1.); vec2 q=d.xy/max(.2,-d.z);
     vec2 u=vec2(.5+atan(d.x,-d.z)*.3819719,.96-asin(clamp(d.y,-1.,1.))*1.30218); u.x+=t*.00012; u=clamp(u,vec2(.002),vec2(.998)); vec3 kv=texture2D(kvall,u).rgb, mo=texture2D(morgon,u).rgb; vec3 c=mix(kv,mo,tid);
-    float klar=1.-smoothstep(.10,.34,dot(kv,vec3(.3,.5,.2))); c+=(stjarnor(q*34.,.16,260.)*1.1+stjarnor(q*78.+5.,.22,190.)*.6)*smoothstep(.20,.60,h)*(1.-tid)*klar;
+    float klar=1.-smoothstep(.10,.34,dot(kv,vec3(.3,.5,.2))); c+=(stjarnor(q*46.,.07,620.)*.80+stjarnor(q*96.+5.,.13,420.)*.38)*smoothstep(.24,.75,h)*(1.-tid)*klar;
     vec3 m=normalize(mane); vec3 mx=normalize(cross(vec3(0.,1.,0.),m)), my=cross(m,mx); vec2 l=vec2(dot(d,mx),dot(d,my))/mr; float a=length(l); float skiva=smoothstep(1.02,.985,a);
     float z=sqrt(max(0.,1.-a*a)); float ljus=smoothstep(-.02,.16,dot(vec3(l,z),normalize(vec3(.74,-.34,-.58)))); float yta=.80+.32*moln(l*2.3+11.)-.30*smoothstep(.46,.66,moln(l*1.25+4.));
-    c=mix(c,mix(c*.985+vec3(.004,.006,.010),vec3(1.32,1.22,1.02)*yta,ljus),skiva*(1.-tid)); float g=distance(d,m)/mr; c+=vec3(.80,.74,.66)*(.10*exp(-g*.62)+.035*exp(-g*.17))*(1.-tid)*(1.-skiva);
+    c=mix(c,mix(c,vec3(1.32,1.22,1.02)*yta,ljus),skiva*(1.-tid)); float g=max(1.,distance(d,m)/mr); c+=vec3(.80,.74,.66)*(.085*exp(-g*.55)+.03*exp(-g*.15))*(1.-tid)*(1.-skiva*ljus);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`
@@ -297,7 +297,7 @@ export class Hus3D {
   private rundbild(alla: ImageBitmap, nr: number): { runt: Texture; miljo: Texture } {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d')!.drawImage(alla, -(nr % 2) * 512, -Math.floor(nr / 2) * 256)
     const runt = new Texture(c); runt.flipY = false; runt.wrapS = RepeatWrapping; runt.minFilter = LinearMipmapLinearFilter; runt.needsUpdate = true
-    const s = new Scene(), k = new Mesh(new SphereGeometry(5, 48, 32), new ShaderMaterial({ side: BackSide, uniforms: { runt: { value: runt } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 r;\n${RUNT} void main(){ gl_FragColor=vec4(runtom(normalize(r),0.),1.); }` })); s.add(k)
+    const s = new Scene(), k = new Mesh(new SphereGeometry(5, 48, 32), new ShaderMaterial({ side: BackSide, uniforms: { runt: { value: runt } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 r;\n${RUNT} void main(){ vec3 d=normalize(r); vec3 c=runtom(d,0.);\n   float fram=smoothstep(.05,.75,d.z); c+=vec3(1.,.74,.44)*fram*(.13+.50*smoothstep(-.10,.45,d.y)*smoothstep(.85,.25,abs(d.x)));   // ljuset i salongen, bakom den som tittar\n   gl_FragColor=vec4(c,1.); }` })); s.add(k)
     const pm = new PMREMGenerator(this.r), miljo = pm.fromScene(s, 0).texture; pm.dispose(); return { runt, miljo }
   }
 
@@ -448,7 +448,7 @@ export class Hus3D {
 
     this.rorelser(l, t, i)
     this.himmel.uniforms.mane.value.set(this.smal ? 0.315 : -0.15, this.smal ? 0.31 : 0.29, -1)
-    this.himmel.uniforms.mr.value = this.smal ? 0.034 : 0.027; this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
+    this.himmel.uniforms.mr.value = this.smal ? 0.024 : 0.018; this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
     const rum = RUM[Math.min(6, Math.max(0, Math.round(i) - 2))], dm = (this.damm.material as ShaderMaterial).uniforms
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
     this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)

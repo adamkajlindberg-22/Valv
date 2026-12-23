@@ -114,6 +114,9 @@ def modell(namn, x, y, z, vrid=0, hojd=None, k=1., tri=4000, bara=None, utom=Non
         for p in me.polygons: p.material_index = idx[p.material_index] if idx else 0
         bm.from_mesh(me); bpy.data.meshes.remove(me)
     if bort: ta = {i for i, m in enumerate(mats) if any(b in m.name for b in bort)}; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in ta], context='FACES')
+    # Hörn på samma ställe slås ihop där ytan är plan, annars blir det en skarv mitt över till exempel en tavla
+    bm.normal_update(); par = bmesh.ops.find_doubles(bm, verts=bm.verts, dist=1e-5)['targetmap']
+    plan = {a: b for a, b in par.items() if (nn := [f.normal for v in (a, b) for f in v.link_faces]) and all(nn[0].dot(q) > .9998 for q in nn)}; bmesh.ops.weld_verts(bm, targetmap=plan)
     me = bpy.data.meshes.new(namn); bm.to_mesh(me); bm.free(); [me.materials.append(m) for m in mats]
     alla = np.concatenate([np.array([v.co[:] for v in o.data.vertices]) for o in P]); lo, hi = alla.min(0), alla.max(0); s = k if hojd is None else hojd / (hi[2] - lo[2])
     me.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
