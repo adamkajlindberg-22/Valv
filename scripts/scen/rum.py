@@ -2,23 +2,66 @@
 # Namn som börjar på d_ är det som rör sig på hemsidan. De bakas för sig.
 import math, random
 from lib import *
+from mathutils import Matrix
+from bib import foto, modell, uvalla
 
 B, D, H = 5.4, 4.3, 3.1      # rummets bredd, djup och höjd
 BILD = {}
 
+def _marmor(namn, ljus='#E6E2D8', ader='#8E8A84', skala=1., grov=.16, rutor=None, mork='#23262B', ader2='#7C7F86'):
+    """Marmor med ådror. Med rutor blir det ett golv av ljusa och mörka plattor med tunna fogar, lagt på diagonalen."""
+    if namn in MAT: return MAT[namn]
+    m = bpy.data.materials.new(namn); m.use_nodes = True; MAT[namn] = m; N = m.node_tree.nodes; L = m.node_tree.links; b = N['Principled BSDF']
+    def nod(sort, op=None, **k):
+        n = N.new('ShaderNode' + sort)
+        if op: n.operation = op
+        for i, v in k.items(): n.inputs[int(i[1:])].default_value = v
+        return n
+    def r(op, a, c=None, **k):
+        q = nod('Math', op, **k); L.new(a, q.inputs[0])
+        if c is not None: L.new(c, q.inputs[1])
+        return q.outputs[0]
+    geo = nod('NewGeometry'); pos = geo.outputs['Position']
+    if rutor:
+        mp = nod('Mapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(45)); mp.inputs['Scale'].default_value = (rutor,) * 3; L.new(pos, mp.inputs[0]); sx = nod('SeparateXYZ'); L.new(mp.outputs[0], sx.inputs[0]); fx, fy = r('FLOOR', sx.outputs[0]), r('FLOOR', sx.outputs[1])
+        vil = r('FLOORED_MODULO', r('ADD', fx, fy), _1=2.); nr = nod('CombineXYZ'); L.new(fx, nr.inputs[0]); L.new(fy, nr.inputs[1]); wn = nod('TexWhiteNoise'); L.new(nr.outputs[0], wn.inputs[0])
+        sk = nod('VectorMath', 'SCALE'); L.new(wn.outputs['Color'], sk.inputs[0]); sk.inputs['Scale'].default_value = 40; ad = nod('VectorMath', 'ADD'); L.new(pos, ad.inputs[0]); L.new(sk.outputs[0], ad.inputs[1]); pos2 = ad.outputs[0]   # varje platta är sågad ur sin egen bit
+        gx, gy = r('ABSOLUTE', r('SUBTRACT', r('FRACT', sx.outputs[0]), _1=.5)), r('ABSOLUTE', r('SUBTRACT', r('FRACT', sx.outputs[1]), _1=.5)); fog = r('GREATER_THAN', r('MAXIMUM', gx, gy), _1=.5 - .0022 * rutor)
+    else: pos2 = pos
+    def adror(sk, dist, bredd):
+        t = nod('TexNoise'); t.inputs['Scale'].default_value = sk; t.inputs['Detail'].default_value = 9; t.inputs['Roughness'].default_value = .62; t.inputs['Distortion'].default_value = dist; L.new(pos2, t.inputs['Vector']); mr = nod('MapRange'); mr.inputs[1].default_value = 0; mr.inputs[2].default_value = bredd; mr.inputs[3].default_value = 1; mr.inputs[4].default_value = 0; L.new(r('ABSOLUTE', r('SUBTRACT', t.outputs['Fac'], _1=.5)), mr.inputs[0]); return r('POWER', mr.outputs[0], _1=2.2)
+    v = r('MAXIMUM', adror(1.6 * skala, 1.3, .05), r('MULTIPLY', adror(4.6 * skala, .7, .03), _1=.42)); moln = nod('TexNoise'); moln.inputs['Scale'].default_value = 1.2 * skala; moln.inputs['Detail'].default_value = 6; L.new(pos2, moln.inputs['Vector'])
+    def blanda(f, a, c):
+        q = nod('Mix'); q.data_type = 'RGBA'; L.new(f, q.inputs[0])
+        for i, w in ((6, a), (7, c)):
+            if isinstance(w, str): q.inputs[i].default_value = rgb(w)
+            else: L.new(w, q.inputs[i])
+        return q.outputs[2]
+    c = blanda(r('MULTIPLY', v, _1=.62), ljus, ader); grund = blanda(r('MULTIPLY', moln.outputs['Fac'], _1=.35), c, ader)
+    if rutor:
+        d = blanda(r('MULTIPLY', v, _1=.45), mork, ader2); c = blanda(vil, grund, d); ton = nod('MapRange'); ton.inputs[3].default_value = .84; ton.inputs[4].default_value = 1.08; L.new(wn.outputs['Value'], ton.inputs[0]); sc = nod('VectorMath', 'SCALE'); L.new(c, sc.inputs[0]); L.new(ton.outputs[0], sc.inputs['Scale']); c = blanda(fog, sc.outputs[0], '#4a463f')
+    else: c = grund
+    L.new(c, b.inputs['Base Color']); sl = nod('TexNoise'); sl.inputs['Scale'].default_value = 5; sl.inputs['Detail'].default_value = 6; L.new(pos, sl.inputs['Vector']); g = nod('MapRange'); g.inputs[1].default_value = .3; g.inputs[2].default_value = .7; g.inputs[3].default_value = grov * .75; g.inputs[4].default_value = grov * 1.6; L.new(sl.outputs['Fac'], g.inputs[0]); L.new(g.outputs[0], b.inputs['Roughness'])
+    return m
+
+def tapet(namn, ton, tex='floral_jacquard', stor=1.0, kontrast=1.35): return foto(namn, tex, stor, ton, grov=1.25, relief=.6, kontrast=kontrast, flack=.08, glans=.35)
+def malat(namn, ton, grov=1.): return foto(namn, 'american_walnut_veneer', .9, ton, grov=grov, relief=.9, kontrast=.35, flack=.05)
+def golvtra(namn, ton='#6E5138'): return foto(namn, 'herringbone_parquet', 2.3, ton, grov=.75, relief=.8, flack=.12)
+
 def material():
-    MAPP[0] = BILD['mapp']
+    MAPP[0] = BILD['mapp']; sammet = lambda n, f: foto(n, 'velour_velvet', .5, f, relief=.5, sheen=.8, flack=.10, kontrast=1.6, glans=.2)
     M = {
-        'massing': mat('massing', '#C79A4B', .24, 1), 'massingmatt': mat('massingmatt', '#A8853F', .42, 1),
-        'valnot': mat('valnot', '#6A4128', .38, sorts='tra', skala=1.4), 'mork': mat('mork', '#33201A', .34, sorts='tra', skala=1.4),
-        'ek': mat('ek', '#B98B58', .5, sorts='tra', skala=1.2), 'svart': mat('svart', '#0E1118', .22), 'svartmatt': mat('svartmatt', '#14161d', .6),
-        'marmor': mat('marmor', '#E9E6DC', .18, sorts='puts', skala=.6), 'gront': mat('gront', '#1E4A3A', .3),
-        'papper': mat('papper', '#F7F4EA', .8), 'papper2': mat('papper2', '#EADFC8', .85), 'krukvaxt': mat('krukvaxt', '#2F5B3C', .5), 'krukvaxt2': mat('krukvaxt2', '#46784B', .5),
-        'glob': mat('glob', '#FFDCA6', .4, ljus=9), 'skarm': mat('skarm', '#FFD59A', .7, ljus=3.2), 'rott': mat('rott', '#B3341F', .35), 'rodljus': mat('rodljus', '#FF5A3C', .4, ljus=7),
-        'blasammet': mat('blasammet', '#27407A', .85, sheen=.7), 'gronsammet': mat('gronsammet', '#1F5A45', .85, sheen=.7), 'rodsammet': mat('rodsammet', '#8E2A22', .85, sheen=.7), 'ockra': mat('ockra', '#C08A34', .85, sheen=.5),
-        'glasvatten': mat('glasvatten', '#C9D8DA', .08), 'lader': mat('lader', '#7A3E22', .42, sorts='puts'), 'vit': mat('vit', '#F1EEE4', .6),
+        'massing': mat('massing', '#B98A40', .26, 1), 'massingmatt': mat('massingmatt', '#9A7636', .42, 1),
+        'valnot': foto('valnot', 'black_walnut_veneer_02', .95, '#60402A', grov=.62, kontrast=1.25), 'mork': foto('mork', 'wood_table_001', .9, '#38211A', grov=.8, kontrast=1.1),
+        'ek': foto('ek', 'oak_veneer_01', .9, '#9A7145', grov=.85), 'svart': mat('svart', '#0C0D11', .2), 'svartmatt': foto('svartmatt', 'painted_concrete_02', .6, '#17181C', grov=.9),
+        'marmor': _marmor('marmor'), 'gront': foto('gront', 'brown_leather', .55, '#17382D', grov=.8, kontrast=.8), 'gronglas': mat('gronglas', '#0E4A35', .06),
+        'papper': mat('papper', '#EDE8DA', .85, sorts='papper', skala=2), 'papper2': foto('papper2', 'plastered_wall', .8, '#D8C9A8', grov=1.2, relief=.15),
+        'glob': mat('glob', '#FFDCA6', .4, ljus=7), 'skarm': mat('skarm', '#FFD59A', .7, ljus=3.2), 'rott': mat('rott', '#7E2318', .32), 'rodljus': mat('rodljus', '#FF5A3C', .4, ljus=7),
+        'blasammet': sammet('blasammet', '#22365F'), 'gronsammet': sammet('gronsammet', '#1C4A3A'), 'rodsammet': sammet('rodsammet', '#702320'), 'ockra': foto('ockra', 'rough_linen', .4, '#A87B34', grov=1.1, kontrast=2),
+        'glasvatten': mat('glasvatten', '#AEBCBE', .05), 'lader': foto('lader', 'brown_leather', .6, '#5E3520', grov=.85), 'vit': foto('vit', 'white_stucco', 1.6, '#E4DFD2', grov=1.05, relief=.35, flack=.05),
+        'krukvaxt': mat('krukvaxt', '#2F5B3C', .5), 'krukvaxt2': mat('krukvaxt2', '#46784B', .5),
     }
-    for k in ('faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'tavla1', 'tavla2', 'tavla3', 'tavla4', 'urtavla'): M[k] = bildmat(k, f"{BILD['mapp']}/{k}.png")
+    for k in ('faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'tavla1', 'tavla2', 'tavla3', 'tavla4', 'tavla5', 'tavla6', 'urtavla'): M[k] = bildmat(k, f"{BILD['mapp']}/{k}.png")
     return M
 
 def skal(M, cx, z, vagg, golv, panel=None, panelh=1.0, tak=None, lister=True, sidor=True):
@@ -74,7 +117,7 @@ def bankirlampa(M, x, y, z, k=1., m='gront', watt=9):
         for s in (-1, 1): v.append((x + s * .24 * k, y + math.cos(a) * .1 * k, z + .36 * k + math.sin(a) * .1 * k))
     for i in range(n): f.append((i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2))
     me = bpy.data.meshes.new('skarm'); me.from_pydata(v, [], f); me.update(); ob = bpy.data.objects.new('skarm', me); bpy.context.scene.collection.objects.link(ob); mjuk(ob)
-    so = ob.modifiers.new('t', 'SOLIDIFY'); so.thickness = .012 * k; from lib import _lagg; _lagg(ob, M[m])
+    so = ob.modifiers.new('t', 'SOLIDIFY'); so.thickness = .012 * k; from lib import _lagg; _lagg(ob, M['gronglas' if m == 'gront' else m])
     for s in (-1, 1): ring(x + s * .24 * k, y, z + .36 * k, .1 * k, .007 * k, M['massing'], rot=(0, math.pi / 2, 0), sidor=32)
     cyl(x, y, z + .33 * k, .035 * k, .02 * k, M['glob'], sidor=16); lampa('lampa', x, y - .02, z + .33 * k, watt, r=.05)
 
@@ -100,20 +143,78 @@ def vaxt(M, x, y, z, h=1.3, seed=1, kruka='marmor'):
 def bocker(M, x, y, z, bredd, h, d, farger, seed=1, rygg=True, etikett=False, hoppa=None):
     r = random.Random(seed); u = x - bredd / 2
     while u < x + bredd / 2 - .05:
-        w = r.uniform(.05, .085) if not etikett else .098; hh = h * (r.uniform(.8, 1) if not etikett else .96); m = farger[r.randrange(len(farger))] if not etikett else farger[int((u - x + bredd / 2) / .3) % len(farger)]
+        w = r.uniform(.026, .062) if not etikett else .098; hh = h * (r.uniform(.74, 1) if not etikett else r.uniform(.95, .965)); dj = r.uniform(-.018, .012); m = farger[r.randrange(len(farger))] if not etikett else farger[int((u - x + bredd / 2) / .3) % len(farger)]
         if hoppa and abs(u + w / 2 - hoppa) < .052: u += w + .004; continue
-        lada(u + w / 2, y, z, w, d, hh, m, .006, namn='bok', seg=1)
+        lada(u + w / 2, y + dj, z, w, d, hh, m, .006, namn='bok', seg=1, rot=(0, r.uniform(-.012, .012), 0)); y0, y = y, y + dj
         if etikett:
             lada(u + w / 2, y - d / 2 - .002, z + hh * .52, w * .66, .006, hh * .27, M['papper'], 0); cyl(u + w / 2, y - d / 2 - .002, z + hh * .2 - .003, .018, .006, M['massing'], rot=(math.pi / 2, 0, 0), sidor=10, fas=0)
         elif rygg:
             for q in (.2, .78): lada(u + w / 2, y - d / 2 - .001, z + hh * q, w * .9, .004, .012, M['massing'], 0)
-        u += w + .004
+        y = y0; u += w + r.uniform(.001, .005)
 
-def matta(M, x, y, z, b, d, m, kant): lada(x, y, z, b, d, .012, kant, .004); lada(x, y, z + .006, b - .16, d - .16, .012, m, .004); lada(x, y, z + .008, b - .24, d - .24, .0125, kant, .003); lada(x, y, z + .009, b - .28, d - .28, .013, m, .003)
+def matta(M, x, y, z, b, d, m='rod', kant=None):
+    """En knuten matta med mönster, lugg och fransar."""
+    namn = 'mattbild_' + m
+    if namn not in MAT:
+        q = bildmat(namn, f"{BILD['mapp']}/matta_{m}.png", .95); n = q.node_tree.nodes; l = q.node_tree.links; p = n['Principled BSDF']; t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 170; t.inputs['Detail'].default_value = 3; g = n.new('ShaderNodeNewGeometry'); l.new(g.outputs['Position'], t.inputs['Vector']); u = n.new('ShaderNodeBump'); u.inputs['Strength'].default_value = .5; u.inputs['Distance'].default_value = .006; l.new(t.outputs['Fac'], u.inputs['Height']); l.new(u.outputs[0], p.inputs['Normal']); p.inputs['Sheen Weight'].default_value = .4; p.inputs['Specular IOR Level'].default_value = .1
+    lada(x, y, z, b, d, .012, M['papper2'], .004, namn='mattkant'); yta([(x - b / 2, y - d / 2, z + .0135), (x + b / 2, y - d / 2, z + .0135), (x + b / 2, y + d / 2, z + .0135), (x - b / 2, y + d / 2, z + .0135)], MAT[namn], [(0, 0), (1, 0), (1, 1), (0, 1)], 'matta')
+    r = random.Random(4)
+    for s in (-1, 1):
+        for i in range(int(d / .035)): v = y - d / 2 + .02 + i * .035; lada(x + s * (b / 2 + .025), v, z + .001, .055, .012, .004, M['papper2'], 0, rot=(0, 0, r.uniform(-.35, .35)), namn='frans', seg=1)
+
+LADOR = [{}, {}]          # utdragna lådor i arkivskåpet: {del: meter framåt}
+
+def malning(x, zc, b, nr, bild=None):
+    """En oljemålning i sin ram, mitten på höjden zc."""
+    if nr == 2: h = b * 1.166; yta([(x - b * .40, D - .03, zc - h * .42), (x + b * .40, D - .03, zc - h * .42), (x + b * .40, D - .03, zc + h * .42), (x - b * .40, D - .03, zc + h * .42)], MAT[bild or 'tavla5'], [(0, 0), (1, 0), (1, 1), (0, 1)], 'malning')
+    modell(f'fancy_picture_frame_0{nr}', x, D - .035, zc - (b * .76 if nr == 1 else b * 1.166) / 2, 0, k=b / (.6 if nr == 1 else .66), tri=900 if nr == 1 else 3800)
+
+def kruka(M, x, y, z, r, h): svarv(x, y, z, [(0, 0), (r * .72, 0), (r * .76, .02), (r * .98, h * .86), (r * 1.06, h * .87), (r * 1.06, h), (r * .95, h), (r * .92, h * .9)], M['marmor'], 40, 'kruka'); cyl(x, y, z + h * .86, r * .93, .012, foto('jord', 'rough_wood', .3, '#1C130D', relief=1.5), sidor=32, fas=0)
+
+def bok(M, x, y, z, b, d, h, m, vrid):
+    """En liggande bok: pärmar runt ett block av sidor."""
+    c, s = math.cos(vrid), math.sin(vrid); lada(x, y, z, b, d, .006, m, .002, rot=(0, 0, vrid)); lada(x, y, z + h - .006, b, d, .006, m, .002, rot=(0, 0, vrid)); lada(x + .008 * s, y - .008 * c + .014 * c, z + .005, b - .02, d - .02, h - .01, M['papper'], .001, rot=(0, 0, vrid)); lada(x - (d / 2 - .008) * -s * -1, y - (d / 2 - .008) * c, z, b, .016, h, m, .007, rot=(0, 0, vrid))
+
+def gardin(M, x, y, z, b, h, seed=1, m=None):
+    """En sammetsgardin som faller i ojämna veck."""
+    r = random.Random(seed); fas = [r.uniform(0, 6.28) for _ in range(6)]; nx, nz = 72, 16; v = []; f = []
+    for j in range(nz + 1):
+        t = j / nz; samlad = 1 - .10 * math.sin(math.pi * min(1, (1 - t) * 1.2))
+        for i in range(nx + 1):
+            u = i / nx; q = u * 2 * math.pi; veck = .045 * math.sin(q * 6.5 + fas[0] + .5 * math.sin(q + fas[1])) + .018 * math.sin(q * 11 + fas[2] + t * 1.6) * (1 - .6 * t); v.append((x + (u - .5) * b * samlad + .006 * math.sin(q * 5 + t * 4), y + veck * (.75 + .35 * (1 - t)), z + t * h))
+    for j in range(nz):
+        for i in range(nx): k = j * (nx + 1) + i; f.append((k, k + 1, k + nx + 2, k + nx + 1))
+    me = bpy.data.meshes.new('gardin'); me.from_pydata(v, [], f); me.update(); ob = bpy.data.objects.new('gardin', me); GRUPP[0].objects.link(ob); me.materials.append(m or M['rodsammet']); mjuk(ob); return ob
+
+def linne():
+    """Linnetyg som släpper igenom ljuset inifrån, till gardinerna mot gatan."""
+    lin = foto('lin', 'rough_linen', .5, '#D8CDB8', grov=1.1, kontrast=1.5, relief=1.); n = lin.node_tree.nodes; l = lin.node_tree.links
+    if 'genom' in lin: return lin
+    lin['genom'] = 1; b = n['Principled BSDF']; t = n.new('ShaderNodeBsdfTranslucent'); t.inputs[0].default_value = (.80, .66, .48, 1); x = n.new('ShaderNodeMixShader'); x.inputs[0].default_value = .62; l.new(b.outputs[0], x.inputs[1]); l.new(t.outputs[0], x.inputs[2]); l.new(x.outputs[0], n['Material Output'].inputs[0]); return lin
+
+def fonstergardin(M, k, x=0., y=0., z=0., h=1.89):
+    """Gardinerna i ett fönster mot gatan. k = 0: långa som samlas åt sidorna, 1: kort kappa och tunnare sidor."""
+    lin = linne(); H_ = 1.92
+    for sg in (-1, 1):
+        g = gardin(M, 0, 0, 0, .46 if k == 0 else .34, H_, seed=7 + sg + k * 4, m=lin)
+        for v in g.data.vertices: u = v.co.z / H_; smal = 1 - .52 * math.sin(min(1, (1 - u) * 1.45) * math.pi / 2) if k == 0 else 1 - .15 * (1 - u); v.co.x = sg * (.63 - ((.23 if k == 0 else .17) - v.co.x) * smal)
+        g.matrix_basis = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((1, 1, h / 1.89, 1))
+    g = gardin(M, 0, -.03, 1.60 if k == 0 else 1.48, 1.3, .32 if k == 0 else .44, seed=20 + k, m=lin); g.matrix_basis = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((1, 1, h / 1.89, 1))
+
+def kronan(M, x, y, topp, s=.6):
+    """Takkronan över bordet. Tygskärmarna lyser av sig själva: det är det enda ljusa i modellens bild."""
+    h = .8155 * s * 1.75; o = modell('Chandelier_01', x, y, topp - h, 0, hojd=h, tri=9000, bort=('lamps',))
+    for m in o.data.materials:
+        n = m.node_tree.nodes; l = m.node_tree.links; p = next((q for q in n if q.type == 'BSDF_PRINCIPLED'), None)
+        if not p or not p.inputs['Base Color'].is_linked: continue
+        f = p.inputs['Base Color'].links[0].from_socket; c = n.new('ShaderNodeSeparateColor'); g = n.new('ShaderNodeMapRange'); g.inputs[1].default_value = .30; g.inputs[2].default_value = .55; g.inputs[4].default_value = 2.6
+        l.new(f, c.inputs[0]); l.new(c.outputs[2], g.inputs[0]); p.inputs['Emission Color'].default_value = rgb('#FFD39A'); l.new(g.outputs[0], p.inputs['Emission Strength'])
+    for i in range(6): a = i * math.pi / 3; lampa('krona', x + math.cos(a) * h * .42, y + math.sin(a) * h * .42, topp - h * .46, 15, '#FFD2A0', .06)
+    lampa('krona', x, y, topp - h - .06, 46, '#FFD2A0', .22); return h
 
 # ---------------------------------------------------------------- rummen
 def trapphus(M, cx, z):
-    skal(M, cx, z, mat('v_trapp', '#D9CDB4', .85, sorts='puts', skala=.5), mat('g_trapp', '#E4DDCB', .16, sorts='rutor', skala=2.6), mat('p_trapp', '#1F3A3C', .35), 1.15)
+    skal(M, cx, z, foto('v_trapp', 'painted_plaster_wall', 2.6, '#CDBF9F', relief=.8, kontrast=1.1), _marmor('g_trapp', '#D9D2C2', '#9A948A', rutor=2.6, grov=.2), malat('p_trapp', '#1D3532'), 1.15)
     # Brevlådorna
     x = cx - 1.35; lada(x, D - .16, z + .95, 1.62, .26, 1.16, M['valnot'], .02)
     for i in range(4):
@@ -134,17 +235,17 @@ def trapphus(M, cx, z):
     lada(cx - 1.35, D - .5, z + .4, 1.5, .4, .06, M['valnot'], .014); lada(cx - 1.35, D - .5, z + .46, 1.44, .38, .07, M['gronsammet'], .03, seg=3)
     for u in (-.62, .62):
         for v in (-.13, .13): ben(M, cx - 1.35 + u, D - .5 + v, z, .4, .02)
-    svarv(cx - 2.38, D - .5, z, [(0, 0), (.13, 0), (.12, .06), (.14, .5), (.125, .5), (.11, .08), (0, .08)], M['massing'], 28)
-    for i, m in enumerate(('rott', 'svart', 'gront')): cyl(cx - 2.38 + (i - 1) * .05, D - .5, z + .1, .022, .66, M[m], r2=.05, rot=(math.radians(4 - i * 4), math.radians(i * 5 - 5), 0), sidor=12)
-    vaxt(M, cx - 2.3, 1.2, z, 1.15, 4); pendel(M, cx - .6, 2.0, z + H, .62, .19, 85)
-    matta(M, cx - .7, 1.5, z, 2.0, 1.3, mat('matta1', '#7E2C25', .95), M['ockra'])
+    modell('antique_ceramic_vase_01', cx - 2.42, D - .5, z, 0, hojd=.52, tri=1600); modell('ornate_mirror_01', cx - 2.66, 2.35, z + 1.32, math.pi / 2, hojd=1.05, tri=2200)
+    for i, m in enumerate(('rott', 'svart', 'gront')): cyl(cx - 2.42 + (i - 1) * .04, D - .5, z + .16, .016, .72, M[m], r2=.034, rot=(math.radians(4 - i * 4), math.radians(i * 5 - 5), 0), sidor=12)
+    modell('potted_plant_02', cx - 2.12, 1.25, z, .6, hojd=.98, tri=9000, utom=('low.008',)); pendel(M, cx - .6, 2.0, z + H, .62, .19, 105)
+    matta(M, cx - .7, 1.5, z, 2.1, 1.35, 'rod')
     # Breven på väg till styrelsen
     for i, (u, v, w) in enumerate(((-1.75, 2.3, 1.75), (-1.05, 1.9, 2.05), (-.45, 2.5, 1.55), (-1.4, 1.5, 1.45))):
         lada(cx + u, v, z + w, .36, .012, .24, M['papper'], .004, rot=(math.radians(-14 + i * 6), math.radians(-12 + i * 9), math.radians(i * 11 - 16)), namn=f'd_brev{i}')
 
 def kassor(M, cx, z):
-    skal(M, cx, z, mat('v_kass', '#B27C2E', .85, sorts='tapet'), mat('g_kass', '#8A5A35', .3, sorts='fiskben'), M['mork'], 1.0)
-    matta(M, cx, 1.9, z, 3.6, 2.5, mat('matta2', '#22345A', .95), M['ockra']); skrivbord(M, cx, 1.95, z, 2.7, 1.25, .84, 'valnot')
+    skal(M, cx, z, tapet('v_kass', '#86734F'), golvtra('g_kass'), M['mork'], 1.0)
+    matta(M, cx, 1.9, z, 3.7, 2.45, 'bla'); skrivbord(M, cx, 1.95, z, 2.7, 1.25, .84, 'valnot')
     b = z + .85
     ark(cx + .1, 1.72, b, .52, .735, M['faktura'], .06, .006, 'fakturan')
     for i in range(7): ark(cx - .82 + .008 * i, 1.75 + .006 * (i % 3), b + i * .012, .44, .62, M['papper'], -.1 + .05 * ((i * 7) % 5 - 2), .008)
@@ -158,17 +259,16 @@ def kassor(M, cx, z):
     lada(cx + 1.0, 1.72, b, .3, .36, .09, M['svart'], .02, rot=(math.radians(8), 0, math.radians(-14)))
     for i in range(4):
         for j in range(4): cyl(cx + .925 + i * .05, 1.6 + j * .062 - i * .012, b + .09 + j * .008, .017, .014, M['papper' if i < 3 else 'rott'], sidor=12, fas=0)
-    stol(M, cx + .15, 3.0, z, math.pi, M['gronsammet'], k=1.15)
+    modell('GreenChair_01', cx + .15, 3.0, z, 0, k=1.12, tri=3600); modell('stationery_supplies', cx + .78, 2.32, b, .4, k=1.25, tri=2200); modell('round_spectacles', cx - .22, 1.5, b + .008, 2.6, k=1.2, tri=1400, bort=('glass',))
     # Skåpet med fack och pendylen
-    x = cx + 1.95; lada(x, D - .28, z, 1.2, .5, 1.9, M['valnot'], .018); lada(x, D - .28, z + 1.9, 1.3, .58, .07, M['valnot'], .02)
-    for i in range(4):
-        for j in range(5): lada(x - .43 + i * .287, D - .54, z + .12 + j * .35, .262, .03, .32, M['ek'], .008); klot(x - .43 + i * .287, D - .565, z + .22 + j * .35, .016, M['massing'], sidor=10); lada(x - .43 + i * .287, D - .56, z + .3 + j * .35, .14, .01, .05, M['papper'], .002)
-    lada(x, D - .28, z + 1.97, .34, .2, .36, M['mork'], .02); yta([(x - .13, D - .385, z + 2.02), (x + .13, D - .385, z + 2.02), (x + .13, D - .385, z + 2.28), (x - .13, D - .385, z + 2.28)], M['urtavla'], [(0, 0), (1, 0), (1, 1), (0, 1)]); ring(x, D - .39, z + 2.15, .135, .012, M['massing'], rot=(math.pi / 2, 0, 0))
-    for i in range(3): tavla(cx - 1.75 + i * .86, D, z + 1.45, .52, .66, M[('tavla4', 'tavla2', 'tavla3')[i]], M['massing'], .03, .035)
-    vaxt(M, cx - 2.25, D - .5, z, 1.45, 11, 'gront'); pendel(M, cx - .3, 1.9, z + H, .5, .16, 70)
+    x = cx + 1.95; k = .7
+    for j in range(2): modell('vintage_wooden_drawer_01', x, D - .3, z + j * 1.09 * k, 0, k=k, tri=2600, drag=LADOR[j])
+    modell('mantel_clock_01', x - .12, D - .33, z + 1.527, 0, k=1.25, tri=2600, bort=('glass',)); modell('brass_vase_03', x + .38, D - .3, z + 1.527, 0, k=1.4, tri=900, sort='metall')
+    malning(cx - 1.2, z + 1.98, 1.5, 1); malning(cx + .2, z + 1.98, .92, 2)
+    modell('pachira_aquatica_01', cx - 2.2, D - .62, z + .36, .4, k=.98, tri=7000, bara=('Cylinder.027', 'mesh.001')); kruka(M, cx - 2.2, D - .62, z, .2, .38); pendel(M, cx - .3, 1.9, z + H, .5, .16, 85)
 
 def sparren(M, cx, z):
-    v = mat('v_sparr', '#3A4C8C', .6); skal(M, cx, z, v, mat('g_sparr', '#5A6280', .14, sorts='rutor', skala=2.2), mat('p_sparr', '#2A3769', .35), 1.0, tak=mat('t_sparr', '#4A5890', .7))
+    skal(M, cx, z, foto('v_sparr', 'plastered_wall_04', 2.2, '#34456F', relief=.8), _marmor('g_sparr', '#6C7488', '#A9AFBC', rutor=2.2, mork='#15181F', ader2='#5A606C', grov=.15), malat('p_sparr', '#22305A', .9), 1.0, tak=foto('t_sparr', 'white_stucco', 1.6, '#55628A', relief=.3))
     x, y = cx + .35, 1.75
     for r, h0, h1 in ((.62, 0, .1), (.5, .1, .17)): cyl(x, y, z + h0, r, h1 - h0, M['svart'], sidor=64, fas=.012)
     ring(x, y, z + .1, .56, .012, M['massing']); svarv(x, y, z + .17, [(0, 0), (.36, 0), (.36, .04), (.26, .09), (.24, .55), (.3, .63), (.44, .66), (.46, .7), (.46, .74), (0, .74)], M['mork'], 48); ring(x, y, z + .89, .462, .012, M['massing'])
@@ -188,13 +288,14 @@ def sparren(M, cx, z):
     ror([(tx - .2, ty, t + .245), (tx - .11, ty, t + .3), (tx + .11, ty, t + .3), (tx + .2, ty, t + .245)], .021, M['svart'], 'd_lur')
     for s in (-1, 1): svarv(tx + s * .2, ty, t + .2, [(0, 0), (.055, 0), (.058, .025), (.03, .06), (0, .065)], M['svart'], 24, f'd_lurdel{s}')
     ark(tx + .16, ty - .28, t, .16, .22, M['papper'], .3, .004); lampa('telefonljus', tx, ty - .6, z + 2.5, 150, '#FFD9A8', .12, 56, (tx, ty, z + .9))
-    for i in range(3): tavla(cx - 1.85 + i * 1.05 + (1.1 if i > 1 else 0) - (0 if i < 2 else .25), D, z + 1.42, .56, .74, M[('tavla3', 'tavla4', 'tavla2')[i]], M['massing'], .03, .035)
+    malning(cx - 1.42, z + 1.95, 1.2, 1); malning(cx + 1.62, z + 1.98, .86, 2, 'tavla6')
+    modell('lion_head', cx + 2.2, D - .75, z + .985, -.35, k=1.0, tri=3500); lada(cx + 2.2, D - .75, z, .42, .42, .06, M['marmor'], .01); lada(cx + 2.2, D - .75, z + .06, .34, .34, .86, M['marmor'], .008); lada(cx + 2.2, D - .75, z + .92, .44, .44, .065, M['marmor'], .012)
     for s in (-1, 1):
         lada(cx + 2.35 if s > 0 else cx - 2.35, D - .1, z + 1.7, .1, .1, .3, M['massing'], .01); klot(cx + s * 2.35, D - .2, z + 2.1, .085, M['glob']); lampa('vagg', cx + s * 2.35, D - .24, z + 2.12, 38, r=.08)
 
 def styrelserum(M, cx, z):
-    skal(M, cx, z, mat('v_styr', '#3E5EAA', .7, sorts='tapet'), mat('g_styr', '#7A4B2C', .28, sorts='fiskben'), mat('p_styr', '#2A427E', .4), 1.0)
-    matta(M, cx, 2.05, z, 4.4, 2.9, mat('matta3', '#5E2430', .95), M['ockra'])
+    skal(M, cx, z, tapet('v_styr', '#3C5582'), golvtra('g_styr', '#644733'), malat('p_styr', '#24355C'), 1.0)
+    matta(M, cx, 2.05, z, 4.5, 2.95, 'rod')
     # Bordet är ovalt
     n = 64; v = []; f = []
     def oval(a, b, h): return [(cx + a * math.copysign(abs(math.cos(t)) ** .72, math.cos(t)), 2.05 + b * math.copysign(abs(math.sin(t)) ** .72, math.sin(t)), h) for t in (2 * math.pi * i / n for i in range(n))]
@@ -207,28 +308,26 @@ def styrelserum(M, cx, z):
     for s in (-1, 1): svarv(cx + s * .85, 2.05, z, [(0, 0), (.36, 0), (.35, .04), (.12, .1), (.09, .16), (.13, .4), (.08, .6), (.3, .7), (0, .7)], M['valnot'], 36); ring(cx + s * .85, 2.05, z + .045, .345, .01, M['massing'])
     for x, y, a in ((-1.0, 1.0, 0), (0, .92, 0), (1.0, 1.0, 0), (-1.0, 3.1, math.pi), (0, 3.18, math.pi), (1.0, 3.1, math.pi)):
         if y < 2: continue
-        stol(M, cx + x, y, z, a, M['rodsammet'], k=1.12)
-    stol(M, cx - 2.12, 2.05, z, -math.pi / 2, M['rodsammet'], k=1.12); stol(M, cx + 2.12, 2.05, z, math.pi / 2, M['rodsammet'], k=1.12)
+        modell('dining_chair_02', cx + x, y + .05, z, .06 * (x or .6), k=1.1, tri=2600)
+    modell('dining_chair_02', cx - 2.08, 2.05, z, math.pi / 2 + .1, k=1.1, tri=2600); modell('dining_chair_02', cx + 2.08, 2.05, z, -math.pi / 2 - .12, k=1.1, tri=2600)
     b = z + .777
     for x, y, a in ((-1.05, 1.62, .05), (1.05, 1.62, -.06), (-1.0, 2.5, 3.1), (0, 2.56, 3.2), (1.0, 2.5, 3.18), (-1.4, 2.05, -1.5), (1.4, 2.05, 1.6)): ark(cx + x, y, b, .25, .35, M['papper'], a, .005)
     for x, y in ((-.62, 2.42), (.62, 2.42), (-.68, 1.72), (.68, 1.72)): svarv(cx + x, y, b, [(0, 0), (.032, 0), (.038, .1), (.034, .1), (.029, .008), (0, .008)], M['glasvatten'], 20)
-    svarv(cx + .42, 2.2, b, [(0, 0), (.07, 0), (.085, .1), (.04, .2), (.045, .27), (.036, .27), (.03, .2), (0, .19)], M['glasvatten'], 28)
+    modell('tea_set_01', cx + .5, 2.22, b, .5, k=.95, tri=5200, bara=('Circle.001', 'Circle.003', 'Circle.002', 'Circle.009')); modell('binder_notebook', cx - 1.02, 1.66, b + .006, .1, k=1.1, tri=1500, bara=('Cube.005',))
     # Inspelaren mitt på bordet, med en ring som lyser
     svarv(cx, 1.95, b, [(0, 0), (.15, 0), (.16, .02), (.15, .05), (.1, .06), (0, .06)], M['massing'], 48); ring(cx, 1.95, b + .06, .1, .012, M['rodljus'])
     # Protokollet som reser sig ur bordet
     w, h, x, y0, z0 = .62, .877, cx, 1.95, b + .32
     yta([(x - w/2, y0, z0), (x + w/2, y0, z0), (x + w/2, y0 + .1, z0 + h), (x - w/2, y0 + .1, z0 + h)], M['protokoll'], [(0, 0), (1, 0), (1, 1), (0, 1)], 'd_protokoll')
-    tavla(cx, D, z + 1.32, 2.2, 1.12, M['tavla1'], M['massing'], .05, .06)
+    tavla(cx, D, z + 1.3, 2.2, 1.12, M['tavla1'], M['mork'], .05, .07)
     for s in (-1, 1):
-        for i in range(7): cyl(cx + s * (1.75 + i * .115), D - .13 + .03 * (i % 2), z + .03, .062, H - .3, mat('gardin', '#7C2A2E', .9, sheen=.5), sidor=14, fas=0)
-        cyl(cx + s * 2.1, D - .13, z + H - .32, .02, .95, M['massing'], rot=(0, math.pi / 2, 0)) if 0 else None
-    cyl(cx, 2.05, z + H - .03, .1, .03, M['massing']); lada(cx, 2.05, z + 2.42, 1.9, .03, .03, M['massing'], .008)
-    for s in (-1, 1): cyl(cx + s * .5, 2.05, z + 2.44, .007, H - 2.44, M['massing'], sidor=10)
-    for i in range(5): u = cx - .84 + i * .42; klot(u, 2.05, z + 2.3, .105, M['glob'], sidor=28); lampa('klotljus', u, 2.05, z + 2.3, 34, r=.1)
+        gardin(M, cx + s * 2.08, D - .15, z + .02, .86, H - .36, seed=3 + s); cyl(cx + s * 2.08, D - .15, z + H - .33 - .46, .016, .92, M['massing'], rot=(0, math.pi / 2, 0), sidor=14)
+        for i in range(9): ring(cx + s * 2.08 - .4 + i * .1, D - .15, z + H - .345, .026, .0035, M['massing'], rot=(0, math.pi / 2, 0), sidor=20)
+    kronan(M, cx, 2.05, z + H, .58)
 
 def arkiv(M, cx, z):
-    skal(M, cx, z, mat('v_ark', '#1D4637', .7, sorts='puts', skala=.4), mat('g_ark', '#6E4527', .3, sorts='fiskben'), None, 1.0)
-    f = [mat(f'parm{i}', c, .55) for i, c in enumerate(('#1E3B63', '#7E2C25', '#C08A34', '#1F5A45', '#3B2A44'))]; y = D - .2
+    skal(M, cx, z, foto('v_ark', 'plastered_wall_04', 2.2, '#1F4032', relief=.7), golvtra('g_ark', '#604630'), None, 1.0)
+    f = [foto(f'parm{i}', 'rough_linen', .32, c, grov=.95, kontrast=2.2) for i, c in enumerate(('#1C3050', '#692620', '#A67A38', '#1E4636', '#33283A'))]; y = D - .2
     lada(cx, D - .02, z, B - .1, .03, H - .15, M['valnot'], 0)
     for i in range(6): lada(cx - B / 2 + .1 + i * (B - .2) / 5, y, z + .1, .055, .38, H - .3, M['valnot'], .008)
     lada(cx, y - .02, z, B - .1, .44, .12, M['valnot'], .01); lada(cx, y - .03, z + H - .24, B - .06, .48, .1, M['valnot'], .02)
@@ -238,6 +337,7 @@ def arkiv(M, cx, z):
             u = cx - B / 2 + .1 + (i + .5) * (B - .2) / 5
             if j < 1: 
                 for q in (-1, 1): lada(u + q * .24, y - .19, zz + .06, .44, .03, .34, M['ek'], .01); klot(u + q * .05, y - .215, zz + .23, .017, M['massing'], sidor=10)
+            elif (i, j) in ((1, 2), (4, 4), (0, 4)): modell('book_encyclopedia_set_01', u - .04, y - .05, zz + .035, 0, k=1.32, tri=5200, ton=((1.0, .9, .85), (.55, .62, .5), (.95, .45, .38))[j % 3 if i else 2])
             elif (i + j) % 4 == 3: bocker(M, u, y, zz + .035, .92, .36, .28, [M['mork'], M['gront'], M['lader'], M['rott'], M['papper2']], i * 9 + j)
             else: bocker(M, u, y, zz + .035, .94, .37, .3, f, i * 9 + j, etikett=True, hoppa=(cx + .59 if (i == 2 and j == 3) or (i == 3 and j == 3) else None))
     cyl(cx, y - .3, z + 2.72 - (B - .3) / 2, .018, B - .3, M['massing'], rot=(0, math.pi / 2, 0))
@@ -247,52 +347,51 @@ def arkiv(M, cx, z):
     # Pärmen som dras ut
     p = 'd_parm'; u, zz = cx + .59, z + .12 + 3 * .445 + .035; lada(u, y - .42, zz, .1, .32, .36, f[2], .008, namn=p); lada(u, y - .585, zz + .19, .066, .008, .1, M['papper'], .002, namn=p + '1'); ring(u, y - .585, zz + .075, .02, .006, M['massing'], rot=(math.pi / 2, 0, 0), sidor=20, namn=p + '2')
     # Kartskåpet med avtalet
-    matta(M, cx + .5, 1.7, z, 2.9, 1.9, mat('matta4', '#7A4A24', .95), M['gront']); lada(cx + .5, 1.75, z + .08, 1.7, .95, .74, M['valnot'], .015); lada(cx + .5, 1.75, z + .82, 1.8, 1.05, .05, M['marmor'], .012); lada(cx + .5, 1.75, z, 1.6, .85, .08, M['svart'], .01)
+    matta(M, cx + .5, 1.7, z, 3.0, 2.0, 'gron'); lada(cx + .5, 1.75, z + .08, 1.7, .95, .74, M['valnot'], .015); lada(cx + .5, 1.75, z + .82, 1.8, 1.05, .05, M['marmor'], .012); lada(cx + .5, 1.75, z, 1.6, .85, .08, M['svart'], .01)
     for j in range(4): lada(cx + .5, 1.26, z + .13 + j * .17, 1.6, .03, .15, M['ek'], .008); [lada(cx + .5 + s * .45, 1.235, z + .19 + j * .17, .16, .015, .02, M['massing'], .004) for s in (-1, 1)]
     b = z + .87; ark(cx + .3, 1.68, b, .42, .59, M['protokoll'], .12, .006); ark(cx + .85, 1.8, b, .42, .59, M['papper'], -.2, .006); bankirlampa(M, cx + .5, 2.12, b, 1.0, watt=14)
-    for i in range(3): lada(cx + 1.15, 1.62, b + i * .055, .34, .26, .05, (M['lader'], M['gront'], M['rott'])[i], .01, rot=(0, 0, .2 - i * .16))
-    vaxt(M, cx - 2.2, 1.35, z, 1.2, 21, 'massingmatt'); pendel(M, cx - .9, 1.9, z + H, .45, .17, 80); pendel(M, cx + 1.6, 2.2, z + H, .45, .17, 60)
+    for i in range(3): bok(M, cx - .12, 1.98, b + i * .05, .34, .25, .046, (M['lader'], f[3], f[1])[i], .2 - i * .16)
+    modell('marble_bust_01', cx + 1.12, 2.0, b, -.35, k=.95, tri=4500); modell('magnifying_glass_01', cx + .42, 1.5, b + .012, 1.9, k=1.0, tri=1200, bort=('lense',), lut=(math.pi / 2, 0))
+    modell('potted_plant_02', cx - 2.12, 1.35, z, 2.2, hojd=.9, tri=9000, utom=('low.008',)); pendel(M, cx - .9, 1.9, z + H, .45, .17, 80); pendel(M, cx + 1.6, 2.2, z + H, .45, .17, 60)
 
 def revisor(M, cx, z):
-    skal(M, cx, z, mat('v_rev', '#7A4262', .75, sorts='tapet'), mat('g_rev', '#70452A', .28, sorts='fiskben'), mat('p_rev', '#59304E', .4), 1.0)
+    skal(M, cx, z, tapet('v_rev', '#65384A', stor=.85), golvtra('g_rev', '#5E4230'), malat('p_rev', '#43212F'), 1.0)
     # Öppna spisen
     x = cx + 1.45; my = M['marmor']
     for s in (-1, 1): lada(x + s * .72, D - .22, z, .26, .44, 1.12, my, .02)
-    lada(x, D - .22, z + .98, 1.7, .44, .2, my, .02); lada(x, D - .26, z + 1.18, 1.95, .56, .07, my, .02); lada(x, D - .04, z, 1.2, .05, 1.0, M['svartmatt'], 0); lada(x, D - .3, z, 1.9, .7, .04, M['svart'], .01)
+    lada(x, D - .22, z + .98, 1.7, .44, .2, my, .02); lada(x, D - .26, z + 1.18, 1.95, .56, .07, my, .02); lada(x, D - .04, z, 1.2, .05, 1.0, foto('spistegel', 'brick_wall_10', 1.0, '#2E211C'), 0); lada(x, D - .3, z, 1.9, .7, .04, M['svart'], .01)
     for i in range(3): cyl(x + (i - 1) * .14, D - .24, z + .1 + .05 * (i % 2), .05, .62, M['mork'], rot=(0, math.pi / 2, .2 * (i - 1)), sidor=14)
     glod = mat('glod', '#FF8A3C', .6, ljus=11)
     for i in range(5): svarv(x + (i - 2) * .12, D - .22, z + .14, [(0, 0), (.05, .04), (.045, .12), (.015, .24 + .07 * (i % 2)), (0, .3 + .09 * (i % 2))], glod, 12, 'd_eld%d' % i)
-    lampa('eld', x, D - .5, z + .3, 38, '#FF8A3C', .14); tavla(x, D, z + 1.45, .86, 1.1, M['tavla3'], M['massing'], .04, .05)
-    for s in (-1, 1): svarv(x + s * .75, D - .28, z + 1.25, [(0, 0), (.06, 0), (.05, .02), (.012, .04), (.012, .22), (.03, .24), (0, .25)], M['massing'], 20); cyl(x + s * .75, D - .28, z + 1.5, .016, .2, M['papper'], sidor=12)
+    lampa('eld', x, D - .5, z + .3, 38, '#FF8A3C', .14); malning(x, z + 2.06, 1.24, 2)
+    modell('mantel_clock_01', x, D - .27, z + 1.25, 0, k=1.15, tri=2600, bort=('glass',)); modell('horse_head', x + .72, D - .28, z + 1.25, -.5, k=.82, tri=3000); modell('brass_candleholders', x - .72, D - .28, z + 1.25, .2, k=1.0, tri=3600, bara=('Vert.008',), bort=('flame',))
     # Bordet med rapporten på ett ställ
-    dx = cx - .75; matta(M, cx - .5, 1.8, z, 3.5, 2.3, mat('matta5', '#1F3F48', .95), M['ockra']); skrivbord(M, dx, 1.85, z, 2.5, 1.15, .84, 'mork', M['lader']); b = z + .85
+    dx = cx - .75; matta(M, cx - .4, 1.8, z, 3.7, 2.45, 'gron'); skrivbord(M, dx, 1.85, z, 2.5, 1.15, .84, 'mork', M['lader']); b = z + .85
     lada(dx - .05, 1.9, b, .62, .24, .03, M['massing'], .008); lada(dx - .05, 1.79, b + .03, .62, .02, .04, M['massing'], .006); h = .92; w = h * .707; x0 = dx - .05; r = math.radians(14)
     yta([(x0 - w/2, 1.81, b + .04), (x0 + w/2, 1.81, b + .04), (x0 + w/2, 1.81 + h * math.sin(r), b + .04 + h * math.cos(r)), (x0 - w/2, 1.81 + h * math.sin(r), b + .04 + h * math.cos(r))], M['rapport'], [(0, 0), (1, 0), (1, 1), (0, 1)], 'rapporten')
     lada(x0, 1.93 + .1, b + .02, .5, .02, .8, M['massing'], .006, rot=(math.radians(-14), 0, 0)); bankirlampa(M, dx + .82, 2.05, b, 1.1, watt=15)
-    for i in range(3): lada(dx - .85, 1.95, b + i * .07, .42, .32, .065, (M['gront'], M['lader'], f'')[i] or M['ockra'], .012, rot=(0, 0, .1 + i * .1))
+    for i in range(3): bok(M, dx - .85, 1.95, b + i * .064, .42, .31, .06, (M['gront'], M['lader'], M['ockra'])[i], .1 + i * .1)
     svarv(dx + .55, 1.55, b, [(0, 0), (.06, 0), (.06, .02), (.03, .03), (0, .03)], M['rott'], 24)
     # Förstoringsglaset svävar framför rapporten
     gx, gy, gz = dx + .22, 1.45, b + .52; ring(gx, gy, gz, .17, .016, M['massing'], rot=(math.radians(90), 0, 0), namn='d_glas'); cyl(gx + .2, gy, gz - .36, .02, .3, M['valnot'], rot=(0, math.radians(-42), 0), namn='d_glasskaft', sidor=16)
-    stol(M, dx, 2.95, z, math.pi, M['ockra'], k=1.18)
+    modell('GreenChair_01', dx, 2.95, z, .12, k=1.14, tri=3000, ton=(1.5, .62, .5))
     # Fåtöljen vid elden
-    fore = set(GRUPP[0].objects); tyg = M['gronsammet']; lada(0, 0, .16, .82, .78, .24, tyg, .06, seg=4); lada(0, .02, .38, .6, .62, .14, tyg, .06, seg=4); lada(0, -.34, .3, .8, .18, .78, tyg, .08, rot=(math.radians(8), 0, 0), seg=4)
-    for s in (-1, 1): lada(s * .37, .02, .3, .16, .74, .36, tyg, .07, seg=4); [cyl(s * .32, v, 0, .02, .17, M['massing'], sidor=12) for v in (-.3, .3)]
-    _flytta(fore, cx + 1.55, 1.75, z, math.radians(28), 1.05)
-    vaxt(M, cx - 2.3, D - .5, z, 1.4, 31, 'massingmatt'); pendel(M, cx - .3, 1.9, z + H, .5, .16, 62)
-    lada(cx - 1.0, D - .17, z + 1.35, 1.7, .3, .04, M['valnot'], .008); bocker(M, cx - 1.0, D - .16, z + 1.39, 1.55, .34, .22, [M['gront'], M['lader'], M['ockra'], M['papper2'], M['blasammet']], 3); lada(cx - 1.0, D - .17, z + 1.85, 1.7, .3, .04, M['valnot'], .008); bocker(M, cx - .85, D - .16, z + 1.89, 1.2, .32, .22, [M['rott'], M['lader'], M['papper2'], M['gront']], 8)
+    modell('ArmChair_01', cx + 1.62, 1.72, z, math.radians(-38), k=1.12, tri=4200, ton=(.36, .52, .44)); modell('side_table_tall_01', cx + 2.32, 2.55, z, 0, k=.78, tri=1500)
+    modell('potted_plant_04', cx + 2.32, 2.55, z + .593, 0, k=1.2, tri=3500); modell('pachira_aquatica_01', cx - 2.2, D - .6, z + .36, 2.4, k=1.0, tri=7000, bara=('Cylinder.027', 'mesh.001')); kruka(M, cx - 2.2, D - .6, z, .2, .38); pendel(M, cx - .3, 1.9, z + H, .5, .16, 78)
+    f1 = foto('bokrod', 'rough_linen', .3, '#5E211C', kontrast=2.2); lada(cx - 1.0, D - .17, z + 1.35, 1.7, .3, .04, M['valnot'], .008); modell('book_encyclopedia_set_01', cx - 1.38, D - .17, z + 1.39, 0, k=1.25, tri=4500, ton=(.7, .5, .45)); bocker(M, cx - .52, D - .16, z + 1.39, .7, .33, .22, [M['gront'], M['lader'], M['ockra'], M['papper2'], f1], 3); lada(cx - 1.0, D - .17, z + 1.85, 1.7, .3, .04, M['valnot'], .008); bocker(M, cx - .7, D - .16, z + 1.89, 1.0, .32, .22, [f1, M['lader'], M['papper2'], M['gront']], 8); modell('brass_vase_01', cx - 1.55, D - .17, z + 1.89, 0, hojd=.42, tri=1400, sort='metall')
 
 VB, VH = 5.8, 3.3
 def vind(M, cx, z):
     """Vinden under taket: året som ett ur, och nyckeln som lämnas över."""
-    tra = mat('v_vind', '#C9A06A', .6, sorts='tra', skala=.7); x0, x1 = cx - VB / 2, cx + VB / 2; k = 1.35
-    yta([(x0, 0, z), (x1, 0, z), (x1, D, z), (x0, D, z)], mat('g_vind', '#9A6B40', .35, sorts='parkett'), namn='golv')
+    tra = foto('v_vind', 'brown_planks_09', 1.9, '#7F6750', kontrast=1.1); balk = foto('balk', 'rough_wood', 1.1, '#4A3524', relief=1.2); x0, x1 = cx - VB / 2, cx + VB / 2; k = 1.35
+    golvv = foto('g_vind', 'wood_floor_worn', 1.7, '#6E5238', grov=.9); golvv['liggande'] = True
+    yta([(x0, 0, z), (x1, 0, z), (x1, D, z), (x0, D, z)], golvv, namn='golv')
     kon = [(x0, z), (x1, z), (x1, z + k), (cx, z + VH), (x0, z + k)]; yta([(a, D, c) for a, c in kon], tra, namn='bakvagg')
     for (a, c), (e, f) in (((x0, z), (x0, z + k)), ((x0, z + k), (cx, z + VH)), ((cx, z + VH), (x1, z + k)), ((x1, z + k), (x1, z))): yta([(a, 0, c), (a, D, c), (e, D, f), (e, 0, f)], tra, namn='sida')
-    for i in range(12): lada(x0 + VB / 12 * (i + .5), D - .01, z, .012, .02, VH if 4 < i < 7 else k + min(i, 11 - i) * .36, M['mork'], 0)
     for y in (.25, 1.5, 2.75, 4.0):
         for s in (-1, 1):
-            L = math.hypot(VB / 2, VH - k); a = math.atan2(VH - k, VB / 2); lada(cx + s * VB / 4, y, z + (k + VH) / 2 - .16, L, .13, .15, M['mork'], .012, rot=(0, s * a, 0)); lada(cx + s * (VB / 2 - .07), y, z, .13, .13, k, M['mork'], .012)
-        lada(cx, y, z + 2.52, 2.0, .12, .13, M['mork'], .012)
+            L = math.hypot(VB / 2, VH - k); a = math.atan2(VH - k, VB / 2); lada(cx + s * VB / 4, y, z + (k + VH) / 2 - .16, L, .13, .15, balk, .02, rot=(0, s * a, 0)); lada(cx + s * (VB / 2 - .07), y, z, .13, .13, k, balk, .02)
+        lada(cx, y, z + 2.52, 2.0, .12, .13, balk, .02)
     # Uret: tolv månader
     ux, uy, uz, R = cx - .15, 2.35, z + 1.52, .98
     cyl(ux, uy + .02, uz - .06, R + .07, .12, M['massing'], rot=(math.pi / 2, 0, 0), sidor=96, fas=.02); va = [2 * math.pi * i / 72 for i in range(72)]; yta([(ux + R * math.cos(a), uy - .045, uz + R * math.sin(a)) for a in va], M['urtavla'], [(.5 + .5 * math.cos(a), .5 + .5 * math.sin(a)) for a in va], 'urtavlan')
@@ -300,21 +399,21 @@ def vind(M, cx, z):
     lada(ux, uy - .09, uz - .1, .05, .02, .78, M['svart'], .008, namn='d_visare'); klot(ux, uy - .1, uz, .06, M['massing'])
     lada(ux, uy + .1, z, 1.1, .5, .42, M['valnot'], .03); lada(ux, uy + .1, z + .42, .8, .36, .1, M['valnot'], .02)
     # Kistan, lådorna och nyckeln
-    lada(cx + 1.75, 2.5, z, 1.05, .62, .48, M['lader'], .03); cyl(cx + 1.75, 2.5, z + .48 - .535, .31, 1.07, M['lader'], rot=(0, math.pi / 2, 0), sidor=40)
-    for s in (-1, 0, 1): lada(cx + 1.75 + s * .4, 2.5, z, .06, .65, .5, M['massing'], .01); ring(cx + 1.75 + s * .4, 2.5, z + .48, .315, .012, M['massing'], rot=(0, math.pi / 2, 0))
-    for i in range(3): lada(cx - 2.05 + .05 * i, 2.8 - .1 * i, z + i * .3, .7 - .1 * i, .5, .29, M['papper2'], .01, rot=(0, 0, .1 * i - .1)); lada(cx - 2.05 + .05 * i, 2.54 - .1 * i, z + .1 + i * .3, .2, .012, .1, M['papper'], .002, rot=(0, 0, .1 * i - .1))
+    modell('treasure_chest', cx + 1.72, 2.55, z, -.12, k=1.1, tri=7000)
+    modell('cardboard_box_01', cx - 1.98, 2.9, z, .1, k=1.3, tri=1800); modell('cardboard_box_01', cx - 1.92, 2.82, z + .44, -.16, k=1.05, tri=1500); modell('vintage_suitcase', cx - 1.72, 2.1, z, .5, k=1.15, tri=3800, bara=('handle_mount.001', 'latch.002', 'Handle.002', 'hinge_top.002')); modell('Rockingchair_01', cx + 2.0, 1.35, z, -.75, k=.92, tri=4200) if 0 else None
+    modell('wooden_crate_01', cx + 1.95, 3.55, z, .1, k=1.0, tri=1500); modell('Lantern_01', cx + 2.2, 3.5, z + .36, .3, k=1.25, tri=2600, bort=('glass',)); modell('horse_statue_01', 0, 0, 0) if 0 else None
     kx, ky, kz = cx + 1.55, 1.35, z + 1.35; ring(kx, ky, kz + .3, .13, .03, M['massing'], rot=(math.pi / 2, 0, 0), namn='d_nyckel'); cyl(kx, ky, kz - .32, .025, .5, M['massing'], sidor=20, namn='d_nyckel1'); ring(kx, ky, kz + .15, .035, .014, M['massing'], namn='d_nyckel4', sidor=24)
     for i in range(2): lada(kx + .075, ky, kz - .3 + i * .1, .14, .035, .055, M['massing'], .008, namn=f'd_nyckel{i + 2}')
     lampa('nyckelljus', kx - .4, ky - 1, z + 2.6, 26, '#FFE1B0', .1, 40, (kx, ky, kz)); klot(cx - 1.75, 1.3, z + 1.95, .12, M['glob']); cyl(cx - 1.75, 1.3, z + 2.05, .006, .6, M['massing'], sidor=8); lampa('klot', cx - 1.75, 1.3, z + 1.95, 42, r=.12); klot(cx + 1.0, 3.3, z + 2.1, .1, M['glob']); lampa('klot2', cx + 1.0, 3.2, z + 2.1, 40, r=.1); cyl(cx + 1.0, 3.3, z + 2.2, .006, .5, M['massing'], sidor=8)
-    lampa('fram', cx - .4, -1.2, z + 2.0, 60, '#FFE4C2', .5, 70, (ux, uy, uz)); vaxt(M, cx - 2.35, 1.0, z, .9, 41)
+    lampa('fram', cx - .4, -1.2, z + 2.0, 60, '#FFE4C2', .5, 70, (ux, uy, uz)); modell('potted_plant_04', cx - 2.2, 1.1, z, 0, k=2.1, tri=4500)
 
 RUM = ('trapphus', 'kassor', 'sparren', 'styrelserum', 'arkiv', 'revisor', 'vind')
 FYLL = {'trapphus': 48, 'kassor': 95, 'sparren': 120, 'styrelserum': 130, 'arkiv': 80, 'revisor': 110, 'vind': 150}
 
 def bygg(namn, cx=0, z=0):
     """Bygger ett rum och lägger till ett mjukt ljus från den öppna sidan. Lampornas glober kastar ingen skugga."""
-    M = material(); grupp(namn); globals()[namn](M, cx, z)
-    lampa('fyllnad', cx, -1.4, z + 2.1, FYLL[namn], '#FFE3C2', area=(4.6, 2.2), mot=(cx, 2.4, z + 1.1))
+    M = material(); grupp(namn); globals()[namn](M, cx, z); uvalla()
+    lampa('fyllnad', cx, -1.4, z + 2.1, FYLL[namn], '#F6E8DA', area=(4.6, 2.2), mot=(cx, 2.4, z + 1.1))
     for o in GRUPP[0].objects:
         if o.type == 'MESH' and o.data.materials and o.data.materials[0].name == 'glob': o.visible_shadow = False
     return GRUPP[0]

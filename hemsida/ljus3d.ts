@@ -92,3 +92,15 @@ export const GOLV_FRAGMENT = `varying vec3 vPlats; varying vec4 vSpegel; uniform
     vec3 s=vec3(0.); float w=0.; for(int i=0;i<9;i++){ float a=float(i)*2.399963, r=sqrt(float(i)/9.); float g=1.-.55*r; s+=min(texture2D(spegel,uv+fel+vec2(cos(a)*.7,sin(a)*1.5)*r*suddig).rgb,vec3(2.2))*g; w+=g; }
     return c*(1.-k*blank*.42)+s/w*k*blank; }
 `
+
+/** Rundbilden av rummet. Ljuset är hoppackat så att även lamporna ryms i en vanlig bild. */
+export const RUNT = `uniform sampler2D runt;
+  vec3 runtom(vec3 d, float lod){ vec3 e=textureLod(runt,vec2(.5+atan(d.x,-d.z)*.15915494,.5-asin(clamp(d.y,-1.,1.))*.31830989),lod).rgb; e*=e; return e/(1.004-e); }
+`
+/** Lack, marmor, läder och porslin blänker olika beroende på varifrån man ser dem. Det bakade ljuset gäller rakt framifrån, här läggs resten till. */
+export const GLANS = `uniform sampler2D ytkarta; uniform vec3 rmitt; uniform vec3 rmatt; varying mat3 vVrid;
+  vec3 glans(vec2 uv){ vec3 n=texture2D(ytkarta,uv).rgb*2.-1.; float l=length(n); if(l<.1) return vec3(0.); float blankt=clamp((l-.15)/.85,0.,1.); n=normalize(vVrid*n); vec3 v=normalize(cameraPosition-vPlats); float nv=dot(n,v); if(nv<=0.) return vec3(0.);
+    if(blank>.004 && abs(vPlats.y-golvY)<.005) return vec3(0.);   // golvet har sin egen spegling
+    vec3 s=reflect(-v,n), p=vPlats-rmitt; vec3 lo=vec3(-rmatt.x*.5,0.,-rmatt.z), hi=vec3(rmatt.x*.5,rmatt.y,1.5); vec3 t=max((hi-p)/s,(lo-p)/s); float a=max(.05,min(t.x,min(t.y,t.z))); vec3 rikt=p+s*a-vec3(0.,1.7,-.3);
+    float f=.035+.85*pow(1.-nv,5.); return min(runtom(normalize(rikt),(1.-blankt)*7.5),vec3(6.))*f*blankt*blankt; }
+`

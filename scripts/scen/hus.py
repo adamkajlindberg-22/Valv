@@ -2,8 +2,10 @@
 import math, random
 from lib import *
 from lib import _ny
+from bib import foto, modell
 from rum import B, D, H, VB, VH
 
+BANK = ('seat', 'back_support', 'crossbar', 'legs_single', 'legs_double', 'arm_rest')
 V = .26                         # väggarnas tjocklek
 VAN = H + .3                    # våningshöjden
 X = (B + V) / 2                 # rummens mitt ligger på -X och +X
@@ -15,10 +17,46 @@ LUT = (VH - 1.35) / (VB / 2)    # takets lutning följer vinden
 def tak(x, o=.34): return TOPP + VH + o - LUT * abs(x)
 
 def _m():
-    return {'puts': mat('fasad', '#DDBB88', .85, sorts='puts', skala=.55, bump=.35), 'list': mat('list', '#EFE6D2', .7), 'sten': mat('sockel', '#6F6A68', .8, sorts='puts', skala=.6), 'plat': mat('plat', '#3C5A54', .45, .3),
-            'snitt': mat('snitt', '#E8DDC6', .7), 'massing': mat('massing', '#C79A4B', .24, 1), 'svart': mat('svart', '#0E1118', .22), 'port': mat('port', '#23483C', .35), 'insida': mat('insida', '#C9B28C', .85),
-            'gata': mat('gata', '#5A5D68', .5, sorts='gatsten', skala=3.2, bump=.5), 'trottoar': mat('trottoar', '#8E8B8A', .7, sorts='hallar'), 'koppar': mat('koppar', '#8A5A3E', .42, .25),
-            'blad': [mat(f'blad{i}', c, .75) for i, c in enumerate(('#3F6E45', '#5C8A4E', '#2F5A3E', '#6E9A56', '#1C3226'))], 'glob': mat('glob', '#FFDCA6', .4, ljus=9)}
+    return {'puts': foto('fasad', 'plastered_wall', 2.4, '#C9A877', relief=1.1, kontrast=1.6, flack=.16, glans=.3, smuts=.42), 'list': foto('list', 'white_stucco', 1.4, '#D6CBB6', relief=.7, flack=.12, glans=.35, smuts=.45), 'sten': foto('sockel', 'grey_plaster_02', 1.8, '#67635F', kontrast=.55, relief=.8, glans=.35), 'plat': foto('plat', 'painted_concrete_02', 1.6, '#34504A', grov=.75, kontrast=1.6),
+            'snitt': foto('snitt', 'white_stucco', 1.4, '#D9CFBB', relief=.3), 'massing': mat('massing', '#B98A40', .26, 1), 'svart': mat('svart', '#0C0D11', .3), 'port': foto('port', 'american_walnut_veneer', .9, '#1C3A30', grov=.8, relief=.9, kontrast=.35, flack=.05), 'insida': mat('insida', '#C9B28C', .85),
+            'gata': foto('gata', 'cobblestone_floor_02', 1.9, '#55565A', grov=.8, relief=1.2, flack=.2), 'trottoar': foto('trottoar', 'granite_tile_04', 2.6, '#7C7873', grov=.95, flack=.14), 'koppar': foto('koppar', 'painted_concrete_02', .8, '#74492F', grov=.6, kontrast=1.5),
+            'bark': foto('bark', 'rough_wood', .7, '#4A3E34', relief=1.6), 'glob': mat('glob', '#FFDCA6', .4, ljus=9)}
+
+def kvistmat():
+    """Kvistarna ur det inskannade trädet, med genomskinlig bakgrund."""
+    if 'kvist' in MAT: return MAT['kvist']
+    m = bpy.data.materials.new('kvist'); m.use_nodes = True; MAT['kvist'] = m; n = m.node_tree.nodes; l = m.node_tree.links; b = n['Principled BSDF']; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(MAPP[0] + '/kvistar.png'); u = n.new('ShaderNodeUVMap'); u.uv_map = 'bild'; b.inputs['Roughness'].default_value = .6; b.inputs['Specular IOR Level'].default_value = .3
+    l.new(u.outputs[0], t.inputs[0]); l.new(t.outputs[0], b.inputs['Base Color']); tr = n.new('ShaderNodeBsdfTranslucent'); l.new(t.outputs[0], tr.inputs[0]); x = n.new('ShaderNodeMixShader'); x.inputs[0].default_value = .3; l.new(b.outputs[0], x.inputs[1]); l.new(tr.outputs[0], x.inputs[2]); g = n.new('ShaderNodeBsdfTransparent'); y = n.new('ShaderNodeMixShader'); l.new(t.outputs[1], y.inputs[0]); l.new(g.outputs[0], y.inputs[1]); l.new(x.outputs[0], y.inputs[2]); l.new(y.outputs[0], n['Material Output'].inputs[0]); return m
+
+def kvistar(r, punkter, namn='kvistar'):
+    """Kvistar på plana kort. punkter: (plats, riktning utåt, storlek)."""
+    v = []; f = []; uv = []
+    for i, (p, d, s) in enumerate(punkter):
+        n = (d + Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))) * .55).normalized(); a = n.cross(Vector((.3, .2, 1))).normalized(); b = a.cross(n); w = r.uniform(0, 6.28); a, b = a * math.cos(w) + b * math.sin(w), b * math.cos(w) - a * math.sin(w); p = Vector(p); k = r.randrange(4); u0, v0 = k % 2 * .5, k // 2 * .5; mx = r.random() < .5
+        v += [p - a * s - b * s, p + a * s - b * s, p + a * s + b * s, p - a * s + b * s]; f.append((i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3)); q = [(.004, .004), (.496, .004), (.496, .496), (.004, .496)]; uv += [(u0 + (.5 - c if mx else c), v0 + e) for c, e in q]
+    me = bpy.data.meshes.new(namn); me.from_pydata(v, [], f); me.materials.append(kvistmat()); lag = me.uv_layers.new(name='bild'); lag.data.foreach_set('uv', [c for q in uv for c in q]); me.update(); ob = bpy.data.objects.new(namn, me); GRUPP[0].objects.link(ob); return ob
+
+def krona(r, x, y, z, rx, rz, antal, storlek, knolig=.16, karna=.72):
+    """En klippt buske: en mörk kärna och kvistar i ett ojämnt skal runt den."""
+    if karna: klot(x, y, z, 1, mat('karna', '#10180F', .95), skala=(rx * karna, rx * karna, rz * karna), sidor=18, namn='karna')
+    bul = [(Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized(), r.uniform(.5, 1)) for _ in range(16)]; P = []
+    for i in range(antal): d = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized(); u = 1 + knolig * (sum(k * max(0, d.dot(q)) ** 7 for q, k in bul) - .45) - r.random() ** 2 * .22; P.append(((x + d.x * rx * u, y + d.y * rx * u, z + d.z * rz * u), d, storlek * r.uniform(.7, 1.25)))
+    return kvistar(r, P)
+
+def trad(M, r, x, y, z, h, antal):
+    """Ett stadsträd: stam och grenar som delar sig, med kvistar ytterst."""
+    spetsar = []; mitt = Vector((x, y, z + h * .70))
+    def gren(p, d, l, t, niva):
+        q = [p]
+        for i in range(3): d = (d + Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .6))) * .13 + Vector((0, 0, .05))).normalized(); q.append(q[-1] + d * l / 3)
+        if t > .008: ror([tuple(c) for c in q], t, M['bark'], upplosning=2, namn='gren')
+        if niva >= 3: spetsar.extend(q[1:]); return
+        if niva == 2: spetsar.append(q[-1])
+        for i in range(5 if niva == 0 else 4 if niva == 1 else 3):
+            a = i * 2 * math.pi / (5 if niva == 0 else 4 if niva == 1 else 3) + r.uniform(-.5, .5); s = d.cross(Vector((.2, .1, 1) if abs(d.z) < .9 else (1, .1, 0))).normalized(); w = s.cross(d); ut = (s * math.cos(a) + w * math.sin(a)); gren(q[-1] if i % 2 else q[2], (d * r.uniform(.5, .9) + ut * r.uniform(.6, .95)).normalized(), l * r.uniform(.56, .74), t * .55, niva + 1)
+    ror([(x, y, z), (x + .02, y, z + h * .15), (x - .02, y + .02, z + h * .32)], .085 * h / 3.9, M['bark'], upplosning=4); gren(Vector((x - .02, y + .02, z + h * .31)), Vector((.02, 0, 1)), h * .20, .07 * h / 3.9, 0); P = []
+    for i in range(antal): p = spetsar[r.randrange(len(spetsar))] + Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))) * h * .045; P.append((p, (p - mitt).normalized(), h * .043 * r.uniform(.7, 1.25)))
+    return kvistar(r, P)
 
 def stomme():
     grupp('stomme'); M = _m(); s = M['snitt']
@@ -42,8 +80,8 @@ def stomme():
     # Skylten i nocken täcker skarven mellan takets två halvor
     lada(0, -.46, TOPP + VH - .16, .5, .06, .5, M['list'], .02, rot=(0, math.radians(45), 0)); ring(0, -.5, TOPP + VH + .09, .13, .018, M['massing'], rot=(math.pi / 2, 0, 0))
     for x, b in ((-2.9, .9), (3.3, 1.1)):
-        z = tak(x) - .3; lada(x, D * .62, z, b, .62, 1.75, M['puts'], .02); lada(x, D * .62, z + 1.75, b + .16, .78, .12, M['list'], .02)
-        for i in (-1, 1): cyl(x + i * b * .24, D * .62, z + 1.86, .11, .3, mat('rokror', '#7E3C2C', .7), r2=.09)
+        z = tak(x) - .3; lada(x, D * .62, z, b, .62, 1.75, foto('skorsten', 'brick_wall_10', 1.3, '#6B4636'), .02); lada(x, D * .62, z + 1.75, b + .16, .78, .12, M['list'], .02)
+        for i in (-1, 1): cyl(x + i * b * .24, D * .62, z + 1.86, .11, .3, foto('rokror', 'clay_roof_tiles', 2., '#7E4632'), r2=.09)
     ring(0, D / 2 - 1.9, TOPP + VH + 1.45, .11, .02, M['massing'], rot=(math.pi / 2, 0, 0)); cyl(0, D / 2 - 1.9, TOPP + VH + .4, .02, 1.0, M['massing'], sidor=12)
     return GRUPP[0]
 
@@ -115,11 +153,11 @@ def fasadhalva(sg):
                 cyl(sg * cx + s * .07, y0 - .2, cz + .95, .012, .34, M['massing'], sidor=12)
             lada(sg * cx, y0 - .14, cz + 2.14, 1.44, .07, .07, M['port'], .01); lada(sg * cx, y0 - .1, cz + 2.22, 1.42, .015, .48, mat('ruta', '#FFC97A', .5, ljus=2.2), 0, namn=f'f_{n}')
             lada(sg * cx, yy - .3, cz - .14, 2.0, .6, .14, M['sten'], .02); lada(sg * cx, yy - .5, cz - .3, 2.5, 1.0, .16, M['sten'], .02)
-            lada(sg * cx, yy - .3, cz + .001, 1.1, .5, .02, mat('matta_d', '#4A3426', .95), .004); lada(sg * cx + 1.13, yy - .045, cz + 1.12, .2, .03, .34, M['massing'], .01)   # dörrmattan och porttelefonen
+            lada(sg * cx, yy - .3, cz + .001, 1.1, .5, .02, foto('matta_d', 'hessian_230', .4, '#4A3828', relief=1.4), .004); lada(sg * cx + 1.13, yy - .045, cz + 1.12, .2, .03, .34, M['massing'], .01)   # dörrmattan och porttelefonen
             for i in range(8): cyl(sg * cx + 1.13 + (i % 2 - .5) * .07, yy - .07, cz + 1.17 + (i // 2) * .062, .013, .02, M['svart'], rot=(math.pi / 2, 0, 0), sidor=10, fas=0)
             for s in (-1, 1):   # buxbom i kruka på var sida om trappan
-                bx = sg * cx + s * 1.62; svarv(bx, yy - .55, -SOCKEL, [(0, 0), (.2, 0), (.21, .05), (.27, .42), (.31, .44), (.31, .5), (.25, .5), (0, .47)], mat('kruka', '#2B2F3A', .5), 28); cyl(bx, yy - .55, -.1, .03, .3, mat('stam', '#4A372B', .9), sidor=10); krona(r0_, bx, yy - .55, .42, .33, .33, 420, .05, M['blad'][:3] + M['blad'][4:], .05)
-            for s in (-1, 1): lada(sg * cx + s * 1.13, yy - .08, cz + 1.9, .05, .16, .05, M['massing'], .008); klot(sg * cx + s * 1.13, yy - .2, cz + 2.06, .12, M['glob']); lampa('portljus', sg * cx + s * 1.13, yy - .3, cz + 2.06, 26, r=.12)
+                bx = sg * cx + s * 1.62; svarv(bx, yy - .55, -SOCKEL, [(0, 0), (.2, 0), (.21, .05), (.27, .42), (.31, .44), (.31, .5), (.25, .5), (0, .47)], foto('kruka', 'painted_concrete_02', .5, '#2C2F36', grov=.8), 32); cyl(bx, yy - .55, -.1, .03, .3, M['bark'], sidor=10); krona(r0_, bx, yy - .55, .42, .32, .32, 300, .105, .04, .86)
+            for s in (-1, 1): modell('street_lamp_02', sg * cx + s * 1.13, yy - .19, cz + 1.62, 0, hojd=.86, tri=2600, bort=('glass',)); klot(sg * cx + s * 1.13, yy - .235, cz + 2.10, .062, M['glob'], skala=(1, 1, 1.3), sidor=16); lampa('portljus', sg * cx + s * 1.13, yy - .30, cz + 2.10, 30, r=.07)
             continue
         lada(sg * cx, yy - .08, cz - .09, w + .34, .24, .09, M['list'], .015)
         lada(sg * cx, y0 - .06, cz, w, .012, hh, mat('ruta', '#FFC97A', .5, ljus=2.2), 0, namn=f'f_{n}')
@@ -131,9 +169,9 @@ def fasadhalva(sg):
             for i in range(11): cyl(sg * cx - .62 + i * .124, yy - .3, cz - .02, .009, .62, M['svart'], sidor=8, fas=0)
             lada(sg * cx, yy - .3, cz + .6, 1.36, .04, .03, M['massing'], .006); lada(sg * cx, yy - .3, cz - .05, 1.36, .04, .03, M['svart'], .006)
             for s in (-1, 1): lada(sg * cx + s * .66, yy - .15, cz + .6, .03, .3, .03, M['svart'], .006); lada(sg * cx + s * .66, yy - .15, cz - .05, .03, .3, .03, M['svart'], .006)
-            lada(sg * cx, yy - .2, cz - .06, 1.0, .2, .17, mat('lada_blom', '#6E3B28', .7), .01); r = random.Random(n + sg)
-            for i in range(26): klot(sg * cx + r.uniform(-.46, .46), yy - .2 + r.uniform(-.09, .06), cz + .16 + r.uniform(0, .13), r.uniform(.035, .07), M['blad'][i % 3] if i % 3 else mat('blom', '#C9543B', .7), sidor=8)
-            lov([(sg * cx + r.uniform(-.49, .49), yy - .2 + r.uniform(-.13, .08), cz + .12 + r.uniform(0, .19), r.uniform(.035, .06), Vector((r.gauss(0, 1), -1, r.gauss(.6, 1))).normalized(), r.uniform(0, 6)) for i in range(120)], M['blad'][:3])
+            lada(sg * cx, yy - .2, cz - .06, 1.0, .2, .17, foto('lada_blom', 'medieval_wood', .8, '#4A3428'), .01); r = random.Random(n + sg)
+            for i in range(26): klot(sg * cx + r.uniform(-.46, .46), yy - .2 + r.uniform(-.13, .06), cz + .20 + r.uniform(0, .13), r.uniform(.016, .034), mat('blom' + str(i % 3), ('#A3352B', '#B8483A', '#C7675A')[i % 3], .7), sidor=7)
+            kvistar(r, [((sg * cx + r.uniform(-.47, .47), yy - .2 + r.uniform(-.11, .06), cz + .14 + r.uniform(0, .12)), Vector((r.gauss(0, .5), -1, .6)).normalized(), r.uniform(.07, .115)) for i in range(70)])
     # Halva rundfönstret i gaveln
     zc, R = TOPP + 1.55, .86; seg = 28
     for (r0, r1, y, m, nm) in ((R, R + .16, y0 - t - .06, M['list'], 'rund'), (0, R, y0 - t - .012, mat('ruta', '#FFC97A', .5, ljus=2.2), 'f_6')):
@@ -156,10 +194,10 @@ def cykel(M, x, y, z):
         for i in range(9): a = math.pi * i / 9; ror([(u - math.cos(a) * R, v, w - math.sin(a) * R), (u + math.cos(a) * R, v, w + math.sin(a) * R)], .0025, M['massing'], upplosning=1)
     for a, b in ((bak, vev), (vev, sadel), (sadel, bak), (sadel, styre), (vev, styre), (styre, fram)): ror([a, b], .015, f, upplosning=1)
     ror([styre, (x + .33, y, h + .66), (x + .33, y - .02, h + .7)], .012, M['massing']); ror([(x + .2, y - .24, h + .7), (x + .34, y - .12, h + .73), (x + .36, y, h + .71), (x + .34, y + .12, h + .73), (x + .2, y + .24, h + .7)], .012, M['massing'])
-    ror([sadel, (x - .23, y, h + .58)], .012, M['massing'], upplosning=1); lada(x - .24, y, h + .58, .26, .14, .06, mat('sadel', '#7A4A2C', .5), .028, seg=3); ring(vev[0], y - .03, vev[2], .075, .008, M['massing'], rot=(math.pi / 2, 0, 0), sidor=28)
-    for i in range(5): ror([(x + .5, y - .17, h + .33 + i * .06), (x + .74, y - .17, h + .33 + i * .06), (x + .74, y + .17, h + .33 + i * .06), (x + .5, y + .17, h + .33 + i * .06)], .007, mat('korg', '#A97B4B', .7), slut=True, upplosning=3)
-    for u, v in ((.52, -.17), (.62, -.17), (.72, -.17), (.52, .17), (.62, .17), (.72, .17), (.74, 0), (.5, 0)): cyl(x + u, y + v, h + .33, .006, .24, mat('korg'), sidor=8, fas=0)
-    lada(x + .62, y, h + .32, .25, .33, .012, mat('korg'), .003)
+    ror([sadel, (x - .23, y, h + .58)], .012, M['massing'], upplosning=1); lada(x - .24, y, h + .58, .26, .14, .06, foto('sadel', 'brown_leather', .4, '#6B4228'), .028, seg=3); ring(vev[0], y - .03, vev[2], .075, .008, M['massing'], rot=(math.pi / 2, 0, 0), sidor=28)
+    for i in range(5): ror([(x + .5, y - .17, h + .33 + i * .06), (x + .74, y - .17, h + .33 + i * .06), (x + .74, y + .17, h + .33 + i * .06), (x + .5, y + .17, h + .33 + i * .06)], .007, foto('korg', 'hessian_230', .3, '#8F6C45', relief=1.4), slut=True, upplosning=3)
+    for u, v in ((.52, -.17), (.62, -.17), (.72, -.17), (.52, .17), (.62, .17), (.72, .17), (.74, 0), (.5, 0)): cyl(x + u, y + v, h + .33, .006, .24, foto('korg', 'hessian_230'), sidor=8, fas=0)
+    lada(x + .62, y, h + .32, .25, .33, .012, foto('korg', 'hessian_230'), .003)
 
 def gatan():
     grupp('gata'); M = _m(); r = random.Random(5); z = -SOCKEL
@@ -167,31 +205,36 @@ def gatan():
         for j in range(4): a, c = -27 + i * 3, -17 + j * 3.2; yta([(a, c, z - .14), (a + 3, c, z - .14), (a + 3, c + 3.2, z - .14), (a, c + 3.2, z - .14)], M['gata'], namn='gata')
         a = -27 + i * 3; yta([(a, -4.05, z), (a + 3, -4.05, z), (a + 3, -1.4, z), (a, -1.4, z)], M['trottoar'], namn='trottoar'); yta([(a, -1.4, z), (a + 3, -1.4, z), (a + 3, 7, z), (a, 7, z)], M['trottoar'], namn='trottoar')
         for k in range(3): lada(a + k + .5, -4.12, z - .14, .985, .17, .15, M['sten'], .015, namn='kantsten')
-    for sg in (-1, 1): lada(sg * (HB + 1.0), 1.7, z, 2.6, .3, 2.5, M['sten'], .02); lada(sg * (HB + 1.0), 1.7, z + 2.5, 2.7, .44, .12, M['list'], .02); [krona(r, sg * (HB + .3 + i * .42), 2.05, z + 2.75 + .12 * math.sin(i * 2.3), .42, .36, 330, .08, M['blad']) for i in range(5)]
+    for sg in (-1, 1): lada(sg * (HB + 1.0), 1.7, z, 2.6, .3, 2.5, M['sten'], .02); lada(sg * (HB + 1.0), 1.7, z + 2.5, 2.7, .44, .12, M['list'], .02); [krona(r, sg * (HB + .3 + i * .42), 2.05, z + 2.75 + .12 * math.sin(i * 2.3), .42, .36, 130, .17) for i in range(5)]
     ruta = fonstermat('grannruta', True); mork = fonstermat('grannmork', False); nr = 0
-    farger = ['#8A5A48', '#6E6A78', '#A08258', '#5B6B70', '#8B6B5E', '#73604F']
+    ytor = [('red_plaster_weathered', '#765647', 3.4, .9), ('plastered_wall_04', '#7A7568', 2.6, 1.6), ('yellow_plaster', '#94784C', 3.2, .8), ('brick_wall_10', '#5C4238', 1.6, 1.), ('grey_plaster_02', '#7F7A70', 3.2, .45), ('painted_plaster_wall', '#6A6558', 3., 1.2)]; tegel = foto('tegeltak', 'clay_roof_tiles', 2.4, '#5C3A2C'); skiffer = foto('skiffertak', 'grey_roof_01', 2.4, '#3E4146')
     for sg in (-1, 1):
         x = HB + 1.9
         for k in range(2):
-            b = r.uniform(7.2, 9.4); h = r.uniform(8.6, 12.8); dj = 7; cx = sg * (x + b / 2); yy = .6 + k * .5; m = mat(f'granne{k}{sg}', farger[(k + (3 if sg > 0 else 0)) % 6], .9, sorts='puts', skala=.25)
-            lada(cx, yy + dj / 2, z, b, dj, h, m, .02, namn='granne'); lada(cx, yy - .06, z + h - .3, b + .2, .3, .2, M['list'], .02); lada(cx, yy - .1, z + h - .12, b + .34, .42, .12, M['list'], .02)
+            b = r.uniform(7.2, 9.4); h = r.uniform(8.6, 12.8); dj = 7; cx = sg * (x + b / 2); yy = .6 + k * .5; tx, ton, st, ko = ytor[(k * 2 + (3 if sg > 0 else 0)) % 6]; m = foto(f'granne{k}{sg}', tx, st, ton, kontrast=ko, flack=.18, glans=.25, smuts=.4); tak_ = (tegel, skiffer)[(k + (sg > 0)) % 2]
+            lada(cx, yy + dj / 2 + .35, z, b - .02, dj - .5, h - .02, mat('grannkarna', '#15161a', .95), 0, namn='karna'); lada(cx, yy - .06, z + h - .3, b + .2, .3, .2, M['list'], .02); lada(cx, yy - .1, z + h - .12, b + .34, .42, .12, M['list'], .02); lada(cx, yy - .02, z + h - .52, b + .06, .16, .1, M['list'], .015)
+            for s in (-1, 1): yta([(cx + s * b / 2, yy + (0 if s > 0 else dj), z), (cx + s * b / 2, yy + (dj if s > 0 else 0), z), (cx + s * b / 2, yy + (dj if s > 0 else 0), z + h), (cx + s * b / 2, yy + (0 if s > 0 else dj), z + h)], m, namn='granne')
             tb = b / 2 + .3; th = r.uniform(1.6, 2.6)
-            for s in (-1, 1): L = math.hypot(tb, th); lada(cx + s * tb / 2, yy + dj / 2, z + h + th / 2 - .1, L, dj + .5, .2, M['plat'], .02, rot=(0, s * math.atan2(th, tb), 0))
-            yta([(cx - tb, yy + .02, z + h), (cx + tb, yy + .02, z + h), (cx, yy + .02, z + h + th)], m)
-            n = int(b / 1.75); van = round((h - 1.0) / 2.85); vh = (h - .95) / van; lada(cx, yy - .02, z + 1.0 + vh - .42, b + .04, .12, .1, M['list'], .01); lada(cx, yy - .03, z, b, .1, .8, M['sten'], .01)
-            for v in range(van):
-                for i in range(n):
-                    u = cx - b / 2 + b / n * (i + .5); zz = z + 1.25 + v * vh; lada(u, yy - .03, zz - .05, 1.16, .06, 1.72, M['list'], .01); nr += 1; yta([(u - .48, yy - .065, zz), (u + .48, yy - .065, zz), (u + .48, yy - .065, zz + 1.6), (u - .48, yy - .065, zz + 1.6)], ruta if r.random() < .4 else mork, [(nr + .001, 0), (nr + .999, 0), (nr + .999, 1), (nr + .001, 1)], 'grannruta')
-                    lada(u, yy - .075, zz, .05, .03, 1.6, M['list'], 0); lada(u, yy - .075, zz + 1.02, .96, .03, .05, M['list'], 0)
+            for s in (-1, 1): L = math.hypot(tb, th); lada(cx + s * tb / 2, yy + dj / 2, z + h + th / 2 - .1, L, dj + .5, .2, tak_, .02, rot=(0, s * math.atan2(th, tb), 0), namn='granntak')
+            yta([(cx - tb, yy + .02, z + h), (cx + tb, yy + .02, z + h), (cx, yy + .02, z + h + th)], m, namn='gavel')
+            n = int(b / 1.75); van = round((h - 1.0) / 2.85); vh = (h - .95) / van; lada(cx, yy - .02, z + 1.0 + vh - .42, b + .04, .12, .1, M['list'], .01); lada(cx, yy - .03, z, b, .1, .8, M['sten'], .01); hal = [(cx - b / 2 + b / n * (i + .5), z + 1.25 + v * vh) for v in range(van) for i in range(n)]; pl = []
+            for v in range(van + 1):   # väggen runt fönsterhålen
+                z0 = z + (1.25 + (v - 1) * vh + 1.6 if v else 0); z1 = z + (1.25 + v * vh if v < van else h); pl.append((cx - b / 2, cx + b / 2, z0, z1))
+                if v < van:
+                    kx = [cx - b / 2] + [q for i in range(n) for q in (cx - b / 2 + b / n * (i + .5) - .48, cx - b / 2 + b / n * (i + .5) + .48)] + [cx + b / 2]; pl += [(kx[i], kx[i + 1], z + 1.25 + v * vh, z + 1.25 + v * vh + 1.6) for i in range(0, len(kx), 2)]
+            vagg(pl, yy, yy + .26, m)
+            for u, zz in hal:
+                nr += 1; yta([(u - .48, yy + .17, zz), (u + .48, yy + .17, zz), (u + .48, yy + .17, zz + 1.6), (u - .48, yy + .17, zz + 1.6)], ruta if r.random() < .4 else mork, [(nr + .001, 0), (nr + .999, 0), (nr + .999, 1), (nr + .001, 1)], 'grannruta')
+                for s in (-1, 1): lada(u + s * .455, yy + .14, zz, .05, .06, 1.6, M['list'], 0); lada(u + s * .54, yy - .015, zz - .02, .12, .05, 1.68, M['list'], .006)
+                for q in (0, 1.02, 1.55): lada(u, yy + .14, zz + q, .9, .05, .05, M['list'], 0)
+                lada(u, yy + .14, zz, .05, .05, 1.6, M['list'], 0); lada(u, yy - .05, zz - .08, 1.26, .18, .07, M['list'], .01); lada(u, yy - .03, zz + 1.62, 1.26, .10, .14, M['list'], .01)
+            for s in (-1, 1): cyl(cx + s * (b / 2 - .16), yy - .08, z, .05, h - .2, M['plat'], sidor=12)
             x += b + r.uniform(.0, .3)
     # Lyktorna, träden och bänken
     for x in (-8.2, 8.2):
-        svarv(x, -3.3, z, [(0, 0), (.2, 0), (.19, .12), (.1, .2), (.08, .7), (.05, .8), (.04, 3.1), (.07, 3.16), (.03, 3.24), (.03, 3.4), (.13, 3.46), (0, 3.46)], M['svart'], 20); svarv(x, -3.3, z + 3.46, [(.12, 0), (.2, .42), (.0, .42)], M['glob'], 6); svarv(x, -3.3, z + 3.88, [(.25, 0), (.1, .18), (.03, .24), (0, .34)], M['svart'], 6)
-        lampa('lykta', x, -3.3, z + 3.68, 260, '#FFC07A', .2)
-    for x, y, h in ((-6.9, -1.9, 3.9), (7.0, -2.0, 3.7), (-13.5, -2.6, 4.6), (13.8, -2.5, 4.8)):
-        lada(x, y, z, 1.1, 1.1, .03, M['svart'], .01); ring(x, y, z + .035, .42, .012, M['svart'], sidor=40); k = h / 3.9; stam = mat('stam', '#4A372B', .9)
-        ror([(x, y, z), (x + .03, y, z + .8 * k), (x - .02, y + .02, z + 1.7 * k), (x + .02, y, z + 2.3 * k)], .075 * k, stam); [ror([(x, y, z + 1.45 * k), (x + math.cos(a) * .3 * k, y + math.sin(a) * .3 * k, z + 1.95 * k), (x + math.cos(a) * .55 * k, y + math.sin(a) * .55 * k, z + 2.5 * k)], .032 * k, stam) for a in (.4, 1.7, 2.9, 4.1, 5.4)]
-        krona(r, x, y, z + 2.75 * k, 1.12 * k, 1.2 * k, 2600 if abs(x) < 8 else 1500, .1 * k, M['blad'], .3)
+        modell('street_lamp_01', x, -3.3, z, 0 if x < 0 else .4, hojd=4.1, tri=5200, bort=('glass',)); klot(x, -3.3, z + 3.52, .085, M['glob'], skala=(1, 1, 1.35), sidor=16); lampa('lykta', x, -3.3, z + 3.52, 280, '#FFC07A', .09)
+    for x, y, h, n in ((-6.9, -1.9, 5.3, 1900), (7.0, -2.0, 5.0, 1900), (-13.5, -2.6, 6.2, 1100), (13.8, -2.5, 6.4, 1100)):
+        lada(x, y, z, 1.1, 1.1, .03, M['svart'], .01); ring(x, y, z + .035, .42, .012, M['svart'], sidor=40); trad(M, r, x, y, z, h, n)
     cykel(M, 1.55, -.62, z)
-    lada(4.6, -2.2, z + .4, 1.8, .42, .05, mat('ek', '#B98B58', .5, sorts='tra', skala=1.2), .01); [lada(4.6 + s * .7, -2.2, z, .06, .4, .42, M['svart'], .01) for s in (-1, 1)]; lada(4.6, -2.0, z + .62, 1.8, .05, .3, mat('ek'), .01)
+    modell('modular_street_seating', 4.5, -2.1, z, 0, k=1.0, tri=5000, bara=BANK, utom=('seat_bench',))
     return GRUPP[0]

@@ -8,7 +8,11 @@ MAPP = ['']              # var bilderna från bilder.py ligger
 
 def rensa():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    MAT.clear()
+    MAT.clear(); bpy.ops.preferences.addon_enable(module='io_scene_gltf2')
+
+def _skrap():
+    """Samlingen där inskannade förlagor ligger. Den ritas aldrig."""
+    c = bpy.data.collections.get('forlagor') or bpy.data.collections.new('forlagor'); return c
 
 def grupp(namn):
     c = bpy.data.collections.get(namn)
@@ -82,6 +86,7 @@ def mat(namn, farg='#ffffff', grov=.7, metall=0, ljus=0, sorts=None, skala=1., b
             t = n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 3.5 * skala; t.inputs['Detail'].default_value = 9
             ramp.color_ramp.elements[0].color = tona(.82); ramp.color_ramp.elements[1].color = tona(1.12)
             l.new(mp.outputs[0], t.inputs['Vector']); l.new(t.outputs['Fac'], ramp.inputs[0])
+        if sorts == 'papper': ramp.color_ramp.elements[0].color = tona(.95); ramp.color_ramp.elements[1].color = tona(1.02)
         if ramp: l.new(ramp.outputs[0], b.inputs['Base Color'])
         if bump and t:
             bu = n.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = bump; bu.inputs['Distance'].default_value = .02

@@ -4,23 +4,39 @@ Huset, gatan och de sju rummen byggs med Python i Blender, och ljuset räknas ut
 
 | Fil | Vad den gör |
 | --- | --- |
+| `bib.py` | Biblioteket med fotograferade material, inskannade möbler och himlar: hur de läggs på, i vilken storlek och ton |
 | `lib.py` | Byggklossarna: lådor, cylindrar, rör, papper, lampor och kameran. Mått i meter, framsidan mot −y |
 | `rum.py` | De sju rummen. Föremål vars namn börjar med `d_` rör sig på hemsidan |
 | `hus.py` | Stommen, fasadens två halvor och gatan, och var varje rum sitter |
-| `bilder.py` | Papperen och tavlorna: fakturan, bluffakturan, protokollet, rapporten, anslaget, urtavlan, fyra tavlor och fiskbensmönstret till golven |
-| `baka.py` | Bakar ljuset i en del och skriver `<del>.hus` och tre bilder av samma yta: `<del>-stor.webp`, `<del>.webp` och `<del>-liten.webp` |
+| `bilder.py` | Papperen och tavlorna: fakturan, bluffakturan, protokollet, rapporten, anslaget, urtavlan, fyra tavlor, mattorna och fiskbensmönstret till golven |
+| `malningar.py`, `kvistar.py` | Två oljemålningar, och bilden med kvistar som träden på gatan är gjorda av |
+| `baka.py` | Bakar ljuset i en del och skriver `<del>.hus` och tre bilder av samma yta: `<del>-stor.webp`, `<del>.webp` och `<del>-liten.webp`. För rummen också `<rum>-yta.webp`: hur ytan lutar och hur blank den är |
+| `fonster.py` | Det man ser genom fönstren från gatan (`fonster.webp`), gardiner och saker på fönsterbrädan (`karm.webp`), rundbilder av rummen till blänket (`runt.webp`) och de två himlarna |
 | `stillbilder.py` | Stillbilder: rummen när huset inte ritas i tre dimensioner, de stora bilderna längre ned och bilden till delningsbilden |
 | `prov.py`, `prov_hus.py` | Snabba provbilder av ett rum eller hela huset |
+
+## Var materialen kommer ifrån
+
+Trä, puts, tyg, marmor, möbler, lampor och himlar kommer från [Poly Haven](https://polyhaven.com). De är fotograferade eller inskannade och släppta med CC0, så de får användas fritt även i en tjänst som säljs, utan att källan anges. Filerna ligger inte i repot. De läggs i en egen mapp som pekas ut med miljövariabeln `BIB`:
+
+- `t/<yta>/diff.jpg`, `nor.jpg` och `rough.jpg` för material
+- `m/<föremål>/` med `.gltf`, `.bin` och `textures/` för föremål
+- `h/<himmel>_2k.hdr` för himlar
+
+Vilka som behövs står i anropen till `foto(`, `modell(` och `himmel(` i `rum.py`, `hus.py` och `bib.py`. Papperen, mattorna, tavlorna och kvistarna ritar vi själva.
 
 ## Göra om huset
 
 Det behövs Python 3.11 med `bpy` 4.5 (Blender som Python-modul), `numpy`, `pillow` och `fonttools`, i en egen miljö utanför repot. Inget av det behövs för att bygga eller köra Styrsam.
 
-1. `python bilder.py <bilder> <jost.ttf> <atkinson.ttf>` ritar papperen. Typsnitten görs om från `@fontsource-variable` till ttf med fonttools.
+Sätt `BIB` först, se ovan.
+
+1. `python bilder.py <bilder> <jost.ttf> <atkinson.ttf>` ritar papperen och mattorna, `python malningar.py $BIB <bilder>` målningarna och `python kvistar.py $BIB <bilder>/kvistar.png` kvistarna. Spara också kvistarna som `kvistar.webp`, med genomskinligheten kvar. Typsnitten görs om från `@fontsource-variable` till ttf med fonttools.
 2. `python baka.py <del> <bilder> <ut> 2048 32` för varje del: `fasadV fasadH stomme gata trapphus kassor sparren styrelserum arkiv revisor vind`. Det tar fem till sex minuter per del utan grafikkort. Ljuset räknas i 2 048 punkter och färgerna i 4 096, så att trä, tapet och tavlor är skarpa även nära.
-3. `python stillbilder.py <bilder> <ut> 44` gör stillbilderna. Med namn efter siffran görs bara de bilderna, till exempel `40 bild-fore bild-efter` för jämförelsen av bordet på startsidan. De två behöver också `jost.ttf` (lapparna) och `skarm-idag.png` (en skärmbild av sidan Idag, 390×800 i tre gångers skärpa) i mappen med bilder. `SKALA=25` ger små provbilder.
-4. Kopiera `.hus` och `.webp` till `hemsida/hus/`. PNG-filerna behövs inte där. Delningsbilden görs med `scripts/delningsbild.mjs`.
-5. Fotografera den första vyn med `scripts/hus-stillbild.mjs` och lägg bilderna i `hemsida/hus/hem-bred.webp`, `hemsida/hus/hem-hog.webp` och `src/live/rum/kvall.webp`. Har fasaden ändrats måste fönstrens läge i `src/live/Kvallshus.tsx` mätas om.
+3. `python fonster.py <bilder> <ut> 48 <del>` för `karm`, `himmel` och `rum-<rum>` och `runt-<rum>` för varje rum samt `runt-ute`. Sist `samla`, som sätter ihop bilderna. Ändras ett rum behöver båda dess bilder göras om.
+4. `python stillbilder.py <bilder> <ut> 44` gör stillbilderna. Med namn efter siffran görs bara de bilderna, till exempel `40 bild-fore bild-efter` för jämförelsen av bordet på startsidan. De två behöver också `jost.ttf` (lapparna) och `skarm-idag.png` (en skärmbild av sidan Idag, 390×800 i tre gångers skärpa) i mappen med bilder. `SKALA=25` ger små provbilder.
+5. Kopiera `.hus` och `.webp` till `hemsida/hus/`. PNG-filerna behövs inte där. Delningsbilden görs med `scripts/delningsbild.mjs`.
+6. Fotografera den första vyn med `scripts/hus-stillbild.mjs` och lägg bilderna i `hemsida/hus/hem-bred.webp`, `hemsida/hus/hem-hog.webp` och `src/live/rum/kvall.webp`. Har fasaden ändrats måste fönstrens läge i `src/live/Kvallshus.tsx` mätas om.
 
 En enda del kan bakas om för sig när bara den har ändrats.
 
@@ -29,5 +45,7 @@ En enda del kan bakas om för sig när bara den har ändrats.
 `hemsida/hus3d.ts` bygger scenen och styr kameran. `hemsida/ljus3d.ts` lägger på skenet runt lamporna, filmtonen och speglingen i golven och på den våta gatan.
 
 - En telefon visar den minsta bilden av hela huset och `<del>.webp` av det rum man är i. En dator visar `<del>.webp`, och `<del>-stor.webp` av rummet man är i om skärmen är tillräckligt skarp och datorn har minne nog.
-- Fönstren mot gatan är inte bakade. Rummet bakom rutan räknas ut medan man tittar, och under advent tänds ljusstakar.
+- Fönstren mot gatan visar husets riktiga rum. Bilden av rummet räknas om efter var man tittar ifrån, så att det får djup, och gardinen och det som står på brädan hänger framför. Under advent tänds ljusstakar.
+- Himlen är två fotograferade himlar, en kväll och en morgon. Stjärnorna och månen ritas ovanpå.
+- Lack, marmor och porslin blänker när man rör sig, efter `<rum>-yta.webp` och rummets rundbild.
 - Går det trögt tas speglingen bort först. Sedan ritas huset med färre bildpunkter.

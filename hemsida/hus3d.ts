@@ -2,11 +2,11 @@
 // telefon orkar visa dem. Här finns kameran, det som rör sig i varje rum och himlen som går från kväll till morgon.
 // Skenet, filmtonen och speglingarna finns i ljus3d.ts.
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, BoxGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, LatheGeometry,
-  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, LatheGeometry,
+  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, RepeatWrapping,
   Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import { Film, GOLV_FRAGMENT, GOLV_VERTEX, Spegel } from './ljus3d'
+import { Film, GLANS, GOLV_FRAGMENT, GOLV_VERTEX, RUNT, Spegel } from './ljus3d'
 
 const FILER = import.meta.glob('./hus/*.{hus,webp}', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 const fil = (namn: string) => FILER[`./hus/${namn}`]
@@ -16,7 +16,7 @@ export const RUM = ['trapphus', 'kassor', 'sparren', 'styrelserum', 'arkiv', 're
 type Rum = (typeof RUM)[number]
 const PLATS: Record<Rum, [number, number]> = { trapphus: [-X, 0], kassor: [X, 0], sparren: [-X, VAN], styrelserum: [X, VAN], arkiv: [-X, 2 * VAN], revisor: [X, 2 * VAN], vind: [0, TOPP] }
 
-type Bit = { namn: string; sort: string; n: number; t: number; min: number[]; om: number; i4: boolean; p: number; u?: number; no?: number; ix: number; lampor?: number[][] }
+type Bit = { namn: string; sort: string; n: number; t: number; min: number[]; om: number; i4: boolean; p: number; u?: number; no?: number; f?: number; ix: number; lampor?: number[][] }
 type Vy = { x: number; y: number; z: number; w: number; h: number; vrid: number; lut: number }
 
 // Vad kameran tittar på i varje kapitel, när man kommer in och när man går vidare. w och h är det som ska få plats, i meter.
@@ -49,7 +49,7 @@ const FORST = ['fasadV', 'fasadH', 'stomme', 'gata']
 /** Börjar hämta huset utifrån, så att det ligger i webbläsarens lager när det ska ritas. */
 export function forhamta(liten: boolean) { for (const n of FORST) for (const f of [n + '.hus', n + (liten ? '-liten' : '') + '.webp']) void fetch(fil(f)).catch(() => {}) }
 
-async function hamtaDel(namn: string, liten: boolean): Promise<{ bitar: Bit[]; buf: ArrayBuffer; bild: Texture }> {
+async function hamtaDel(namn: string, liten: boolean): Promise<{ bitar: Bit[]; buf: ArrayBuffer; bild: Texture; yta: Texture | null }> {
   const form = async () => {
     const svar = await fetch(fil(namn + '.hus'))
     if (!svar.ok || !svar.body) throw new Error(namn)
@@ -57,14 +57,15 @@ async function hamtaDel(namn: string, liten: boolean): Promise<{ bitar: Bit[]; b
     const langd = new DataView(buf).getUint32(0, true)
     return { bitar: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, langd))) as Bit[], buf: buf.slice(4 + langd) }
   }
-  const [f, bild] = await Promise.all([form(), hamtaBild(namn + (liten ? '-liten' : '') + '.webp')])
-  return { ...f, bild }
+  const [f, bild, yta] = await Promise.all([form(), hamtaBild(namn + (liten ? '-liten' : '') + '.webp'), namn in PLATS ? hamtaBild(namn + '-yta.webp', false) : null])
+  return { ...f, bild, yta }
 }
 
-async function hamtaBild(namn: string): Promise<Texture> {
+async function hamtaBild(namn: string, farg = true): Promise<Texture> {
   const blob = await (await fetch(fil(namn))).blob()
-  const t = new Texture(await createImageBitmap(blob, { colorSpaceConversion: 'none' }))
-  t.colorSpace = SRGBColorSpace; t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 8; t.needsUpdate = true
+  const t = new Texture(await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
+  if (farg) t.colorSpace = SRGBColorSpace
+  t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 8; t.needsUpdate = true
   return t
 }
 
@@ -82,6 +83,11 @@ function form(b: Bit, buf: ArrayBuffer): BufferGeometry {
     const n = new Int8Array(buf, b.no, b.n * 3), ut = new Float32Array(b.n * 3)
     for (let i = 0; i < b.n * 3; i++) ut[i] = n[i] / 127
     g.setAttribute('normal', new BufferAttribute(ut, 3))
+  }
+  if (b.f !== undefined) {   // ljuset på löven
+    const f = new Uint8Array(buf, b.f, b.n * 3), ut = new Float32Array(b.n * 3)
+    for (let i = 0; i < b.n * 3; i++) ut[i] = (f[i] / 255) ** 2 * 6
+    g.setAttribute('color', new BufferAttribute(ut, 3))
   }
   g.setIndex(new BufferAttribute(b.i4 ? new Uint32Array(buf, b.ix, b.t) : new Uint16Array(buf, b.ix, b.t), 1))
   return g
@@ -109,14 +115,17 @@ class Del {
   private grund!: Texture
   private bak!: MeshBasicMaterial
   dampa(k: number) { for (const s of this.sken) s.opacity *= k; for (const o of this.grupp.children) if (o instanceof Mesh && o.material !== this.bas[0].m) o.visible = k > 0.5 }
-  bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture, golv: Spegel['uniforms']) {
+  bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture, golv: Spegel['uniforms'], delat: Delat, rum: { yta: Texture; runt: Texture; miljo: Texture; mitt: Vector3; matt: Vector3 } | null) {
+    const losUpp = 'if(bortom>0. && (vPlats.z>.7 || (vPlats.z>.25 && abs(vPlats.x)<4.6)) && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>'
     const bak = new MeshBasicMaterial({ map: bild }); this.bas.push({ m: bak, c: new Color(1, 1, 1) }); this.bak = bak; this.grund = bild
     bak.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, golv, { bortom: this.bortom })
-      s.vertexShader = GOLV_VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 plats4=modelMatrix*vec4(position,1.); vPlats=plats4.xyz; vSpegel=spegelMatris*plats4;')
-      s.fragmentShader = GOLV_FRAGMENT + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(bortom>0. && (vPlats.z>.7 || (vPlats.z>.25 && abs(vPlats.x)<4.6)) && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=golvspegel(gl_FragColor.rgb);')
+      Object.assign(s.uniforms, golv, { bortom: this.bortom }, rum ? { ytkarta: { value: rum.yta }, runt: { value: rum.runt }, rmitt: { value: rum.mitt }, rmatt: { value: rum.matt } } : {})
+      s.vertexShader = GOLV_VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 plats4=modelMatrix*vec4(position,1.); vPlats=plats4.xyz; vSpegel=spegelMatris*plats4;' + (rum ? ' vVrid=mat3(modelMatrix);' : ''))
+      if (rum) s.vertexShader = 'varying mat3 vVrid;\n' + s.vertexShader
+      s.fragmentShader = GOLV_FRAGMENT + (rum ? RUNT + GLANS : '') + s.fragmentShader.replace('#include <clipping_planes_fragment>', losUpp)
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=golvspegel(gl_FragColor.rgb);' + (rum ? ' gl_FragColor.rgb+=glans(vMapUv)*diffuse;' : ''))
     }
+    bak.customProgramCacheKey = () => (rum ? 'bak-rum' : 'bak')
     for (const b of bitar) {
       if (b.sort === 'lampor') {
         for (const [x, y, z, r] of b.lampor ?? []) {
@@ -128,9 +137,17 @@ class Del {
       const g = form(b, buf)
       let m: MeshBasicMaterial | MeshStandardMaterial | ShaderMaterial
       if (b.sort === 'bak') m = bak
-      else if (b.sort === 'metall') { m = new MeshStandardMaterial({ color: 0xd9a951, metalness: 1, roughness: 0.27, side: DoubleSide }); this.metall.push(m) }
+      else if (b.sort === 'metall') { m = new MeshStandardMaterial({ color: 0xd9a951, metalness: 1, roughness: 0.24, side: DoubleSide, envMap: rum?.miljo ?? null }); this.metall.push(m) }
       else if (b.sort === 'ljus') { const eld = b.namn === 'glod' || b.namn.startsWith('d_eld'), rod = b.namn === 'rodljus'; m = new MeshBasicMaterial(); this.bas.push({ m, c: eld ? new Color(2.4, 0.75, 0.12) : rod ? new Color(2, 0.22, 0.1) : new Color(1.75, 1.4, 0.98) }); if (!eld && !rod) opalglas(m) }
-      else if (b.sort === 'ruta') m = rutmaterial(b, g)
+      else if (b.sort === 'ruta') m = rutmaterial(g, delat)
+      else if (b.sort === 'lov') {
+        m = new MeshBasicMaterial({ map: delat.kvistar, vertexColors: true, side: DoubleSide, alphaToCoverage: true }); this.bas.push({ m, c: new Color(1, 1, 1) })
+        m.onBeforeCompile = (s) => {
+          s.uniforms.bortom = this.bortom
+          s.vertexShader = 'varying vec3 vPlats;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlats=(modelMatrix*vec4(position,1.)).xyz;')
+          s.fragmentShader = 'varying vec3 vPlats; uniform float bortom;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', losUpp).replace('#include <opaque_fragment>', 'float kant=(diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.001)+.5; if(kant<.05) discard; diffuseColor.a=clamp(kant,0.,1.);\n#include <opaque_fragment>')
+        }
+      }
       else { m = new MeshBasicMaterial({ map: papper.get(b.sort) ?? null, side: DoubleSide }); this.bas.push({ m, c: new Color(1, 0.94, 0.84) }) }
       const o = new Mesh(g, m); this.grupp.add(o)
       if (b.sort === 'ruta') this.rutor.push(o as Mesh<BufferGeometry, ShaderMaterial>)
@@ -149,43 +166,42 @@ function opalglas(m: MeshBasicMaterial) {
   m.customProgramCacheKey = () => 'opalglas'
 }
 
-// Ett fönster sett från gatan. Bakom glaset finns ett rum med djup: tapet, tavla eller bokhylla, taklampa, gardiner och
-// det som står på fönsterbrädan. Allt räknas ut i rutan, så inget extra behöver hämtas. I advent tänds ljusstakar.
+type Delat = { kvistar: Texture; fonster: Texture; karm: Texture }
+
+// Ett fönster sett från gatan. Bakom glaset syns husets riktiga rum: bilden är ritad från en punkt 2,2 meter framför rummet,
+// och räknas här om till den vinkel man tittar ur. Framför hänger gardiner och på brädan står något. I advent tänds ljusstakar.
 const ADVENT = { value: (() => { const d = new Date(), m = d.getMonth(), n = d.getDate(); return (m === 11 || (m === 10 && n > 27) || (m === 0 && n < 14)) ? 1 : 0 })() }
-function rutmaterial(b: Bit, g: BufferGeometry) {
+function rutmaterial(g: BufferGeometry, delat: Delat) {
   g.computeBoundingBox(); const l = g.boundingBox!, mitt = l.getCenter(new Vector3()), hel = l.getSize(new Vector3())
   if (hel.x < 1 && Math.abs(mitt.x) < 0.6) { mitt.x = 0; hel.x *= 2 }   // vindsfönstret ligger på båda portarna, och ska visa ett och samma rum
+  const van = Math.min(3, Math.floor((mitt.y + 0.2) / VAN)), nr = van > 2 ? 6 : van * 2 + (mitt.x > 0 ? 1 : 0), [rx, ry] = PLATS[RUM[nr]]
   return new ShaderMaterial({
-    uniforms: { pa: { value: 0 }, advent: ADVENT, mitt: { value: mitt }, hel: { value: hel }, fro: { value: Math.abs(mitt.x * 0.731 + mitt.y * 0.317) % 1 }, dag: { value: 0 } },
-    vertexShader: 'varying vec3 q; varying vec3 d; uniform vec3 mitt; void main(){ q=position-mitt; d=position-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 q; varying vec3 d; uniform float pa; uniform float fro; uniform vec3 hel; uniform float advent; uniform float dag;
+    uniforms: {
+      pa: { value: 0 }, advent: ADVENT, mitt: { value: mitt }, hel: { value: hel }, fro: { value: Math.abs(mitt.x * 0.731 + mitt.y * 0.317) % 1 }, dag: { value: 0 }, fonster: { value: delat.fonster }, karm: { value: delat.karm },
+      rum: { value: new Vector3(rx, ry, nr) }, matt: { value: nr === 6 ? new Vector3(5.8, 3.3, 4.3) : new Vector3(B, 3.1, 4.3) },
+    },
+    vertexShader: 'varying vec3 q; varying vec3 d; varying vec3 w0; uniform vec3 mitt; void main(){ w0=position; q=position-mitt; d=position-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 q; varying vec3 d; varying vec3 w0; uniform float pa; uniform float fro; uniform vec3 hel; uniform float advent; uniform float dag; uniform sampler2D fonster; uniform sampler2D karm; uniform vec3 rum; uniform vec3 matt;
       float h1(float n){ return fract(sin(n*91.345+fro*47.13)*4375.85); }
-      float ruta(vec2 p, vec2 c, vec2 s){ vec2 e=abs(p-c)-s; return 1.-smoothstep(0.,.012,max(e.x,e.y)); }
       float rund(vec2 p, float r){ return 1.-smoothstep(r-.008,r+.008,length(p)); }
-      void main(){ vec3 r=normalize(d); float hojd=hel.y, bas=-hojd*.5; vec2 p=q.xy; bool stor=hojd>1.2 && hel.x>1.; float a=h1(1.), b=h1(2.), c=h1(3.);
+      void main(){ vec3 r=normalize(d); float hojd=hel.y, bas=-hojd*.5; vec2 p=q.xy; bool stor=hojd>1.2 && hel.x>1.; float a=h1(1.), b=h1(2.), c=h1(3.); float tat=max(fwidth(w0.x),fwidth(w0.y));
         // Rummet bakom
-        float x0=-1.5-.5*a, x1=1.5+.5*b, y0=bas-.8, y1=bas+2.25, z1=-2.5; vec3 t3=vec3(((r.x>0.?x1:x0)-p.x)/r.x, ((r.y>0.?y1:y0)-p.y)/r.y, z1/r.z); float t=min(t3.x,min(t3.y,t3.z)); vec3 w=vec3(p,0.)+r*t;
-        vec3 tapet=a<.2?vec3(.62,.30,.20):a<.4?vec3(.36,.46,.36):a<.6?vec3(.74,.55,.32):a<.8?vec3(.36,.38,.52):vec3(.72,.62,.48); vec3 f;
-        if(t==t3.z){ f=tapet*(.93+.07*step(.5,fract(w.x*3.4))); vec2 m=vec2(mix(-.75,.75,b),bas+1.02);
-          if(c<.55){ f=mix(f,vec3(.62,.44,.18),ruta(w.xy,m,vec2(.36,.44))); f=mix(f,mix(vec3(.80,.70,.52),vec3(.22,.30,.42),smoothstep(m.y-.3,m.y+.3,w.y+.1*sin(w.x*9.))),ruta(w.xy,m,vec2(.32,.40))); }
-          else { float hy=ruta(w.xy,vec2(m.x,bas+.55),vec2(.66,1.15)); float rad=fract((w.y-bas)*2.7), bok=floor(w.x*19.); vec3 bf=mix(vec3(.55,.20,.14),mix(vec3(.18,.30,.34),vec3(.78,.64,.42),h1(bok*3.1+9.)),step(.45,h1(bok+floor((w.y-bas)*2.7)*7.))); f=mix(f,mix(vec3(.20,.12,.07),bf*.9,step(.12,rad)*step(rad,.62+.25*h1(bok*1.7))),hy); }
-          f*=mix(1.,.6,smoothstep(1.,0.,(w.y-y0)*2.)); }
-        else if(t==t3.y) f=r.y>0.?vec3(.90,.84,.74):vec3(.40,.24,.13); else f=tapet*.82;
-        vec3 lj=vec3(mix(-.35,.35,c),bas+1.42,-1.25); float av=length(w-lj); vec3 ton=mix(vec3(1.,.70,.38),vec3(1.,.82,.58),b); f*=ton*(.34+1.75/(1.+av*av*1.15));
-        // Taklampan
-        float tl=lj.z/r.z; vec2 e=p+r.xy*tl-lj.xy; float sl=c<.5?rund(e,.15):ruta(e,vec2(0.,.0),vec2(.20+.35*max(0.,-e.y),.11)); f=mix(f,ton*2.5,sl); f=mix(f,vec3(.10,.07,.05),ruta(e,vec2(0.,.6),vec2(.007,.46))); f+=ton*.34*exp(-dot(e,e)*7.);
+        vec3 lo=vec3(rum.x-matt.x*.5,rum.y,-matt.z), hi=vec3(rum.x+matt.x*.5,rum.y+matt.y,0.); vec3 s0=vec3(w0.xy,0.)+r*vec3(1.,1.,0.)*(-w0.z/min(r.z,-.05)); s0=clamp(s0,lo+.001,hi-vec3(.001,.001,0.));
+        vec3 t3=vec3(((r.x>0.?hi.x:lo.x)-s0.x)/r.x,((r.y>0.?hi.y:lo.y)-s0.y)/r.y,lo.z/min(r.z,-.05)); vec3 w=s0+r*min(t3.x,min(t3.y,t3.z)); float k=2.2/(2.2-w.z);
+        vec2 uv=vec2(.5+(w.x-rum.x)*k/matt.x,.5-(w.y-rum.y-matt.y*.5)*k/matt.y); uv=clamp(uv,vec2(.012),vec2(.988)); vec3 f=textureLod(fonster,(uv+vec2(mod(rum.z,3.),floor(rum.z/3.)))/3.,clamp(log2(tat*800.*k/matt.x),0.,3.)).rgb;
+        vec3 ton=mix(vec3(1.,.78,.52),vec3(1.,.88,.70),b); f=f*ton*(1.35+.35*a)+ton*.035;
         if(stor){
-          // Gardinerna
-          vec2 g=p+r.xy*(-.09/r.z); float sida=hel.x*.5-abs(g.x), upp=(g.y-bas)/hojd, bredd=.12+.17*smoothstep(.15,1.,upp)+.05*a; float ga=1.-smoothstep(bredd-.012,bredd+.012,sida); float veck=.80+.20*sin(abs(g.x)*74.+sin(upp*5.)*1.2); vec3 gf=mix(vec3(.92,.80,.62),mix(vec3(.62,.28,.20),vec3(.46,.54,.46),step(.5,a)),step(.62,b)); f=mix(f,gf*ton*veck*(.62+.35*(1.-upp)),ga*.93);
-          float kap=ruta(g,vec2(0.,bas+hojd-.05),vec2(hel.x,.10)); f=mix(f,gf*ton*.62,kap);
-          // På fönsterbrädan: ljusstake i advent, annars krukväxt. I ett enda fönster sitter en katt.
-          vec2 s=p+r.xy*(-.17/r.z)-vec2(mix(-.16,.16,b),bas+.02);
-          if(fro>.30 && fro<.345){ float k=rund((s-vec2(0.,.15))*vec2(1.25,.82),.14); k=max(k,rund(s-vec2(.03,.34),.085)); vec2 o=vec2(abs(s.x-.03)-.052,s.y-.43); k=max(k,step(abs(o.x)*1.7+o.y,.035)*step(-.06,o.y)); k=max(k,1.-smoothstep(.014,.024,abs(length(s-vec2(-.19,.10))-.10))*1.-step(.06,s.y-.10+s.x*.0)); f=mix(f,vec3(.035,.03,.04),clamp(k,0.,1.)); }
-          else if(advent>.5 && c<.72){ float k=0.,lys=0.; for(int i=0;i<7;i++){ float n=float(i)-3.; vec2 o=s-vec2(n*.088,.36-abs(n)*.062); k=max(k,ruta(o,vec2(0.,-.045),vec2(.010,.04))); lys+=exp(-dot(o,o)*1500.)*2.6+exp(-dot(o,o)*120.)*.32; } float tr=step(abs(s.y-(.27-abs(s.x)*.70)),.013)*step(abs(s.x),.30); k=max(k,max(tr,ruta(s,vec2(0.,.045),vec2(.31,.016)))); f=mix(f,vec3(.30,.13,.06),k); f+=vec3(1.,.74,.40)*lys; }
-          else if(c>.25){ float k=ruta(s,vec2(0.,.055),vec2(.075+.03*s.y*4.,.055)); f=mix(f,vec3(.30,.16,.10),k); float bl=0.; for(int i=0;i<9;i++){ float n=float(i)-4.; vec2 o=s-vec2(0.,.10); float v=n*.27; o=mat2(cos(v),-sin(v),sin(v),cos(v))*o; bl=max(bl,1.-smoothstep(.75,1.05,length(vec2(o.x/.030,(o.y-.16-.02*h1(n))/.15)))); } f=mix(f,vec3(.10,.17,.08),bl); }
+          float lod=clamp(log2(tat*206.),0.,3.);
+          // Gardinerna, bakom glaset
+          vec2 g=p+r.xy*(-.09/min(r.z,-.05)); vec2 gu=vec2((a<.5?g.x:-g.x)/1.24+.5,1.-(g.y-bas)/(hojd*1.015)); vec4 ga=textureLod(karm,vec2((clamp(gu.x,.01,.99)+step(.55,c))*.25,clamp(gu.y,.004,.996)),lod); f=mix(f,ga.rgb*mix(vec3(1.),ton,.5)*(.72+.30*b),ga.a);
+          // På fönsterbrädan. I ett enda fönster sitter en katt.
+          vec2 s=p+r.xy*(-.17/min(r.z,-.05))-vec2(mix(-.14,.14,b),bas+.01);
+          if(fro>.30 && fro<.345){ float kt=rund((s-vec2(0.,.15))*vec2(1.25,.82),.14); kt=max(kt,rund(s-vec2(.03,.34),.085)); vec2 o=vec2(abs(s.x-.03)-.052,s.y-.43); kt=max(kt,step(abs(o.x)*1.7+o.y,.035)*step(-.06,o.y)); kt=max(kt,1.-smoothstep(.014,.024,abs(length(s-vec2(-.19,.10))-.10))*1.-step(.06,s.y-.10+s.x*.0)); f=mix(f,vec3(.035,.03,.04),clamp(kt,0.,1.)); }
+          else { bool stake=advent>.5 && c<.72; float n=stake?0.:floor(1.+h1(5.)*2.999); vec2 su=vec2(s.x/.72+.5,1.-s.y/.54); if((stake || c>.25) && su.x>.01 && su.x<.99 && su.y>.01 && su.y<.99){ vec4 kb=textureLod(karm,vec2(.5+(su.x+mod(n,2.))*.25,(su.y+floor(n/2.))*.3),lod); float ls=dot(kb.rgb,vec3(.33)); f=mix(f,kb.rgb*(1.+2.2*smoothstep(.80,.97,ls)*(stake?1.:0.)),kb.a); }
+            if(stake){ float lys=0.; for(int i=0;i<7;i++){ float m=float(i)-3.; vec2 o=s-vec2(m*.09,.343-abs(m)*.068); lys+=exp(-dot(o,o)*160.)*.30; } f+=vec3(1.,.70,.36)*lys; } }
         }
         // Glaset: himlen speglas svagt, mer när det är släckt
-        vec3 kall=mix(vec3(.022,.032,.075),vec3(.11,.15,.30),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=mix(kall,f*mix(1.05,.8,dag)+kall*.10,pa);
+        vec3 kall=mix(vec3(.022,.028,.055),vec3(.13,.13,.22),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=mix(kall,f*mix(1.,.8,dag)+kall*.10,pa);
         if(r.z>0.) f=mix(vec3(.016,.022,.055),vec3(.050,.062,.140),clamp(q.y/hojd+.5,0.,1.));   // sett inifrån, när huset är öppet: kvällen utanför
         gl_FragColor=vec4(f,1.);
         #include <colorspace_fragment>
@@ -208,24 +224,28 @@ function stampelbild(text: string, farg: string): Texture {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t
 }
 
-const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3 mane; uniform float mr;
+// Himlen är två fotograferade himlar, en kväll och en morgon. Stjärnorna och månen läggs till ovanpå, så att de är skarpa.
+const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3 mane; uniform float mr; uniform sampler2D kvall; uniform sampler2D morgon;
   float slump(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float brus(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(slump(i),slump(i+vec2(1.,0.)),f.x),mix(slump(i+vec2(0.,1.)),slump(i+1.),f.x),f.y); }
   float moln(vec2 p){ return .5*brus(p)+.25*brus(p*2.1+7.)+.125*brus(p*4.3+3.)+.0625*brus(p*8.7); }
   vec3 stjarnor(vec2 p, float tat, float stor){ vec2 g=floor(p); float s=slump(g); vec2 u=fract(p)-.5-(vec2(slump(g+3.1),slump(g+7.7))-.5)*.7; float d=length(u), l=step(1.-tat,s)*pow(slump(g+1.7),3.)*(.75+.25*sin(t*(.8+s*2.)+s*60.)); return mix(vec3(1.,.86,.70),vec3(.78,.87,1.),slump(g+9.))*l*(exp(-d*d*stor)+.10*exp(-d*d*stor*.06)); }
   void main(){ vec3 d=normalize(r); float h=clamp(d.y*1.35+.10,0.,1.); vec2 q=d.xy/max(.2,-d.z);
-    vec3 kv=mix(vec3(.60,.35,.26),vec3(.31,.225,.37),smoothstep(.0,.17,h)); kv=mix(kv,vec3(.085,.112,.26),smoothstep(.10,.38,h)); kv=mix(kv,vec3(.018,.028,.085),smoothstep(.34,.95,h));
-    vec3 mo=mix(vec3(1.,.63,.34),vec3(.90,.49,.38),smoothstep(.0,.17,h)); mo=mix(mo,vec3(.42,.42,.60),smoothstep(.12,.46,h)); mo=mix(mo,vec3(.15,.25,.50),smoothstep(.40,1.,h));
-    vec3 c=mix(kv,mo,tid);
-    c+=(stjarnor(q*34.,.16,260.)*1.25+stjarnor(q*78.+5.,.22,190.)*.7)*smoothstep(.14,.52,h)*(1.-tid);
-    float s=moln(vec2(q.x*1.5-t*.0035,q.y*7.5)); float slo=smoothstep(.50,.78,s)*smoothstep(.62,.12,h); c=mix(c,mix(vec3(.44,.27,.30),vec3(1.,.72,.55),tid),slo*.34);   // tunna molnslöjor nära horisonten
+    vec2 u=vec2(.5+atan(d.x,-d.z)*.3819719,.96-asin(clamp(d.y,-1.,1.))*1.30218); u.x+=t*.00012; u=clamp(u,vec2(.002),vec2(.998)); vec3 kv=texture2D(kvall,u).rgb, mo=texture2D(morgon,u).rgb; vec3 c=mix(kv,mo,tid);
+    float klar=1.-smoothstep(.10,.34,dot(kv,vec3(.3,.5,.2))); c+=(stjarnor(q*34.,.16,260.)*1.1+stjarnor(q*78.+5.,.22,190.)*.6)*smoothstep(.20,.60,h)*(1.-tid)*klar;
     vec3 m=normalize(mane); vec3 mx=normalize(cross(vec3(0.,1.,0.),m)), my=cross(m,mx); vec2 l=vec2(dot(d,mx),dot(d,my))/mr; float a=length(l); float skiva=smoothstep(1.02,.985,a);
     float z=sqrt(max(0.,1.-a*a)); float ljus=smoothstep(-.02,.16,dot(vec3(l,z),normalize(vec3(.74,-.34,-.58)))); float yta=.80+.32*moln(l*2.3+11.)-.30*smoothstep(.46,.66,moln(l*1.25+4.));
-    c=mix(c,mix(c*.985+vec3(.004,.006,.010),vec3(1.32,1.22,1.02)*yta,ljus),skiva*(1.-tid)*(1.-slo*.25)); float g=distance(d,m)/mr; c+=vec3(.80,.74,.66)*(.13*exp(-g*.62)+.045*exp(-g*.17))*(1.-tid)*(1.-skiva);
-    vec3 so=normalize(vec3(-.5,.02,-1.)); c+=vec3(1.,.72,.42)*.55*exp(-distance(d,so)*3.2)*tid;
+    c=mix(c,mix(c*.985+vec3(.004,.006,.010),vec3(1.32,1.22,1.02)*yta,ljus),skiva*(1.-tid)); float g=distance(d,m)/mr; c+=vec3(.80,.74,.66)*(.10*exp(-g*.62)+.035*exp(-g*.17))*(1.-tid)*(1.-skiva);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
   }`
+
+const ELD = `varying vec2 u; uniform float t; uniform float ljus;
+  float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }
+  void main(){ vec2 p=vec2(u.x*2.-1.,u.y); float v=.6*n2(vec2(p.x*3.2,p.y*2.6-t*1.9))+.3*n2(vec2(p.x*7.,p.y*5.-t*3.4))+.1*n2(vec2(p.x*15.,p.y*9.-t*5.));
+    p.x+=(v-.5)*.55*p.y; float tung=0.; for(int i=0;i<4;i++){ float k=float(i), x=-.52+k*.35, hj=.52+.30*n2(vec2(k*7.,t*1.3)); float b=.23*(1.-smoothstep(0.,hj,p.y))*smoothstep(-.04,.12,p.y); tung=max(tung,(1.-smoothstep(b*.35,b+.035,abs(p.x-x)))*step(p.y,hj)); }
+    float e=tung*smoothstep(.12,.62,v+.42*(1.-p.y)); vec3 c=mix(vec3(1.5,.22,.02),vec3(2.1,1.05,.26),smoothstep(.25,.85,e)); c=mix(c,vec3(2.4,1.8,.95),smoothstep(.75,1.,e)*(1.-p.y)); gl_FragColor=vec4(c*e*e*ljus,1.); }`
 
 export type Lage = { kapitel: number; k: number; till: number; s: number; pekare: [number, number] }
 
@@ -238,6 +258,7 @@ export class Hus3D {
   private himmel: ShaderMaterial
   private sken = skenbild()
   private kupa!: Mesh<BufferGeometry, ShaderMaterial>
+  private eld: Mesh<BufferGeometry, ShaderMaterial> | null = null
   private marken: Mesh[] = []
   private stopp!: Mesh
   private damm: Points
@@ -261,8 +282,7 @@ export class Hus3D {
   constructor(private duk: HTMLCanvasElement, private liten: boolean, tvinga: boolean) {
     this.r = new WebGLRenderer({ canvas: duk, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !tvinga })
     this.r.setClearColor(0x0b1020); this.film = new Film(this.r, liten)
-    const pm = new PMREMGenerator(this.r), miljo = miljoscen(); this.scen.environment = pm.fromScene(miljo, 0.03).texture; pm.dispose()
-    this.himmel = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tid: { value: 0 }, t: { value: 0 }, mane: { value: new Vector3() }, mr: { value: 0.03 } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: HIMMEL })
+        this.himmel = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tid: { value: 0 }, t: { value: 0 }, mane: { value: new Vector3() }, mr: { value: 0.03 }, kvall: { value: null }, morgon: { value: null } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: HIMMEL })
     const h = new Mesh(new SphereGeometry(150, 32, 20), this.himmel); h.renderOrder = -1; this.scen.add(h)
     const n = 90, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = Math.random(); p[i * 3 + 1] = Math.random(); p[i * 3 + 2] = Math.random() }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3))
@@ -273,10 +293,23 @@ export class Hus3D {
     })); this.damm.frustumCulled = false; this.scen.add(this.damm)
   }
 
+  // Rundbilden av ett rum: som vanlig bild för lack och marmor, och uträknad för mässingen.
+  private rundbild(alla: ImageBitmap, nr: number): { runt: Texture; miljo: Texture } {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d')!.drawImage(alla, -(nr % 2) * 512, -Math.floor(nr / 2) * 256)
+    const runt = new Texture(c); runt.flipY = false; runt.wrapS = RepeatWrapping; runt.minFilter = LinearMipmapLinearFilter; runt.needsUpdate = true
+    const s = new Scene(), k = new Mesh(new SphereGeometry(5, 48, 32), new ShaderMaterial({ side: BackSide, uniforms: { runt: { value: runt } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 r;\n${RUNT} void main(){ gl_FragColor=vec4(runtom(normalize(r),0.),1.); }` })); s.add(k)
+    const pm = new PMREMGenerator(this.r), miljo = pm.fromScene(s, 0).texture; pm.dispose(); return { runt, miljo }
+  }
+
   /** Hämtar gatan och huset först, sedan rummen i den ordning man går genom dem. */
   async ladda(klart: () => void) {
+    const runtblob = fetch(fil('runt.webp')).then((s) => s.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }))
+    const [kvistar, fonster, karm, kvall, morgon, runtom] = await Promise.all([hamtaBild('kvistar.webp'), hamtaBild('fonster.webp'), hamtaBild('karm.webp'), hamtaBild('himmel-kvall.webp'), hamtaBild('himmel-morgon.webp'), runtblob])
+    const delat = { kvistar, fonster, karm }; this.himmel.uniforms.kvall.value = kvall; this.himmel.uniforms.morgon.value = morgon; this.scen.environment = this.rundbild(runtom, 7).miljo
     const lagg = async (namn: string) => {
-      const d = await hamtaDel(namn, this.liten), del = new Del(); del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken, this.spegel.uniforms)
+      const d = await hamtaDel(namn, this.liten), del = new Del(), nr = RUM.indexOf(namn as Rum)
+      const rum = d.yta ? { yta: d.yta, ...this.rundbild(runtom, nr), mitt: new Vector3(PLATS[namn as Rum][0], PLATS[namn as Rum][1], 0), matt: nr === 6 ? new Vector3(5.8, 3.3, 4.3) : new Vector3(B, 3.1, 4.3) } : null
+      del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken, this.spegel.uniforms, delat, rum)
       this.r.initTexture(d.bild)
       if (namn === 'fasadV' || namn === 'fasadH') { const s = namn === 'fasadV' ? -1 : 1; const g = new Group(); g.position.set(s * HB, 0, 0); del.grupp.position.set(-s * HB, 0, 0); g.add(del.grupp); this.scen.add(g); del.grupp.userData.gangjarn = g } else this.scen.add(del.grupp)
       this.delar[namn] = del
@@ -303,6 +336,14 @@ export class Hus3D {
       })); this.kupa.position.set(cx + 0.35, cy + 0.915, -1.75); this.kupa.renderOrder = 3; this.scen.add(this.kupa)
       this.stopp = new Mesh(new PlaneGeometry(0.62, 0.242), new MeshBasicMaterial({ map: stampelbild('Spärrad', '#a53e2d'), transparent: true, opacity: 0, side: FrontSide }))
       this.stopp.position.set(cx + 0.35, cy + 1.3, -1.7); this.stopp.rotation.z = 0.2; this.stopp.renderOrder = 2; this.scen.add(this.stopp)
+    }
+    if (r === 'revisor') {   // elden i spisen: lågor som slickar uppåt, i stället för fasta former
+      const ror = this.delar.revisor.ror, c = new Vector3(); let n = 0
+      for (let i = 0; i < 5; i++) { const e = ror['eld' + i]; if (e) { c.add(e.userData.hem as Vector3); n++; e.visible = false } }
+      if (n) {
+        this.eld = new Mesh(new PlaneGeometry(0.62, 0.62), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: { value: 0 }, ljus: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: ELD }))
+        this.eld.position.copy(c.divideScalar(n)).add(new Vector3(0, 0.12, 0.06)); this.eld.renderOrder = 2; this.scen.add(this.eld)
+      }
     }
     if (r === 'kassor') {
       const t = stampelbild('Attesterad', '#23513f')
@@ -456,7 +497,7 @@ export class Hus3D {
     const re = this.delar.revisor?.ror, a6 = i_rum('revisor')
     if (re) {
       const q = mellan(a6, 0.1, 0.9); flytta(re.glas, lin(-0.52, 0.06, q), Math.sin(q * Math.PI * 2) * 0.14 + 0.06 + Math.sin(t) * 0.008, 0.02)
-      for (let n = 0; n < 5; n++) { const e = re['eld' + n]; if (e) { const h = 0.82 + 0.26 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n); e.scale.set(1, h, 1); flytta(e, 0, (h - 1) * 0.12, 0) } }
+      if (this.eld) { this.eld.material.uniforms.t.value = t; this.eld.material.uniforms.ljus.value = Math.max(0.12, this.lampor.revisor); this.eld.visible = this.nu.oppen > 0.01 }
     }
     const vi = this.delar.vind?.ror, a7 = i_rum('vind')
     if (vi) {
@@ -475,13 +516,4 @@ export class Hus3D {
     if (this.niva < 2) { this.niva++; this.storlek() } else if (this.punkter > 0.9) { this.punkter = Math.max(0.85, this.punkter * 0.8); this.storlek() }
   }
   stang() { this.film.stang(); this.spegel.stang(); this.r.dispose() }
-}
-
-// Rummet som mässingen speglar: mörkt med några varma ytor.
-function miljoscen(): Scene {
-  const s = new Scene(), g = new BoxGeometry()
-  const yta = (farg: number, k: number, p: [number, number, number], d: [number, number, number]) => { const m = new Mesh(g, new MeshBasicMaterial({ color: new Color(farg).multiplyScalar(k), side: BackSide })); m.position.set(...p); m.scale.set(...d); s.add(m); return m }
-  yta(0x3a3040, 0.5, [0, 0, 0], [20, 12, 20])
-  for (const [f, k, p, d] of [[0xffd9a0, 9, [-5, 4.6, 5], [4, 0.3, 4]], [0xffc27a, 5, [6, 1, 6], [0.4, 5, 3]], [0xfff0d8, 7, [0, 3, 9], [5, 1.4, 0.3]], [0x6f8fd8, 2.2, [-9, 0, 0], [0.3, 6, 6]], [0x5a3a22, 0.7, [0, -5.6, 0], [18, 0.3, 18]]] as const) yta(f, k, p as never, d as never).material.side = DoubleSide
-  return s
 }

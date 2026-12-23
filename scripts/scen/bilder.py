@@ -149,3 +149,36 @@ def fiskben(ut):
 if __name__ == '__main__':
     fiskben(sys.argv[1])
     rita(*sys.argv[1:4])
+
+def mattor(ut):
+    """Knutna mattor: medaljong, fält med rankor och tre bårder. Mönstret speglas åt båda hållen, som i en riktig matta."""
+    import numpy as np
+    FARG = {'rod': ('#5E1F1E', '#1C2740', '#B08A52', '#8E3A2C', '#D9C49A'), 'bla': ('#1F2D4C', '#5A2220', '#B3905A', '#3C5378', '#D8C8A4'), 'gron': ('#26402F', '#3A2A22', '#A98A50', '#4B6A4C', '#D5C69E')}
+    for nr, (namn, (falt, bard, guld, ton, ljus)) in enumerate(FARG.items()):
+        r = random.Random(12 + nr * 7); B, H = 1000, 660; im = Image.new('RGB', (B, H), falt); d = ImageDraw.Draw(im)   # en fjärdedel, som speglas
+        def blom(x, y, s, n, f1, f2, f3):
+            for i in range(n): a = i * 2 * math.pi / n; d.ellipse((x + math.cos(a) * s * .62 - s * .36, y + math.sin(a) * s * .62 - s * .36, x + math.cos(a) * s * .62 + s * .36, y + math.sin(a) * s * .62 + s * .36), fill=f1, outline=f3)
+            d.ellipse((x - s * .42, y - s * .42, x + s * .42, y + s * .42), fill=f2, outline=f3); d.ellipse((x - s * .15, y - s * .15, x + s * .15, y + s * .15), fill=f3)
+        def ranka(x, y, a, l, w):
+            p = []
+            for i in range(int(l / 6)): p.append((x, y)); x += math.cos(a) * 6; y += math.sin(a) * 6; a += w * .012
+            d.line(p, fill=ton, width=5, joint='curve')
+            for i in range(6, len(p), 11):
+                q = p[i]; a2 = i * 1.3; d.ellipse((q[0] + math.cos(a2) * 12 - 8, q[1] + math.sin(a2) * 12 - 5, q[0] + math.cos(a2) * 12 + 8, q[1] + math.sin(a2) * 12 + 5), fill=(guld, ljus, ton)[i % 3])
+        for i in range(26): ranka(r.uniform(180, B), r.uniform(180, H), r.uniform(0, 6.3), r.uniform(120, 340), r.choice((-1, 1)) * r.uniform(1, 3))
+        for i in range(34): blom(r.uniform(190, B), r.uniform(190, H), r.uniform(15, 32), r.choice((6, 8)), r.choice((guld, ton, ljus, bard)), r.choice((bard, ljus, falt)), r.choice((falt, bard)))
+        for k, f in ((1., guld), (.965, bard), (.80, ljus), (.785, ton), (.55, guld), (.53, falt), (.3, ljus), (.27, bard)):   # medaljongen
+            p = [];
+            for i in range(91): a = math.pi + i / 90 * math.pi / 2; q = 1 + .07 * math.cos(a * 16); p.append((B + math.cos(a) * 400 * k * q, H + math.sin(a) * 270 * k * q))
+            d.polygon(p + [(B, H)], fill=f)
+        for i in range(9): a = math.pi + (i + .5) / 9 * math.pi / 2; blom(B + math.cos(a) * 270, H + math.sin(a) * 182, 21, 8, guld, bard, ljus); blom(B + math.cos(a) * 170, H + math.sin(a) * 112, 14, 6, ljus, ton, falt)
+        for u, w, f in ((0, 12, bard), (12, 5, ljus), (17, 20, guld), (37, 5, bard), (42, 96, bard), (138, 5, ljus), (143, 20, ton), (163, 5, bard), (168, 4, ljus)):   # bårderna
+            d.rectangle((u, u, B, u + w), fill=f); d.rectangle((u, u, u + w, H), fill=f)
+        for i in range(12): blom(90 + i * 84, 90, 30, 8, (ton, guld)[i % 2], ljus, bard); (blom(90, 90 + i * 84, 30, 8, (ton, guld)[i % 2], ljus, bard) if 90 + i * 84 < H + 30 else None)
+        for i in range(12):
+            for (x, y) in ((132 + i * 84, 90), (90, 132 + i * 84)): d.polygon([(x - 13, y), (x, y - 24), (x + 13, y), (x, y + 24)], fill=ljus, outline=ton)
+        for i in range(60): x = 24 + i * 34; d.polygon([(x, 27), (x + 9, 20), (x + 18, 27), (x + 9, 34)], fill=bard); d.polygon([(27, x), (20, x + 9), (27, x + 18), (34, x + 9)], fill=bard); d.polygon([(x + 130, 153), (x + 139, 146), (x + 148, 153), (x + 139, 160)], fill=ljus); d.polygon([(153, x + 130), (146, x + 139), (153, x + 148), (160, x + 139)], fill=ljus)
+        q = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1)), 'f'); a = np.concatenate([q, q[:, ::-1]], 1); a = np.concatenate([a, a[::-1]], 0); g = np.random.default_rng(nr); h, b = a.shape[:2]
+        rad = np.repeat(g.normal(1, .045, (h // 4 + 1, 1)), 4, 0)[:h, :, None]; slit = np.asarray(Image.fromarray((g.random((9, 13)) * 255).astype('u1')).resize((b, h), Image.BICUBIC), 'f')[..., None] / 255   # garnets skiftningar och slitna partier
+        a = a * rad * g.normal(1, .07, (h, b, 1)); a = a + (a.mean(2, keepdims=True) * 1.12 - a) * (.12 + .3 * slit); Image.fromarray(np.clip(a, 0, 255).astype('u1')).save(f'{ut}/matta_{namn}.png')
+if __name__ == '__main__' and len(sys.argv) > 2: mattor(sys.argv[1])
