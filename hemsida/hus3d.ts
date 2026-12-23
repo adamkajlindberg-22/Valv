@@ -426,7 +426,7 @@ export class Hus3D {
     this.nu.oppen = lin(this.nu.oppen, l.till === 0 && l.kapitel === 1 ? 0.45 * (1 - s) : oppna, fl)
     this.nu.tid = lin(this.nu.tid, l.kapitel === sist ? lin(0.55, 1, l.k) : l.till === sist ? s * 0.55 : 0, fl)
     const tid = this.nu.tid
-    for (const [n, tecken] of [['fasadV', -1], ['fasadH', 1]] as const) { const g = this.delar[n]?.grupp.userData.gangjarn as Group | undefined; if (g) g.rotation.y = tecken * mjuk(this.nu.oppen) * 2.62 }
+    for (const [n, tecken] of [['fasadV', -1], ['fasadH', 1]] as const) { const g = this.delar[n]?.grupp.userData.gangjarn as Group | undefined; if (g) { const o = mjuk(this.nu.oppen); g.rotation.y = tecken * o * 2.62; g.position.x = tecken * (HB - 0.002 * (1 - Math.min(1, o * 20))) } }   // halvorna överlappar lite när huset är stängt, så att skarven inte syns
 
     // Ljuset: det rum man är i lyser, de andra vilar.
     const natt = new Color(0.1, 0.125, 0.22), dag = new Color(1, 1, 1), ute = new Color(1 + tid * 0.75, 1 + tid * 0.5, 1 + tid * 0.28)

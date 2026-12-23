@@ -3,7 +3,7 @@ import math, random
 from lib import *
 from lib import _ny
 from bib import foto, modell
-from rum import B, D, H, VB, VH
+from rum import B, D, H, VB, VH, tapet, malat
 
 BANK = ('seat', 'back_support', 'crossbar', 'legs_single', 'legs_double', 'arm_rest')
 V = .26                         # väggarnas tjocklek
@@ -60,13 +60,13 @@ def trad(M, r, x, y, z, h, antal):
 
 def stomme():
     grupp('stomme'); M = _m(); s = M['snitt']
-    for x in (-HB + V / 2, 0, HB - V / 2): lada(x, D / 2 + .035, -.02, V - .02, D + .1, TOPP - .01, s, .006)
-    for z in (0, VAN, 2 * VAN, TOPP): lada(0, D / 2 + .02, z - .3 + .006, 2 * HB, D + .1, .288, s, .006)
+    for x in (-HB + V / 2, 0, HB - V / 2): lada(x, D / 2 + .035, -.02, V - .02, D + .1, TOPP - .01, s, .006, namn='lada' if x else 'mellan')
+    for z in (0, VAN, 2 * VAN, TOPP): lada(0, D / 2 + .02, z - .3 + .006, 2 * HB, D + .1, .288, s, .006, namn='mellan' if z in (VAN, 2 * VAN) else 'lada')
     lada(0, D + .2, -.3, 2 * HB, .3, TOPP + .3, M['puts'], .01)
     lada(0, D / 2, -SOCKEL, 2 * HB + .16, D + .9, SOCKEL - .3, M['sten'], .02)
     # Mässingslist i snittet: huset är också ett smycke
-    for z in (VAN, 2 * VAN, TOPP): lada(0, -.036, z - .165, 2 * HB - .06, .02, .03, M['massing'], .004, namn='list')
-    for x in (-HB + V / 2, 0, HB - V / 2): [lada(x, -.036, v * VAN + (.0 if v == 0 else -.12), .03, .02, VAN - (.18 if v == 0 else .06), M['massing'], .004, namn='list') for v in range(3)]
+    for z in (VAN, 2 * VAN, TOPP): lada(0, -.036, z - .165, 2 * HB - .06, .02, .03, M['massing'], .004, namn='mellanlist' if z < TOPP else 'list')
+    for x in (-HB + V / 2, 0, HB - V / 2): [lada(x, -.036, v * VAN + (.0 if v == 0 else -.12), .03, .02, VAN - (.18 if v == 0 else .06), M['massing'], .004, namn='list' if x else 'mellanlist') for v in range(3)]
     # Kattvindarna vid sidan av vinden och taket
     e = HB + .45
     for sg in (-1, 1):
@@ -104,6 +104,29 @@ def vagg(plattor, yf, yb, m):
             if not fylld(i, j + 1): bm.faces.new([h(i, j + 1, yf), h(i + 1, j + 1, yf), h(i + 1, j + 1, yb), h(i, j + 1, yb)])
     return _ny('vagg', bm, m, (0, 0, 0), (0, 0, 0))
 
+def insida(sg, ob, hal, x1, y0, M):
+    """Fasadens baksida, som syns när huset öppnas: rummens egna väggar med bröstpanel, listverk och fönsterbågar."""
+    vaggar = [foto('v_trapp', 'painted_plaster_wall', 2.6, '#CDBF9F', relief=.8, kontrast=1.1), foto('v_sparr', 'plastered_wall_04', 2.2, '#34456F', relief=.8), foto('v_ark', 'plastered_wall_04', 2.2, '#1F4032', relief=.7)] if sg < 0 else [tapet('v_kass', '#86734F'), tapet('v_styr', '#3C5582'), tapet('v_rev', '#65384A', stor=.85)]
+    paneler = [malat('p_trapp', '#1D3532'), malat('p_sparr', '#22305A', .9), malat('p_ark', '#17332A')] if sg < 0 else [malat('p_kass', '#3A2418'), malat('p_styr', '#24355C'), malat('p_rev', '#43212F')]
+    me = ob.data; [me.materials.append(m) for m in vaggar]
+    for f in me.polygons:
+        if f.normal.y > .9: f.material_index = 1 + max(0, min(2, int((f.center.z + .01) // VAN)))
+    for v in range(3):
+        z = v * VAN; dorr = [q for q in hal if q[1] == 0 and v == 0]; bitar = [(0, x1)]
+        for (cx, cz, w, hh) in dorr: bitar = [(0, cx - w / 2 - .1), (cx + w / 2 + .1, x1)]
+        for a, b in bitar:
+            c, l = sg * (a + b) / 2, b - a
+            if l < .05: continue
+            lada(c, y0 + .008, z, l, .016, .72, paneler[v], 0, namn='panel'); lada(c, y0 + .014, z, l, .028, .13, paneler[v], .004, namn='panel'); lada(c, y0 + .014, z + .70, l, .028, .045, paneler[v], .004, namn='panel')
+        lada(sg * x1 / 2, y0 + .012, z - .3, x1, .024, .3, M['snitt'], 0, namn='panel'); lada(sg * x1 / 2, y0 + .016, z + H - .12, x1, .032, .12, M['snitt'], .004, namn='panel')
+    for (cx, cz, w, hh) in hal:
+        for s in (-1, 1): lada(sg * cx + s * (w / 2 + .05), y0 + .012, cz - .02, .1, .024, hh + .04, M['snitt'], .004, namn='panel')
+        lada(sg * cx, y0 + .014, cz + hh, w + .24, .028, .11, M['snitt'], .004, namn='panel')
+        if cz:
+            lada(sg * cx, y0 + .016, cz - .05, w + .26, .04, .05, M['snitt'], .006, namn='panel'); lada(sg * cx, y0 - .04, cz, .05, .03, hh, M['snitt'], 0, namn='panel'); lada(sg * cx, y0 - .04, cz + hh * .66, w, .03, .05, M['snitt'], 0, namn='panel')
+            for s in (-1, 1): lada(sg * cx + s * (w / 2 - .03), y0 - .04, cz, .06, .03, hh, M['snitt'], 0, namn='panel')
+            for q in (0, hh - .06): lada(sg * cx, y0 - .04, cz + q, w, .03, .06, M['snitt'], 0, namn='panel')
+
 def fasadhalva(sg):
     """Ena halvan av fasaden. sg = -1 vänster, 1 höger. Vrids kring ytterkanten på hemsidan."""
     grupp('fasadV' if sg < 0 else 'fasadH'); M = _m(); y0, t = -.09, .22; x0, x1 = (0, HB + .02); r0_ = random.Random(3 + sg)
@@ -119,18 +142,22 @@ def fasadhalva(sg):
         z0, z1 = v * VAN - (.3 if v == 0 else 0), (v + 1) * VAN; h = sorted([q for q in hal if v * VAN - .01 <= q[1] < z1], key=lambda q: q[0]); a = x0
         for (cx, cz, w, hh) in h: platta(a, cx - w / 2, z0, z1); platta(cx - w / 2, cx + w / 2, z0, cz); platta(cx - w / 2, cx + w / 2, cz + hh, z1); a = cx + w / 2
         platta(a, x1, z0, z1)
-    vagg([(min(sg * a, sg * b), max(sg * a, sg * b), c, d) for a, b, c, d in plattor], y0 - t, y0, M['puts'])
+    ob = vagg([(min(sg * a, sg * b), max(sg * a, sg * b), c, d) for a, b, c, d in plattor], y0 - t, y0, M['puts']); insida(sg, ob, hal, x1, y0, M)
     pts = [(0, TOPP), (VH / LUT, TOPP), (0, tak(0, -.02))]
     for y, vand in ((y0 - t, sg < 0), (y0, sg > 0)):
-        P = [(sg * a, y, c) for a, c in pts]; yta(P[::-1] if vand else P, M['puts'], namn='gavel')
+        P = [(sg * a, y, c) for a, c in pts]; yta(P[::-1] if vand else P, M['puts'] if y < y0 else foto('v_vind', 'brown_planks_09', 1.9, '#7F6750', kontrast=1.1), namn='gavel')
     # Lister, omfattningar, fönsterbågar
-    for z, h, d in ((VAN - .16, .16, .09), (VAN, .06, .15), (TOPP - .34, .1, .07), (TOPP - .16, .1, .16), (TOPP - .06, .12, .26), (TOPP + .06, .06, .33), (-.3, .44, .07), (.14, .05, .1)): lada(sg * (x0 + x1) / 2, y0 - t - d / 2 + .01, z, x1 - x0, d, h, M['list'] if z > .2 else M['sten'], .012)
+    def rak(o):   # ingen fas där husets halvor möts, så att skarven inte syns när huset är stängt
+        x = o.matrix_basis.translation.x
+        for q in o.data.vertices:
+            if abs(q.co.x + x) < .0215: q.co.x = -x
+    for z, h, d in ((VAN - .16, .16, .09), (VAN, .06, .15), (TOPP - .34, .1, .07), (TOPP - .16, .1, .16), (TOPP - .06, .12, .26), (TOPP + .06, .06, .33), (-.3, .44, .07), (.14, .05, .1)): rak(lada(sg * (x0 + x1) / 2, y0 - t - d / 2 + .01, z, x1 - x0, d, h, M['list'] if z > .2 else M['sten'], .012))
     for i in range(27): lada(sg * (x0 + .11 + i * .212), y0 - t - .07, TOPP - .245, .1, .13, .09, M['list'], .006, namn='tand')   # tandsnittet under takfoten
     # Rusticerad bottenvåning: rader av huggen puts med skugga emellan
     for i in range(7):
         a_, b_ = .24 + i * .405, .24 + i * .405 + .365; hinder = sorted((cx - w / 2 - .2, cx + w / 2 + .2) for (cx, cz, w, hh) in hal[:2] if cz - .16 < b_ and cz + hh + .34 > a_); a = x0
         for (h0, h1) in hinder + [(x1 - .34, x1)]:
-            if h0 - a > .06: lada(sg * (a + h0) / 2, y0 - t - .012, a_, h0 - a, .05, b_ - a_, M['puts'], .02, namn='rustik')
+            if h0 - a > .06: rak(lada(sg * (a + h0) / 2, y0 - t - .012, a_, h0 - a, .05, b_ - a_, M['puts'], .02, namn='rustik'))
             a = h1
     # Stupröret i koppar innanför hörnstenarna
     xr = sg * (x1 - .52); cyl(xr, y0 - t - .1, -.3, .045, TOPP + .12, M['koppar'], sidor=14); svarv(xr, y0 - t - .1, TOPP - .42, [(.045, 0), (.05, .02), (.1, .14), (.1, .2), (.0, .2)], M['koppar'], 14)

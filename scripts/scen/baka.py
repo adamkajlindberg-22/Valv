@@ -21,8 +21,11 @@ else:
     hus.gatan(); lib.grupp('extra')
     for n, (cx, z) in hus.PLATS.items():
         if DEL == 'stomme': lib.lampa('rum', cx, -1.6, z + 1.7, 55, '#FFD9A8', area=(4, 2), mot=(cx, 0, z + 1.6))
-        else: lib.lampa('rum', cx, 2.2, z + 1.7, 90, '#FFCF98', .3)
+        else: lib.lampa('rum', cx, 2.6, z + 1.9, 150 if DEL.startswith('fasad') else 90, '#FFE2BC' if DEL.startswith('fasad') else '#FFCF98', .3)
     bib.uvalla(); bib.kvall()
+    if DEL.startswith('fasad'):      # bjälklagen ligger an mot fasaden och skulle ge svarta ränder på insidan när huset öppnas
+        for o in bpy.data.objects:
+            if o.name.startswith('mellan'): o.hide_render = True
 for o in bpy.data.objects:
     if o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name == 'glob': o.visible_shadow = False
 C = bpy.data.collections[MAL]; dg = bpy.context.evaluated_depsgraph_get()
