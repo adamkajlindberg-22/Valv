@@ -221,7 +221,11 @@ function rutmaterial(g: BufferGeometry, delat: Delat) {
         }
         // Glaset: himlen speglas svagt, mer när det är släckt
         vec3 kall=mix(vec3(.022,.028,.055),vec3(.13,.13,.22),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=mix(kall,f*mix(1.,.8,dag)+kall*.10,pa);
-        if(r.z>0.) f=mix(vec3(.016,.022,.055),vec3(.050,.062,.140),clamp(q.y/hojd+.5,0.,1.));   // sett inifrån, när huset är öppet: kvällen utanför
+        if(r.z>0.){   // sett inifrån, när huset är öppet: huset mitt emot i skymningen, bakom rummets gardiner
+          vec2 u=w0.xy+clamp(r.xy/max(r.z,.2),vec2(-1.6),vec2(1.6))*7.; float tak=11.4-abs(mod(u.x+3.,9.)-4.5)*.42; vec2 fc=vec2(u.x/1.9,(u.y+.4)/3.05), fi=floor(fc), ff=fract(fc)-.5; float tand=fract(sin(dot(fi,vec2(12.99,78.23)))*4375.5);
+          vec3 himmel=mix(vec3(.17,.095,.075),vec3(.022,.034,.090),smoothstep(8.,13.5,u.y)); float ut=(1.-smoothstep(.19,.24,abs(ff.x)))*(1.-smoothstep(.26,.31,abs(ff.y))); vec3 hus=mix(vec3(.020,.018,.026),vec3(.034,.024,.026),step(4.5,mod(u.x+3.,9.)));
+          hus=mix(hus,tand>.62?vec3(.80,.46,.17)*(.55+.7*fract(tand*7.)):vec3(.030,.040,.075),ut); f=mix(himmel,hus,1.-smoothstep(-.12,.12,u.y-tak)); f+=vec3(.018,.012,.007)*exp(-length(p*vec2(1.3,.8))*2.);
+          if(stor){ vec2 gu=vec2((a<.5?p.x:-p.x)/1.24+.5,1.-(p.y-bas)/(hojd*1.015)); vec4 ga=textureLod(karm,vec2((clamp(gu.x,.01,.99)+step(.55,c))*.25,clamp(gu.y,.004,.996)),clamp(log2(tat*206.),0.,3.)); f=mix(f,ga.rgb*vec3(.34,.27,.22),ga.a); } }
         gl_FragColor=vec4(f,1.);
         #include <colorspace_fragment>
       }`,
