@@ -258,9 +258,12 @@ const HIMMEL = `varying vec3 r; uniform float tid; uniform float t; uniform vec3
 const ELD = `varying vec2 u; uniform float t; uniform float ljus;
   float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }
-  void main(){ vec2 p=vec2(u.x*2.-1.,u.y); float v=.6*n2(vec2(p.x*3.2,p.y*2.6-t*1.9))+.3*n2(vec2(p.x*7.,p.y*5.-t*3.4))+.1*n2(vec2(p.x*15.,p.y*9.-t*5.));
-    p.x+=(v-.5)*.55*p.y; float tung=0.; for(int i=0;i<4;i++){ float k=float(i), x=-.52+k*.35, hj=.52+.30*n2(vec2(k*7.,t*1.3)); float b=.23*(1.-smoothstep(0.,hj,p.y))*smoothstep(-.04,.12,p.y); tung=max(tung,(1.-smoothstep(b*.35,b+.035,abs(p.x-x)))*step(p.y,hj)); }
-    float e=tung*smoothstep(.12,.62,v+.42*(1.-p.y)); vec3 c=mix(vec3(1.5,.22,.02),vec3(2.1,1.05,.26),smoothstep(.25,.85,e)); c=mix(c,vec3(2.4,1.8,.95),smoothstep(.75,1.,e)*(1.-p.y)); gl_FragColor=vec4(c*e*e*ljus,1.); }`
+  float fbm(vec2 p){ return .53*n2(p)+.27*n2(p*2.1+7.)+.13*n2(p*4.3+3.)+.07*n2(p*8.7); }
+  // En bred eld av många tunna tungor: bruset dras uppåt, sträcks ut på höjden och tunnas ut mot kanterna.
+  void main(){ vec2 p=vec2(u.x*2.-1.,u.y); float upp=t*1.25; p.x+=(fbm(vec2(p.x*1.6+9.,p.y*1.7-upp*.8))-.5)*.62*smoothstep(.05,.9,p.y);
+    float n=fbm(vec2(p.x*4.6,p.y*1.55-upp)), smal=fbm(vec2(p.x*9.5+4.,p.y*2.3-upp*1.7)); float hojd=.36+.50*n2(vec2(p.x*2.7+20.,t*.85))*(1.-.6*abs(p.x));
+    float kant=1.-smoothstep(.34,.80,abs(p.x)+.10*(n-.5)); float d=(.62*n+.38*smal)*1.55-p.y/hojd*.95+.12; d=smoothstep(.02,.62,d)*kant*smoothstep(0.,.05,p.y);
+    vec3 c=mix(vec3(.75,.07,.004),vec3(1.65,.46,.05),smoothstep(.08,.5,d)); c=mix(c,vec3(2.1,1.15,.36),smoothstep(.5,.95,d)*(1.-.55*p.y)); gl_FragColor=vec4(c*d*(.55+.45*d)*ljus,1.); }`
 
 export type Lage = { kapitel: number; k: number; till: number; s: number; pekare: [number, number] }
 
@@ -356,7 +359,7 @@ export class Hus3D {
       const ror = this.delar.revisor.ror, c = new Vector3(); let n = 0
       for (let i = 0; i < 5; i++) { const e = ror['eld' + i]; if (e) { c.add(e.userData.hem as Vector3); n++; e.visible = false } }
       if (n) {
-        this.eld = new Mesh(new PlaneGeometry(0.62, 0.62), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: { value: 0 }, ljus: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: ELD }))
+        this.eld = new Mesh(new PlaneGeometry(0.78, 0.66), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: { value: 0 }, ljus: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: ELD }))
         this.eld.position.copy(c.divideScalar(n)).add(new Vector3(0, 0.12, 0.06)); this.eld.renderOrder = 2; this.scen.add(this.eld)
       }
     }
@@ -468,7 +471,7 @@ export class Hus3D {
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
     this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)
     // Speglingen: gatan när man står ute, golvet i rummet när man är inne. Mellan två rum tonar den bort.
-    const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : (1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)) * (STENGOLV.includes(rum) ? 1 : 0.32)
+    const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : (1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)) * (STENGOLV.includes(rum) ? 1 : 0.4)
     this.damm.visible = false
     if (blank > 0.01) this.spegel.rita(this.r, this.scen, this.kam, ute2 ? -0.55 : PLATS[rum][1], blank, ute2); else this.spegel.av()
     this.damm.visible = true
