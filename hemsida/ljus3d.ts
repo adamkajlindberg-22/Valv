@@ -65,7 +65,8 @@ export class Spegel {
     k.matrixAutoUpdate = false; kam.updateMatrixWorld()
     const p = kam.position.clone(), fram = new Vector3(0, 0, -1).applyQuaternion(kam.quaternion).add(p), upp = new Vector3(0, 1, 0).applyQuaternion(kam.quaternion)
     const s = (v: Vector3) => v.setY(2 * y - v.y); s(p); s(fram); upp.y *= -1
-    k.position.copy(p); k.up.copy(upp).negate().multiplyScalar(-1); k.lookAt(fram); k.updateMatrix(); k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrixWorld).invert(); k.projectionMatrix.copy(kam.projectionMatrix)
+    k.position.copy(p); k.up.copy(upp); k.updateMatrix(); k.lookAt(fram); k.updateMatrix();   // lookAt läser platsen ur matrisen, så den måste räknas om först
+    k.matrixWorld.copy(k.matrix); k.matrixWorldInverse.copy(k.matrixWorld).invert(); k.projectionMatrix.copy(kam.projectionMatrix)
     k.projectionMatrix.elements[8] *= -1   // speglingen är spegelvänd i sidled, så bildens förskjutning för texten måste gå åt andra hållet
     u.spegelMatris.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse)
     // Allt under golvet klipps bort, så att våningen under inte syns i speglingen
