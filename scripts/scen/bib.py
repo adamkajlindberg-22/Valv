@@ -151,4 +151,7 @@ def himmelsvrid(namn, vinkel):
     return (math.pi - (u - .5) * 2 * math.pi) + (math.pi / 2 - math.radians(vinkel))
 KVALL = ('belfast_sunset_puresky', .125, (.84, .92, 1.10))      # kvällen som lyser på huset och gatan
 LYFT = 3.1      # som en längre exponering: huset och gatan får mer av kvällsljuset än himlen själv visar
-def kvall(lyft=None): return himmel(KVALL[0], KVALL[1] * (lyft or LYFT), himmelsvrid(KVALL[0], SOL[KVALL[0]] * 2), KVALL[2])
+def kvall(lyft=None):
+    """Skymningen. Lyftet gäller ljuset på huset, medan himlen som syns i bild behåller sin djupa kvällsfärg."""
+    st = KVALL[1] * (lyft or LYFT); b = himmel(KVALL[0], st, himmelsvrid(KVALL[0], SOL[KVALL[0]] * 2), KVALL[2]); t = b.id_data; l = t.nodes.new('ShaderNodeLightPath'); m = t.nodes.new('ShaderNodeMapRange')
+    m.inputs[3].default_value = st; m.inputs[4].default_value = KVALL[1]; t.links.new(l.outputs['Is Camera Ray'], m.inputs[0]); t.links.new(m.outputs[0], b.inputs[1]); return b
