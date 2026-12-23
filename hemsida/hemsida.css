@@ -40,7 +40,7 @@ body { font-size: 1.1875rem; }
 .hs-not { margin-top: 2.5rem; max-width: 44em; color: var(--c-muted); }
 
 /* ---- Rubriker och text */
-.hs-rubrik { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.625rem, 6.4vw, 5.75rem); line-height: 1.02; letter-spacing: -0.022em; color: var(--c-pa-natt); max-width: 12.5em; }
+.hs-rubrik { font-family: var(--font-serif); font-weight: 300; font-size: clamp(min(2.625rem, 10.6vw), 6.4vw, 5.75rem); line-height: 1.02; letter-spacing: -0.022em; color: var(--c-pa-natt); max-width: 12.5em; }
 .hs-rubrik-2 { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.375rem, 5.2vw, 5rem); line-height: 1.02; letter-spacing: -0.022em; max-width: 12em; text-wrap: balance; }
 .hs-rubrik-3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.75rem; line-height: 1.12; }
 .hs-ingress { max-width: 33em; font-size: clamp(1.1875rem, 1.55vw, 1.4375rem); line-height: 1.5; color: var(--c-pa-natt-svag); }

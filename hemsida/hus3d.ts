@@ -415,7 +415,7 @@ export class Hus3D {
       const f = this.bredd / this.synlig
       return kap === 0 ? { x: 0.5, y: Math.min(1.2, Math.max(0.81, 1.76 * f)), b: 1.1, h: 1.093 * f } : kap === KAPITEL - 1 ? { x: 0.5, y: 0.39, b: 1.16, h: 0.58 } : kap === 1 ? { x: 0.5, y: 0.235, b: 0.98, h: 0.37 } : { x: 0.5, y: 0.225, b: 1.02, h: 0.34 }
     }
-    if (this.smal) return kap === 0 ? { x: 0.5, y: 0.805, b: 1.1, h: 0.505 } : kap === KAPITEL - 1 ? { x: 0.5, y: 0.43, b: 1.22, h: 0.66 } : kap === 1 ? { x: 0.5, y: 0.34, b: 0.98, h: 0.5 } : { x: 0.5, y: 0.325, b: 1.06, h: 0.44 }
+    if (this.smal) return kap === 0 ? { x: 0.5, y: 0.845, b: 1.1, h: 0.505 } : kap === KAPITEL - 1 ? { x: 0.5, y: 0.43, b: 1.22, h: 0.66 } : kap === 1 ? { x: 0.5, y: 0.34, b: 0.98, h: 0.5 } : { x: 0.5, y: 0.325, b: 1.06, h: 0.44 }
     if (kap === 0) return { x: 0.71, y: 0.555, b: 0.56, h: 0.83 }   // spiran går fri från menyn
     if (kap === 1 || kap === KAPITEL - 1) return { x: 0.71, y: 0.52, b: 0.56, h: 0.9 }
     const hoger = kap >= 2 && PLATS[RUM[kap - 2]][0] > 0
