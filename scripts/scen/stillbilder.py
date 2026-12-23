@@ -20,8 +20,9 @@ def inreda_fonstren(vilka):
         if r in vilka: rum.bygg(r, *hus.PLATS[r])
     lib.grupp('inne'); M = rum.material()
     for i, (x0, x1, z0, z1, y) in enumerate(sorted(rutor, key=lambda q: (round(q[2]), q[0]))):
-        if z1 - z0 < 1: continue
-        x = (x0 + x1) / 2; o = lib.lada(x, y, z0, x1 - x0, .004, z1 - z0, glas_, 0, namn='glas'); o.visible_shadow = False; rum.fonstergardin(M, i % 2, x, y + .10, z0, z1 - z0)
+        x = (x0 + x1) / 2; o = lib.lada(x, y, z0, x1 - x0, .004, z1 - z0, glas_, 0, namn='glas'); o.visible_shadow = False
+        if z1 - z0 < 1 or x1 - x0 < 1: continue
+        rum.fonstergardin(M, i % 2, x, y + .10, z0, z1 - z0)
         lib.lada(x, y + .13, z0 - .02, x1 - x0, .24, .03, M['vit'], .006)
         if i % 2: bib.modell('potted_plant_02', x + .1, y + .15, z0 + .012, .8 + i, hojd=.46, tri=30000, utom=('low.008',))
         else: bib.modell('potted_plant_04', x - .12, y + .15, z0 + .012, i, k=1.2, tri=9000)
