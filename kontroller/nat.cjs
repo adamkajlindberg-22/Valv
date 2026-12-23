@@ -47,6 +47,26 @@ const A = 'http://127.0.0.1:4180/?visning';
     }
     await c.close();
   }
+  // Dubbelt så stor text på en vanlig telefon: 195 punkter att läsa på. Inget utanför kanten och inga ord som bryts bokstav för bokstav.
+  await Promise.all([['Styrsam', 'http://localhost:4180/?visning#idag', 'idag ekonomi arenden moten protokoll stamma underlag dokument aret underhall leverantorer avstamning kontroll handelse overlamning meny lan kommande styrelsen besiktningar'.split(' ')],
+    ['hemsidan', 'http://localhost:4190/?hem', ['']], ['bluffakturor', 'http://localhost:4190/bedrageri/', ['']], ['villkoren', 'http://localhost:4190/villkor/', ['']], ['underbiträden', 'http://localhost:4190/underbitraden/', ['']]].map(async ([namn, adress, sidor]) => {
+    const p = await b.newPage({ viewport: { width: 195, height: 420 }, reducedMotion: 'reduce' });
+    await p.goto(adress); await p.waitForTimeout(2000);
+    for (const s of sidor) {
+      if (s) { await p.evaluate((x) => { location.hash = x }, s); await p.waitForTimeout(600) }
+      const brist = await p.evaluate(() => {
+        const ut = document.documentElement.scrollWidth > innerWidth + 1 ? ['bredd ' + document.documentElement.scrollWidth] : [];
+        for (const e of document.querySelectorAll('main *')) {
+          if (e.children.length || e.closest('svg, thead') || !/\S{4}/.test(e.textContent)) continue;
+          const r = e.getBoundingClientRect(), px = parseFloat(getComputedStyle(e).fontSize);
+          if (r.width > 2 && r.width < px * 2.2 && r.height > px * 4) ut.push('bryts: ' + e.textContent.slice(0, 30));
+        }
+        return ut;
+      });
+      ok(brist.length === 0, `${namn} ${s}: läsbar med dubbelt så stor text ${brist.slice(0, 3).join(', ')}`);
+    }
+    await p.close();
+  }));
   await b.close();
   console.log(`${n - fel}/${n} gick igenom`); process.exit(fel ? 1 : 0);
 })();

@@ -371,3 +371,19 @@ summary::-webkit-details-marker { display: none; }
 .avsnitt { margin-block: 0 !important; }
 .avsnitt:last-child { border-bottom: 1px solid var(--c-line); }
 @media print { .avsnitt { margin-bottom: 1.25rem !important; } .avsnitt:last-child { border-bottom: 0; } .avsnitt h2 button { min-height: 0; padding: 0; } }
+
+/* Den som har förstorat texten till det dubbla på en telefon har ungefär 195 punkter att läsa på. Då får det som annars står
+   bredvid vartannat hamna under vartannat i stället för att sidan blir bredare än skärmen, och orden i menyn längst ner krymper
+   så att de inte går i varandra. */
+@media (max-width: 19.5rem) {
+  main, header { overflow-wrap: anywhere; hyphens: auto; }
+  main :is(.flex, .inline-flex):not(nav *) { flex-wrap: wrap; }
+  main :is(.flex, .grid, .inline-flex) > * { min-width: 0; max-width: 100%; }
+  main .grid:not(nav *) { grid-template-columns: minmax(0, 1fr); }
+  main .grid:not(nav *) > * { grid-column: auto; }
+  main .whitespace-nowrap { white-space: normal; }
+  main .flex-1 { flex-basis: auto; }
+  main :is(button, a) { overflow-wrap: break-word; padding-inline: min(.75rem, 100%); }
+  main :is(button, a):not([class*="px-"]) { padding-inline: 0; }
+  nav[aria-label="Huvudmeny"] .text-help { font-size: min(1.0625rem, 5.8vw); }
+}

@@ -117,6 +117,8 @@ const S = UT;
   await p.getByRole('button', { name: 'Spara fakturan' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/Skriv beloppet att betala/).isVisible() && !anrop.some((a) => a.includes('lagg_in_faktura')), 'ett belopp som 1e3 godtas inte');
   ok(await p.evaluate(() => { const f = document.activeElement, t = [...document.querySelectorAll('form [role=alert]')].find((e) => e.textContent.includes('Skriv beloppet')); if (!t) return false; const a = f.getBoundingClientRect(), b = t.getBoundingClientRect(); return f.dataset.falt === 'belopp' && b.top >= a.bottom - 1 && b.top - a.bottom < 40 && b.bottom <= innerHeight }), 'felet står under fältet det gäller, och syns på skärmen');
+  await p.getByLabel('Belopp att betala, i kronor').fill('1200'); await p.getByRole('button', { name: 'Spara fakturan' }).click(); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => { const t = [...document.querySelectorAll('form [role=alert]')].find((e) => e.textContent.includes('Svara på vad fakturan gäller')); if (!t) return false; const b = t.getBoundingClientRect(); return document.activeElement.name === 'grund' && b.top >= 0 && b.bottom <= innerHeight }), 'frågan om vad fakturan gäller rullas fram när den saknar svar');
   await p.getByLabel('Någon i styrelsen beställde').check(); await p.getByLabel('Vem beställde?').selectOption({ index: 1 });
   await p.getByLabel('Belopp att betala, i kronor').fill('1 234,50'); await p.getByRole('button', { name: 'Spara fakturan' }).click(); await p.waitForTimeout(1200);
   ok(anrop.some((a) => a.startsWith('BODY /rest/v1/rpc/lagg_in_faktura') && a.includes('"p_belopp":1234.5')), 'ett vanligt belopp med komma godtas');

@@ -1362,8 +1362,13 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
     // Gäller felet ett fält står det under fältet och markören flyttas dit. Annars står det ovanför knappen.
     const stopp = (text: string, falt?: Falt | 'grund') => {
       setFel(text); setFelfalt(falt ?? null)
-      if (falt) requestAnimationFrame(() => (formRef.current?.querySelector<HTMLElement>(falt === 'grund' ? '[data-falt="grund-val"]' : `[data-falt="${falt}"]`)
-        ?? formRef.current?.querySelector<HTMLElement>('input[name="grund"]'))?.focus())
+      if (falt) requestAnimationFrame(() => {
+        const ruta = formRef.current?.querySelector<HTMLElement>(falt === 'grund' ? '[data-falt="grund-val"]' : `[data-falt="${falt}"]`)
+          ?? formRef.current?.querySelector<HTMLElement>('input[name="grund"]')
+        ruta?.focus()
+        // Webbläsaren rullar bara så långt att fältet syns. Förklaringen ska också synas.
+        formRef.current?.querySelector('[data-falt-fel], label [role="alert"]')?.scrollIntoView({ block: 'center' })
+      })
     }
     if (!harVal(val)) { stopp('Ta ett foto av fakturan eller välj pdf:en, så att den som attesterar ser den.'); return }
     if (valFel(val)) { stopp(valFel(val)); return }
@@ -1424,7 +1429,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         <input value={f.ocr} onChange={satt('ocr')} maxLength={60} autoComplete="off" className={inmatning} />
       </Falt>
       <Falt etikett="Förfallodag" hjalp={koll('forfaller')} fel={felVid('forfaller')}><input type="date" data-falt="forfaller" value={f.forfaller} onChange={satt('forfaller')} className={inmatning} /></Falt>
-      <FelRad text={felVid('grund')} />
+      {felfalt === 'grund' && <div data-falt-fel><FelRad text={fel} /></div>}
       <GrundVal listor={listor} varde={grund} satt={setGrund} />
       <FelRad text={felfalt ? '' : fel} />
       <div className="flex flex-wrap items-center gap-4">

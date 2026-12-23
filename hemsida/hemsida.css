@@ -247,7 +247,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 /* ---- Filmerna ur appen. Utan skript eller med minskade rörelser: en film i taget, med reglage. */
 /* Skenet bakom telefonen är bredare än en mobilskärm och får inte göra sidan bredare. */
 .film { position: relative; overflow-x: clip; background: var(--himmel-lag); color: var(--c-pa-natt); }
-.film-scen { position: relative; display: grid; gap: 3rem 5rem; max-width: 82rem; margin: 0 auto; padding: 5.5rem 1.375rem; }
+.film-scen { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem 5rem; max-width: 82rem; margin: 0 auto; padding: 5.5rem 1.375rem; }
 @media (min-width: 900px) { .film-scen { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: 8rem 3rem; } }
 .film-titel { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.125rem, 4.3vw, 3.75rem); line-height: 1.06; letter-spacing: -0.018em; }
 .film-steg { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; gap: 0; }
@@ -455,4 +455,20 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-falt .hs-anmalan-fel { margin-top: 0; }
 .hs-fot { border-top: 1px solid rgb(243 241 234 / .12); }
 
+}
+
+/* Dubbelt så stor text på en telefon: allt hamnar under vartannat, långa ord bryts och den första vyns text får mörkare botten,
+   eftersom den då når ner över huset. */
+@media (max-width: 19.5rem) {
+  body { overflow-wrap: anywhere; hyphens: auto; }
+  .grid, .hs-kontakt { grid-template-columns: minmax(0, 1fr); }
+  .hs-anmalan { padding: 1.5rem 1rem; }
+  .hs-falt, .hs-falt > * { min-width: 0; max-width: 100%; }
+  .hs-knapp:not(.absolute) { overflow-wrap: break-word; hyphens: manual; white-space: normal; max-width: 100%; height: auto; padding: .625rem .5rem; font-size: min(1.125rem, 8vw); }
+  h1.hs-rubrik { font-size: min(2.25rem, 12vw); }
+  .kapitel-topp .kapitel-text { margin-top: 1.25rem; }
+  html .film .film-prickar { gap: .5rem; }
+  html .film .film-prickar button { flex: 1 1 0; min-width: 0; }
+  html .film .film-prickar b { display: none; }   /* rubriken ovanför säger vilken film det är */
+  html .resa-dis { background: rgb(11 16 32 / .72); }
 }
