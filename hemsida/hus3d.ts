@@ -13,6 +13,8 @@ const fil = (namn: string) => FILER[`./hus/${namn}`]
 
 const B = 5.4, V = 0.26, VAN = 3.4, X = (B + V) / 2, HB = B + 1.5 * V, TOPP = 3 * VAN
 export const RUM = ['trapphus', 'kassor', 'sparren', 'styrelserum', 'arkiv', 'revisor', 'vind'] as const
+/** Stengolven är blanka som en spegel. De andra golven är av trä och speglar bara svagt. */
+const STENGOLV: readonly string[] = ['trapphus', 'sparren']
 type Rum = (typeof RUM)[number]
 const PLATS: Record<Rum, [number, number]> = { trapphus: [-X, 0], kassor: [X, 0], sparren: [-X, VAN], styrelserum: [X, VAN], arkiv: [-X, 2 * VAN], revisor: [X, 2 * VAN], vind: [0, TOPP] }
 
@@ -453,7 +455,7 @@ export class Hus3D {
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
     this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)
     // Speglingen: gatan när man står ute, golvet i rummet när man är inne. Mellan två rum tonar den bort.
-    const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : 1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)
+    const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : (1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)) * (STENGOLV.includes(rum) ? 1 : 0.32)
     this.damm.visible = false
     if (blank > 0.01) this.spegel.rita(this.r, this.scen, this.kam, ute2 ? -0.55 : PLATS[rum][1], blank, ute2); else this.spegel.av()
     this.damm.visible = true
