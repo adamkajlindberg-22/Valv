@@ -232,7 +232,7 @@ def gatan():
         for j in range(4): a, c = -27 + i * 3, -17 + j * 3.2; yta([(a, c, z - .14), (a + 3, c, z - .14), (a + 3, c + 3.2, z - .14), (a, c + 3.2, z - .14)], M['gata'], namn='gata')
         a = -27 + i * 3; yta([(a, -4.05, z), (a + 3, -4.05, z), (a + 3, -1.4, z), (a, -1.4, z)], M['trottoar'], namn='trottoar'); yta([(a, -1.4, z), (a + 3, -1.4, z), (a + 3, 7, z), (a, 7, z)], M['trottoar'], namn='trottoar')
         for k in range(3): lada(a + k + .5, -4.12, z - .14, .985, .17, .15, M['sten'], .015, namn='kantsten')
-    for sg in (-1, 1): lada(sg * (HB + 1.0), 1.7, z, 2.6, .3, 2.5, M['sten'], .02); lada(sg * (HB + 1.0), 1.7, z + 2.5, 2.7, .44, .12, M['list'], .02); [krona(r, sg * (HB + .3 + i * .42), 2.05, z + 2.75 + .12 * math.sin(i * 2.3), .42, .36, 130, .17) for i in range(5)]
+    for sg in (-1, 1): lada(sg * (HB + 1.16), 1.7, z, 2.28, .3, 2.5, M['sten'], .02); lada(sg * (HB + 1.2), 1.7, z + 2.5, 2.3, .44, .12, M['list'], .02); [krona(r, sg * (HB + .72 + i * .36), 2.05, z + 2.75 + .12 * math.sin(i * 2.3), .42, .36, 130, .17) for i in range(5)]
     ruta = fonstermat('grannruta', True); mork = fonstermat('grannmork', False); nr = 0
     ytor = [('red_plaster_weathered', '#765647', 3.4, .9), ('plastered_wall_04', '#7A7568', 2.6, 1.6), ('yellow_plaster', '#94784C', 3.2, .8), ('brick_wall_10', '#5C4238', 1.6, 1.), ('grey_plaster_02', '#7F7A70', 3.2, .45), ('painted_plaster_wall', '#6A6558', 3., 1.2)]; tegel = foto('tegeltak', 'clay_roof_tiles', 2.4, '#5C3A2C'); skiffer = foto('skiffertak', 'grey_roof_01', 2.4, '#3E4146')
     for sg in (-1, 1):
