@@ -282,8 +282,12 @@ def sparren(M, cx, z):
     for (a, c), (e, f) in zip(P, P[1:]): ror([(a, c, z + .84), ((a + e) / 2, (c + f) / 2, z + .6), (e, f, z + .84)], .024, M['rodsammet'])
     # Telefonen på sitt bord
     tx, ty = cx - 1.75, 2.0; cyl(tx, ty, z + .76, .42, .035, M['marmor'], sidor=48); svarv(tx, ty, z, [(0, 0), (.26, 0), (.25, .03), (.04, .08), (.03, .7), (.12, .76), (0, .76)], M['massing'], 32)
-    t = z + .795; svarv(tx, ty, t, [(0, 0), (.2, 0), (.19, .04), (.12, .1), (.09, .19), (0, .19)], M['svart'], 40); cyl(tx, ty - .125, t + .065, .085, .02, M['massing'], rot=(math.radians(58), 0, 0))
-    for i in range(10): a = math.radians(i * 30 + 20); cyl(tx + .058 * math.cos(a), ty - .136 + .058 * math.sin(a) * .5, t + .072 + .058 * math.sin(a) * .86, .011, .012, M['svart'], rot=(math.radians(58), 0, 0), sidor=10, fas=0)
+    t = z + .795; svarv(tx, ty, t, [(0, 0), (.205, 0), (.205, .018), (.19, .04), (.165, .075), (.13, .135), (.105, .185), (.095, .2), (0, .2)], M['svart'], 48)
+    # Fingerskivan sitter på en krage utanpå höljet, lutad 60 grader. d är avståndet ut från höljet.
+    al = math.radians(60); sp, cp = math.sin(al), math.cos(al)
+    def pa_skivan(u, v, d, r, h, m, sidor=32, fas=.002): cyl(tx + u, ty - .137 + v * cp - (d + h / 2) * sp, t + .112 + v * sp + (d + h / 2) * cp - h / 2, r, h, m, rot=(al, 0, 0), sidor=sidor, fas=fas)
+    pa_skivan(0, 0, -.05, .084, .066, M['svart'], 40, .004); pa_skivan(0, 0, .012, .074, .012, M['massing'], 40); pa_skivan(0, 0, .02, .027, .01, M['papper'], 28)
+    for i in range(10): a = math.radians(i * 30 + 20); pa_skivan(.051 * math.cos(a), .051 * math.sin(a), .0165, .0105, .009, M['svart'], 14, 0)
     for s in (-1, 1): cyl(tx + s * .06, ty, t + .19, .012, .06, M['massing'], sidor=12)
     ror([(tx - .2, ty, t + .245), (tx - .11, ty, t + .3), (tx + .11, ty, t + .3), (tx + .2, ty, t + .245)], .021, M['svart'], 'd_lur')
     for s in (-1, 1): svarv(tx + s * .2, ty, t + .2, [(0, 0), (.055, 0), (.058, .025), (.03, .06), (0, .065)], M['svart'], 24, f'd_lurdel{s}')
