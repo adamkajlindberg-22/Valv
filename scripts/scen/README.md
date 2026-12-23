@@ -12,6 +12,7 @@ Huset, gatan och de sju rummen byggs med Python i Blender, och ljuset räknas ut
 | `malningar.py`, `kvistar.py` | Två oljemålningar, och bilden med kvistar som träden på gatan är gjorda av |
 | `baka.py` | Bakar ljuset i en del och skriver `<del>.hus` och tre bilder av samma yta: `<del>-stor.webp`, `<del>.webp` och `<del>-liten.webp`. För rummen också `<rum>-yta.webp`: hur ytan lutar och hur blank den är |
 | `laga.py` | Lagar prickar på små ytor efter bakningen. De blev för små för att få eget ljus och lånar färgen från ytan bredvid |
+| `husfil.py` | Packar `.hus`-filerna till ungefär halva storleken, utan att något går förlorat. Hemsidan läser bara packade filer |
 | `fonster.py` | Det man ser genom fönstren från gatan (`fonster.webp`), gardiner och saker på fönsterbrädan (`karm.webp`), rundbilder av rummen till blänket (`runt.webp`) och de två himlarna |
 | `stillbilder.py` | Stillbilder: rummen när huset inte ritas i tre dimensioner, de stora bilderna längre ned och bilden till delningsbilden |
 | `prov.py`, `prov_hus.py` | Snabba provbilder av ett rum eller hela huset |
@@ -34,7 +35,7 @@ Sätt `BIB` först, se ovan.
 
 1. `python bilder.py <bilder> <jost.ttf> <atkinson.ttf>` ritar papperen och mattorna, `python malningar.py $BIB <bilder>` målningarna och `python kvistar.py $BIB <bilder>/kvistar.png .026` kvistarna. Siffran är hur stor bit av grenen varje kvist tas ur, som radie i meter. En stor bit blir tät, och på håll ser den då ut som ett enda stort löv. Spara också kvistarna som `kvistar.webp`, med genomskinligheten kvar. Typsnitten görs om från `@fontsource-variable` till ttf med fonttools.
 2. `python baka.py <del> <bilder> <ut> 2048 32` för varje del: `fasadV fasadH stomme gata trapphus kassor sparren styrelserum arkiv revisor vind`. Ett rum tar 20 till 30 minuter utan grafikkort när två delar räknas samtidigt på fyra kärnor. Ljuset räknas i 2 048 punkter och färgerna i 4 096, så att trä, tapet och tavlor är skarpa även nära.
-   Kör sedan `python laga.py <ut> <del> ...` för rummen. Det tar några sekunder.
+   Kör sedan `python laga.py <ut> <del> ...` för rummen och `python husfil.py <ut> <del> ...` för de fyra andra delarna. Båda packar filerna, och det tar några sekunder.
 3. `python fonster.py <bilder> <ut> 48 <del>` för `karm`, `himmel` och `rum-<rum>` och `runt-<rum>` för varje rum samt `runt-ute`. Sist `samla`, som sätter ihop bilderna. Ändras ett rum behöver båda dess bilder göras om.
 4. `python stillbilder.py <bilder> <ut> 44` gör stillbilderna. Med namn efter siffran görs bara de bilderna, till exempel `40 bild-fore bild-efter` för jämförelsen av bordet på startsidan. De två behöver också `jost.ttf` (lapparna) och `skarm-idag.png` (en skärmbild av sidan Idag, 390×800 i tre gångers skärpa) i mappen med bilder. `SKALA=25` ger små provbilder.
 5. Kopiera `.hus` och `.webp` till `hemsida/hus/`. PNG-filerna behövs inte där. Delningsbilden görs med `scripts/delningsbild.mjs`.

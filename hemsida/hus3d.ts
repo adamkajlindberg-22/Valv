@@ -51,13 +51,26 @@ const FORST = ['fasadV', 'fasadH', 'stomme', 'gata']
 /** Börjar hämta huset utifrån, så att det ligger i webbläsarens lager när det ska ritas. */
 export function forhamta(liten: boolean) { for (const n of FORST) for (const f of [n + '.hus', n + (liten ? '-liten' : '') + '.webp']) void fetch(fil(f)).catch(() => {}) }
 
+/** Punkterna är sparade som skillnaden mot punkten före, med låga och höga siffror var för sig. Se scripts/scen/husfil.py. */
+function packaUpp(fil: ArrayBuffer): { bitar: Bit[]; buf: ArrayBuffer } {
+  const h = new DataView(fil), langd = h.getUint32(0, true) & 0x7fffffff, bitar = JSON.parse(new TextDecoder().decode(new Uint8Array(fil, 8, langd))) as Bit[]
+  const buf = new ArrayBuffer(h.getUint32(4, true)), in_ = new Uint8Array(fil, 8 + langd); let i = 0
+  const falt = (plats: number | undefined, antal: number, k: number, bredd: 1 | 2 | 4) => {
+    if (plats === undefined) return
+    const m = antal * k, ut = bredd === 1 ? new Uint8Array(buf, plats, m) : bredd === 2 ? new Uint16Array(buf, plats, m) : new Uint32Array(buf, plats, m)
+    for (let c = 0; c < k; c++) for (let j = 0, summa = 0, q = i + c * antal; j < antal; j++, q++) { let v = in_[q]; for (let w = 1; w < bredd; w++) v |= in_[q + w * m] << (8 * w); summa = (summa + v) >>> 0; ut[j * k + c] = summa }
+    i += m * bredd
+  }
+  for (const b of bitar) { falt(b.p, b.n, 3, 2); falt(b.u, b.n, 2, 2); falt(b.no, b.n, 3, 1); falt(b.f, b.n, 3, 1); falt(b.ix, b.t, 1, b.i4 ? 4 : 2) }
+  return { bitar, buf }
+}
+
 async function hamtaDel(namn: string, liten: boolean): Promise<{ bitar: Bit[]; buf: ArrayBuffer; bild: Texture; yta: Texture | null }> {
   const form = async () => {
     const svar = await fetch(fil(namn + '.hus'))
     if (!svar.ok || !svar.body) throw new Error(namn)
     const buf = await new Response(svar.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    const langd = new DataView(buf).getUint32(0, true)
-    return { bitar: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, langd))) as Bit[], buf: buf.slice(4 + langd) }
+    return packaUpp(buf)
   }
   const [f, bild, yta] = await Promise.all([form(), hamtaBild(namn + (liten ? '-liten' : '') + '.webp'), namn in PLATS ? hamtaBild(namn + '-yta.webp', false) : null])
   return { ...f, bild, yta }

@@ -3,9 +3,11 @@
 Små ytor på inskannade föremål kan bli mindre än några bildpunkter i den bakade bilden. Då får de inget ljus, eller färg
 från något helt annat som ligger bredvid i bilden, och syns som svarta, gröna eller vita prickar. En sådan yta får i stället
 låna färgen från den närmaste stora ytan på samma föremål. Skriptet kan köras flera gånger på samma fil."""
-import gzip, json, struct, sys
+import os, sys
 import numpy as np
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import husfil
 
 LITEN, STOR = 32, 40      # bildpunkter: så små öar provas, och så stora måste de vara för att låna ut sin färg
 
@@ -19,7 +21,7 @@ def oar(antal, T):
     return np.array([rot(x) for x in T[:, 0].tolist()])
 
 def laga(mapp, namn):
-    ra = gzip.decompress(open(f'{mapp}/{namn}.hus', 'rb').read()); n = struct.unpack('<I', ra[:4])[0]; bitar = json.loads(ra[4:4 + n]); buf = bytearray(ra[4 + n:])
+    bitar, buf = husfil.las(f'{mapp}/{namn}.hus')
     bild = np.asarray(Image.open(f'{mapp}/{namn}-stor.webp').convert('RGB')).astype(np.float32); W = bild.shape[0]; antal = 0
     def farg(uv): p = np.clip((uv * W).astype(int), 0, W - 1); return bild[W - 1 - p[..., 1], p[..., 0]]      # v räknas nedifrån
     for q in bitar:
@@ -38,7 +40,7 @@ def laga(mapp, namn):
                 if skillnad < 12 + .22 * ref.mean(): continue
                 ut[np.unique(T[t])] = m[k[np.abs(f[k] - ref).sum(1).argmin()]]; antal += len(t)
         buf[q['u']:q['u'] + q['n'] * 4] = np.round(ut * 65535).astype('<u2').tobytes()
-    open(f'{mapp}/{namn}.hus', 'wb').write(gzip.compress(ra[:4 + n] + bytes(buf), 9, mtime=0)); print(namn, 'lagade ytor', antal, flush=True)
+    husfil.skriv(f'{mapp}/{namn}.hus', bitar, buf); print(namn, 'lagade ytor', antal, flush=True)
 
 if __name__ == '__main__':
     for d in sys.argv[2:]: laga(sys.argv[1], d)
