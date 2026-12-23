@@ -394,7 +394,7 @@ def vind(M, cx, z):
     for (a, c), (e, f) in (((x0, z), (x0, z + k)), ((x0, z + k), (cx, z + VH)), ((cx, z + VH), (x1, z + k)), ((x1, z + k), (x1, z))): yta([(a, 0, c), (a, D, c), (e, D, f), (e, 0, f)], tra, namn='sida')
     for y in (.25, 1.5, 2.75, 4.0):
         for s in (-1, 1):
-            L = math.hypot(VB / 2, VH - k); a = math.atan2(VH - k, VB / 2); lada(cx + s * VB / 4, y, z + (k + VH) / 2 - .16, L, .13, .15, balk, .02, rot=(0, s * a, 0)); lada(cx + s * (VB / 2 - .07), y, z, .13, .13, k, balk, .02)
+            L = math.hypot(VB / 2, VH - k); a = math.atan2(VH - k, VB / 2); lada(cx + s * VB / 4, y, z + (k + VH) / 2 - .16, L, .13, .15, balk, .02, rot=(0, s * a, 0)); lada(cx + s * (VB / 2 - .07), y, z, .13, .11, k, balk, .02)
         lada(cx, y, z + 2.52, 2.0, .12, .13, balk, .02)
     # Uret: tolv månader
     ux, uy, uz, R = cx - .15, 2.35, z + 1.52, .98

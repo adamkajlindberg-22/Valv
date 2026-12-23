@@ -71,7 +71,7 @@ def stomme():
     e = HB + .45
     for sg in (-1, 1):
         a = VB / 2; P = [(sg * a, TOPP), (sg * VH / LUT, TOPP), (sg * a, tak(a, 0))]
-        yta([(x, -.02, z) for x, z in (P if sg > 0 else P[::-1])], s, namn='kattvind'); yta([(sg * a, 0, TOPP), (sg * a, D, TOPP), (sg * a, D, tak(a, 0)), (sg * a, 0, tak(a, 0))], s)
+        yta([(x, -.02, z) for x, z in (P if sg > 0 else P[::-1])], s, namn='kattvind')   # innerväggen hör till vinden, två ytor i samma plan flimrar
         L = math.hypot(e, e * LUT); v = math.atan(LUT)
         lada(sg * e / 2, D / 2 + .1, TOPP + VH + .17 - LUT * e / 2 - .02, L + .02, D + 1.0, .3, M['plat'], .02, rot=(0, sg * v, 0), namn='tak')
         for i in range(13): f = (i + .5) / 13; lada(sg * e * f, D / 2 + .1, TOPP + VH + .34 - LUT * e * f, .035, D + 1.0, .05, M['plat'], .006, rot=(0, sg * v, 0))
@@ -80,7 +80,10 @@ def stomme():
     # Skylten i nocken täcker skarven mellan takets två halvor
     lada(0, -.46, TOPP + VH - .16, .5, .06, .5, M['list'], .02, rot=(0, math.radians(45), 0)); ring(0, -.5, TOPP + VH + .09, .13, .018, M['massing'], rot=(math.pi / 2, 0, 0))
     for x, b in ((-2.9, .9), (3.3, 1.1)):
-        z = tak(x) - .3; lada(x, D * .62, z, b, .62, 1.75, foto('skorsten', 'brick_wall_10', 1.3, '#6B4636'), .02); lada(x, D * .62, z + 1.75, b + .16, .78, .12, M['list'], .02)
+        z = tak(x) - .3; sk = lada(x, D * .62, z, b, .62, 1.75, foto('skorsten', 'brick_wall_10', 1.3, '#6B4636'), .02)
+        for v in sk.data.vertices:   # foten följer takets lutning, så att den inte sticker ned i vinden
+            if v.co.z < 0: v.co.z = tak(sk.location.x + v.co.x) - .12 - sk.location.z
+        lada(x, D * .62, z + 1.75, b + .16, .78, .12, M['list'], .02)
         for i in (-1, 1): cyl(x + i * b * .24, D * .62, z + 1.86, .11, .3, foto('rokror', 'clay_roof_tiles', 2., '#7E4632'), r2=.09)
     ring(0, D / 2 - 1.9, TOPP + VH + 1.45, .11, .02, M['massing'], rot=(math.pi / 2, 0, 0)); cyl(0, D / 2 - 1.9, TOPP + VH + .4, .02, 1.0, M['massing'], sidor=12)
     return GRUPP[0]

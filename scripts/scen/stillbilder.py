@@ -2,6 +2,7 @@
 # r-<rum> visas när huset inte ritas i tre dimensioner. bild-* är de stora bilderna längre ned på hemsidan.
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, lib, rum, hus, bib
+from mathutils import Matrix
 MAPP, UT, SM = sys.argv[1], sys.argv[2], int(sys.argv[3]); NAMN = sys.argv[4:] or ['r-' + r for r in rum.RUM] + ['r-hus', 'bild-kupa', 'bild-skrivbord', 'bild-port', 'bild-fore', 'bild-efter', 'delning']
 os.makedirs(UT, exist_ok=True); rum.BILD['mapp'] = lib.MAPP[0] = MAPP
 
@@ -150,7 +151,14 @@ def bild(namn):
     w = bpy.data.worlds.new('v'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.045, .06, .16, 1); bg.inputs[1].default_value = .5
     storlek = (1800, 1116)
     if namn in ('r-' + r for r in rum.RUM) or namn in ('bild-kupa', 'bild-skrivbord', 'bild-fore', 'bild-efter'):
-        r = {'bild-kupa': 'sparren', 'bild-skrivbord': 'kassor', 'bild-fore': 'kassor', 'bild-efter': 'kassor'}.get(namn, namn[2:]); rum.bygg(r)
+        r = {'bild-kupa': 'sparren', 'bild-skrivbord': 'kassor', 'bild-fore': 'kassor', 'bild-efter': 'kassor'}.get(namn, namn[2:]); upp = 0
+        if r == 'vind':
+            bib.kvall(); hus.stomme(); upp = hus.PLATS[r][1]; rum.bygg(r, *hus.PLATS[r])
+            # Visaren pekar mellan två månader, så att den inte skymmer någon av dem
+            mitt = Matrix.Translation((-.15, 0, upp + 1.52)); vrid = mitt @ Matrix.Rotation(math.radians(135), 4, 'Y') @ mitt.inverted(); bpy.context.view_layer.update()
+            for o in [q for q in bpy.data.objects if q.name.startswith('d_visare')]: o.matrix_world = vrid @ o.matrix_world
+            # vinden fotas under det riktiga taket, mot kvällshimlen
+        else: rum.bygg(r)
         if r == 'sparren': glas(.35, 1.75, .915)
         if r == 'kassor':
             for o in bpy.data.objects:
@@ -160,7 +168,7 @@ def bild(namn):
         elif namn in ('bild-fore', 'bild-efter'): storlek = (2400, 1500); horn = (fore if namn == 'bild-fore' else efter)(); lib.kamera((.55, -2.75, 2.42), (.12, 2.0, 1.27), 40)
         else:
             v = {'trapphus': (-.7, -5.3, 1.9, 0, 1.5, 42), 'kassor': (1.0, -4.6, 2.5, .2, 1.05, 42), 'sparren': (-.8, -4.8, 1.9, 0, 1.4, 40), 'styrelserum': (.9, -5.0, 2.2, 0, 1.35, 40), 'arkiv': (-.9, -5.0, 1.9, .1, 1.5, 40), 'revisor': (1.0, -5.0, 2.0, 0, 1.43, 40), 'vind': (-.8, -5.4, 1.9, .1, 1.6, 40)}[r]
-            lib.kamera((v[0], v[1], v[2]), (v[3], 2, v[4]), v[5])
+            lib.kamera((v[0], v[1], v[2] + upp), (v[3], 2, v[4] + upp), v[5])
     else:
         bib.kvall(); hus.stomme(); hus.gatan(); oppet = namn in ('r-hus', 'delning')
         if oppet:
