@@ -358,9 +358,9 @@ def revisor(M, cx, z):
     skal(M, cx, z, tapet('v_rev', '#65384A', stor=.85), golvtra('g_rev', '#5E4230'), malat('p_rev', '#43212F'), 1.0)
     # Öppna spisen
     x = cx + 1.45; my = M['marmor']
-    for s in (-1, 1): lada(x + s * .72, D - .22, z, .26, .44, 1.12, my, .02)
+    for s in (-1, 1): lada(x + s * .72, D - .22, z, .26, .44, .98, my, .02)
     lada(x, D - .22, z + .98, 1.7, .44, .2, my, .02); lada(x, D - .26, z + 1.18, 1.95, .56, .07, my, .02); lada(x, D - .04, z, 1.2, .05, 1.0, foto('spistegel', 'brick_wall_10', 1.0, '#2E211C'), 0); lada(x, D - .3, z, 1.9, .7, .04, M['svart'], .01)
-    for i in range(3): cyl(x + (i - 1) * .14, D - .24, z + .1 + .05 * (i % 2), .05, .62, M['mork'], rot=(0, math.pi / 2, .2 * (i - 1)), sidor=14)
+    for i, (dy, dz, v) in enumerate(((-.07, .06, .12), (.06, .06, -.1), (-.01, .145, .3))): cyl(x + (i - 1) * .03, D - .22 + dy, z + .04 + dz - .31, .055, .62, foto('ved', 'rough_wood', .6, '#4A3524', relief=1.6), rot=(0, math.pi / 2, v), sidor=14)   # vedträna ligger på spisbottnen, mitten av stocken är z + .31
     glod = mat('glod', '#FF8A3C', .6, ljus=11)
     for i in range(5): svarv(x + (i - 2) * .12, D - .22, z + .14, [(0, 0), (.05, .04), (.045, .12), (.015, .24 + .07 * (i % 2)), (0, .3 + .09 * (i % 2))], glod, 12, 'd_eld%d' % i)
     lampa('eld', x, D - .5, z + .3, 38, '#FF8A3C', .14); malning(x, z + 2.06, 1.24, 2)
@@ -376,7 +376,7 @@ def revisor(M, cx, z):
     gx, gy, gz = dx + .22, 1.45, b + .52; ring(gx, gy, gz, .17, .016, M['massing'], rot=(math.radians(90), 0, 0), namn='d_glas'); cyl(gx + .2, gy, gz - .36, .02, .3, M['valnot'], rot=(0, math.radians(-42), 0), namn='d_glasskaft', sidor=16)
     modell('GreenChair_01', dx, 2.95, z, .12, k=1.14, tri=3000, ton=(1.5, .62, .5))
     # Fåtöljen vid elden
-    modell('ArmChair_01', cx + 1.62, 1.72, z, math.radians(-38), k=1.12, tri=4200, ton=(.36, .52, .44)); modell('side_table_tall_01', cx + 2.32, 2.55, z, 0, k=.78, tri=1500)
+    modell('ArmChair_01', cx + 2.16, 1.62, z, math.radians(-46), k=1.12, tri=4200, ton=(.36, .52, .44)); modell('side_table_tall_01', cx + 2.32, 2.55, z, 0, k=.78, tri=1500)
     modell('potted_plant_04', cx + 2.32, 2.55, z + .593, 0, k=1.2, tri=3500); modell('pachira_aquatica_01', cx - 2.2, D - .6, z + .36, 2.4, k=1.0, tri=7000, bara=('Cylinder.027', 'mesh.001')); kruka(M, cx - 2.2, D - .6, z, .2, .38); pendel(M, cx - .3, 1.9, z + H, .5, .16, 78)
     f1 = foto('bokrod', 'rough_linen', .3, '#5E211C', kontrast=2.2); lada(cx - 1.0, D - .17, z + 1.35, 1.7, .3, .04, M['valnot'], .008); modell('book_encyclopedia_set_01', cx - 1.38, D - .17, z + 1.39, 0, k=1.25, tri=4500, ton=(.7, .5, .45)); bocker(M, cx - .52, D - .16, z + 1.39, .7, .33, .22, [M['gront'], M['lader'], M['ockra'], M['papper2'], f1], 3); lada(cx - 1.0, D - .17, z + 1.85, 1.7, .3, .04, M['valnot'], .008); bocker(M, cx - .7, D - .16, z + 1.89, 1.0, .32, .22, [f1, M['lader'], M['papper2'], M['gront']], 8); modell('brass_vase_01', cx - 1.55, D - .17, z + 1.89, 0, hojd=.42, tri=1400, sort='metall')
 

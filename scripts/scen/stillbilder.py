@@ -118,6 +118,32 @@ def skarm(fil, horn):
     ny = Image.fromarray((np.asarray(ny) * np.array([.97, .955, .925])).astype('uint8'))   # rummets varma ljus
     mask = Image.new('L', (b * k, h * k)); ImageDraw.Draw(mask).polygon(q, fill=255); im.paste(ny, (x0, y0), mask.resize((b, h), Image.LANCZOS)); im.save(fil)
 
+def eldbild():
+    """Lågorna som bild, med samma brus som elden på hemsidan (ELD i hemsida/hus3d.ts)."""
+    import numpy as np
+    def br(a): return a - np.floor(a)
+    def h2(x, y): q = [br(x * .1031), br(y * .1031), br(x * .1031)]; d = q[0] * (q[1] + 33.33) + q[1] * (q[2] + 33.33) + q[2] * (q[0] + 33.33); q = [a + d for a in q]; return br((q[0] + q[1]) * q[2])
+    def n2(x, y): i, j = np.floor(x), np.floor(y); f, g = x - i, y - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g); a = h2(i, j) * (1 - f) + h2(i + 1, j) * f; b = h2(i, j + 1) * (1 - f) + h2(i + 1, j + 1) * f; return a * (1 - g) + b * g
+    def fbm(x, y): return .53 * n2(x, y) + .27 * n2(x * 2.1 + 7, y * 2.1 + 7) + .13 * n2(x * 4.3 + 3, y * 4.3 + 3) + .07 * n2(x * 8.7, y * 8.7)
+    def st(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+    W, H = 512, 432; y, x = np.mgrid[0:H, 0:W]; x = (x + .5) / W * 2 - 1; y = (y + .5) / H; t = 41.3; upp = t * 1.25
+    x = x + (fbm(x * 1.6 + 9, y * 1.7 - upp * .8) - .5) * .62 * st(.05, .9, y); n = fbm(x * 4.6, y * 1.55 - upp); smal = fbm(x * 9.5 + 4, y * 2.3 - upp * 1.7); hojd = .36 + .5 * n2(x * 2.7 + 20, x * 0 + t * .85) * (1 - .6 * abs(x))
+    d = (.62 * n + .38 * smal) * 1.55 - y / hojd * .95 + .12; d = st(.02, .62, d) * (1 - st(.34, .8, abs(x) + .1 * (n - .5))) * st(0, .05, y); a, b = st(.08, .5, d), st(.5, .95, d) * (1 - .55 * y); f = np.ones((H, W, 4), 'f4')
+    for i, (p, q, r) in enumerate(((.75, 1.65, 2.1), (.07, .46, 1.15), (.004, .05, .36))): c = p + (q - p) * a; f[..., i] = (c + (r - c) * b) * d * (.55 + .45 * d)
+    m = bpy.data.images.new('lagor', W, H, float_buffer=True); m.colorspace_settings.name = 'Linear Rec.709'; m.pixels.foreach_set(f.ravel()); m.pack(); return m
+
+def eld():
+    """Byter de modellerade lågorna mot en bild av eld som lägger sitt ljus ovanpå eldstaden."""
+    gamla = [o for o in bpy.data.objects if o.name.startswith('d_eld')]
+    if not gamla: return
+    bpy.context.view_layer.update(); P = [o.matrix_world @ v.co for o in gamla for v in o.data.vertices]; x = (min(p.x for p in P) + max(p.x for p in P)) / 2; y = sum(p.y for p in P) / len(P); z = min(p.z for p in P) - .03
+    for o in gamla: bpy.data.objects.remove(o)
+    m = bpy.data.materials.new('lagor'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; t = n.new('ShaderNodeTexImage'); t.image = eldbild(); t.extension = 'CLIP'; e = n.new('ShaderNodeEmission'); e.inputs[1].default_value = 2.2; g = n.new('ShaderNodeBsdfTransparent'); a = n.new('ShaderNodeAddShader')
+    l.new(t.outputs[0], e.inputs[0]); l.new(e.outputs[0], a.inputs[0]); l.new(g.outputs[0], a.inputs[1]); l.new(a.outputs[0], n['Material Output'].inputs[0])
+    me = bpy.data.meshes.new('lagor'); me.from_pydata([(x - .39, y, z), (x + .39, y, z), (x + .39, y, z + .66), (x - .39, y, z + .66)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='bild')
+    for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): u.data[i].uv = q
+    me.materials.append(m); bpy.context.scene.collection.objects.link(bpy.data.objects.new('lagor', me))
+
 def bild(namn):
     lib.rensa(); bib._forlaga.clear(); rum.LADOR[:] = [{'Cube.128': .5, 'Cube.133': .42}, {'Cube.129': .5, 'Cube.133': .3}] if namn == 'bild-fore' else [{}, {}]; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SM; sc.cycles.adaptive_threshold = .025; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 8; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
@@ -133,7 +159,7 @@ def bild(namn):
         elif namn == 'bild-skrivbord': storlek = (2560, 1164); lib.kamera((1.35, -.35, 1.72), (-.12, 1.85, .99), 48, 2.45, 1.1)
         elif namn in ('bild-fore', 'bild-efter'): storlek = (2400, 1500); horn = (fore if namn == 'bild-fore' else efter)(); lib.kamera((.55, -2.75, 2.42), (.12, 2.0, 1.27), 40)
         else:
-            v = {'trapphus': (-.7, -5.3, 1.9, 0, 1.5, 42), 'kassor': (1.0, -4.6, 2.5, .2, 1.05, 42), 'sparren': (-.8, -4.8, 1.9, 0, 1.4, 40), 'styrelserum': (.9, -5.0, 2.2, 0, 1.35, 40), 'arkiv': (-.9, -5.0, 1.9, .1, 1.5, 40), 'revisor': (1.0, -5.0, 2.0, 0, 1.35, 40), 'vind': (-.8, -5.4, 1.9, .1, 1.6, 40)}[r]
+            v = {'trapphus': (-.7, -5.3, 1.9, 0, 1.5, 42), 'kassor': (1.0, -4.6, 2.5, .2, 1.05, 42), 'sparren': (-.8, -4.8, 1.9, 0, 1.4, 40), 'styrelserum': (.9, -5.0, 2.2, 0, 1.35, 40), 'arkiv': (-.9, -5.0, 1.9, .1, 1.5, 40), 'revisor': (1.0, -5.0, 2.0, 0, 1.43, 40), 'vind': (-.8, -5.4, 1.9, .1, 1.6, 40)}[r]
             lib.kamera((v[0], v[1], v[2]), (v[3], 2, v[4]), v[5])
     else:
         bib.kvall(); hus.stomme(); hus.gatan(); oppet = namn in ('r-hus', 'delning')
@@ -146,7 +172,7 @@ def bild(namn):
         if namn == 'r-hus': storlek = (1440, 1440); lib.kamera((-3.5, -27, 7.4), (0, 0, 6.5), 50)
         if namn == 'delning': storlek = (2400, 1260); lib.kamera((-7.6, -33, 7.4), (-5.6, 0, 6.6), 42)
         if namn == 'bild-port': storlek = (2560, 1510); lib.kamera((-.6, -7.4, 1.5), (-2.55, 0, 1.55), 40, 7.6, 1.4)
-    bib.uvalla(); sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.resolution_percentage = int(os.environ.get('SKALA', 100)); sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True)
+    bib.uvalla(); eld(); sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.resolution_percentage = int(os.environ.get('SKALA', 100)); sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True)
     if namn == 'bild-efter': skarm(sc.render.filepath, horn)
     print('klar', namn, flush=True)
 for n in NAMN: bild(n)
