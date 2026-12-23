@@ -31,14 +31,16 @@ Det behövs Python 3.11 med `bpy` 4.5 (Blender som Python-modul), `numpy`, `pill
 
 Sätt `BIB` först, se ovan.
 
-1. `python bilder.py <bilder> <jost.ttf> <atkinson.ttf>` ritar papperen och mattorna, `python malningar.py $BIB <bilder>` målningarna och `python kvistar.py $BIB <bilder>/kvistar.png` kvistarna. Spara också kvistarna som `kvistar.webp`, med genomskinligheten kvar. Typsnitten görs om från `@fontsource-variable` till ttf med fonttools.
-2. `python baka.py <del> <bilder> <ut> 2048 32` för varje del: `fasadV fasadH stomme gata trapphus kassor sparren styrelserum arkiv revisor vind`. Det tar fem till sex minuter per del utan grafikkort. Ljuset räknas i 2 048 punkter och färgerna i 4 096, så att trä, tapet och tavlor är skarpa även nära.
+1. `python bilder.py <bilder> <jost.ttf> <atkinson.ttf>` ritar papperen och mattorna, `python malningar.py $BIB <bilder>` målningarna och `python kvistar.py $BIB <bilder>/kvistar.png .026` kvistarna. Siffran är hur stor bit av grenen varje kvist tas ur, som radie i meter. En stor bit blir tät, och på håll ser den då ut som ett enda stort löv. Spara också kvistarna som `kvistar.webp`, med genomskinligheten kvar. Typsnitten görs om från `@fontsource-variable` till ttf med fonttools.
+2. `python baka.py <del> <bilder> <ut> 2048 32` för varje del: `fasadV fasadH stomme gata trapphus kassor sparren styrelserum arkiv revisor vind`. Ett rum tar 20 till 30 minuter utan grafikkort när två delar räknas samtidigt på fyra kärnor. Ljuset räknas i 2 048 punkter och färgerna i 4 096, så att trä, tapet och tavlor är skarpa även nära.
 3. `python fonster.py <bilder> <ut> 48 <del>` för `karm`, `himmel` och `rum-<rum>` och `runt-<rum>` för varje rum samt `runt-ute`. Sist `samla`, som sätter ihop bilderna. Ändras ett rum behöver båda dess bilder göras om.
 4. `python stillbilder.py <bilder> <ut> 44` gör stillbilderna. Med namn efter siffran görs bara de bilderna, till exempel `40 bild-fore bild-efter` för jämförelsen av bordet på startsidan. De två behöver också `jost.ttf` (lapparna) och `skarm-idag.png` (en skärmbild av sidan Idag, 390×800 i tre gångers skärpa) i mappen med bilder. `SKALA=25` ger små provbilder.
 5. Kopiera `.hus` och `.webp` till `hemsida/hus/`. PNG-filerna behövs inte där. Delningsbilden görs med `scripts/delningsbild.mjs`.
 6. Fotografera den första vyn med `scripts/hus-stillbild.mjs` och lägg bilderna i `hemsida/hus/hem-bred.webp`, `hemsida/hus/hem-hog.webp` och `src/live/rum/kvall.webp`. Har fasaden ändrats måste fönstrens läge i `src/live/Kvallshus.tsx` mätas om.
 
 En enda del kan bakas om för sig när bara den har ändrats.
+
+Kvällsljuset ute kommer från `kvall()` i `bib.py`. `LYFT` säger hur mycket ljusare himlen lyser på huset än den ser ut i bild. Så syns fasadens färg och detaljer medan himlen ändå är i skymning. Rummen har eget ljus och påverkas inte.
 
 ## Så visas det i webbläsaren
 
