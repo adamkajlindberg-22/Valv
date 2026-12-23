@@ -11,7 +11,7 @@ from PIL import Image
 MAPP, UT, SM = sys.argv[1], sys.argv[2], int(sys.argv[3]); os.makedirs(UT, exist_ok=True)
 
 def grund(sampl):
-    lib.rensa(); rum.BILD['mapp'] = lib.MAPP[0] = MAPP; s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = sampl; s.cycles.use_denoising = True; s.cycles.max_bounces = 6; s.cycles.sample_clamp_indirect = 4
+    lib.rensa(); bib._forlaga.clear(); rum.BILD['mapp'] = lib.MAPP[0] = MAPP; s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = sampl; s.cycles.use_denoising = True; s.cycles.max_bounces = 6; s.cycles.sample_clamp_indirect = 4
     s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; s.view_settings.exposure = .35
     w = bpy.data.worlds.new('v'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.045, .06, .16, 1); b.inputs[1].default_value = .5; return s
 def glober():

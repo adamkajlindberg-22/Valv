@@ -259,7 +259,7 @@ def kassor(M, cx, z):
     lada(cx + 1.0, 1.72, b, .3, .36, .09, M['svart'], .02, rot=(math.radians(8), 0, math.radians(-14)))
     for i in range(4):
         for j in range(4): cyl(cx + .925 + i * .05, 1.6 + j * .062 - i * .012, b + .09 + j * .008, .017, .014, M['papper' if i < 3 else 'rott'], sidor=12, fas=0)
-    modell('GreenChair_01', cx + .15, 3.0, z, 0, k=1.12, tri=3600); modell('stationery_supplies', cx + .78, 2.32, b, .4, k=1.25, tri=2200); modell('round_spectacles', cx - .22, 1.5, b + .008, 2.6, k=1.2, tri=1400, bort=('glass',))
+    modell('GreenChair_01', cx + .15, 3.0, z, 0, k=1.12, tri=3600); modell('stationery_supplies', cx + .72, 2.36, b, .4, k=1.25, tri=1400, bara=('stationery_supplies_pencilcup',)); modell('round_spectacles', cx - .22, 1.5, b + .008, 2.6, k=1.2, tri=1400, bort=('glass',))
     # Skåpet med fack och pendylen
     x = cx + 1.95; k = .7
     for j in range(2): modell('vintage_wooden_drawer_01', x, D - .3, z + j * 1.09 * k, 0, k=k, tri=2600, drag=LADOR[j])

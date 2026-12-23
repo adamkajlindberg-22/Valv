@@ -119,7 +119,7 @@ def skarm(fil, horn):
     mask = Image.new('L', (b * k, h * k)); ImageDraw.Draw(mask).polygon(q, fill=255); im.paste(ny, (x0, y0), mask.resize((b, h), Image.LANCZOS)); im.save(fil)
 
 def bild(namn):
-    lib.rensa(); rum.LADOR[:] = [{'Cube.128': .5, 'Cube.133': .42}, {'Cube.129': .5, 'Cube.133': .3}] if namn == 'bild-fore' else [{}, {}]; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SM; sc.cycles.adaptive_threshold = .025; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 8; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
+    lib.rensa(); bib._forlaga.clear(); rum.LADOR[:] = [{'Cube.128': .5, 'Cube.133': .42}, {'Cube.129': .5, 'Cube.133': .3}] if namn == 'bild-fore' else [{}, {}]; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SM; sc.cycles.adaptive_threshold = .025; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 8; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
     w = bpy.data.worlds.new('v'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.045, .06, .16, 1); bg.inputs[1].default_value = .5
     storlek = (1800, 1116)
