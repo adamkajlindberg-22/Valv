@@ -15,14 +15,14 @@ export const Ring = ({ nr, namn }: { nr: string; namn: string }) => (
 export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Handelseuppgift[] | null>(null)
-  const [jour, setJour] = useState('')
+  const [jour, setJour] = useState<string | null | undefined>(undefined)   // undefined: hämtas, null: gick inte att hämta
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
   const [redigerar, setRedigerar] = useState<{ rad: Handelseuppgift | null; slag: 'ring' | 'plats' } | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   useEffect(() => {
     let borta = false; setFel('')
-    Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon, () => '')]).then(([l, j]) => { if (!borta) { setLista(l); setJour(j) } }, (e) => { if (!borta) setFel(felText(e)) })
+    Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon ?? '', () => null)]).then(([l, j]) => { if (!borta) { setLista(l); setJour(j) } }, (e) => { if (!borta) { setFel(felText(e)); setJour((j) => j ?? null) } })
     return () => { borta = true }
   }, [foreningId, version])
   if (redigerar) return <UppgiftForm foreningId={foreningId} rad={redigerar.rad} slag={redigerar.slag} klar={(t) => { setRedigerar(null); if (t) { meddela(t); setVersion((v) => v + 1) } }} />
@@ -73,6 +73,8 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { forening
         <div className="rounded-card border border-line bg-card p-5" data-test="handelse-jour">
           <p className="font-bold">Akut i huset, dygnet runt</p>
           {jour ? <a href={tel(jour)} className="inline-flex min-h-14 items-center font-serif text-h3 font-semibold underline decoration-brass decoration-2 underline-offset-4">{ihop(jour)}</a>
+            : jour === undefined ? <p className="mt-1 text-muted">Numret hämtas.</p>
+            : jour === null ? <p className="mt-1 text-muted">Numret gick inte att hämta just nu.</p>
             : <><p className="mt-1 text-muted">Jourens nummer är inte inlagt.</p>{farSkriva && <Knapp variant="lank" onClick={() => ga('foreningen')}>Skriv in det under Föreningen</Knapp>}</>}
         </div>
       </section>

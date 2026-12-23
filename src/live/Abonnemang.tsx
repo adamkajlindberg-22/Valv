@@ -168,8 +168,8 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
         <ul className="mt-4 ark">
           {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
             <li key={p.text} className={`flex items-baseline justify-between gap-4 ${niva === p ? 'font-bold' : ''}`}>
-              <span>{p.text}{niva === p ? ' (er förening)' : ''}</span>
-              <span className="shrink-0 text-right tabular-nums">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
+              <span className="min-w-0 flex-1">{p.text}{niva === p ? ' (er förening)' : ''}</span>
+              <span className="text-right tabular-nums sm:shrink-0">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
             </li>
           ))}
         </ul>

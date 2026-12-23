@@ -94,7 +94,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
   const stil = {
     primar: 'knapp-primar px-7 bg-primary text-on-primary',
     sekundar: 'px-6 border border-kontroll bg-card text-ink hover:border-ink',
-    lank: '-mx-2 px-2 !font-sans !text-body !font-bold !tracking-normal text-ink underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2',
+    lank: '-mx-2 px-2 text-left !font-sans !text-body !font-bold !tracking-normal text-ink underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2',
     fara: 'px-6 border border-err bg-card text-err hover:bg-err-soft',
   }[variant]
   return (
@@ -484,7 +484,7 @@ type App = {
 /* Text som inte är sparad. Så länge en sida har sådan frågar Styrsam innan man går till en annan sida eller stänger fliken. */
 const osparat = new Set<symbol>()
 const LAMNA = 'Det du har skrivit är inte sparat. Vill du lämna sidan utan att spara?'
-const farLamna = () => {
+export const farLamna = () => {
   if (osparat.size === 0) return true
   if (!window.confirm(LAMNA)) return false
   osparat.clear()

@@ -93,7 +93,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
       <li key={b.id} data-test="besiktning-rad">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <p className="min-w-0"><span className="font-bold">{b.namn}</span>{b.namn.toLowerCase().startsWith(BESIKTNING[b.typ].namn.toLowerCase().split(/[ (]/)[0].slice(0, 5)) ? '' : `. ${BESIKTNING[b.typ].namn}`}</p>
-          {!historik && b.nasta && <p className={`shrink-0 font-bold ${lage === 'sen' ? 'text-err' : ''}`}>{lage === 'sen' ? `Skulle ha gjorts senast ${datumMedAr(b.nasta)}` : `Nästa senast ${datumMedAr(b.nasta)}`}</p>}
+          {!historik && b.nasta && <p className={`font-bold sm:shrink-0 ${lage === 'sen' ? 'text-err' : ''}`}>{lage === 'sen' ? `Skulle ha gjorts senast ${datumMedAr(b.nasta)}` : `Nästa senast ${datumMedAr(b.nasta)}`}</p>}
         </div>
         <p className="mt-1 max-w-prose text-muted">Besiktad {datumMedAr(b.utford)}{b.utfordAv ? ` av ${b.utfordAv}` : ''}. {RESULTAT[b.resultat]}.{!historik && !b.nasta ? ' Ingen dag är satt för nästa besiktning.' : ''}</p>
         {b.resultat === 'underkand' && !historik && <p className="mt-1 flex max-w-prose items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Besiktningen blev inte godkänd. Åtgärda anmärkningarna och boka en ny besiktning.</p>}

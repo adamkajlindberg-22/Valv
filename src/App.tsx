@@ -8,6 +8,7 @@ import { LoggaIn } from './screens/LoggaIn'
 import { Idag } from './screens/Idag'
 import { Arshjulet } from './screens/Arshjulet' // hjulet visas redan på Idag
 import { arLive } from './live/lage'
+import { glomMissade, useOmgang } from './live/nat'
 import { forening } from './data'
 import { startKlar } from './start'
 const LiveApp = lazy(() => import('./live/LiveApp').then((m) => ({ default: m.LiveApp })))
@@ -96,9 +97,11 @@ function IRam() {
 
 function Innehall() {
   const { sida } = useApp()
+  const omgang = useOmgang()
+  useEffect(glomMissade, [sida])
   // Med ett Supabase-projekt kopplat visas den riktiga appen i stället för prototypen.
   if (arLive && iRam) return <IRam />
-  if (arLive) return <Suspense fallback={null}><LiveApp /></Suspense>
+  if (arLive) return <Suspense fallback={null}><LiveApp key={omgang} /></Suspense>
   if (sida === 'logga-in') return <LoggaIn />
   // Medlemmarnas formulär står för sig, utan styrelsens meny.
   if (sida === 'lamna') return <Suspense fallback={null}><Lamna foreningNamn={forening.namn} jour={{ visas: '08-465 004 10', tel: '+4621123456' }} /></Suspense>

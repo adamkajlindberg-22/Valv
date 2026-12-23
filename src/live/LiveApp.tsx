@@ -6,7 +6,7 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
@@ -28,6 +28,7 @@ import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
 import { dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
+import { hamtaIgen, useBorta } from './nat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
 import { AttBetala } from './Betala'
@@ -187,6 +188,21 @@ export function Styrelsen() {
   return <Inloggad userId={session.user.id} />
 }
 
+// Kontakten är borta. Beskedet kommer direkt på alla sidor, så att en tom lista inte läses som att inget väntar.
+function NatBesked() {
+  const borta = useBorta()
+  return (
+    <div role="status" className="utskrift-dold ovanfor">
+      {borta && (
+        <div data-test="nat-borta" className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-err bg-card p-4">
+          <p className="min-w-0 flex-1 basis-64"><span className="font-bold">Styrsam får inget svar.</span> Något på sidan kan saknas eller vara gammalt. Kontrollera att du är uppkopplad.</p>
+          <Knapp onClick={() => { if (farLamna()) hamtaIgen() }}>Hämta igen</Knapp>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Ram({ children, hoger, meny, sidomeny, brevhuvud, bred, ovanfor }: { children: ReactNode; hoger?: ReactNode; meny?: ReactNode; sidomeny?: ReactNode; brevhuvud?: string; bred?: boolean; ovanfor?: ReactNode }) {
   const dator = useBred()
   const sida = (
@@ -206,6 +222,7 @@ function Ram({ children, hoger, meny, sidomeny, brevhuvud, bred, ovanfor }: { ch
       {/* Ett möte som spelas in, eller skrivs ut, syns på alla sidor. */}
       {meny && <InspelningsRad />}
       <main id="innehall" tabIndex={-1} className={`innehall focus:outline-none ${meny ? 'pb-64 md:pb-24' : 'pb-24'}`}>
+        <NatBesked />
         {ovanfor && <div className="ovanfor">{ovanfor}</div>}
         {children}
       </main>
@@ -1142,11 +1159,11 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
             const pagar = vantar[f.id]
             return (
               <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
-                <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-x-6">
-                  <span className="font-bold">{f.leverantor}</span>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-x-6">
+                  <span className="font-bold hyphens-auto">{f.leverantor}</span>
                   <span className="text-right font-serif text-h3 font-semibold tabular-nums sm:row-span-2">{kr(f.belopp)}</span>
                   <span className="col-span-2 sm:col-span-1 sm:col-start-1 sm:row-start-2">
-                    <span className="block whitespace-nowrap">Förfaller {dag(f.forfaller)}</span>
+                    <span className="block">Förfaller {dag(f.forfaller)}</span>
                     <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span></span>
                     {f.sparrTyp !== 'okand_grund' && <span className="block text-muted" data-test="grund">{grundText(f, listor, namn)}</span>}
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}

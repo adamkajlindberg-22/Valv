@@ -107,7 +107,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   const taBort = (u: Arsuppgift) => senare(u, 'bort', `”${u.text}” tas bort ur årets uppgifter om ${angraTid()}.`, () => taBortArsuppgift(u.id))
 
   const finns = new Set((lista ?? []).map((u) => u.text.toLowerCase()))
-  const forslag = FORSLAG.filter((f) => !finns.has(f.text.toLowerCase()))
+  const forslag = FORSLAG.filter((f) => !finns.has(f.text.toLowerCase())).sort((a, b) => forslagDag(a).localeCompare(forslagDag(b)))
   const tom = !!lista && lista.length === 0
 
   return (

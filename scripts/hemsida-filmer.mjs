@@ -176,7 +176,7 @@ async function spela(VILKEN) {
   })
   // Första varvet: rollen väljs utanför filmen genom att FILMER anropar som() först. Därför börjar inspelningen efter det.
   const riktigSom = som
-  hjalp.som = async (n) => { await riktigSom(n); await forbered(); await cdp.send('Page.startScreencast', { format: 'png', maxWidth: B * 2, maxHeight: H * 2, everyNthFrame: 1 }); spelar = true }
+  hjalp.som = async (n) => { await riktigSom(n); await forbered(); await vila(400) /* annars kan den första rutan visa visningslägets list */; await cdp.send('Page.startScreencast', { format: 'png', maxWidth: B * 2, maxHeight: H * 2, everyNthFrame: 1 }); spelar = true }
   await film(hjalp)
   // Skärmen skickar bara en ny bild när något ändras. Den sista bilden står kvar tills filmen slutar.
   const stopp = Date.now() / 1000

@@ -113,6 +113,48 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     }
     await c.close()
   }
+  // 5. Före och efter: bilderna finns, handtaget går att dra och att flytta med tangenterna, och utan skript syns båda
+  for (const [namn, bredd, hojd] of [['telefon', 390, 844], ['dator', 1440, 900]]) {
+    const c = await b.newContext({ viewport: { width: bredd, height: hojd } })
+    const p = await c.newPage(); await p.goto(B + '?hem')
+    const ruta = p.locator('.jamfor'), reglage = ruta.locator('input'); await ruta.scrollIntoViewIfNeeded()
+    await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; const r = document.querySelector('.jamfor').getBoundingClientRect(); scrollTo(0, scrollY + r.top - (innerHeight - r.height) / 2) })
+    await p.waitForFunction(() => [...document.querySelectorAll('.jamfor img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {})
+    kolla(await p.evaluate(() => [...document.querySelectorAll('.jamfor img')].every((i) => i.naturalWidth > 0)), `före och efter, ${namn}: båda bilderna visas`)
+    await p.waitForTimeout(3200)
+    const v = Number(await reglage.inputValue()); kolla(v > 35 && v < 60, `före och efter, ${namn}: gränsen drar sig till mitten när bilden syns (${v})`)
+    await p.screenshot({ path: `${UT}hs/fore-efter-${namn}.png` })
+    const r = await ruta.boundingBox(), y = r.y + r.height * .5
+    await p.mouse.move(r.x + r.width * v / 100, y); await p.mouse.down(); await p.mouse.move(r.x + r.width * .15, y, { steps: 8 }); await p.mouse.up()
+    kolla(Number(await reglage.inputValue()) < 25, `före och efter, ${namn}: handtaget går att dra`)
+    await reglage.focus(); await p.keyboard.press('End')
+    kolla((await reglage.getAttribute('aria-valuetext')) === 'Bara före', `före och efter, ${namn}: tangenterna flyttar gränsen och läget läses upp`)
+    kolla(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `före och efter, ${namn}: inget sticker ut åt sidan`)
+    await c.close()
+  }
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false })
+    const p = await c.newPage(); await p.goto(B + '?hem')
+    const f = await p.locator('.jamfor figure').all(); const [e, i] = await Promise.all(f.map((x) => x.boundingBox()))
+    kolla(e && i && Math.abs(e.y - i.y) > 100 && await p.locator('.jamfor figcaption').first().isVisible(), 'före och efter, utan skript: bilderna står var för sig med namn')
+    await c.close()
+  }
+  {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    const p = await c.newPage(); await p.goto(B + '?hem'); await p.waitForTimeout(800)
+    kolla(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'med Minska rörelse sticker inget ut åt sidan')
+    const morka = await p.evaluate(async () => {
+      const ut = []
+      for (const v of document.querySelectorAll('video[poster]')) {
+        const i = new Image(); i.src = v.poster; await i.decode(); const d = document.createElement('canvas'); d.width = i.naturalWidth; d.height = i.naturalHeight; const g = d.getContext('2d'); g.drawImage(i, 0, 0)
+        const [r, gr, bl] = g.getImageData(6, 6, 1, 1).data; if (r + gr + bl < 600) ut.push(v.poster.split('/').pop())
+      }
+      return ut
+    })
+    kolla(morka.length === 0, `filmernas stillbilder börjar med appen, inte med visningslägets list ${morka.join(' ')}`)
+    kolla((await p.locator('.jamfor input').inputValue()) === '50', 'med Minska rörelse står gränsen stilla i mitten')
+    await c.close()
+  }
   await b.close()
   console.log(`\n${ok} ok, ${fel} fel`)
   process.exit(fel ? 1 : 0)

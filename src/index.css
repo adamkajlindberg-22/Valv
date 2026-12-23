@@ -334,9 +334,9 @@ input::-webkit-datetime-edit { padding: 0; }
   .idagstext h1 { font-size: 4.25rem; letter-spacing: -.02em; }
   .idagsband .kvallshus { width: min(46rem, 62%); translate: 0 -45%; }
 }
-.idagssida { margin-top: 2.5rem; display: grid; gap: 1rem; align-content: start; }
+.idagssida { margin-top: 2.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; }
 .ark-ruta { border: 1px solid var(--c-line); border-radius: var(--radius-card, 6px); background: var(--c-card); padding: 1.125rem 1.25rem .5rem; }
-@media (min-width: 768px) and (max-width: 1099px) { .idagssida { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 768px) and (max-width: 1099px) { .idagssida { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (min-width: 1100px) {
   .idagsytor { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
   .idagssida { margin-top: 0; }

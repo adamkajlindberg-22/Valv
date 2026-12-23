@@ -2,7 +2,7 @@
 # r-<rum> visas när huset inte ritas i tre dimensioner. bild-* är de stora bilderna längre ned på hemsidan.
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, lib, rum, hus
-MAPP, UT, SM = sys.argv[1], sys.argv[2], int(sys.argv[3]); NAMN = sys.argv[4:] or ['r-' + r for r in rum.RUM] + ['r-hus', 'bild-kupa', 'bild-skrivbord', 'bild-port', 'delning']
+MAPP, UT, SM = sys.argv[1], sys.argv[2], int(sys.argv[3]); NAMN = sys.argv[4:] or ['r-' + r for r in rum.RUM] + ['r-hus', 'bild-kupa', 'bild-skrivbord', 'bild-port', 'bild-fore', 'bild-efter', 'delning']
 os.makedirs(UT, exist_ok=True); rum.BILD['mapp'] = MAPP
 
 def glas(x, y, z, r=.44, h=.75):
@@ -39,6 +39,94 @@ def inreda_fonstren():
         if z1 - z0 > 1: lib.yta([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], m, [(0, 0), (1, 0), (1, 1), (0, 1)], 'bakom')
         else: f.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.1   # överljuset i porten
 
+def stampel(x, y, dz):
+    """Ställer ner stämpeln. I huset svävar den, eftersom den rör sig där."""
+    for o in bpy.data.objects:
+        if o.name.startswith('d_stampel'): o.location.x, o.location.y = x, y; o.location.z += dz
+
+def lappar():
+    """Gula lappar med det som någon behöver komma ihåg."""
+    from PIL import Image, ImageDraw, ImageFont
+    ut = []
+    for i, rader in enumerate((['Vem', 'attesterar?'], ['Var är', 'avtalet?'], ['Ring', 'hissen'], ['Protokollet', 'från maj?'], ['Vem har', 'nyckeln?'])):
+        im = Image.new('RGB', (400, 400), '#F6DC7A'); d = ImageDraw.Draw(im); f = ImageFont.truetype(MAPP + '/jost.ttf', 74 if max(map(len, rader)) > 10 else 88)
+        for j, t in enumerate(rader): d.text((200, 130 + j * 120), t, font=f, fill='#26304E', anchor='mm')
+        fil = f'{UT}/lapp{i}.png'; im.save(fil); ut.append(lib.bildmat(f'lapp{i}', fil))
+    return ut
+
+def fore():
+    """Kassörens bord innan: pärmar, lösa fakturor, lappar och papper på golvet."""
+    import random
+    r = random.Random(8); M = rum.material(); b = .855; L = lappar(); lada, ark, cyl = lib.lada, lib.ark, lib.cyl
+    parm = [lib.mat('parm' + str(i), f, .45) for i, f in enumerate(('#7E2620', '#22345A', '#1E4A3A', '#3A3A40', '#A8853F'))]
+    stampel(.2, 1.68, -.115)
+    def hog(x, y, z, n, m=None, vrid=0.):
+        for i in range(n): ark(x + r.uniform(-.03, .03), y + r.uniform(-.03, .03), z + i * .011, .44, .62, M['papper2' if i % 5 == 2 else 'papper'], vrid + r.uniform(-.14, .14), .008)
+        ark(x, y, z + n * .011, .44, .62, m or M['faktura'], vrid + r.uniform(-.1, .1), .006)
+    def liggande(x, y, z, i, vrid): lada(x, y, z, .56, .68, .1, parm[i % 5], .012, rot=(0, 0, vrid)); lada(x - .01 * math.cos(vrid), y - .035, z + .015, .54, .64, .07, M['papper'], .004, rot=(0, 0, vrid))
+    def staende(x, y, z, i, lut=0.): lada(x, y, z, .105, .56, .64, parm[i % 5], .012, rot=(0, lut, 0)); lada(x + .32 * math.sin(lut), y - .283, z + .36, .07, .008, .18, M['papper'], .002, rot=(0, lut, 0))
+    # Bordet: två skeva högar, pärmar på hög och fakturor huller om buller
+    hog(-1.02, 1.72, b + .10, 15, vrid=.12)
+    for i in range(3): liggande(-.98 + .05 * i, 2.26 + .02 * i, b + i * .1, i, .1 - .16 * i)
+    hog(-.98, 2.24, b + .3, 5, M['rapport'], -.2); hog(.86, 2.24, b, 24, M['protokoll'], .16)
+    for x, y, v, m in ((-.42, 1.55, .5, 'bluff'), (-.12, 1.78, -.35, 'faktura'), (.33, 1.95, .22, 'papper2'), (.5, 1.52, -.5, 'faktura'), (.98, 1.56, .3, 'papper'), (.1, 1.5, .1, 'protokoll'), (.72, 1.74, .75, 'bluff'), (-.55, 1.98, -.1, 'papper')):
+        ark(x, y, b + r.uniform(.006, .05), .44, .62, M[m], v, .006)
+    for x, y, v in ((-.3, 1.42, .3), (.86, 1.42, -.25)):
+        lada(x, y, b + .055, .4, .24, .008, M['vit'], .002, rot=(0, 0, v)); lib.yta([(x + u * math.cos(v) - w * math.sin(v), y + u * math.sin(v) + w * math.cos(v), b + .0655) for u, w in ((-.13, -.06), (.17, -.06), (.17, .06), (-.13, .06))], lib.mat('ruta', '#B9C4D6', .3))
+    lib.svarv(.62, 2.06, b, [(0, 0), (.075, 0), (.085, .02), (.085, .2), (.076, .2), (.07, .03), (0, .03)], M['vit'], 32); cyl(.62, 2.06, b + .17, .074, .004, lib.mat('kaffe', '#2A150B', .15)); lib.ring(.715, 2.06, b + .11, .05, .013, M['vit'], rot=(math.pi / 2, 0, 0))
+    # Lapparna: på lampan, på skåpet och på en hög
+    def lapp(m, x, y, z, s=.2, lut=0., ner=.0): c, q = math.cos(lut), math.sin(lut); lib.yta([(x + (u * c - w * q) * s, y - (.5 - w) * ner, z + (u * q + w * c) * s) for u, w in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))], m, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    lapp(L[0], -.32, 2.13, b + .585, .23, .06); lapp(L[2], .1, 2.12, b + .60, .21, -.09)
+    lapp(L[1], 1.68, 3.44, 1.62, .27, -.07); lapp(L[3], 2.14, 3.44, 1.36, .27, .08); lapp(L[4], 1.52, 3.44, 1.0, .25, .05)
+    # Skåpet: lådor som står öppna med papper som sticker upp
+    for i, j, u in ((0, 3, .3), (2, 2, .24), (3, 4, .2), (1, 0, .34)):
+        x, y, z = 1.95 - .43 + i * .287, 3.76, .12 + j * .35; lada(x, y - u / 2 - .02, z, .258, u, .24, M['ek'], .008); lib.klot(x, y - u - .035, z + .11, .016, M['massing'], sidor=10)
+        for k in range(4): lada(x + r.uniform(-.02, .02), y - u + .05 + k * u / 5, z + .05, .22, .006, .27 + r.uniform(0, .07), M['papper'], .001, rot=(r.uniform(-.1, .1), r.uniform(-.12, .12), 0))
+    # Golvet: flyttlådor med pärmar, papper och en papperskorg
+    kart = lib.mat('kartong', '#A87C4E', .85, sorts='puts')
+    def kartong(x, y, v, B=.86, D=.62, Hj=.44):
+        c, q = math.cos(v), math.sin(v); P = lambda u, w: (x + u * c - w * q, y + u * q + w * c)
+        for u, w, bx, by in ((0, -D / 2, B, .02), (0, D / 2, B, .02), (-B / 2, 0, .02, D), (B / 2, 0, .02, D)): X, Y = P(u, w); lada(X, Y, .012, bx, by, Hj, kart, .003, rot=(0, 0, v))
+        for k in range(6): X, Y = P(-B / 2 + .11 + k * .128, 0); lada(X, Y, .03, .105, .52, .62 + .03 * (k % 3), parm[(k * 2 + 1) % 5], .012, rot=(0, .03 * (k % 2), v)); X, Y = P(-B / 2 + .11 + k * .128, -.265); lada(X, Y, .5, .066, .008, .14, M['papper'], .002, rot=(0, .03 * (k % 2), v))
+    kartong(-1.98, 1.62, .16); kartong(1.98, 1.95, -.2)
+    for x, y, v, m in ((-.72, 1.08, .4, 'faktura'), (.1, .98, -.3, 'papper'), (1.42, 1.02, .8, 'papper2'), (-1.45, .98, -.6, 'papper'), (.72, .92, .2, 'bluff')): ark(x, y, .04, .44, .62, M[m], v, .004)
+    for x, y, z, k in ((-.28, 1.2, .1, .085), (1.1, 1.22, .09, .08), (-1.1, 1.3, .09, .07)):
+        o = lib.klot(x, y, z, k, M['papper'], sidor=14)
+        for v in o.data.vertices: v.co *= r.uniform(.78, 1.12)
+        for f in o.data.polygons: f.use_smooth = False
+
+def efter():
+    """Samma bord med Styrsam: fakturan, stämpeln och telefonen."""
+    M = rum.material(); b = .855
+    for o in [o for o in bpy.data.objects if o.name.startswith('ark') or o.name.startswith('fakturan')]: bpy.data.objects.remove(o)
+    stampel(-.1, 1.7, -.18)
+    lib.ark(-.56, 1.68, b, .44, .62, M['faktura'], .08, .006)
+    # Telefonen i ett mässingsställ, med sidan Idag ur appen
+    a = math.radians(17); x, y, z, B, Hj = .3, 1.72, b + .035, .37, .76; c, q = math.cos(a), math.sin(a)
+    lib.lada(x, y + .12, b, .3, .3, .022, M['massing'], .008); lib.lada(x, y + .15 + .1, b + .02, .06, .02, .42, M['massing'], .006, rot=(-a - .1, 0, 0)); lib.lada(x, y - .012, b + .015, .26, .05, .03, M['massing'], .008)
+    lib.lada(x, y + .022 * c + Hj / 2 * q, z + Hj / 2 * c - Hj / 2, B, .034, Hj, lib.mat('telefon', '#0C0F1A', .16, .4), .016, rot=(-a, 0, 0))
+    m = bpy.data.materials.new('app'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; p = n['Principled BSDF']; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(MAPP + '/skarm-idag.png'); u = n.new('ShaderNodeUVMap'); u.uv_map = 'bild'
+    l.new(u.outputs[0], t.inputs[0]); l.new(t.outputs[0], p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = .95; p.inputs['Base Color'].default_value = (.01, .01, .01, 1); p.inputs['Roughness'].default_value = .2
+    def P(u, w): return (x + u, y + .022 * c - .0195 * c + w * q, z + w * c + .0195 * q)
+    k = .014; horn = [P(-B / 2 + k, k), P(B / 2 - k, k), P(B / 2 - k, Hj - k), P(-B / 2 + k, Hj - k)]; lib.yta(horn, m, [(0, 0), (1, 0), (1, 1), (0, 1)], 'app')
+    return horn
+
+def skarm(fil, horn):
+    """Ljussättningen gör skärmens färger bleka. Här läggs skärmbilden in igen med appens egna färger, i samma perspektiv."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from mathutils import Vector
+    from bpy_extras.object_utils import world_to_camera_view as till_bild
+    bpy.context.view_layer.update(); sc = bpy.context.scene; im = Image.open(fil).convert('RGB'); B, H = im.size; app = Image.open(MAPP + '/skarm-idag.png').convert('RGB')
+    q = [(v.x * B, (1 - v.y) * H) for v in (till_bild(sc, sc.camera, Vector(h)) for h in horn)]; u = [(0, app.height), (app.width, app.height), (app.width, 0), (0, 0)]
+    x0, y0 = int(min(a for a, _ in q)) - 4, int(min(b for _, b in q)) - 4; b, h, k = int(max(a for a, _ in q)) + 4 - x0, int(max(c for _, c in q)) + 4 - y0, 4
+    q = [((a - x0) * k, (c - y0) * k) for a, c in q]; A = []
+    for (x, y), (X, Y) in zip(q, u): A += [[x, y, 1, 0, 0, 0, -X * x, -X * y], [0, 0, 0, x, y, 1, -Y * x, -Y * y]]
+    t = np.linalg.solve(np.array(A, float), np.array([w for p in u for w in p], float))
+    ny = app.transform((b * k, h * k), Image.PERSPECTIVE, tuple(t), Image.BICUBIC).resize((b, h), Image.LANCZOS)
+    ny = Image.fromarray((np.asarray(ny) * np.array([.97, .955, .925])).astype('uint8'))   # rummets varma ljus
+    mask = Image.new('L', (b * k, h * k)); ImageDraw.Draw(mask).polygon(q, fill=255); im.paste(ny, (x0, y0), mask.resize((b, h), Image.LANCZOS)); im.save(fil)
+
 def bild(namn):
     lib.rensa(); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SM; sc.cycles.adaptive_threshold = .025; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.sample_clamp_indirect = 4
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
@@ -46,14 +134,15 @@ def bild(namn):
     def mane():
         m = bpy.data.lights.new('mane', 'SUN'); m.energy = .9; m.color = (.55, .66, 1); m.angle = .05; o = bpy.data.objects.new('mane', m); o.rotation_euler = (math.radians(52), 0, math.radians(-32)); sc.collection.objects.link(o)
     storlek = (1800, 1116)
-    if namn in ('r-' + r for r in rum.RUM) or namn in ('bild-kupa', 'bild-skrivbord'):
-        r = {'bild-kupa': 'sparren', 'bild-skrivbord': 'kassor'}.get(namn, namn[2:]); rum.bygg(r)
+    if namn in ('r-' + r for r in rum.RUM) or namn in ('bild-kupa', 'bild-skrivbord', 'bild-fore', 'bild-efter'):
+        r = {'bild-kupa': 'sparren', 'bild-skrivbord': 'kassor', 'bild-fore': 'kassor', 'bild-efter': 'kassor'}.get(namn, namn[2:]); rum.bygg(r)
         if r == 'sparren': glas(.35, 1.75, .915)
         if r == 'kassor':
             for o in bpy.data.objects:
                 if o.name.startswith('d_stampel'): o.location.x += .02; o.location.z -= .16
         if namn == 'bild-kupa': storlek = (2560, 1164); lib.kamera((-1.15, -2.1, 1.75), (-.42, 1.75, 1.42), 46, 4.1, .9)
         elif namn == 'bild-skrivbord': storlek = (2560, 1164); lib.kamera((1.35, -.35, 1.72), (-.12, 1.85, .99), 48, 2.45, 1.1)
+        elif namn in ('bild-fore', 'bild-efter'): storlek = (2400, 1500); horn = (fore if namn == 'bild-fore' else efter)(); lib.kamera((.55, -2.75, 2.42), (.12, 2.0, 1.27), 40)
         else:
             v = {'trapphus': (-.7, -5.3, 1.9, 0, 1.5, 42), 'kassor': (1.0, -4.6, 2.5, .2, 1.05, 42), 'sparren': (-.8, -4.8, 1.9, 0, 1.4, 40), 'styrelserum': (.9, -5.0, 2.2, 0, 1.35, 40), 'arkiv': (-.9, -5.0, 1.9, .1, 1.5, 40), 'revisor': (1.0, -5.0, 2.0, 0, 1.35, 40), 'vind': (-.8, -5.4, 1.9, .1, 1.6, 40)}[r]
             lib.kamera((v[0], v[1], v[2]), (v[3], 2, v[4]), v[5])
@@ -68,5 +157,7 @@ def bild(namn):
         if namn == 'r-hus': storlek = (1440, 1440); lib.kamera((-3.5, -27, 7.4), (0, 0, 6.5), 50)
         if namn == 'delning': storlek = (2400, 1260); lib.kamera((-7.6, -33, 7.4), (-5.6, 0, 6.6), 42)
         if namn == 'bild-port': storlek = (2560, 1510); lib.kamera((-.6, -7.4, 1.5), (-2.55, 0, 1.55), 40, 7.6, 1.4)
-    sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True); print('klar', namn, flush=True)
+    sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.resolution_percentage = int(os.environ.get('SKALA', 100)); sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True)
+    if namn == 'bild-efter': skarm(sc.render.filepath, horn)
+    print('klar', namn, flush=True)
 for n in NAMN: bild(n)

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { LIVE_NYCKEL, LIVE_URL } from './lage'
+import { vaktad } from './nat'
 
 // Visningsläget (?visning) visar den riktiga appen med en påhittad förening. Då går inga frågor till
 // Supabase: de besvaras av en databas som bara finns i webbläsaren, och inget sparas.
@@ -16,10 +17,11 @@ const visningsLagring = {
 export const supabase = arVisning
   ? createClient('https://visning.styrsam.invalid', 'sb_publishable_visning', {
       auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storage: visningsLagring, storageKey: 'styrsam-visning' },
-      global: { fetch: async (i, init) => (await import('./visning/server')).svara(i, init) },
+      global: { fetch: vaktad(async (i, init) => (await import('./visning/server')).svara(i, init)) },
     })
   : createClient(LIVE_URL!, LIVE_NYCKEL!, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      global: { fetch: vaktad((i, init) => fetch(i, init)) },
     })
 
 // Byter person i visningsläget: den nya inloggningen skrivs direkt, utan kod.
