@@ -166,7 +166,11 @@ class Del {
       else { m = new MeshBasicMaterial({ map: papper.get(b.sort) ?? null, side: DoubleSide }); this.bas.push({ m, c: new Color(1, 0.94, 0.84) }) }
       const o = new Mesh(g, m); this.grupp.add(o)
       if (b.sort === 'ruta') this.rutor.push(o as Mesh<BufferGeometry, ShaderMaterial>)
-      if (b.namn.startsWith('d_')) { this.ror[b.namn.slice(2) + (this.ror[b.namn.slice(2)] ? '-metall' : '')] = o; g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new Vector3()); g.translate(-c.x, -c.y, -c.z); o.position.copy(c); o.userData.hem = c.clone() }
+      if (b.namn.startsWith('d_')) {
+        const n = b.namn.slice(2), forsta = this.ror[n]
+        if (forsta) { const c = forsta.userData.hem as Vector3; g.translate(-c.x, -c.y, -c.z); forsta.add(o) }   // samma föremål i ett annat material: sitter fast i den första delen
+        else { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new Vector3()); g.translate(-c.x, -c.y, -c.z); o.position.copy(c); o.userData.hem = c.clone(); this.ror[n] = o }
+      }
       if (b.namn.startsWith('d_eld') || b.namn === 'rodljus') this.ror[b.namn.replace('d_', '')] = o
     }
   }
@@ -495,7 +499,7 @@ export class Hus3D {
     if (k) {
       const slag = (c: number) => Math.max(0, 1 - Math.abs(a2 - c) / 0.11), n1 = mjuk(slag(0.34)), n2 = mjuk(slag(0.68)), z = mellan(a2, 0.42, 0.56) * 0.2, bort = mellan(a2, 0.8, 1)
       const dy = Math.sin(t * 1.1) * 0.012 * (1 - Math.max(n1, n2)) - 0.325 * Math.max(n1, n2) + bort * 0.1
-      for (const o of ['stampel', 'stampel-metall']) flytta(k[o], -0.02 + bort * 0.42, dy, -0.2 + z)
+      flytta(k.stampel, -0.02 + bort * 0.42, dy, -0.2 + z)
       this.marken.forEach((m, n) => { (m.material as MeshBasicMaterial).opacity = (n ? a2 > 0.68 : a2 > 0.34) ? 0.92 * Math.max(0.15, this.lampor.kassor) : 0 })
     }
     const sp = this.delar.sparren?.ror, a3 = i_rum('sparren')
@@ -503,7 +507,7 @@ export class Hus3D {
       const ner = mellan(a3, 0.14, 0.52); this.kupa.position.y = PLATS.sparren[1] + 0.915 + (1 - ner) * 1.15; this.kupa.material.uniforms.ljus.value = this.lampor.sparren * mellan(a3, 0.02, 0.2)
       const m = this.stopp.material as MeshBasicMaterial, st = mellan(a3, 0.54, 0.62); m.opacity = st * 0.95 * this.lampor.sparren; this.stopp.scale.setScalar(1.5 - 0.5 * st)
       const lur = mellan(a3, 0.62, 0.8), skak = a3 > 0.4 && a3 < 0.64 ? Math.sin(t * 60) * 0.006 * (Math.sin(t * 5) > -0.2 ? 1 : 0) : 0
-      for (const n of ['lur', 'lur-metall']) { flytta(sp[n], skak, lur * 0.34 + Math.abs(skak), lur * 0.1); if (sp[n]) sp[n].rotation.z = lur * 0.55 }
+      flytta(sp.lur, skak, lur * 0.34 + Math.abs(skak), lur * 0.1); if (sp.lur) sp.lur.rotation.z = lur * 0.55
     }
     const st = this.delar.styrelserum?.ror, a4 = i_rum('styrelserum')
     if (st) {
