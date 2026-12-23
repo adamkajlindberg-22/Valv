@@ -5,7 +5,7 @@ Formuläret Registrera föreningen på hemsidan sparar registreringar i tabellen
 Hela flödet för en ny förening:
 
 1. Föreningen registrerar sig med namn, organisationsnummer och den registrerandes namn, roll och e-post.
-2. Vi kontrollerar hos Bolagsverket att personen sitter i styrelsen och om hon eller han är firmatecknare.
+2. Vi kontrollerar hos Bolagsverket att personen sitter i styrelsen och om det är en firmatecknare.
 3. Vi godkänner med ett kommando, `godkann_anmalan`. Föreningen läggs upp, provperioden startar, och vi får ett färdigt mejl med en länk till personen.
 4. Personen öppnar länken, loggar in med en kod till sin e-post och bjuder in hela styrelsen på en gång under Styrelsen. Varje ledamot får en egen länk.
 5. Idag påminner den som bjöd in om någon inte har tackat ja efter tre dagar. Skicka igen ger en ny länk, och den gamla slutar fungera.

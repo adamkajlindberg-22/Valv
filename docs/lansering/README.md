@@ -13,4 +13,4 @@ Det här är materialet för planen till lansering: samtalen i december och janu
 | [Allmänna villkor](allmanna-villkor.md) | Vid beställningen i appen |
 | [Fakturarutin](fakturarutin.md) | Från mars: upplägg, fakturor, påminnelser och pilotens måndagslista |
 
-Villkoren och biträdesavtalet visas också i appen vid beställningen, som `public/villkor.txt` och `public/bitradesavtal.txt`. När ett av dem ändras: kör `scripts/villkor-txt.sh` och byt `VILLKOR_VERSION` i `src/pris.ts`, så att Styrsam sparar vilken version varje förening godkände.
+Villkoren, biträdesavtalet, integritetspolicyn och de texter de hänvisar till blir sidor på hemsidan, som appen länkar till vid beställningen. Sidorna görs av `scripts/sajt/juridik.mjs` ur markdown-filerna vid varje publicering. När villkoren eller biträdesavtalet ändras: byt `VILLKOR_VERSION` i `src/pris.ts`, så att Styrsam sparar vilken version varje förening godkände.

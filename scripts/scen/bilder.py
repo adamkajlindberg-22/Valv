@@ -36,7 +36,7 @@ def rita(ut, jost, brod):
     im.save(f'{ut}/faktura.png')
     # Den falska
     im, d = blad(bg='#FBF4EC'); d.rectangle((0, 0, 840, 150), fill='#A53E2D'); d.text((70, 34), 'FAKTURA', font=J(72, 'Bold'), fill='#fff')
-    d.text((70, 196), 'Fastighetsregistret', font=J(58), fill=INK); rader(d, 70, 300, 640, 4, seed=2)
+    d.text((70, 196), 'Exempelregistret', font=J(58), fill=INK); rader(d, 70, 300, 640, 4, seed=2)
     d.rounded_rectangle((70, 470, 770, 640), 10, outline='#A53E2D', width=6); d.text((104, 506), 'Betala inom 7 dagar', font=J(60), fill='#A53E2D')
     d.text((70, 740), 'Att betala', font=J(40), fill=SV); d.text((70, 790), '4 900 kr', font=J(104), fill=INK); rader(d, 70, 960, 700, 6, h=20, seed=4, farg='#d8cfc4')
     im.save(f'{ut}/bluff.png')

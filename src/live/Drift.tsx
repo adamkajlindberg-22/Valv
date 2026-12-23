@@ -157,7 +157,7 @@ export function DriftSida() {
 
           <section aria-labelledby="drift-reg" className="mb-10" data-test="drift-registreringar">
             <h2 id="drift-reg" className="mb-1 font-serif text-h3">Nya registreringar</h2>
-            <p className="mb-4 max-w-prose text-muted">Hemsidan lovar ett mejl inom två arbetsdagar. Kontrollera hos Bolagsverket att personen sitter i styrelsen, och om hon eller han är firmatecknare, innan du godkänner.</p>
+            <p className="mb-4 max-w-prose text-muted">Hemsidan lovar ett mejl inom två arbetsdagar. Kontrollera hos Bolagsverket att personen sitter i styrelsen, och om det är en firmatecknare, innan du godkänner.</p>
             {nya.length === 0 ? <Kort><p>Inga nya registreringar väntar.</p></Kort>
               : <div className="space-y-4">{nya.map((r) => <RegistreringKort key={r.id} r={r} klar={() => void lasIn()} />)}</div>}
             {hanterade.length > 0 && (

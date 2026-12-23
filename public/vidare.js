@@ -14,9 +14,11 @@
     var q = new URLSearchParams(location.search)
     if (!q.has('hem')) {
       var h = location.hash.replace(/^#/, '')
-      var egna = ['', 'topp', 'innehall', 'for-vem', 'ingar', 'film', 'vardag', 'pris', 'sakerhet', 'fragor', 'kontakt', 'registrera', 'sa-fungerar-det', 'inte', 'bedragerier', 'trapphuset', 'kassoren', 'sparren', 'protokollet', 'arkivet', 'revisorn', 'vinden']
+      // Bara det som hör till appen skickas dit: ikonen på hemskärmen, inloggningen och länkarna ur inloggningsmejlen.
+      // Allt annat stannar här, också det som Facebook och andra lägger till efter # i en delad länk.
+      var tillAppen = /^(idag|logga-in)$|(^|&)(access_token|refresh_token|token_hash|error|error_code|error_description)=/.test(h)
       var hemskarm = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
-      var appen = q.has('visning') || q.has('formular') || q.has('inbjudan') || q.has('arende') || q.has('boende') || q.has('nyheter') || egna.indexOf(h) === -1 || (hemskarm && inloggad)
+      var appen = q.has('visning') || q.has('formular') || q.has('inbjudan') || q.has('arende') || q.has('boende') || q.has('nyheter') || tillAppen || (hemskarm && inloggad)
       if (appen) {
         document.documentElement.style.visibility = 'hidden'
         location.replace('app/' + location.search + location.hash)

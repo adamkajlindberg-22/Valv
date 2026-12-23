@@ -38,7 +38,7 @@ const FILMER = {
     await vila(1200)
     await tryck(p.getByRole('button', { name: 'Se varför de är spärrade' }))
     await vila(900)
-    const rad = p.locator('li', { hasText: 'Fastighetsregistret Exempel AB' }).first()
+    const rad = p.locator('li', { hasText: 'Exempelregistret AB' }).first()
     await rulla(rad, 100, 1000); await vila(2400)
     markera()
     const k = rad.getByRole('button', { name: /Något stämmer inte/ })

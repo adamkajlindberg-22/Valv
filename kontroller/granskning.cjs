@@ -116,6 +116,7 @@ const S = UT;
   await p.getByLabel('Belopp att betala, i kronor').fill('1e3'); await p.getByLabel('Bankgiro').fill('1112222'); await p.getByLabel('Förfallodag').fill(iso(10));
   await p.getByRole('button', { name: 'Spara fakturan' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/Skriv beloppet att betala/).isVisible() && !anrop.some((a) => a.includes('lagg_in_faktura')), 'ett belopp som 1e3 godtas inte');
+  ok(await p.evaluate(() => { const f = document.activeElement, t = [...document.querySelectorAll('form [role=alert]')].find((e) => e.textContent.includes('Skriv beloppet')); if (!t) return false; const a = f.getBoundingClientRect(), b = t.getBoundingClientRect(); return f.dataset.falt === 'belopp' && b.top >= a.bottom - 1 && b.top - a.bottom < 40 && b.bottom <= innerHeight }), 'felet står under fältet det gäller, och syns på skärmen');
   await p.getByLabel('Någon i styrelsen beställde').check(); await p.getByLabel('Vem beställde?').selectOption({ index: 1 });
   await p.getByLabel('Belopp att betala, i kronor').fill('1 234,50'); await p.getByRole('button', { name: 'Spara fakturan' }).click(); await p.waitForTimeout(1200);
   ok(anrop.some((a) => a.startsWith('BODY /rest/v1/rpc/lagg_in_faktura') && a.includes('"p_belopp":1234.5')), 'ett vanligt belopp med komma godtas');

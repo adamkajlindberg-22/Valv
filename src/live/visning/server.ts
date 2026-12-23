@@ -102,7 +102,7 @@ export function borjaOm() {
     { id: 'l3', forening_id: F, namn: 'Lyftkraft Hiss AB', orgnr: '556600-0303', bankgiro: '5512-0937', bankgiro_historik: [] },
     { id: 'l4', forening_id: F, namn: 'Lumen Elinstallation AB', orgnr: '556600-0404', bankgiro: '377-2210', bankgiro_historik: [] },
     { id: 'l5', forening_id: F, namn: 'Björkens Trädgård och Snöröjning', orgnr: null, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: '733-1182', foreslaget_av: 'p3', foreslaget_nar: tid(-1) },
-    { id: 'l6', forening_id: F, namn: 'Fastighetsregistret Exempel AB', orgnr: null, bankgiro: null, bankgiro_historik: [] },
+    { id: 'l6', forening_id: F, namn: 'Exempelregistret AB', orgnr: null, bankgiro: null, bankgiro_historik: [] },
   ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, telefon: null, telefon_av: null, telefon_nar: null, ...l }))
   // Numren från avtalen. Påhittade, som allt annat i visningsläget.
   for (const [id, nr] of [['l1', '08-465 004 31'], ['l2', '08-465 004 32'], ['l3', '08-465 004 33']] as const)
@@ -246,7 +246,7 @@ export function borjaOm() {
     // Nästa styrelsemöte är bestämt med dagordning, men kallelsen har inte gått ut än.
     { id: 'm3', forening_id: F, typ: 'styrelsemote', datum: svenskKlocka(dag(12), '18:30'), plats: 'Föreningslokalen, Lindvägen 4', kallelse: null, narvaro: [],
       kallelse_skickad: null, andrad: tid(-1), planerat_av: 'p1', dagordning: ['Mötets öppnande', 'Val av justerare', 'Godkännande av dagordningen', 'Föregående protokoll', 'Ekonomi',
-        'Spärrade fakturor från Fastighetsregistret Exempel AB och Lyftkraft Hiss AB', 'Ärenden från medlemmarna', 'Uppföljning av tidigare beslut',
+        'Spärrade fakturor från Exempelregistret AB och Lyftkraft Hiss AB', 'Ärenden från medlemmarna', 'Uppföljning av tidigare beslut',
         'Avtalet med Lindgrens Fastighetsservice: säga upp eller låta löpa', 'Budget och årsavgifter för nästa år', 'Övriga frågor', 'Nästa möte', 'Mötets avslutande'] }]
   // Inför mötet: tre har svarat, två handlingar ligger vid sina punkter, och ordföranden har en egen anteckning.
   db.motessvar = [

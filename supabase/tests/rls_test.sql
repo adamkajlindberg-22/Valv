@@ -2716,7 +2716,7 @@ begin
     raise exception 'FEL: vad fakturan gäller sparades inte';
   end if;
   -- En ny leverantör som styrelsen sedan tror är falsk.
-  insert into bf values ('falsk', public.lagg_in_faktura(g, 'Fastighetsregistret Norden', null, 'FR-1', 4900, '777-8888', current_date + 5, null, null, 'okand'));
+  insert into bf values ('falsk', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-1', 4900, '777-8888', current_date + 5, null, null, 'okand'));
 end $$;
 -- Ledamoten svarar på vad fakturan gäller. Revisorn kan inte.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
@@ -2763,7 +2763,7 @@ begin
      or not (select misstankt from public.fakturor where id = (select id from bf where namn = 'falsk')) then
     raise exception 'FEL: den falska fakturan avvisades inte som misstänkt bedrägeri';
   end if;
-  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Fastighetsregistret Norden') is null then
+  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Exempelregistret Norden') is null then
     raise exception 'FEL: leverantören spärrades inte';
   end if;
 end $$;
@@ -2772,7 +2772,7 @@ do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0';
 begin
   -- Nästa faktura från den spärrade leverantören stoppas, och ett samtal släpper den inte.
-  insert into bf values ('falsk2', public.lagg_in_faktura(g, 'Fastighetsregistret Norden', null, 'FR-2', 4900, '777-8888', current_date + 5, null, null,
+  insert into bf values ('falsk2', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-2', 4900, '777-8888', current_date + 5, null, null,
                                                          'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
   if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'falsk2')) <> 'blockerad' then
     raise exception 'FEL: en spärrad leverantörs nya faktura släpptes';
@@ -2820,7 +2820,7 @@ begin
     raise exception 'FEL: ett varnat bankgiro stoppades inte under ett nytt namn';
   end if;
   -- Den som spärrade kan inte häva spärren, men ordföranden kan.
-  perform public.hav_blockering((select id from public.leverantorer where forening_id = g and namn = 'Fastighetsregistret Norden'));
+  perform public.hav_blockering((select id from public.leverantorer where forening_id = g and namn = 'Exempelregistret Norden'));
   if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'falsk2')) <> 'ny_leverantor' then
     raise exception 'FEL: fakturan väntade inte på ett samtal när spärren hävdes';
   end if;
@@ -5234,6 +5234,31 @@ do $$
 begin
   perform pg_temp.nekas(format('select public.spara_protokollutkast(%L, null, current_date, %L, %L, null)', '20000000-0000-0000-0000-000000000ee1', '', '{"punkter":[]}'), 'en utomstående sparade ett utkast');
   raise notice 'ok 71: protokollets text skrivs inte över av ett förslag eller av en äldre version';
+end $$;
+reset role;
+
+-- 72. Styrsams egna uppgifter raderas varje natt, så länge som integritetspolicyn säger, och ingen användare kan köra raderingen.
+do $$
+declare svar jsonb; f uuid := '20000000-0000-0000-0000-00000000000a';
+begin
+  insert into public.intresseanmalningar (forening, namn, roll, epost, skapad) values
+    ('Brf Gammal', 'Test Testsson', 'ordforande', 'gammal@exempel.se', now() - interval '12 months 1 day'),
+    ('Brf Nyare', 'Test Testsson', 'ordforande', 'nyare@exempel.se', now() - interval '11 months');
+  insert into public.synpunkter (forening_id, text, skapad) values (f, 'gammal synpunkt', now() - interval '24 months 1 day'), (f, 'nyare synpunkt', now() - interval '23 months');
+  insert into public.felrapporter (slag, text, tid) values ('fel', 'gammalt fel', now() - interval '91 days'), ('fel', 'nyare fel', now() - interval '89 days');
+  svar := public.rensa_egna_uppgifter();
+  if (svar->>'registreringar')::int < 1 or (svar->>'synpunkter')::int < 1 or (svar->>'felrapporter')::int < 1
+     or exists (select 1 from public.intresseanmalningar where forening = 'Brf Gammal') or not exists (select 1 from public.intresseanmalningar where forening = 'Brf Nyare')
+     or exists (select 1 from public.synpunkter where text = 'gammal synpunkt') or not exists (select 1 from public.synpunkter where text = 'nyare synpunkt')
+     or exists (select 1 from public.felrapporter where text = 'gammalt fel') or not exists (select 1 from public.felrapporter where text = 'nyare fel') then
+    raise exception 'FEL: raderingen följer inte integritetspolicyn: %', svar;
+  end if;
+end $$;
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.nekas('select public.rensa_egna_uppgifter()', 'en användare körde raderingen');
+  raise notice 'ok 72: registreringar, synpunkter och felrapporter raderas när integritetspolicyn säger det';
 end $$;
 reset role;
 

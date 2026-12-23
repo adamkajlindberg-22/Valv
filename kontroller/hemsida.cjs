@@ -77,6 +77,9 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
   await vidare('#access_token=a&refresh_token=b', '/app/', 'inloggningslänk skickas vidare, och appen tar hand om den')
   await vidare('#pris', '/#pris', 'ankaret Pris stannar på hemsidan')
   await vidare('#bedragerier', '/#bedragerier', 'ankaret Bluffakturor stannar på hemsidan')
+  await vidare('#fore-efter', '/#fore-efter', 'ankaret till före och efter stannar på hemsidan')
+  await vidare('?utm_source=facebook&fbclid=abc#_=_', '/?utm_source=facebook&fbclid=abc#_=_', 'den som kommer från en annons eller en delad länk ser hemsidan')
+  await vidare('#error=access_denied&error_code=otp_expired', '/app/', 'en gammal inloggningslänk skickas vidare, så att appen kan säga att den gått ut')
   {
     const p = await vidare('', '/', 'hemsidan visas först också för den som är inloggad', () => { try { localStorage.setItem('sb-test-auth-token', '{}') } catch {} })
   }
@@ -108,9 +111,29 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     await p.goto(B); await p.getByRole('link', { name: 'Logga in' }).first().click()
     await p.waitForURL(/app\/#logga-in$/); await p.waitForTimeout(1200)
     kolla(await p.getByRole('heading', { name: /Logga in/ }).isVisible().catch(() => false) && await p.getByLabel('E-postadress').isVisible(), 'Logga in öppnar appens inloggning direkt, utan välkomsten')
-    for (const f of ['villkor.txt', 'bitradesavtal.txt', 'integritet.txt', 'app/manifest.webmanifest', 'manifest.webmanifest']) {
+    for (const f of ['bedrageri/', 'delning.jpg', 'delning-bedrageri.jpg', 'app/manifest.webmanifest', 'manifest.webmanifest']) {
       const r = await p.request.get(B + f); kolla(r.ok(), `${f} finns`)
     }
+    // Avtalstexterna är riktiga sidor: rubrik, inga tecken från källtexten, inget bredare än skärmen, och varje länk leder någonstans
+    await p.goto(B + '?hem')
+    const avtal = await p.evaluate(() => [...document.querySelectorAll('#sakerhet a[href]')].map((a) => a.href))
+    kolla(avtal.length === 3, 'hemsidan länkar till villkoren, biträdesavtalet och integritetspolicyn')
+    const kvar = [...avtal], sedda = new Set()
+    while (kvar.length) {
+      const u = kvar.shift(); if (sedda.has(u)) continue; sedda.add(u)
+      const namn = new URL(u).pathname, svar = await p.goto(u)
+      const s = await p.evaluate(() => ({ h1: document.querySelectorAll('h1').length, bred: document.documentElement.scrollWidth - innerWidth,
+        ratt: !/\*\*|\]\(|\| ---|^#+ |%[A-Z]+%/m.test(document.body.innerText + document.title), ord: document.querySelector('main')?.innerText.split(/\s+/).length ?? 0,
+        liten: [...document.querySelectorAll('main *')].some((e) => parseFloat(getComputedStyle(e).fontSize) < 16),
+        utkast: !/Utkast/.test(document.body.innerText) || !!document.querySelector('meta[name=robots][content=noindex]'),
+        vidare: [...document.querySelectorAll('main a, footer a')].map((a) => a.href) }))
+      kolla(svar.ok() && s.h1 === 1 && s.ord > 100 && s.ratt && s.bred <= 0 && !s.liten && s.utkast, `${namn} går att läsa (${s.ord} ord)`)
+      for (const v of s.vidare) if (v.startsWith(B)) kvar.push(v)
+    }
+    kolla(sedda.size === 7, `alla sju avtalstexter nås från varandra (${sedda.size})`)
+    await p.goto(B + '?hem')
+    const fakta = JSON.parse(await p.locator('script[type="application/ld+json"]').textContent())
+    kolla(fakta.name === 'Styrsam' && fakta.offers.lowPrice > 0 && (await p.locator('#pris dl').textContent()).replace(/\s/g, '').includes(String(fakta.offers.lowPrice)), `sökmotorerna får samma pris som sidan visar (${fakta.offers.lowPrice} kr)`)
     await c.close()
   }
   // 5. Före och efter: bilderna finns, handtaget går att dra och att flytta med tangenterna, och utan skript syns båda

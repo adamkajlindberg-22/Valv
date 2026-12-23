@@ -232,9 +232,9 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
                 <li>Styrsam är ett verktyg för styrelsens arbete. Styrsam flyttar inga pengar och ersätter inte revisorn.</li>
               </ul>
               <p className="mt-3 text-help">
-                <a href="./villkor.txt" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">Läs hela villkoren</a>
+                <a href="../villkor/" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">Läs hela villkoren</a>
                 {' och '}
-                <a href="./bitradesavtal.txt" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">biträdesavtalet</a>
+                <a href="../bitradesavtal/" target="_blank" rel="noopener" className="font-bold underline underline-offset-4">biträdesavtalet</a>
                 . Båda öppnas i en ny flik.
               </p>
             </div>

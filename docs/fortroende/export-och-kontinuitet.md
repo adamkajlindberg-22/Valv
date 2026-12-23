@@ -6,7 +6,7 @@ Föreningens uppgifter tillhör föreningen. Det ska alltid gå att ta ut dem, g
 
 ## Det som går att ta ut i dag
 
-Under Meny och Föreningen i den riktiga appen finns två knappar:
+I appen, under Meny och Föreningen, finns två knappar:
 
 - **Ladda ner attestlistan.** Varje faktura med leverantör, belopp, bankgiro, OCR-nummer, status, vem som attesterade och när, vem som bekräftade ett nytt bankgiro, och vem som markerade fakturan som betald och när. Filen öppnas direkt i ett kalkylprogram och kan skickas till revisorn.
 - **Ladda ner allt om föreningen.** En zip-fil, som öppnas med ett dubbelklick på både Windows och Mac. I den finns:

@@ -1,12 +1,12 @@
 # Allmänna villkor för Styrsam
 
-**Utkast, version 2027-01-utkast-11. Ska granskas av jurist innan det används.**
+**Utkast, version 2027-01-utkast-12. Ska granskas av jurist innan det används.**
 
 Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Styrsam”).
 
 ## 1. Vad Styrsam är
 
-Styrsam är ett verktyg för styrelsen i en bostadsrättsförening. Styrsam samlar styrelsens handlingar, fakturor att attestera, möten och protokoll, medlemmarnas ärenden och överlämningen mellan styrelser.
+Styrsam är ett verktyg för styrelsen i en bostadsrättsförening eller samfällighetsförening. Styrsam samlar styrelsens handlingar, fakturor att attestera, möten och protokoll, medlemmarnas ärenden och överlämningen mellan styrelser.
 
 Styrsam är inte en bank. Styrsam flyttar inga pengar, tar inte emot betalningar för föreningens räkning och ersätter varken förvaltare, revisor eller jurist. Styrelsen ansvarar själv för sina beslut och för föreningens ekonomi.
 

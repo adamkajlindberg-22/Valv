@@ -29,9 +29,17 @@ function innehall(mode: string): Plugin {
     epost && `<p class="mt-3">E-post: <a class="hs-lank-ljus" href="mailto:${ren(epost)}">${ren(epost)}</a></p>`,
   ].filter(Boolean).join('\n          ')
   const kontakt = rader
+  // Fakta för sökmotorerna: vad Styrsam är och vad det kostar. Samma priser som på sidan, och inget som inte står där.
+  const inkl = PRISER.map((p) => inklMoms(p.exklMoms))
+  const fakta = JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Styrsam', url: adress, image: `${adress}delning.jpg`, inLanguage: 'sv',
+    description: 'Fakturor, möten, protokoll, ärenden och dokument på ett ställe, för styrelsen i bostadsrättsföreningen.',
+    applicationCategory: 'BusinessApplication', operatingSystem: 'Alla, i webbläsaren', audience: { '@type': 'Audience', audienceType: 'Styrelser i bostadsrättsföreningar' },
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'SEK', lowPrice: Math.min(...inkl), highPrice: Math.max(...inkl), offerCount: inkl.length },
+  }).replace(/</g, '\\u003c')
   return {
     name: 'styrsam-hemsida',
-    transformIndexHtml: (html) => html.replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress)),
+    transformIndexHtml: (html) => html.replace('<!--FAKTA-->', `<script type="application/ld+json">${fakta}</script>`).replace('<!--PRISER-->', priser).replace('<!--FRANPRIS-->', kr(inklMoms(PRISER[0].exklMoms))).replace('<!--KONTAKT-->', kontakt).replaceAll('%ADRESS%', ren(adress)),
   }
 }
 

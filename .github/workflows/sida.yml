@@ -105,7 +105,7 @@ jobs:
           path: sajt
 
   # De åtta viktigaste webbläsarkontrollerna: skyddet runt fakturor, den riktiga appen, visningsläget, menyn och
-  # utseendet, byte mellan föreningar, hemsidan, registreringen och tillgängligheten. Alla trettionio körs för hand med
+  # utseendet, byte mellan föreningar, hemsidan, registreringen och tillgängligheten. Alla körs för hand med
   # kontroller/kor.sh. Hittar en kontroll ett fel läggs ingenting upp. En kontroll som stannar körs en gång till
   # innan den räknas som fel, så att en långsam maskin inte stoppar en riktig ändring.
   kontroller:

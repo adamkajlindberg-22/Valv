@@ -36,8 +36,10 @@ async function tre(namn, viewport) {
   // Menyn kommer tillbaka när man rullar uppåt, och bara då.
   const meny = () => p.locator('.hs-huvud').evaluate((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).visibility === 'visible' && r.top > -1 && r.bottom > 40 });
   ok(!(await meny()), `${namn}: menyn är borta när man rullar nedåt`);
-  await p.evaluate(() => scrollBy(0, -160)); await p.waitForTimeout(700);
-  ok(await meny(), `${namn}: menyn kommer tillbaka när man rullar uppåt`);
+  await p.evaluate(() => scrollBy(0, -160));
+  // Utan grafikkort ritas några få bilder i sekunden, så glidningen kan ta längre tid än på en vanlig dator.
+  let framme = false; for (let i = 0; i < 25 && !framme; i++) { await p.waitForTimeout(200); framme = await meny() }
+  ok(framme, `${namn}: menyn kommer tillbaka när man rullar uppåt`);
   // När resan tar slut ska huset följa med texten upp, inte ligga kvar bakom den.
   const slut = await p.evaluate(async () => { const r = document.querySelector('.resa'); scrollTo(0, scrollY + r.getBoundingClientRect().bottom - innerHeight / 2); await new Promise((k) => setTimeout(k, 300)); return Math.abs(document.querySelector('.resa-scen').getBoundingClientRect().bottom - r.getBoundingClientRect().bottom) });
   ok(slut < 2, `${namn}: huset släpper taget samtidigt som texten`);

@@ -293,11 +293,13 @@ export function Ordlista({ ord }: { ord: (keyof typeof ORD)[] }) {
   )
 }
 
-export function Falt({ etikett, hjalp, children }: { etikett: string; hjalp?: string; children: ReactNode }) {
+// Felet står under fältet det gäller, så att det syns när markören flyttas dit på en telefon.
+export function Falt({ etikett, hjalp, fel, children }: { etikett: string; hjalp?: string; fel?: string; children: ReactNode }) {
   return (
-    <label className="block max-w-[42rem]">
+    <label className={`block max-w-[42rem] ${fel ? '[&_input]:!border-err [&_select]:!border-err' : ''}`}>
       <span className="mb-2 block font-bold">{etikett}</span>
       {children}
+      {fel && <span role="alert" className="mt-2 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</span>}
       {hjalp && <span className="mt-2 block text-help text-muted">{hjalp}</span>}
     </label>
   )

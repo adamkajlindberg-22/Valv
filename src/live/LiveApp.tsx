@@ -387,7 +387,7 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
           {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
         </p>
-        <p><a href="./integritet.txt" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
+        <p><a href="../integritet/" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
       </div>
     </div>
   )
@@ -418,7 +418,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
           Är du ny här? <a href="./?visning" className={NY_LANK}>Prova utan konto</a>
           {HEMSIDA && <> eller <a href={HEMSIDA} className={NY_LANK}>läs mer om Styrsam</a></>}.
         </p>
-        <p><a href="./integritet.txt" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
+        <p><a href="../integritet/" target="_blank" rel="noopener" className={NY_LANK}>Så hanterar Styrsam personuppgifter</a></p>
       </div>
     </div>
   )
@@ -1319,6 +1319,8 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   // Avläsningen: Styrsam läser fakturan i webbläsaren och föreslår vad som ska stå i de tomma fälten.
   const [avlasning, setAvlasning] = useState<'vilar' | 'laser' | 'klar' | 'inget'>('vilar')
   const formRef = useRef<HTMLFormElement>(null)
+  const [felfalt, setFelfalt] = useState<Falt | 'grund' | null>(null)
+  const felVid = (k: Falt | 'grund') => (felfalt === k ? fel : '')
   const [avlast, setAvlast] = useState<Set<Falt>>(new Set())
   // Vad fakturan gäller, och ord i fakturans text som tyder på ett erbjudande i stället för en skuld.
   const listor = useGrundListor(foreningId)
@@ -1357,10 +1359,11 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     const belopp = beloppTal(f.belopp)
-    // Felet står under formuläret, och markören flyttas till fältet som behöver rättas.
-    const stopp = (text: string, falt?: Falt) => {
-      setFel(text)
-      if (falt) requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-falt="${falt}"]`)?.focus())
+    // Gäller felet ett fält står det under fältet och markören flyttas dit. Annars står det ovanför knappen.
+    const stopp = (text: string, falt?: Falt | 'grund') => {
+      setFel(text); setFelfalt(falt ?? null)
+      if (falt) requestAnimationFrame(() => (formRef.current?.querySelector<HTMLElement>(falt === 'grund' ? '[data-falt="grund-val"]' : `[data-falt="${falt}"]`)
+        ?? formRef.current?.querySelector<HTMLElement>('input[name="grund"]'))?.focus())
     }
     if (!harVal(val)) { stopp('Ta ett foto av fakturan eller välj pdf:en, så att den som attesterar ser den.'); return }
     if (valFel(val)) { stopp(valFel(val)); return }
@@ -1370,12 +1373,8 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
     if (!/^\d{3,4}-\d{4}$/.test(bankgiroForm(f.bankgiro))) { stopp('Skriv bankgirot från fakturan, sju eller åtta siffror, till exempel 5512-0937.', 'bankgiro'); return }
     if (!f.forfaller) { stopp('Skriv förfallodagen.', 'forfaller'); return }
     const saknas = grundSaknas(grund)
-    if (saknas) {
-      setFel(saknas)
-      requestAnimationFrame(() => (formRef.current?.querySelector<HTMLElement>('[data-falt="grund-val"]') ?? formRef.current?.querySelector<HTMLElement>('input[name="grund"]'))?.focus())
-      return
-    }
-    setFel(''); setSparar(true)
+    if (saknas) { stopp(saknas, 'grund'); return }
+    setFel(''); setFelfalt(null); setSparar(true)
     let vag = ''
     try {
       vag = await laddaUpp(foreningId, 'fakturor', await valTillFil(val))
@@ -1412,21 +1411,22 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         </div>
       )}
       <p className="text-help text-muted">Avläsningen görs i din telefon eller dator. Fakturan skickas inte till någon annan för att läsas av.</p>
-      <Falt etikett="Leverantör" hjalp={koll('leverantor')}><input data-falt="leverantor" value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Leverantör" hjalp={koll('leverantor')} fel={felVid('leverantor')}><input data-falt="leverantor" value={f.leverantor} onChange={satt('leverantor')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
       <Falt etikett="Leverantörens organisationsnummer" hjalp={koll('orgnr', 'Frivilligt. Står ofta längst ner på fakturan.')}>
         <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />
       </Falt>
-      <Falt etikett="Fakturanummer" hjalp={koll('fakturanummer')}><input data-falt="fakturanummer" value={f.fakturanummer} onChange={satt('fakturanummer')} maxLength={60} autoComplete="off" className={inmatning} /></Falt>
-      <Falt etikett="Belopp att betala, i kronor" hjalp={koll('belopp')}><input data-falt="belopp" value={f.belopp} onChange={satt('belopp')} inputMode="decimal" autoComplete="off" className={inmatning} /></Falt>
-      <Falt etikett="Bankgiro" hjalp={koll('bankgiro', 'Det ska vara bankgirot som står på fakturan. Stämmer det inte med det leverantören hade förut spärras fakturan.')}>
+      <Falt etikett="Fakturanummer" hjalp={koll('fakturanummer')} fel={felVid('fakturanummer')}><input data-falt="fakturanummer" value={f.fakturanummer} onChange={satt('fakturanummer')} maxLength={60} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Belopp att betala, i kronor" hjalp={koll('belopp')} fel={felVid('belopp')}><input data-falt="belopp" value={f.belopp} onChange={satt('belopp')} inputMode="decimal" autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Bankgiro" hjalp={koll('bankgiro', 'Det ska vara bankgirot som står på fakturan. Stämmer det inte med det leverantören hade förut spärras fakturan.')} fel={felVid('bankgiro')}>
         <input data-falt="bankgiro" value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} />
       </Falt>
       <Falt etikett="OCR-nummer eller meddelande" hjalp={koll('ocr', 'Frivilligt. Det som ska stå på betalningen. Står på fakturan, ofta längst ner.')}>
         <input value={f.ocr} onChange={satt('ocr')} maxLength={60} autoComplete="off" className={inmatning} />
       </Falt>
-      <Falt etikett="Förfallodag" hjalp={koll('forfaller')}><input type="date" data-falt="forfaller" value={f.forfaller} onChange={satt('forfaller')} className={inmatning} /></Falt>
+      <Falt etikett="Förfallodag" hjalp={koll('forfaller')} fel={felVid('forfaller')}><input type="date" data-falt="forfaller" value={f.forfaller} onChange={satt('forfaller')} className={inmatning} /></Falt>
+      <FelRad text={felVid('grund')} />
       <GrundVal listor={listor} varde={grund} satt={setGrund} />
-      <FelRad text={fel} />
+      <FelRad text={felfalt ? '' : fel} />
       <div className="flex flex-wrap items-center gap-4">
         <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar fakturan' : 'Spara fakturan'}</Knapp>
         <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>

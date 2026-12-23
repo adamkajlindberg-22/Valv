@@ -26,6 +26,12 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     await f.getByRole('button', { name: 'Skicka registreringen' }).click(); await p.waitForTimeout(200)
     kolla((await f.locator('[role=alert]').innerText()).startsWith('Skriv föreningens organisationsnummer') && skickat === null, `${namn}: ett för kort organisationsnummer stoppas`)
     await f.getByLabel('Organisationsnummer').fill('769612 3456')
+    // Den som har skrivit en siffra fel får veta det direkt, när resten är ifyllt.
+    await f.getByLabel('Ditt namn').fill('Sara Lind'); await f.getByLabel('Din roll').selectOption('ordforande'); await f.getByLabel('E-post').fill('sara@exempel.se')
+    await f.getByRole('button', { name: 'Skicka registreringen' }).click(); await p.waitForTimeout(200)
+    kolla((await f.locator('[role=alert]').innerText()).startsWith('Någon siffra i organisationsnumret är fel') && await p.evaluate(() => document.activeElement.name) === 'orgnr' && skickat === null, `${namn}: en felskriven siffra i organisationsnumret stoppas`)
+    kolla(await p.evaluate(() => { const f = document.activeElement.getBoundingClientRect(), t = document.querySelector('#anmalan [role=alert]').getBoundingClientRect(); return t.top >= f.bottom && t.top - f.bottom < 40 && t.bottom <= innerHeight && t.height > 0 }), `${namn}: förklaringen står under fältet och syns på skärmen`)
+    await f.getByLabel('Organisationsnummer').fill('769612 3459')
     await f.getByLabel('Antal hushåll').fill('42')
     await f.getByLabel('Ditt namn').fill('Sara Lind')
     await f.getByLabel('Din roll').selectOption('ordforande')
@@ -43,7 +49,7 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     kolla((await f.locator('[role=alert]').innerText()).startsWith('Registreringen skickades inte.'), `${namn}: ett okänt fel säger att registreringen inte skickades`)
     svar = { status: 204, body: '' }
     await f.getByRole('button', { name: 'Skicka registreringen' }).click(); await p.waitForTimeout(500)
-    kolla(skickat && skickat.body.p_forening === 'Brf Kastanjen' && skickat.body.p_hushall === 42 && skickat.body.p_roll === 'ordforande' && skickat.body.p_telefon === null && skickat.body.p_orgnr === '769612 3456' && !!skickat.h.apikey, `${namn}: rätt uppgifter skickas med den publika nyckeln`)
+    kolla(skickat && skickat.body.p_forening === 'Brf Kastanjen' && skickat.body.p_hushall === 42 && skickat.body.p_roll === 'ordforande' && skickat.body.p_telefon === null && skickat.body.p_orgnr === '769612 3459' && !!skickat.h.apikey, `${namn}: rätt uppgifter skickas med den publika nyckeln`)
     kolla(await p.locator('#anmalan-klar').isVisible() && !(await f.isVisible()) && await p.evaluate(() => document.activeElement.id) === 'anmalan-klar', `${namn}: tack visas och får fokus`)
     kolla(await p.locator('#anmalan-klar').getByText('kontrollerar hos Bolagsverket').isVisible() && await p.locator('#anmalan-klar').getByText('bjuder in resten av styrelsen på en gång').isVisible(), `${namn}: tacket säger vad som händer sedan`)
     kolla(p.url().endsWith('#registrera'), `${namn}: länken till registreringen stannar på hemsidan (${p.url()})`)

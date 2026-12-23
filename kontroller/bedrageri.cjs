@@ -17,9 +17,9 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   const main = () => p.locator('main').innerText();
 
   await p.goto(B + '#idag'); await vanta(p, 1500);
-  ok(/Fakturorna från (Lyftkraft Hiss AB och Fastighetsregistret Exempel AB|Fastighetsregistret Exempel AB och Lyftkraft Hiss AB) är spärrade/.test(await main()) && (await main()).includes('De är spärrade av olika skäl'), 'Idag säger att fakturorna är spärrade av olika skäl');
+  ok(/Fakturorna från (Lyftkraft Hiss AB och Exempelregistret AB|Exempelregistret AB och Lyftkraft Hiss AB) är spärrade/.test(await main()) && (await main()).includes('De är spärrade av olika skäl'), 'Idag säger att fakturorna är spärrade av olika skäl');
   await flik('Fakturor');
-  const bluff = p.locator('li', { hasText: 'Fastighetsregistret Exempel AB' });
+  const bluff = p.locator('li', { hasText: 'Exempelregistret AB' });
   const bt = await bluff.innerText();
   ok(bt.includes('stoppats som misstänkt bedrägeri i en annan förening'), 'ett bankgiro som en annan förening stoppat spärrar fakturan');
   ok(bt.includes('Namnet låter som ett register') && /Bara 7 dagar att betala|Bara \d dagar att betala/.test(bt), 'varningstecknen syns: registernamn och kort betaltid');
@@ -35,7 +35,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(await p.locator('[data-test=rad-vid-bedrageri]').isVisible(), 'rådet om vad styrelsen gör nu visas');
   const rad = await p.locator('[data-test=rad-vid-bedrageri]').innerText();
   ok(rad.includes('Betala inte fakturan.') && rad.includes('114 14') && rad.includes('ring er bank direkt'), 'rådet säger betala inte, ring banken och anmäl till polisen');
-  ok(!(await p.locator('li', { hasText: 'Fastighetsregistret Exempel AB' }).count()), 'fakturan är borta ur listan att attestera');
+  ok(!(await p.locator('li', { hasText: 'Exempelregistret AB' }).count()), 'fakturan är borta ur listan att attestera');
   const ny = ctx.waitForEvent('page');
   await p.getByRole('button', { name: 'Skriv ut bestridandet' }).click();
   const brev = await ny; await brev.waitForLoadState().catch(() => {}); await vanta(brev, 400);
@@ -46,12 +46,12 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // Leverantörer: rapporten och spärren.
   await p.goto(B + '#leverantorer'); await vanta(p, 1200);
   ok((await p.locator('[data-test=misstankta]').innerText()).includes('Du larmade'), 'den som larmade kan inte bekräfta själv');
-  ok((await p.locator('[data-test=sparrade]').innerText()).includes('Fastighetsregistret Exempel AB'), 'leverantören står som spärrad');
+  ok((await p.locator('[data-test=sparrade]').innerText()).includes('Exempelregistret AB'), 'leverantören står som spärrad');
 
   // Ledamoten ser misstanken på Idag och bekräftar den, och kan häva spärren.
   await som('Johan Nilsson, ledamot');
   await p.goto(B + '#idag'); await vanta(p, 1200);
-  ok((await main()).includes('Bekräfta misstanken om fakturan från Fastighetsregistret Exempel AB'), 'en annan ordinarie ledamot ser misstanken på Idag');
+  ok((await main()).includes('Bekräfta misstanken om fakturan från Exempelregistret AB'), 'en annan ordinarie ledamot ser misstanken på Idag');
   await p.goto(B + '#leverantorer'); await vanta(p, 1200);
   await p.getByRole('button', { name: /Bekräfta misstanken/ }).click(); await vanta(p, 1000);
   ok((await p.locator('[data-test=misstankta]').innerText()).includes('Bekräftad av'), 'misstanken är bekräftad');

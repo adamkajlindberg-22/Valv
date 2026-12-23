@@ -18,7 +18,7 @@ test('två fakturor strax under gränsen från samma leverantör inom 30 dagar v
 })
 
 test('samma belopp, registernamn och kort betaltid varnar', () => {
-  const a = f('A', { leverantor: 'Fastighetsregistret Exempel AB', belopp: 4900, forfaller: '2026-12-06' })
+  const a = f('A', { leverantor: 'Exempelregistret AB', belopp: 4900, forfaller: '2026-12-06' })
   const t = varningstecken(a, [a, f('B', { belopp: 4900, inkom: '2026-10-01', status: 'attesterad' })], 25000)
   assert.deepEqual(ids(t), ['dubblett', 'register', 'bradskande'])
   assert.match(t[2].text, /5 dagar/)

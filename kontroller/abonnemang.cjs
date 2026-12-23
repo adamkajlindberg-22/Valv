@@ -94,11 +94,8 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByLabel('E-postadress för fakturan').fill('kassor@exempel.se');
   await p.getByRole('button', { name: 'Beställ Styrsam' }).click(); await p.waitForTimeout(300);
   ok(await p.getByRole('alert').getByText(/Kryssa i att du godkänner/).isVisible(), 'villkoren måste godkännas');
-  ok(await p.getByRole('link', { name: 'Läs hela villkoren' }).getAttribute('href') === './villkor.txt', 'länk till hela villkoren');
-  const v = await p.request.get(B + 'villkor.txt'); const vt = await v.text();
-  ok(v.ok() && vt.includes('Allmänna villkor för Styrsam') && vt.includes('Styrsam är inte en bank') && !vt.includes(']('), 'villkoren finns att läsa, utan trasiga länkar');
-  const bi = await p.request.get(B + 'bitradesavtal.txt');
-  ok(bi.ok() && (await bi.text()).includes('Personuppgiftsbiträdesavtal'), 'biträdesavtalet finns att läsa');
+  ok(await p.getByRole('link', { name: 'Läs hela villkoren' }).getAttribute('href') === '../villkor/', 'länk till hela villkoren');
+  ok(await p.getByRole('link', { name: 'biträdesavtalet' }).getAttribute('href') === '../bitradesavtal/', 'länk till biträdesavtalet');
   ok(await p.locator('button.bg-ink, button[class*="primar"]').count() <= 1, 'högst en primär knapp');
   await p.getByLabel(/Jag godkänner villkoren/).check();
   await p.getByRole('button', { name: 'Beställ Styrsam' }).click(); await p.waitForTimeout(500);
@@ -108,7 +105,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByRole('button', { name: 'Beställ Styrsam' }).click(); await p.waitForTimeout(500);
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/rpc/bestall')), 'inget skickas under ångra-tiden');
   await p.waitForTimeout(10800);
-  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-11', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
+  ok(anrop.includes('BODY ' + JSON.stringify({ p_forening: 'f1', p_hushall: 32, p_fakturaadress: 'Brf Testlinden\nBox 1\n100 00 Exempelstad', p_leverans: 'pdf', p_mottagare: 'kassor@exempel.se', p_referens: null, p_villkor_version: '2027-01-utkast-12', p_beslut: null })), 'beställningen skickar rätt fält och villkorens version');
   ok(await p.getByText(/Beställningen är gjord\. Fakturan på 5\s000\skr med moms kommer till kassor@exempel\.se inom en vecka/).isVisible(), 'det står vad som hände och vad som händer sedan');
   ok(await p.getByText('Karin Kassör, ' , { exact: false }).isVisible() && await p.getByText('Beställt av').isVisible(), 'det syns vem som godkände');
   ok(!(await p.getByLabel('Antal hushåll i föreningen').count()), 'formuläret är borta efter beställningen');

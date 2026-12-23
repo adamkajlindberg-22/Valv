@@ -449,8 +449,10 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-falt small { font-size: 1rem; font-weight: 400; color: var(--c-muted); }
 .hs-falt input, .hs-falt select, .hs-falt textarea { width: 100%; min-height: 3.25rem; border: 1px solid var(--c-kontroll); border-radius: var(--radius-knapp); background: var(--c-card); color: var(--c-ink); padding: .7rem .9rem; font-size: 1.125rem; transition: border-color .2s, box-shadow .2s; }
 .hs-falt input:focus, .hs-falt select:focus, .hs-falt textarea:focus { outline: none; border-color: var(--c-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-brass) 45%, transparent); }
-.hs-falt .fel, .hs-falt [aria-invalid="true"] { border-color: var(--c-err); }
-.hs-anmalan-fel { color: var(--c-err); font-weight: 620; }
+.hs-falt .fel, .hs-falt [aria-invalid="true"], .hs-falt [aria-invalid="true"]:focus { border-color: var(--c-err); }
+.hs-anmalan-fel { display: block; color: var(--c-err); font-weight: 620; }
+.hs-anmalan-fel[hidden] { display: none; }
+.hs-falt .hs-anmalan-fel { margin-top: 0; }
 .hs-fot { border-top: 1px solid rgb(243 241 234 / .12); }
 
 }

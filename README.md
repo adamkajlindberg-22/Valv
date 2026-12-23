@@ -9,7 +9,7 @@ Enklare och tryggare styrelsearbete, i dag för bostadsrättsföreningar. Allt o
 | Designsystem och rörelsesystem | `src/index.css`, `src/motion.ts`, `src/ui.tsx` | Klart. Visas på sidan `#designsystem` |
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
-| Databas med radnivåskydd och loggning | `supabase/migrations/` (trettiotre migreringar) | Klart och testat |
+| Databas med radnivåskydd och loggning | `supabase/migrations/` | Klart och testat |
 | Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 63 kontroller, alla gröna |
 | Samma test i den riktiga databasen, utan att något sparas | `supabase/tests/kor_i_produktion.sql` | 63 kontroller och kassörens flöde, gröna 18 december |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |

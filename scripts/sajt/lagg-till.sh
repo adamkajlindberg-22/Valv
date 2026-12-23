@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lägger felsidan, sidan om bluffakturor, robots.txt och sitemap.xml i den byggda sajten, med rätt adress.
+# Lägger felsidan, sidan om bluffakturor, villkoren och de andra avtalstexterna, robots.txt och sitemap.xml i den byggda sajten, med rätt adress.
 # Användning: scripts/sajt/lagg-till.sh <sajtens mapp>   (adressen tas ur VITE_SIDANS_ADRESS)
 set -euo pipefail
 ut="$1"
@@ -15,6 +15,8 @@ done
 # Den öppna sidan om bluffakturor, för alla styrelser.
 mkdir -p "$ut/bedrageri"
 sed -e "s#%BAS%#${bas}#g" -e "s#%ADRESS%#${adress}#g" "$mapp/bedrageri.html" > "$ut/bedrageri/index.html"
+# Villkoren, biträdesavtalet, integritetspolicyn och de texter de hänvisar till, ur docs/.
+node "$mapp/juridik.mjs" "$ut" "$adress"
 # Samma typsnitt som resten av Styrsam, från den egna adressen. Inget hämtas från någon annan.
 mkdir -p "$ut/typsnitt"
 rot="$mapp/../../node_modules/@fontsource-variable"
