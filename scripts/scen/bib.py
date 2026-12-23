@@ -150,4 +150,5 @@ def himmelsvrid(namn, vinkel):
     im = bpy.data.images.load(os.path.realpath(f'{BIB}/h/{namn}_2k.hdr'), check_existing=True); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); q = a.reshape(h, w, 4)[..., :3].sum(2); k = np.convolve(np.concatenate([q[h // 2:h // 2 + 160].mean(0)] * 3), np.ones(41) / 41, 'same')[w:2 * w]; u = (k.argmax() + .5) / w
     return (math.pi - (u - .5) * 2 * math.pi) + (math.pi / 2 - math.radians(vinkel))
 KVALL = ('belfast_sunset_puresky', .125, (.84, .92, 1.10))      # kvällen som lyser på huset och gatan
-def kvall(): return himmel(KVALL[0], KVALL[1], himmelsvrid(KVALL[0], SOL[KVALL[0]] * 2), KVALL[2])
+LYFT = 3.1      # som en längre exponering: huset och gatan får mer av kvällsljuset än himlen själv visar
+def kvall(lyft=None): return himmel(KVALL[0], KVALL[1] * (lyft or LYFT), himmelsvrid(KVALL[0], SOL[KVALL[0]] * 2), KVALL[2])

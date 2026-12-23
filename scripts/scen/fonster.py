@@ -26,7 +26,7 @@ def rakt(r):
 def runt(r):
     s = grund(SM)
     if r == 'ute':
-        hus.stomme(); hus.fasadhalva(-1); hus.fasadhalva(1); hus.gatan(); bib.uvalla(); bib.kvall(); p = (0, -9, 2.2)
+        hus.stomme(); hus.fasadhalva(-1); hus.fasadhalva(1); hus.gatan(); bib.uvalla(); bib.kvall(1); p = (0, -9, 2.2)
     else: rum.bygg(r); p = (0, .3, 1.7)
     glober(); c = bpy.data.cameras.new('k'); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; o = bpy.data.objects.new('k', c); s.collection.objects.link(o); o.location = p; o.rotation_euler = (math.pi / 2, 0, 0); s.camera = o
     s.render.resolution_x, s.render.resolution_y = 512, 256; s.render.image_settings.file_format = 'OPEN_EXR'; s.render.filepath = f'{UT}/runt-{r}.exr'; bpy.ops.render.render(write_still=True)

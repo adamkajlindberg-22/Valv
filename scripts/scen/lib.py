@@ -198,14 +198,14 @@ def svarv(x, y, z, profil, m, sidor=40, namn='svarv'):
     e = ob.modifiers.new('kant', 'EDGE_SPLIT'); e.split_angle = math.radians(40)
     return _lagg(ob, m)
 
-def ror(punkter, r, m, namn='ror', slut=False, upplosning=8):
+def ror(punkter, r, m, namn='ror', slut=False, upplosning=8, sidor=10):
     P = [Vector(p) for p in punkter]; N = len(P); vag = []
     for i in range(N if slut else N - 1):
         p0, p1, p2, p3 = (P[(i + k) % N] if slut else P[max(0, min(N - 1, i + k))] for k in (-1, 0, 1, 2))
         for u in range(upplosning):
             t = u / upplosning; vag.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
     if not slut: vag.append(P[-1])
-    return _ny(namn, _rorbm(vag, r, slut), m)
+    return _ny(namn, _rorbm(vag, r, slut, sidor), m)
 
 def yta(punkter, m, uv=None, namn='yta'):
     """En platt yta av fyra hörn, med bildens uv om materialet har en bild."""

@@ -49,7 +49,7 @@ def trad(M, r, x, y, z, h, antal):
     def gren(p, d, l, t, niva):
         q = [p]
         for i in range(3): d = (d + Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .6))) * .13 + Vector((0, 0, .05))).normalized(); q.append(q[-1] + d * l / 3)
-        if t > .008: ror([tuple(c) for c in q], t, M['bark'], upplosning=2, namn='gren')
+        if t > .008: ror([tuple(c) for c in q], t, M['bark'], upplosning=2 if t > .02 else 1, sidor=6 if t > .03 else 4 if t > .014 else 3, namn='gren')
         if niva >= 3: spetsar.extend(q[1:]); return
         if niva == 2: spetsar.append(q[-1])
         for i in range(5 if niva == 0 else 4 if niva == 1 else 3):
@@ -225,9 +225,9 @@ def gatan():
             vagg(pl, yy, yy + .26, m)
             for u, zz in hal:
                 nr += 1; yta([(u - .48, yy + .17, zz), (u + .48, yy + .17, zz), (u + .48, yy + .17, zz + 1.6), (u - .48, yy + .17, zz + 1.6)], ruta if r.random() < .4 else mork, [(nr + .001, 0), (nr + .999, 0), (nr + .999, 1), (nr + .001, 1)], 'grannruta')
-                for s in (-1, 1): lada(u + s * .455, yy + .14, zz, .05, .06, 1.6, M['list'], 0); lada(u + s * .54, yy - .015, zz - .02, .12, .05, 1.68, M['list'], .006)
+                for s in (-1, 1): lada(u + s * .455, yy + .14, zz, .05, .06, 1.6, M['list'], 0); lada(u + s * .54, yy - .015, zz - .02, .12, .05, 1.68, M['list'], 0)
                 for q in (0, 1.02, 1.55): lada(u, yy + .14, zz + q, .9, .05, .05, M['list'], 0)
-                lada(u, yy + .14, zz, .05, .05, 1.6, M['list'], 0); lada(u, yy - .05, zz - .08, 1.26, .18, .07, M['list'], .01); lada(u, yy - .03, zz + 1.62, 1.26, .10, .14, M['list'], .01)
+                lada(u, yy + .14, zz, .05, .05, 1.6, M['list'], 0); lada(u, yy - .05, zz - .08, 1.26, .18, .07, M['list'], 0); lada(u, yy - .03, zz + 1.62, 1.26, .10, .14, M['list'], 0)
             for s in (-1, 1): cyl(cx + s * (b / 2 - .16), yy - .08, z, .05, h - .2, M['plat'], sidor=12)
             x += b + r.uniform(.0, .3)
     # Lyktorna, träden och bänken
