@@ -78,7 +78,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   const fick = { orgnr: await v('Leverantörens organisationsnummer'), fakturanummer: await v('Fakturanummer'), belopp: await v('Belopp att betala, i kronor'), bankgiro: await v('Bankgiro'), ocr: await v('OCR-nummer eller meddelande'), forfaller: await v('Förfallodag'),
     leverantor: await p.locator('label', { hasText: /^Leverantör(?!ens)/ }).locator('input').inputValue() };
   for (const k of Object.keys(facit)) ok(fick[k] === facit[k], 'avläst ur pdf: ' + k + ' = ' + JSON.stringify(fick[k]));
-  ok((await p.locator('[role=status]').first().innerText()).includes('Kontrollera dem mot fakturan'), 'beskedet ber ledamoten kontrollera mot fakturan');
+  ok((await p.locator('main [role=status]').allInnerTexts()).join(' ').includes('Kontrollera dem mot fakturan'), 'beskedet ber ledamoten kontrollera mot fakturan');
   ok(await p.getByText('Avläst från fakturan. Kontrollera att det stämmer.').count() === 7, 'varje avläst fält är märkt');
   await p.getByLabel('Fakturanummer').fill('2026-1185'); await vanta(p, 200);
   ok(await p.getByText('Avläst från fakturan. Kontrollera att det stämmer.').count() === 6, 'märket försvinner när ledamoten ändrar fältet');

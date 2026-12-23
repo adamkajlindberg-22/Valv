@@ -20,6 +20,8 @@ async function tre(namn, viewport) {
   for (let i = 0; i < 10; i++) {
     await p.evaluate((i) => { document.documentElement.style.scrollBehavior = 'auto'; const e = document.querySelectorAll('.kapitel')[i], r = e.getBoundingClientRect(); scrollTo(0, i ? scrollY + r.top + r.height * 0.6 - innerHeight / 2 : 0) }, i);
     await p.waitForTimeout(1300);
+    // Utan grafikkort ritas bara några bilder i sekunden. Vänta tills texten har bytts klart, högst sex sekunder.
+    await p.waitForFunction((i) => [...document.querySelectorAll('.kapitel')].every((e, j) => { const o = +getComputedStyle(e.querySelector('.kapitel-text')).opacity; return j === i ? o > 0.95 : o <= 0.05 }), i, { timeout: 6000 }).catch(() => {});
     const l = await p.evaluate((i) => { const k = [...document.querySelectorAll('.kapitel')], t = k[i].querySelector('.kapitel-text'), h = t.querySelector('h1, h2').getBoundingClientRect(), sista = t.lastElementChild.getBoundingClientRect(); return { syns: +getComputedStyle(t).opacity, andra: k.filter((e, j) => j !== i && +getComputedStyle(e.querySelector('.kapitel-text')).opacity > 0.05).length, topp: h.top, botten: sista.bottom, plan: [...document.querySelectorAll('.resa-plan rect.har')].length } }, i);
     ok(l.syns > 0.95 && l.andra === 0, `${namn}: bild ${i + 1} visar bara sin egen text`);
     ok(l.topp >= 0 && l.botten <= viewport.height + 1, `${namn}: bild ${i + 1} får plats på skärmen (${Math.round(l.topp)}–${Math.round(l.botten)} av ${viewport.height})`);
