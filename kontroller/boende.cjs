@@ -25,7 +25,9 @@ const MEJL = 'c'.repeat(64);
 
   for (const bredd of [390, 1280]) {
     const p = await ny(bredd);
-    await p.goto(B + '?visning#nyheter'); await p.waitForTimeout(1600);
+    await p.goto(B + '?visning#nyheter');
+    // Den första sidan kan ta tid när flera kontroller startar samtidigt. Vänta på innehållet, inte på klockan.
+    await p.getByRole('heading', { name: 'Sidan för de boende' }).waitFor({ timeout: 20000 }).catch(() => {}); await p.waitForTimeout(1600);
 
     // Ordföranden på sidan Från styrelsen.
     ok(await p.getByRole('heading', { name: 'Från styrelsen', level: 1 }).isVisible(), `${bredd}: sidan Från styrelsen öppnas`);
