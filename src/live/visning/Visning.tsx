@@ -111,7 +111,7 @@ export function Visning() {
     <>
       <section aria-label="Visningsläge" className="utskrift-dold visningsrad px-5 md:px-10">
         <div className="visningsrad-in">
-          <p data-test="visning-registrera" className="visningsrad-text"><span className="font-bold">Visningsläge.</span> <span className="visningsrad-om text-muted">Påhittad förening, inget sparas. </span>
+          <p data-test="visning-registrera" className="visningsrad-text"><span className="visningsrad-namn font-bold">Visningsläge.</span> <span className="visningsrad-om text-muted">Påhittad förening, inget sparas. </span>
             <a href="../#registrera" className="whitespace-nowrap py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
           <div className="visningsrad-vem">
             <Falt etikett="Du ser appen som">
@@ -123,7 +123,7 @@ export function Visning() {
           </div>
           <Rundtur visa={visa} />
           <details className="visningsrad-mer mer">
-            <summary className={LITEN_LANK}>{lage === 'aktiv' ? <span>Mer<span className="visningsrad-om"> om visningen</span></span> : `Abonnemang: ${lageOm.namn.toLowerCase()}`}</summary>
+            <summary className={LITEN_LANK}><span>Mer<span className="visningsrad-om">{lage === 'aktiv' ? ' om visningen' : `, abonnemang: ${lageOm.namn.toLowerCase()}`}</span></span></summary>
             <div className="mb-4 mt-2 space-y-4 md:max-w-xl">
               {styrelsevy && <p data-test="om-rollen"><b>{vem.namn}.</b> {vem.om}</p>}
               <p className="text-muted">Föreningen är påhittad och inget sparas. Det du gör finns kvar när du byter person, så att du kan lägga in en faktura som kassör och attestera den som ordförande. Laddar du om sidan börjar allt om.</p>

@@ -1639,11 +1639,11 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                           {a.harLank && <Knapp onClick={() => { setSkriver(a.id); setSvarar(null) }}>Skriv till medlemmen</Knapp>}
                           {!a.svar && !a.harLank && <Knapp onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara medlemmen</Knapp>}
                           <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>
-                          <Mer om={`ärende ${arendeNr(a.id)}`}>
+                          {/* Finns inget kvar att välja visas inte Mer. */ (!a.svar || !a.harLank || !handelser.some((h) => h.arendeId === a.id)) && <Mer om={`ärende ${arendeNr(a.id)}`}>
                             {!a.svar && a.harLank && <Knapp variant="lank" onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara på annat sätt</Knapp>}
                             {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
                             {!handelser.some((h) => h.arendeId === a.id) && <Knapp variant="lank" onClick={() => setLoggar(a.id)}>Skriv i händelseloggen<span className="sr-only"> för ärende {arendeNr(a.id)}</span></Knapp>}
-                          </Mer>
+                          </Mer>}
                         </>}
                   </div>
                 )}

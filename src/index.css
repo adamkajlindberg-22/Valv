@@ -319,6 +319,7 @@ input::-webkit-datetime-edit { padding: 0; }
   .visningsrad-start { text-transform: capitalize; }
   .visningsrad-text { min-height: 2.75rem; display: flex; align-items: center; gap: .75rem; }
 }
+@media (max-width: 359px) { .visningsrad-namn { display: none; } }
 @media (min-width: 768px) {
   .visningsrad { padding-block: .625rem; }
   .visningsrad-in { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 1.75rem; }
