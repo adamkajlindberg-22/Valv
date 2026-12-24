@@ -8,6 +8,13 @@ import { medMall, SVARSMALLAR } from '../src/live/svarsmallar.ts'
 const f = (id, o = {}) => ({ id, leverantorId: 'l1', leverantor: 'Takfirman Norr AB', fakturanummer: id, belopp: 15000, forfaller: '2026-12-30', inkom: '2026-12-01', status: 'att_attestera', grund: 'bestallning', ...o })
 const ids = (t) => t.map((x) => x.id)
 
+test('kort betaltid varnar inte för en väntad avtalsfaktura, men när den är spärrad', () => {
+  const kort = { forfaller: '2026-12-05', belopp: 4000, grund: 'avtal' }
+  assert.deepEqual(ids(varningstecken(f('A', kort), [], 25000)), [])
+  assert.deepEqual(ids(varningstecken(f('A', { ...kort, status: 'sparrad' }), [], 25000)), ['bradskande'])
+  assert.deepEqual(ids(varningstecken(f('A', { ...kort, grund: 'bestallning' }), [], 25000)), ['bradskande'])
+})
+
 test('två fakturor strax under gränsen från samma leverantör inom 30 dagar varnar som uppdelade', () => {
   const a = f('A'), b = f('B', { inkom: '2026-12-20', belopp: 14000 })
   assert.deepEqual(ids(varningstecken(a, [a, b], 25000)), ['uppdelad'])

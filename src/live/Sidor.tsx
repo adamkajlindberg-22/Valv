@@ -885,8 +885,12 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                   <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
                     {klara.has(b.id) ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Genomfört</Markning>
                       : farSkriva && (ordinarie || b.ansvarigId === mig.personId) ? <Knapp onClick={() => genomfort(b)}>Det är genomfört</Knapp> : null}
-                    {farSkriva && !klara.has(b.id) && <Knapp variant="lank" onClick={() => setAndras(b.id)}>Ändra<span className="sr-only"> beslutet</span></Knapp>}
-                    {prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
+                    {farSkriva && !klara.has(b.id) ? (
+                      <Mer om={b.text}>
+                        <Knapp variant="lank" onClick={() => setAndras(b.id)}>Ändra<span className="sr-only"> beslutet</span></Knapp>
+                        {prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
+                      </Mer>
+                    ) : prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
                   </div>
                 )}
               </li>

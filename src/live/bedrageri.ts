@@ -47,8 +47,10 @@ export function varningstecken(f: FakturaForTecken, alla: FakturaForTecken[], gr
     ut.push({ id: 'register', text: 'Namnet låter som ett register, en katalog eller en annons. Bluffakturor ser ofta ut så. Ta reda på vem i styrelsen som har beställt det.' })
   }
 
-  const tid = dagMellan(f.inkom, f.forfaller)
-  if (tid >= 0 && tid <= 7) {
+  // Tiden räknas från dagen då fakturan lades in. En faktura enligt ett avtal till ett känt bankgiro har ofta legat
+  // ett tag, och en varning där skulle lära styrelsen att titta förbi varningarna.
+  const tid = dagMellan(f.inkom, f.forfaller), vantad = f.grund === 'avtal' && f.status !== 'sparrad'
+  if (tid >= 0 && tid <= 7 && !vantad) {
     ut.push({ id: 'bradskande', text: `${tid === 0 ? 'Fakturan ska betalas samma dag som den kom.' : `Bara ${tid === 1 ? 'en dag' : `${tid} dagar`} att betala.`} Den som lurar vill ofta att det ska gå fort. Ta den tid ni behöver för att kontrollera fakturan.` })
   }
   return ut

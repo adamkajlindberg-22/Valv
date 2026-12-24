@@ -62,6 +62,7 @@ import { MittArende } from './MittArende'
 import { boendeLank, formularLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { Boendesidan, FranStyrelsen, Nyhetsmejl } from './FranStyrelsen'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
+import styrelserum from './rum/styrelserum.webp'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
 import type { GrundSvar } from './data'
 import { bankgiroForm, kanGallras, oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
@@ -1159,9 +1160,9 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
             const pagar = vantar[f.id]
             return (
               <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-x-6">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-start sm:gap-x-6">
                   <span className="font-bold hyphens-auto">{f.leverantor}</span>
-                  <span className="text-right font-serif text-h3 font-semibold tabular-nums sm:row-span-2">{kr(f.belopp)}</span>
+                  <span className="text-right font-serif text-h3 font-semibold tabular-nums sm:row-span-2 sm:pt-2.5">{kr(f.belopp)}</span>
                   <span className="col-span-2 sm:col-span-1 sm:col-start-1 sm:row-start-2">
                     <span className="block">Förfaller {dag(f.forfaller)}</span>
                     <span className="block text-muted">Faktura {f.fakturanummer}. <span className="whitespace-nowrap">Bankgiro <span className="tabular-nums">{f.bankgiro}</span>.</span></span>
@@ -1220,21 +1221,6 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     ladda()
                   }} />
                 ) : null)}
-                {(() => {
-                  // En länk i stället för två: den som trycker får välja mellan fel faktura och misstänkt bedrägeri.
-                  if (pagar || !farSkriva || avvisas?.id === f.id || falsk === f.id) return null
-                  const fel = (farAttestera || inlagdAvMig) && (
-                    <Knapp key="fel" variant="lank" onClick={() => { setProblem(null); setAvvisas({ id: f.id, orsak: '', fel: '', sparar: false }) }}>Fakturan är fel<span className="sr-only"> från {f.leverantor}</span></Knapp>)
-                  const bluff = <Knapp key="falsk" variant="lank" onClick={() => { setProblem(null); setFalsk(f.id) }}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp>
-                  if (!fel) return <p className="mt-2">{bluff}</p>
-                  if (problem === f.id) return (
-                    <div className="mt-2 rounded-card border border-line bg-bg px-4 py-2" data-test="problem-val">
-                      <p className="pt-1 text-help text-muted">Vad stämmer inte?</p>
-                      <div className="flex flex-wrap gap-x-6">{fel}{bluff}<Knapp variant="lank" onClick={() => setProblem(null)}>Avbryt</Knapp></div>
-                    </div>
-                  )
-                  return <p className="mt-2"><Knapp variant="lank" onClick={() => setProblem(f.id)}>Något stämmer inte med fakturan<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
-                })()}
                 {f.status === 'sparrad' && f.sparrTyp === 'okand_grund' && (
                   <div className="mt-3 kort rounded-card border border-err/60 bg-card p-4" data-test="sparr-grund">
                     <p className="flex items-start gap-2"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0 text-err" /><span>{f.sparrSkal}</span></p>
@@ -1283,6 +1269,21 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     </div>
                   </div>
                 )}
+                {(() => {
+                  // En länk i stället för två: den som trycker får välja mellan fel faktura och misstänkt bedrägeri.
+                  if (pagar || !farSkriva || avvisas?.id === f.id || falsk === f.id) return null
+                  const fel = (farAttestera || inlagdAvMig) && (
+                    <Knapp key="fel" variant="lank" onClick={() => { setProblem(null); setAvvisas({ id: f.id, orsak: '', fel: '', sparar: false }) }}>Fakturan är fel<span className="sr-only"> från {f.leverantor}</span></Knapp>)
+                  const bluff = <Knapp key="falsk" variant="lank" onClick={() => { setProblem(null); setFalsk(f.id) }}>Jag tror att fakturan är falsk<span className="sr-only">, från {f.leverantor}</span></Knapp>
+                  if (!fel) return <p className="mt-2">{bluff}</p>
+                  if (problem === f.id) return (
+                    <div className="mt-2 rounded-card border border-line bg-bg px-4 py-2" data-test="problem-val">
+                      <p className="pt-1 text-help text-muted">Vad stämmer inte?</p>
+                      <div className="flex flex-wrap gap-x-6">{fel}{bluff}<Knapp variant="lank" onClick={() => setProblem(null)}>Avbryt</Knapp></div>
+                    </div>
+                  )
+                  return <p className="mt-2"><Knapp variant="lank" onClick={() => setProblem(f.id)}>Något stämmer inte med fakturan<span className="sr-only">, från {f.leverantor}</span></Knapp></p>
+                })()}
               </li>
             )
           })}
@@ -2005,6 +2006,13 @@ function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId:
         forklaring={<Ordlista ord={['attest', 'firmatecknare', 'suppleant']} />} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!ledamoter && !fel && <Skelett rader={3} />}
+      {ledamoter && ledamoter.length > 1 && farBjuda && !nya && (
+        <div className="mb-8"><Knapp onClick={() => {
+          const h = document.getElementById('bjud-in')
+          h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+          h?.closest('section')?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true })
+        }}>Bjud in någon</Knapp></div>
+      )}
       {ledamoter && (
         <ul className="ark">
           {ledamoter.map((l) => (
@@ -2171,7 +2179,9 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
 
   return (
     <Ram>
-      <div className="max-w-md">
+      <div className="porten mx-auto" data-test="inbjudan">
+      <div className="porten-kort overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
+        <div aria-hidden="true" className="kvallshus -mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8"><img src={styrelserum} alt="" width={1440} height={678} /></div>
         <Sidhuvud titel={`Välkommen till styrelsen i ${info.forening}`}
           ingress={`${info.inbjudenAv ? `${info.inbjudenAv} har bjudit in dig` : 'Du är inbjuden'} som ${rollnamn(info.roll).toLowerCase()}. Inbjudan gäller till ${datum(info.giltigTill)}.`} />
         <p className="-mt-4 mb-8 text-muted">Styrsam samlar styrelsens arbete på ett ställe: fakturor att attestera, frågor från medlemmarna, dokument och beslut.</p>
@@ -2206,6 +2216,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
         )}
         {felrad}
         <div className="mt-8"><Etikett>Har du inte väntat dig den här inbjudan kan du låta bli att svara. Den slutar gälla av sig själv.</Etikett></div>
+      </div>
       </div>
     </Ram>
   )

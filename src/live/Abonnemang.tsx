@@ -114,6 +114,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
   const giltigt = Number.isInteger(hushall) && hushall >= 1 && hushall <= 10000
   const niva = giltigt ? prisniva(ab.typ, hushall) : null
   const harBestallt = ab.bestalld !== null
+  const er = harBestallt && ab.hushall ? prisniva(ab.typ, ab.hushall) : niva
   const satt = (k: keyof Utkast, v: string | boolean) => setU((x) => ({ ...x, [k]: v }))
 
   const skicka = (e: React.FormEvent) => {
@@ -167,8 +168,8 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
         <p className="mt-1 text-help text-muted">Så mycket blir fakturan, med 25 procent moms. Ett år i taget, med en faktura i förskott. Antalet kontrolleras bara när året förnyas.</p>
         <ul className="mt-4 ark">
           {(ab.typ === 'samfallighet' ? SAMF_PRISER : PRISER).map((p) => (
-            <li key={p.text} className={`flex items-baseline justify-between gap-4 ${niva === p ? 'font-bold' : ''}`}>
-              <span className="min-w-0 flex-1">{p.text}{niva === p ? ' (er förening)' : ''}</span>
+            <li key={p.text} className={`flex items-baseline justify-between gap-4 ${er === p ? 'font-bold' : ''}`}>
+              <span className="min-w-0 flex-1">{p.text}{er === p ? ' (er förening)' : ''}</span>
               <span className="text-right tabular-nums sm:shrink-0">{kr(inklMoms(p.exklMoms))}<span className="block text-help font-normal text-muted">{kr(p.exklMoms)} utan moms</span></span>
             </li>
           ))}
