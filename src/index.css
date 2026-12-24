@@ -319,7 +319,11 @@ input::-webkit-datetime-edit { padding: 0; }
   .visningsrad-start { text-transform: capitalize; }
   .visningsrad-text { min-height: 2.75rem; display: flex; align-items: center; gap: .75rem; }
 }
-@media (max-width: 359px) { .visningsrad-namn { display: none; } }
+/* Smala telefoner och förstorad text: bara länken, med plats för Mer till höger. */
+@media (max-width: 384px) {
+  .visningsrad-namn { display: none; }
+  .visningsrad-text { padding-right: 3.25rem; }
+}
 @media (min-width: 768px) {
   .visningsrad { padding-block: .625rem; }
   .visningsrad-in { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 1.75rem; }
@@ -327,9 +331,11 @@ input::-webkit-datetime-edit { padding: 0; }
   .visningsrad-vem { grid-area: 1 / 1; }
   .visningsrad-start { grid-area: 1 / 2; }
   .visningsrad-mer { grid-area: 1 / 3; }
-  .visningsrad-vem > label { display: grid; grid-template-columns: auto 20rem; justify-content: start; align-items: center; gap: 0 1rem; }
+  .visningsrad-vem > label { display: grid; grid-template-columns: auto minmax(0, 17rem); justify-content: start; align-items: center; gap: 0 1rem; }
   .visningsrad-vem > label > span:first-child { margin: 0; }
 }
+@media (max-width: 1199px) { .visningsrad-lage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (min-width: 768px) { .visningsrad-start, .visningsrad-mer > summary { white-space: nowrap; } }
 /* På datorn får allt plats på en rad. */
 @media (min-width: 1200px) {
   .visningsrad-in { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 1.375rem; }
