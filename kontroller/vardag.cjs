@@ -114,6 +114,7 @@ const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', 
     ok((await main()).includes('Räntan på Hisslånet är bunden till'), t('påminnelsen säger vilket lån'));
     await till('lan');
     const rad = p.locator('[data-test=lan-rad]', { hasText: 'Hisslånet' });
+    await rad.locator('details.mer > summary').click(); await vanta(p, 200);
     await rad.getByRole('button', { name: 'Ta bort Hisslånet' }).click(); await rad.getByRole('button', { name: 'Ja, ta bort' }).click(); await vanta(p, 900);
     ok(!(await p.locator('[data-test=lan-rad]', { hasText: 'Hisslånet' }).count()), t('lånet går att ta bort'));
 

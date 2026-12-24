@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import {
   arOrdinarie, avslutaForslag, dagarFran, foreslaBeslut, hamtaForslag, hamtaStyrelsen, hamtaStyrelsensEpost, lokalIdag, svaraForslag,
   STYRELSEROLLER, type Forslag, type ForslagSvar, type Ledamot, type Mig,
@@ -119,13 +119,13 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                         meddela(status === 'beslutat' ? 'Alla har svarat, och ingen har sagt nej. Beslutet är fattat och finns under Beslut att följa upp.' : status === 'till_mote' ? 'Frågan är flyttad till nästa möte.' : 'Ditt svar är sparat.')
                         setVersion((v) => v + 1)
                       }} />}
-                      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-0">
+                      {farSkriva && <div className="mt-2"><Mer om={`frågan ${f.text}`}>
                         {farSkriva && epost.length > 0 && <a className="inline-flex min-h-12 items-center font-bold underline decoration-line decoration-2 underline-offset-4"
                           href={`mailto:${epost.join(',')}?subject=${encodeURIComponent(`Fråga till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(mejltext(f))}`}>Mejla frågan till styrelsen</a>}
                         {farSkriva && <Knapp variant="lank" onClick={() => kopiera(mejltext(f))}>Kopiera texten</Knapp>}
                         {jagOrdinarie && (ute || f.skapadAv === mig.personId || jagOrdforande) && <Knapp variant="lank" disabled={arbetar === f.id} onClick={() => avsluta(f, 'till_mote')}>Ta frågan på nästa möte</Knapp>}
                         {jagOrdinarie && (f.skapadAv === mig.personId || jagOrdforande) && <Knapp variant="lank" disabled={arbetar === f.id} onClick={() => avsluta(f, 'aterkallat')}>Dra tillbaka frågan</Knapp>}
-                      </div>
+                      </Mer></div>}
                     </li>
                   )
                 })}
@@ -192,7 +192,7 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
     try { klar(await svaraForslag(f.id, svar, kommentar)) }
     catch (err) { meddelaFel(`Svaret sparades inte. ${felText(err)}`); setSparar(false) }
   }
-  if (!oppen) return <div className="mt-3"><Knapp variant="lank" onClick={() => setOppen(true)}>Ändra mitt svar</Knapp></div>
+  if (!oppen) return <div className="mt-4"><Knapp onClick={() => setOppen(true)}>Ändra mitt svar</Knapp></div>
   return (
     <form onSubmit={skicka} noValidate className="mt-4 rounded-card border border-kontroll p-4" data-test="forslag-svara">
       <fieldset>

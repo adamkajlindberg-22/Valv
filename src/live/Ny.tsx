@@ -126,18 +126,6 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
           <p className="mt-3 max-w-prose text-muted">Vad som gäller för rollen i just er förening står i stadgarna och i styrelsens egna beslut.</p>
         </section>
 
-        <section aria-labelledby="ny-styrelsen" data-test="ny-styrelsen">
-          <h2 id="ny-styrelsen" className="text-h3">Styrelsen i {foreningNamn}</h2>
-          <ul className="ark mt-3">
-            {personer.map((l) => (
-              <li key={l.personId}>
-                <span className="block font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
-                <span className="block text-muted">{l.roller.join(' och ').replace(/^./, (c) => c.toUpperCase())}{l.firmatecknare ? ', firmatecknare' : ''}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
         <section aria-labelledby="ny-forst" data-test="ny-forst">
           <h2 id="ny-forst" className="text-h3">Gör det här först</h2>
           <ul className="mt-1 divide-y divide-line">
@@ -159,6 +147,18 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
             {steg(false, 'Läs stadgarna',
               stadgar ? `${stadgar.titel}${stadgar.datum ? `, daterade ${datumMedAr(stadgar.datum)}` : ''}.` : 'Stadgarna är inte upplagda i Styrsam. Be ordföranden om dem, eller lägg upp dem under Dokument och avtal.',
               stadgar ? { namn: 'Visa stadgarna', till: () => oppnaFil(stadgar.filvag, meddela) } : { namn: 'Gå till dokumenten', till: () => ga('dokument') }, 'stadgar')}
+          </ul>
+        </section>
+
+        <section aria-labelledby="ny-styrelsen" data-test="ny-styrelsen">
+          <h2 id="ny-styrelsen" className="text-h3">Styrelsen i {foreningNamn}</h2>
+          <ul className="ark mt-3">
+            {personer.map((l) => (
+              <li key={l.personId}>
+                <span className="block font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
+                <span className="block text-muted">{l.roller.join(' och ').replace(/^./, (c) => c.toUpperCase())}{l.firmatecknare ? ', firmatecknare' : ''}</span>
+              </li>
+            ))}
           </ul>
         </section>
 

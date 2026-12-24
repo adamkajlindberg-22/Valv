@@ -119,6 +119,7 @@ const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockhol
     ok(/2030[\s\S]*Hiss\. Byta styrsystemet[\s\S]*350 000 kr/.test(m) && await p.locator('[data-test=underhall-rad]').count() === 6, t('det nya arbetet står under 2030'));
     await p.getByRole('button', { name: /Det är gjort\s*: Hiss/ }).click(); await vanta(p, 1300);
     ok(await p.locator('[data-test=underhall-rad]').count() === 5 && (await main()).includes('Gjort: 2 arbeten'), t('ett gjort arbete flyttas till Gjort'));
+    await p.locator('[data-test=underhall-rad]', { hasText: 'Trapphus.' }).locator('details.mer > summary').click(); await vanta(p, 200);
     await p.getByRole('button', { name: /^Ta bort\s*Trapphus/ }).click(); await vanta(p, 300);
     await p.getByRole('button', { name: 'Ja, ta bort' }).click(); await vanta(p, 1300);
     ok(await p.locator('[data-test=underhall-rad]').count() === 4 && !(await main()).includes('Trapphus.'), t('ett arbete går att ta bort efter en fråga'));

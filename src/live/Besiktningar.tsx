@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import {
   anmarkningAtgardad, hamtaBesiktningar, hamtaDokument, lokalIdag, nyAnmarkning, senasteBesiktningar, sparaBesiktning, taBortBesiktning,
   type Anmarkning, type Besiktning, type Besiktningstyp, type Dok, type NyBesiktning,
@@ -42,7 +42,6 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
   const [nyAnm, setNyAnm] = useState<string | null>(null)
   const [nyText, setNyText] = useState('')
   const [arbetar, setArbetar] = useState('')
-  const [fler, setFler] = useState<string | null>(null)
 
   useEffect(() => {
     let borta = false
@@ -122,15 +121,14 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
             <Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp>
           </div>
         ) : (
-          <div className="utskrift-dold mt-2 flex flex-wrap items-center gap-x-6">
+          <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
+            {farSkriva && !historik && <Knapp onClick={() => setRedigerar({ rad: null, mall: b })}>Ny besiktning är gjord<span className="sr-only">: {b.namn}</span></Knapp>}
             {d && <Knapp variant="lank" onClick={() => oppnaFil(d.filvag, meddelaFel)}>Öppna intyget<span className="sr-only"> för {b.namn}</span></Knapp>}
-            {farSkriva && !historik && <Knapp variant="lank" onClick={() => setRedigerar({ rad: null, mall: b })}>Ny besiktning är gjord<span className="sr-only">: {b.namn}</span></Knapp>}
-            {farSkriva && fler !== b.id && <Knapp variant="lank" onClick={() => setFler(b.id)}>Ändra<span className="sr-only"> {b.namn}, {datumMedAr(b.utford)}</span></Knapp>}
-            {farSkriva && fler === b.id && <>
+            {farSkriva && <Mer om={`${b.namn}, ${datumMedAr(b.utford)}`}>
               <Knapp variant="lank" onClick={() => setRedigerar({ rad: b })}>Ändra uppgifterna<span className="sr-only"> för {b.namn}</span></Knapp>
               <Knapp variant="lank" onClick={() => { setNyAnm(b.id); setNyText('') }}>Lägg till en anmärkning<span className="sr-only"> för {b.namn}</span></Knapp>
               <Knapp variant="lank" onClick={() => setTarBort(b.id)}>Ta bort<span className="sr-only"> {b.namn}, {datumMedAr(b.utford)}</span></Knapp>
-            </>}
+            </Mer>}
           </div>
         )}
       </li>

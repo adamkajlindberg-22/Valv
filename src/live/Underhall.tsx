@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKlart, type Underhall } from './data'
 import { felText, kr } from './text'
 
@@ -67,10 +67,12 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
           <Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp>
         </div>
       ) : (
-        <div className="utskrift-dold mt-2 flex flex-wrap items-center gap-x-6">
-          <Knapp variant="lank" disabled={arbetar === u.id} onClick={() => klar(u, true)}>Det är gjort<span className="sr-only">: {u.del}, {u.atgard}</span></Knapp>
+        <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
+          <Knapp disabled={arbetar === u.id} onClick={() => klar(u, true)}>Det är gjort<span className="sr-only">: {u.del}, {u.atgard}</span></Knapp>
+          <Mer om={`${u.del}, ${u.atgard}`}>
           <Knapp variant="lank" onClick={() => setRedigerar(u)}>Ändra<span className="sr-only"> {u.del}, {u.atgard}</span></Knapp>
           <Knapp variant="lank" onClick={() => setTarBort(u.id)}>Ta bort<span className="sr-only"> {u.del}, {u.atgard}</span></Knapp>
+          </Mer>
         </div>
       ))}
     </li>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat, Mer } from '../ui'
 import {
   STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaInforMotet, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
   type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
@@ -155,7 +155,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                     {farSkriva && (
                       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Knapp disabled={arbetar === p.id} onClick={() => fortsatt(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>
-                        <Knapp variant="lank" disabled={arbetar === p.id} onClick={() => taBort(p)}>Ta bort utkastet</Knapp>
+                        <Mer om={`utkastet från ${dag(p.datum)}`}><Knapp variant="lank" disabled={arbetar === p.id} onClick={() => taBort(p)}>Ta bort utkastet</Knapp></Mer>
                       </div>
                     )}
                   </li>

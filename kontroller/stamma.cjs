@@ -21,6 +21,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(await p.getByRole('heading', { name: 'Stämman', level: 1 }).isVisible(), 'sidan Stämman öppnas från Meny');
   ok(await p.getByText(/klockan 18\.30/).isVisible(), 'stämmans dag och tid visas');
   ok(await p.getByText('Föreningslokalen, Lindvägen 4').isVisible(), 'platsen visas');
+  await p.locator('[data-test=alla-frister] > summary').click(); await vanta(p, 200);
   for (const t of ['Årsredovisningen till revisorn', 'Revisionsberättelsen från revisorn', 'Skicka kallelsen till stämman', 'Skicka årsredovisningen till Bolagsverket', 'Justerat stämmoprotokoll tillgängligt för medlemmarna'])
     ok(await p.getByText(t, { exact: true }).isVisible(), `fristen visas: ${t}`);
   ok(await p.getByText('Laddplatser för elbil på gården').isVisible() && await p.getByText('Yttrande saknas').isVisible(), 'motionen visas och yttrandet saknas');

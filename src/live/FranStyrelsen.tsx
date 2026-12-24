@@ -69,31 +69,12 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
         forklaring={<p className="max-w-prose">Allt här kan läsas av den som har länken till sidan, även den som inte bor i föreningen. Skriv därför aldrig namn på boende eller något som rör en enskild lägenhet. De boende kan inte svara här. Vill de skriva till styrelsen gör de det i formuläret, och det blir ett ärende.</p>} />
       {fel && <FelRad text={fel} />}
 
-      {nyckel && (
-        <Kort className="mb-8">
-          <h2 className="font-bold">Sidan för de boende</h2>
-          <p className="mt-1 max-w-prose text-help text-muted">Där läser de boende nyheterna och dokumenten, och därifrån skriver de till styrelsen. Sätt upp anslaget med QR-koden i trapphuset, eller skicka länken i nästa utskick.</p>
-          <details className="mt-2">
-            <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Visa länken</summary>
-            <p className="break-all text-help">{boendeLank(nyckel)}</p>
-          </details>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <a href={boendeLank(nyckel)} target="_blank" rel="noopener" className="knapp inline-flex min-h-[3.25rem] items-center justify-center rounded-knapp border border-kontroll bg-card px-6 font-serif text-[1.1875rem] font-semibold text-ink no-underline">Öppna sidan</a>
-            <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, boendeLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
-            <Knapp variant="lank" onClick={kopiera}>Kopiera länken</Knapp>
-          </div>
-          <p className="mt-3 text-help text-muted" data-test="nyhetsmejl-antal">{antal === 0
-            ? 'Ingen har bett om mejl när styrelsen skriver än. De boende anmäler sig själva på sidan.'
-            : `${antal === 1 ? 'En boende' : `${antal} boende`} har bett om mejl när styrelsen skriver. Styrelsen ser inte adresserna.`}</p>
-        </Kort>
-      )}
-
       {farSkriva && <SkrivNyhet foreningId={foreningId} antal={antal} klar={() => setVersion((v) => v + 1)} />}
 
-      <section aria-labelledby="nyheterna" className="mt-10">
+      <section aria-labelledby="nyheterna">
         <h2 id="nyheterna" className="text-h3">Nyheterna</h2>
         {nyheter === null && !fel ? <p className="mt-3 text-muted" role="status">Hämtar nyheterna</p>
-          : synliga.length === 0 ? <p className="mt-3 max-w-prose text-muted">Styrelsen har inte skrivit något till de boende än.{farSkriva ? ' Skriv den första nyheten ovan, till exempel om nästa städdag eller när vattnet stängs av.' : ''}</p>
+          : synliga.length === 0 ? <p className="mt-3 max-w-prose text-muted">Styrelsen har inte skrivit något till de boende än.{farSkriva ? ' Skriv den första nyheten, till exempel om nästa städdag eller när vattnet stängs av.' : ''}</p>
           : (
             <ul className="mt-4 space-y-4">
               {synliga.map((n) => {
@@ -128,6 +109,25 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
           )}
       </section>
 
+      {nyckel && (
+        <Kort className="mt-10">
+          <h2 className="font-bold">Sidan för de boende</h2>
+          <p className="mt-1 max-w-prose text-help text-muted">Där läser de boende nyheterna och dokumenten, och därifrån skriver de till styrelsen. Sätt upp anslaget med QR-koden i trapphuset, eller skicka länken i nästa utskick.</p>
+          <details className="mt-2">
+            <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Visa länken</summary>
+            <p className="break-all text-help">{boendeLank(nyckel)}</p>
+          </details>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a href={boendeLank(nyckel)} target="_blank" rel="noopener" className="knapp inline-flex min-h-[3.25rem] items-center justify-center rounded-knapp border border-kontroll bg-card px-6 font-serif text-[1.1875rem] font-semibold text-ink no-underline">Öppna sidan</a>
+            <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, boendeLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
+            <Knapp variant="lank" onClick={kopiera}>Kopiera länken</Knapp>
+          </div>
+          <p className="mt-3 text-help text-muted" data-test="nyhetsmejl-antal">{antal === 0
+            ? 'Ingen har bett om mejl när styrelsen skriver än. De boende anmäler sig själva på sidan.'
+            : `${antal === 1 ? 'En boende' : `${antal} boende`} har bett om mejl när styrelsen skriver. Styrelsen ser inte adresserna.`}</p>
+        </Kort>
+      )}
+
       <section aria-labelledby="boendedok" className="mt-10">
         <h2 id="boendedok" className="text-h3">Dokument för de boende</h2>
         {dokument.length === 0
@@ -145,6 +145,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
 
 function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: number; klar: () => void }) {
   const { meddela } = useApp()
+  const [oppen, setOppen] = useState(false)
   const [rubrik, setRubrik] = useState('')
   const [text, setText] = useState('')
   const [visasTill, setVisasTill] = useState('')
@@ -160,7 +161,7 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     setFel(''); setSparar(true)
     try {
       const r = await publiceraNyhet(foreningId, { rubrik, text, visasTill: visasTill || null, mejla: mejla && antal > 0 })
-      setRubrik(''); setText(''); setVisasTill(''); setMejla(false)
+      setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setOppen(false)
       meddela(!mejla || antal === 0 ? 'Nyheten syns nu på sidan för de boende.'
         : r.mejlade > 0 ? `Nyheten syns nu på sidan för de boende och har mejlats till ${r.mejlade === 1 ? 'en boende' : `${r.mejlade} boende`}.`
         : 'Nyheten syns nu på sidan för de boende. Inget mejl gick iväg, eftersom e-posten från Styrsam inte är inställd än.')
@@ -168,8 +169,9 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     } catch (x) { setFel(`${felText(x)} Det du skrev finns kvar.`) }
     setSparar(false)
   }
+  if (!oppen) return <div className="mb-10"><Knapp variant="primar" onClick={() => setOppen(true)}>Skriv en nyhet</Knapp></div>
   return (
-    <Kort>
+    <Kort className="mb-10">
       <form onSubmit={skicka} noValidate className="max-w-xl space-y-5" data-test="skriv-nyhet">
         <h2 className="text-h3">Skriv en nyhet</h2>
         <Falt etikett="Rubrik">
@@ -189,7 +191,10 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
           </label>
         ) : <p className="text-help text-muted">Ingen har bett om mejl än, så nyheten syns bara på sidan.</p>}
         {fel && <p className="flex items-start gap-2 font-bold text-err" role="alert"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
-        <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Publicerar' : 'Publicera'}</Knapp>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Publicerar' : 'Publicera'}</Knapp>
+          {!sparar && <Knapp variant="lank" onClick={() => { setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setFel(''); setOppen(false) }}>Avbryt</Knapp>}
+        </div>
       </form>
     </Kort>
   )

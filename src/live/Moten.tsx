@@ -372,14 +372,18 @@ function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: 
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary" aria-hidden="true"><Ikon namn="mic" className="size-6" /></span>
           <div className="min-w-0">
             <h2 id="spela-in-rubrik" className="text-h3">Få ett förslag till protokoll</h2>
-            <p className="mt-2 max-w-prose">Spela in styrelsemötet med telefonen eller datorn. När mötet är slut skriver Styrsam ner allt som sades och gör ett förslag till protokoll efter dagordningen. Ni granskar och justerar som vanligt.</p>
+            <p className="mt-2 max-w-prose">Spela in styrelsemötet, så skriver Styrsam ut det och gör ett förslag till protokoll efter dagordningen.</p>
           </div>
         </div>
-        <ol className="mt-5 space-y-3">
+        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Välj att spela in mötet {dag(nasta.datum)}</Knapp></div>}
+        <details className="mt-3">
+        <summary className="min-h-12 cursor-pointer py-2 font-bold">Så går det till</summary>
+        <ol className="mt-2 space-y-3">
           {[
             'Kryssa i att mötet spelas in när du bestämmer det. Då står det i kallelsen.',
             'På mötesdagen trycker du på Spela in mötet, när alla i rummet vet om det.',
             'Utskriften och förslaget sparas under Dokument och läses bara av styrelsen. Ljudet tas bort.',
+            'Ni granskar förslaget och justerar protokollet som vanligt.',
           ].map((t, i) => (
             <li key={i} className="flex items-start gap-3">
               <span className="w-6 shrink-0 text-right font-serif text-h4 tabular-nums text-muted" aria-hidden="true">{i + 1}</span>
@@ -387,7 +391,7 @@ function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: 
             </li>
           ))}
         </ol>
-        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Välj att spela in mötet {dag(nasta.datum)}</Knapp></div>}
+        </details>
       </Kort>
     </section>
   )

@@ -157,6 +157,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     await p.getByRole('button', { name: 'Ställ frågan' }).click(); await vanta(p, 1300);
     m = await main();
     ok(m.includes('Köpa en ny gräsklippare') && /Birgitta Holm \(du\):\s*Ja/.test(m), t('den som frågar räknas som ja'));
+    await p.locator('[data-test=forslag-kort] details.mer > summary').first().click(); await vanta(p, 200);
     ok(await p.getByRole('link', { name: 'Mejla frågan till styrelsen' }).count() >= 1 || await p.getByRole('button', { name: 'Mejla frågan till styrelsen' }).count() >= 1, t('frågan går att mejla från egen e-post'));
     await som('Anna Ek, kassör');
     await p.goto(B + '#forslag'); await vanta(p, 1500);

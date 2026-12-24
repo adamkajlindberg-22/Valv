@@ -40,6 +40,8 @@ const MEJL = 'c'.repeat(64);
     ok((await sma(p)).length === 0, `${bredd}: tryckytorna är minst 44: ${JSON.stringify(await sma(p))}`);
 
     // Skriv en nyhet, med mejl.
+    ok(await p.locator('[data-test=skriv-nyhet]').count() === 0, `${bredd}: formuläret är stängt tills någon vill skriva`);
+    await p.getByRole('button', { name: 'Skriv en nyhet' }).click(); await p.waitForTimeout(300);
     const form = p.locator('[data-test=skriv-nyhet]');
     await form.getByRole('button', { name: 'Publicera' }).click(); await p.waitForTimeout(200);
     ok(await form.getByText('Skriv en rubrik.').isVisible(), `${bredd}: tom rubrik stoppas med en tydlig text`);
@@ -99,7 +101,7 @@ const MEJL = 'c'.repeat(64);
     await vemSom(p, 'Gunnar Berglund, revisor');
     await p.goto(B + '?visning#nyheter'); await p.waitForTimeout(1500);
     await vemSom(p, 'Gunnar Berglund, revisor');
-    ok(await p.getByRole('heading', { name: 'Nyheterna' }).isVisible() && await p.locator('[data-test=skriv-nyhet]').count() === 0, `${bredd}: revisorn läser nyheterna men kan inte skriva`);
+    ok(await p.getByRole('heading', { name: 'Nyheterna' }).isVisible() && await p.getByRole('button', { name: 'Skriv en nyhet' }).count() === 0, `${bredd}: revisorn läser nyheterna men kan inte skriva`);
     await p.close();
   }
 

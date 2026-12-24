@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaForeningsuppgifter, hamtaHandelseuppgifter, sparaHandelseuppgift, taBortHandelseuppgift, type Handelseuppgift, type NyHandelseuppgift } from './data'
 import { LAGEN, TYPNAMN, type Handelsetyp } from './handelse'
 import { FelRad } from './Sidor'
@@ -40,10 +40,10 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { forening
       {farSkriva && (tarBort === h.id ? (
         <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-2"><span className="font-bold">Ta bort uppgiften?</span><Knapp onClick={() => bort(h)}>Ja, ta bort</Knapp><Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp></div>
       ) : (
-        <div className="utskrift-dold mt-1 flex flex-wrap items-center gap-x-6">
+        <div className="utskrift-dold"><Mer om={h.rubrik}>
           <Knapp variant="lank" onClick={() => setRedigerar({ rad: h, slag: h.slag })}>Ändra<span className="sr-only"> {h.rubrik}</span></Knapp>
           <Knapp variant="lank" onClick={() => setTarBort(h.id)}>Ta bort<span className="sr-only"> {h.rubrik}</span></Knapp>
-        </div>
+        </Mer></div>
       ))}
     </li>
   )

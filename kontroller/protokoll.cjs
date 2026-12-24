@@ -115,6 +115,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     await p.getByRole('button', { name: 'Spara utkastet' }).click(); await vanta(p, 1200);
     m = await main();
     ok(m.includes('Utkast med 10 punkter och 0 beslut'), t('ett tomt beslut tas bort när utkastet sparas'));
+    await p.locator('[data-test=protokoll-utkast] details.mer > summary').click(); await vanta(p, 200);
     await p.getByRole('button', { name: 'Ta bort utkastet' }).click(); await vanta(p, 1200);
     ok(!(await main()).includes('Utkast med'), t('utkastet går att ta bort'));
 

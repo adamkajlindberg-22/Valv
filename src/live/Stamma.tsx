@@ -125,9 +125,20 @@ function Planera({ spara, avbryt }: {
   )
 }
 
-function FristLista({ frister, skickad }: { frister: Frist[]; skickad?: string | null }) {
+function FristLista({ frister, skickad, kort }: { frister: Frist[]; skickad?: string | null; kort?: boolean }) {
   // När kallelsen är skickad behövs inte raden om när den tidigast fick skickas.
   const rader = skickad ? frister.filter((f) => f.id !== 'kallelse-tidigast') : frister
+  // På sidan om stämman räcker det som kommer närmast. I formuläret syns alla, så att man ser vad dagen leder till.
+  const nasta = rader.filter((f) => dagarTill(f.datum) >= 0 && !(f.id === 'kallelse' && skickad)).slice(0, 3)
+  if (kort && nasta.length > 0 && rader.length - nasta.length > 2) return (
+    <>
+      <FristLista frister={nasta} skickad={skickad} />
+      <details className="mt-3" data-test="alla-frister">
+        <summary className="min-h-12 cursor-pointer py-2 font-bold">{rader.length - nasta.length} frister till</summary>
+        <FristLista frister={rader.filter((f) => !nasta.includes(f))} skickad={skickad} />
+      </details>
+    </>
+  )
   return (
     <ol className="ark mt-3">
       {rader.map((f) => {
@@ -185,7 +196,7 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
 
       <section>
         <h2 className="text-h3">Frister</h2>
-        <FristLista frister={frister} skickad={stamma.kallelseSkickad} />
+        <FristLista frister={frister} skickad={stamma.kallelseSkickad} kort />
       </section>
 
       <section>

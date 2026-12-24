@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaBoarea, hamtaLan, lokalIdag, sparaBoarea, sparaLan, taBortLan, type Lan, type NyttLan } from './data'
 import { omsattning, procent, summera, tal } from './lan'
 import { FelRad } from './Sidor'
@@ -104,10 +104,10 @@ export function LanSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { fo
                         <Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp>
                       </div>
                     ) : (
-                      <div className="utskrift-dold mt-2 flex flex-wrap items-center gap-x-6">
+                      <div className="utskrift-dold mt-1"><Mer om={l.namn}>
                         <Knapp variant="lank" onClick={() => setRedigerar(l)}>Ändra<span className="sr-only"> {l.namn}</span></Knapp>
                         <Knapp variant="lank" onClick={() => setTarBort(l.id)}>Ta bort<span className="sr-only"> {l.namn}</span></Knapp>
-                      </div>
+                      </Mer></div>
                     ))}
                   </li>
                 ))}
