@@ -161,6 +161,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     ok((await p.locator('main').innerText()).includes('Besök'), t('raden säger vad som hände'));
     await matt('Ärenden');
     const forsta = p.locator('main ul.ark > li').first();
+    await forsta.locator('details.mer > summary').click(); await vanta(p, 200);
     await forsta.getByRole('button', { name: /^Skriv i händelseloggen/ }).click(); await vanta(p, 300);
     form = forsta.locator('[data-test=handelse-form]');
     ok((await form.innerText()).includes('En rad går inte att ändra eller ta bort i efterhand.'), t('formuläret säger att raden inte går att ändra'));

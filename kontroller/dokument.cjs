@@ -19,7 +19,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   const b = await chromium.launch(); const fel = []; const anrop = []; const uppladdat = {};
   const ok = (v, t) => console.log((v ? 'OK   ' : 'FEL  ') + t);
   const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
-  let lage = 'aktiv';
+  let lage = 'aktiv', vagra = '';
   const dokument = [
     { id: 'd1', titel: 'Protokoll styrelsemöte oktober', typ: 'protokoll', datum: '2026-10-14', filvag: 'f1/dokument/p1.pdf', uppladdad: tid(-50) },
     { id: 'd2', titel: 'Stadgar 2019', typ: 'stadgar', datum: '2019-05-01', filvag: 'f1/dokument/s19.pdf', uppladdad: tid(-40) },
@@ -67,7 +67,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
       if (d.radering_begard_av && d.radering_begard_av !== 'p1') { dokument.splice(dokument.indexOf(d), 1); return svara(route, 200, d.filvag); }
       Object.assign(d, { radering_begard: new Date().toISOString(), radering_begard_av: 'p1' }); return svara(route, 200, 'begard');
     }
-    if (p === '/rest/v1/rpc/spara_dokument') { const d = JSON.parse(kropp()); dokument.unshift({ id: 'd9', titel: d.p_titel, typ: d.p_typ, datum: d.p_datum, filvag: d.p_filvag, uppladdad: new Date().toISOString() }); return svara(route, 200, 'd9'); }
+    if (p === '/rest/v1/rpc/spara_dokument') { const d = JSON.parse(kropp()); if (vagra && d.p_titel === vagra) { vagra = ''; return svara(route, 500, { message: 'databasen svarade inte' }); } dokument.unshift({ id: 'd9', titel: d.p_titel, typ: d.p_typ, datum: d.p_datum, filvag: d.p_filvag, uppladdad: new Date().toISOString() }); return svara(route, 200, 'd9'); }
     if (p.startsWith('/storage/v1/object/sign/dokument/')) { kropp(); return svara(route, 200, { signedURL: '/object/sign/dokument/' + p.slice('/storage/v1/object/sign/dokument/'.length) + '?token=tillfallig' }); }
     if (p.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, contentType: 'text/plain', body: 'filen' });
     if (p.startsWith('/storage/v1/object/dokument/') && m === 'POST') {
@@ -174,7 +174,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   ok(await p.getByText('En av bilderna går inte att läsa. Ta bort den och ta fotot igen.').isVisible() && !Object.keys(uppladdat).length, 'med en trasig bild sparas inget');
   await p.locator('form li', { hasText: 'Sida 4' }).getByRole('button', { name: 'Ta bort sidan' }).click(); await p.waitForTimeout(200);
   await filfalt.setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }, bild('skarp')]); await p.waitForTimeout(400);
-  ok(await p.getByText('Välj en pdf, eller ett eller flera foton. Inte båda på en gång.').isVisible(), 'pdf och foton på en gång förklaras');
+  ok(await p.getByText(/Välj en pdf, eller ett eller flera foton. Har ni flera dokument/).isVisible(), 'pdf och foton på en gång förklaras');
   if (process.env.BILD) await p.screenshot({ path: S + 'dok-sidor.png', fullPage: true });
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(3000);
   const vagar = Object.keys(uppladdat);
@@ -202,6 +202,36 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   ok(!(await p.getByRole('heading', { name: 'Skriv in ett beslut' }).count()) && await p.getByRole('button', { name: 'Skriv in ett beslut' }).isVisible(), 'Klar stänger formuläret');
   ok(await ryms(p), 'beslutssidan ryms på mobilen');
   if (process.env.BILD) await p.screenshot({ path: S + 'dok-beslut.png', fullPage: true });
+  await p.context().close();
+
+  // Många filer på en gång: namn, sort och datum föreslås, fel fil sägs till om, och det som inte sparades går att försöka med igen
+  p = await ny();
+  await meny(p, 'Dokument och avtal');
+  await p.getByRole('button', { name: 'Lägg in flera på en gång' }).click(); await p.waitForTimeout(300);
+  const flera = p.locator('[data-test=flera-dokument]'), rader = p.locator('[data-test=flera-rad]');
+  const enPdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+  await flera.locator('input[type=file]').setInputFiles([enPdf('Protokoll styrelsemöte 2025-03-12.pdf'), enPdf('Stadgar 2024.pdf'), enPdf('Hissavtal.pdf'), { ...bild('skarp'), name: 'IMG_2034.jpg' }, { name: 'lista.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') }]);
+  await p.waitForTimeout(300);
+  ok(await rader.count() === 4 && (await flera.getByRole('alert').innerText()).includes('lista.xlsx'), 'fyra filer tas emot, och kalkylarket sägs till om');
+  ok(await rader.nth(0).getByLabel('Vad det heter').inputValue() === 'Protokoll styrelsemöte 12 mars 2025' && await rader.nth(0).getByLabel('Sort').inputValue() === 'protokoll' && await rader.nth(0).getByLabel('Datum').inputValue() === '2025-03-12', 'namn, sort och datum föreslås ur filnamnet');
+  ok((await rader.nth(1).innerText()).includes('Det finns redan ett dokument med det namnet.'), 'ett dokument som redan finns sägs till om');
+  ok(await rader.nth(3).getByLabel('Vad det heter').inputValue() === '', 'kamerans eget filnamn blir inget namn på dokumentet');
+  ok(await ryms(p) && await rader.locator('input, select').evaluateAll((l) => l.every((x) => x.getBoundingClientRect().height >= 44)), 'raderna ryms på mobilen med stora fält');
+  const fore = anrop.length;
+  await p.getByRole('button', { name: 'Spara 4 dokument' }).click(); await p.waitForTimeout(400);
+  ok(await rader.locator('[role=alert]').count() === 2 && !anrop.slice(fore).some((x) => x.includes('/storage/')), 'inget laddas upp förrän avtalets slut och fotots namn är ifyllda');
+  await rader.nth(2).getByLabel('Vem avtalet är med').fill('Hissbolaget Upp'); await rader.nth(2).getByLabel('När det löper ut').fill('2028-06-30');
+  await rader.nth(3).getByLabel('Vad det heter').fill('Kvitto på färg');
+  await rader.nth(1).getByRole('button', { name: /^Ta bort filen/ }).click(); await p.waitForTimeout(200);
+  vagra = 'Hissavtal';
+  await p.getByRole('button', { name: 'Spara 3 dokument' }).click(); await p.waitForTimeout(3500);
+  ok(await rader.filter({ hasText: 'är sparat.' }).count() === 2 && (await rader.nth(1).innerText()).includes('Sparades inte.'), 'två sparas och den som misslyckades står kvar och är märkt');
+  ok(anrop.slice(fore).some((x) => x.startsWith('DELETE /storage/')), 'filen till det som inte sparades tas bort igen');
+  ok((await rader.nth(1).getByLabel('Vem avtalet är med').inputValue()) === 'Hissbolaget Upp', 'det som skrevs finns kvar');
+  await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(1500);
+  ok(await p.getByText('3 dokument är sparade.').isVisible() && !(await flera.count()), 'andra försöket sparar det sista');
+  const sparat = anrop.slice(fore).filter((x) => x.startsWith('BODY /rest/v1/rpc/spara_dokument'));
+  ok(sparat.length === 4 && sparat.at(-1).includes('"p_motpart":"Hissbolaget Upp"') && sparat.at(-1).includes('"p_slut":"2028-06-30"'), 'inget sparas två gånger, och avtalet får motpart och slutdatum');
   await p.context().close();
 
   // 7. I läsläge kan inget kastas, läggas tillbaka eller raderas, och Idag frågar inget

@@ -38,7 +38,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
     setFel('')
     const pdfer = filer.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
     if (pdfer.length > 0) {
-      if (filer.length > 1) { setFel('Välj en pdf, eller ett eller flera foton. Inte båda på en gång.'); return }
+      if (filer.length > 1) { setFel('Välj en pdf, eller ett eller flera foton. Har ni flera dokument, tryck på Avbryt och sedan på Lägg in flera på en gång under Dokument.'); return }
       val.sidor.forEach((s) => URL.revokeObjectURL(s.url))
       satt({ pdf: pdfer[0], sidor: [] })
       return

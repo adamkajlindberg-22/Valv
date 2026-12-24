@@ -81,12 +81,12 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 
   // Låst abonnemang ger läsläge.
   await som('Birgitta Holm, ordförande');
-  await p.getByText('Prova läsläge').click();
-  await p.getByLabel('Föreningens abonnemang').selectOption({ label: 'Låst' }); await vanta(p, 1200);
+  await p.locator('.visningsrad-mer > summary').click();
+  await p.getByLabel('Prova läsläge').selectOption({ label: 'Låst' }); await vanta(p, 1200);
   ok(await p.getByText('Styrsam är i läsläge', { exact: true }).isVisible(), 'låst abonnemang visar läsläget');
   await flik('Fakturor');
   ok(!(await p.getByRole('button', { name: 'Lägg in en faktura' }).count()), 'i läsläget går inget att lägga in');
-  await p.getByLabel('Föreningens abonnemang').selectOption({ label: 'Provperiod' }); await vanta(p, 1200);
+  await p.getByLabel('Prova läsläge').selectOption({ label: 'Provperiod' }); await vanta(p, 1200);
   await flik('Idag');
   ok(await p.getByText(/45 dagar kvar/).first().isVisible(), 'provperioden visar dagar kvar');
 

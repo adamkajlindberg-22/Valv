@@ -6,7 +6,7 @@ import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
@@ -1168,6 +1168,11 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                     {f.sparrTyp !== 'okand_grund' && <span className="block text-muted" data-test="grund">{grundText(f, listor, namn)}</span>}
                     {f.underlag && <span className="mt-1 block"><Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp></span>}
                     {mig.roll === 'revisor' && <span className="block"><Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp></span>}
+                    {/* Varningarna står före knappen, så att den som attesterar har läst dem. */}
+                    {f.status !== 'attesterad' && <Varningstecken tecken={tecken.get(f.id) ?? []} />}
+                    {andra.length > 0 && f.status === 'att_attestera' && !jag && (
+                      <span className="mt-2 block text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera && !inlagdAvMig ? 'Din attest är den andra.' : 'En attest till behövs.'}</span>
+                    )}
                   </span>
                   <span className="col-span-2 mt-3 flex [&>button]:w-full sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-end sm:[&>button]:w-auto">
                   {pagar === 'attest' ? <Stampel ny>Attesterad av dig</Stampel>
@@ -1183,7 +1188,6 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                           : `Fakturan från ${f.leverantor} är attesterad och sparas om ${angraTid()}.${sedan}`)}>Attestera</Knapp>}
                   </span>
                 </div>
-                {f.status !== 'attesterad' && <Varningstecken tecken={tecken.get(f.id) ?? []} />}
                 {inlagdAvMig && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
                 )}
@@ -1195,9 +1199,6 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                 ) : (
                   <p className="mt-2"><Knapp variant="lank" onClick={() => setSvararGrund(f.id)}>Säg vad fakturan gäller<span className="sr-only"> från {f.leverantor}</span></Knapp></p>
                 ))}
-                {andra.length > 0 && f.status === 'att_attestera' && !jag && (
-                  <p className="mt-2 text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera && !inlagdAvMig ? 'Din attest är den andra.' : 'En attest till behövs.'}</p>
-                )}
                 {farSkriva && (farAttestera || inlagdAvMig) && !pagar && (avvisas?.id === f.id ? (
                   <form className="mt-3 kort space-y-4 rounded-card border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); avvisa(f, false) }}>
                     <Falt etikett="Varför avvisas fakturan?" hjalp="Till exempel fel belopp, redan betald eller inte vår. Skälet sparas och syns för revisorn.">
@@ -1453,6 +1454,7 @@ const svarRubrik = (a: LiveArende, vem: string | null) => {
 function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [svarar, setSvarar] = useState<string | null>(null)
+  const [loggar, setLoggar] = useState<string | null>(null)
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
   const [nyckel, setNyckel] = useState<string | null>(null)
@@ -1629,20 +1631,24 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 : svarar === a.id && farSkriva
                 ? <SvarMedlem a={a} mig={mig} foreningNamn={foreningNamn} klar={(text) => { setSvarar(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 : (
-                  <div className={`mt-4 flex flex-wrap items-center gap-x-6 ${a.svar ? 'gap-y-3' : 'gap-y-0'}`}>
+                  <div className="arendeval mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
                     {klara.has(a.id)
                       ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
                       : las || !farSkriva ? null
                       : <>
                           {a.harLank && <Knapp onClick={() => { setSkriver(a.id); setSvarar(null) }}>Skriv till medlemmen</Knapp>}
-                          {!a.svar && <Knapp variant={a.harLank ? 'lank' : undefined} onClick={() => { setSvarar(a.id); setSkriver(null) }}>{a.harLank ? 'Svara på annat sätt' : 'Svara medlemmen'}</Knapp>}
-                          <Knapp variant={a.svar ? undefined : 'lank'} onClick={() => avsluta(a)}>Markera som klart</Knapp>
-                          {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
+                          {!a.svar && !a.harLank && <Knapp onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara medlemmen</Knapp>}
+                          <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>
+                          <Mer om={`ärende ${arendeNr(a.id)}`}>
+                            {!a.svar && a.harLank && <Knapp variant="lank" onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara på annat sätt</Knapp>}
+                            {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
+                            {!handelser.some((h) => h.arendeId === a.id) && <Knapp variant="lank" onClick={() => setLoggar(a.id)}>Skriv i händelseloggen<span className="sr-only"> för ärende {arendeNr(a.id)}</span></Knapp>}
+                          </Mer>
                         </>}
                   </div>
                 )}
               <Handelselogg a={a} nr={arendeNr(a.id)} rader={handelser.filter((h) => h.arendeId === a.id)} dokument={dokument} namn={vem} foreningNamn={foreningNamn}
-                farSkriva={farSkriva && !las && !klara.has(a.id)} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
+                farSkriva={farSkriva && !las && !klara.has(a.id)} skriver={loggar === a.id} setSkriver={(v) => setLoggar(v ? a.id : null)} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
             </li>
             )
           })}

@@ -10,6 +10,7 @@ import {
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { dag, dagarTill, felText, ihop, kr } from './text'
+import { FleraDokument } from './FleraDokument'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
@@ -480,7 +481,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   // Utskrifter och förslag från möten vars protokoll är justerat.
   const [franMoten, setFranMoten] = useState<Set<string>>(new Set())
   const [visaKorg, setVisaKorg] = useState(false)
-  const [ny, setNy] = useState(false)
+  const [ny, setNy] = useState<'' | 'ett' | 'flera'>('')
   const [borta, setBorta] = useState<Set<string>>(new Set())
   const [arbetar, setArbetar] = useState('')
   const timers = useRef(new Map<string, number>())
@@ -573,9 +574,11 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
       {!dok && !fel && <Skelett rader={3} />}
 
       {dok && farSkriva && (
-        ny
-          ? <NyttDokument foreningId={foreningId} klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
-          : <div className="mb-10"><Knapp variant="primar" onClick={() => setNy(true)}>Lägg till ett dokument</Knapp></div>
+        ny === 'ett'
+          ? <NyttDokument foreningId={foreningId} klar={(text) => { setNy(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+          : ny === 'flera'
+          ? <FleraDokument foreningId={foreningId} finns={alla} klar={(text) => { setNy(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+          : <div className="mb-10 flex flex-wrap gap-x-4 gap-y-3"><Knapp variant="primar" onClick={() => setNy('ett')}>Lägg till ett dokument</Knapp><Knapp onClick={() => setNy('flera')}>Lägg in flera på en gång</Knapp></div>
       )}
 
       {dok && farSkriva && attGallra.length > 0 && (
@@ -668,7 +671,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         </section>
       )}
       {dok && aktiva.length === 0 && attSaga.length === 0 && (
-        <Kort><p className="font-bold">Inga dokument än</p><p className="mt-1 text-muted">{farSkriva ? 'Börja med stadgarna, det senaste protokollet och försäkringsbrevet. Ett foto med telefonen går bra, och flera foton blir en pdf.' : 'Styrelsen lägger in dokumenten här.'}</p></Kort>
+        <Kort><p className="font-bold">Inga dokument än</p><p className="mt-1 text-muted">{farSkriva ? 'Börja med stadgarna, det senaste protokollet och försäkringsbrevet. Ett foto med telefonen går bra. Har ni många filer på datorn lägger ni in dem på en gång.' : 'Styrelsen lägger in dokumenten här.'}</p></Kort>
       )}
 
       {dok && korg.length > 0 && (

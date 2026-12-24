@@ -145,6 +145,15 @@ def eld():
     for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): u.data[i].uv = q
     me.materials.append(m); bpy.context.scene.collection.objects.link(bpy.data.objects.new('lagor', me))
 
+def lampfri(sc, storlek):
+    """Gömmer taklamporna för kameran och räknar bara om ytan där de satt. En beskuren lampa blir annars en vit skiva i överkanten. Biten klistras in med lampfri.py."""
+    from bpy_extras.object_utils import world_to_camera_view as till_bild
+    bpy.context.view_layer.update(); P = []
+    for o in [q for q in bpy.data.objects if q.get('taklampa') and q.type == 'MESH']:
+        o.visible_camera = False; P += [till_bild(sc, sc.camera, o.matrix_world @ v.co) for v in o.data.vertices]
+    kant = 100 / storlek[0]; x0, x1 = max(0, min(p.x for p in P) - kant), min(1, max(p.x for p in P) + kant); y0, y1 = max(0, min(p.y for p in P) - kant * storlek[0] / storlek[1]), 1
+    r = sc.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, y0, y1; print('ruta', round(x0, 4), round(x1, 4), round(y0, 4), round(y1, 4), flush=True)
+
 def bild(namn):
     lib.rensa(); bib._forlaga.clear(); rum.LADOR[:] = [{'Cube.128': .5, 'Cube.133': .42}, {'Cube.129': .5, 'Cube.133': .3}] if namn == 'bild-fore' else [{}, {}]; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SM; sc.cycles.adaptive_threshold = .025; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 8; sc.cycles.transparent_max_bounces = 24; sc.cycles.sample_clamp_indirect = 4
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
@@ -180,7 +189,8 @@ def bild(namn):
         if namn == 'r-hus': storlek = (1440, 1440); lib.kamera((-3.5, -27, 7.4), (0, 0, 6.5), 50)
         if namn == 'delning': storlek = (2400, 1260); lib.kamera((-7.6, -33, 7.4), (-5.6, 0, 6.6), 42)
         if namn == 'bild-port': storlek = (2560, 1510); lib.kamera((-.6, -7.4, 1.5), (-2.55, 0, 1.55), 40, 7.6, 1.4)
+    if os.environ.get('UTAN_TAKLAMPA'): lampfri(sc, storlek)
     bib.uvalla(); eld(); sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.resolution_percentage = int(os.environ.get('SKALA', 100)); sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True)
-    if namn == 'bild-efter': skarm(sc.render.filepath, horn)
+    if namn == 'bild-efter' and not os.environ.get('UTAN_TAKLAMPA'): skarm(sc.render.filepath, horn)
     print('klar', namn, flush=True)
 for n in NAMN: bild(n)

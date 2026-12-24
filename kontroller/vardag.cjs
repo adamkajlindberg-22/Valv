@@ -76,6 +76,10 @@ const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', 
 
     // ---------------- Kommande
     await till('kommande');
+    const langre = p.locator('[data-test=kommande-langre]');
+    ok(await langre.count() === 1 && !(await langre.evaluate((d) => d.open)), t('det som ligger mer än tre månader bort är hopfällt'));
+    await langre.locator('summary').click(); await vanta(p, 200);
+    ok(await langre.locator('[data-test=kommande-rad]').first().isVisible(), t('och går att fälla ut'));
     let m = await main();
     ok(/De närmaste sju dagarna/.test(m) && m.includes('Taklånet') && m.includes('Föreningsstämma') && m.includes('Styrelsemöte') && m.includes('Hissen i trapphus A'), t('Kommande samlar lån, möten, stämman och besiktningar'));
     ok((m.match(/Föreningsstämma/g) || []).length === 1, t('stämman står bara en gång'));

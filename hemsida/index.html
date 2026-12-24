@@ -449,7 +449,7 @@
             <li>Prova appen utan konto, så ser ni om den passar er styrelse.</li>
             <li>Registrera föreningen här. Vi kontrollerar hos Bolagsverket att du sitter i styrelsen och mejlar dig en länk inom två arbetsdagar.</li>
             <li>Med länken loggar du in och bjuder in hela styrelsen på en gång. Varje ledamot får en egen länk.</li>
-            <li>Ni lägger in era första fakturor och dokument. Provperioden räcker till efter ert nästa styrelsemöte.</li>
+            <li>Ni lägger in era första fakturor, och dokumenten i en enda omgång. Provperioden räcker till efter ert nästa styrelsemöte.</li>
           </ol>
           <div class="mt-10 text-pa-natt-svag empty:hidden"><!--KONTAKT--></div>
         </div>
@@ -458,8 +458,8 @@
             <h3 id="r-anmalan" class="hs-rubrik-3">Registrera er förening</h3>
             <p class="mt-2 text-help text-muted">Det kostar ingenting och binder er inte till något.</p>
             <label class="hs-falt mt-6"><span>Föreningens namn</span><input name="forening" required minlength="2" maxlength="200" autocomplete="organization" /></label>
-            <div class="mt-5 grid gap-5 sm:grid-cols-[1fr_12.5rem]">
-              <label class="hs-falt"><span>Organisationsnummer <small>(tio siffror)</small></span><input name="orgnr" required inputmode="numeric" maxlength="13" pattern="\s*\d{6}[\s\-]?\d{4}\s*" autocomplete="off" /></label>
+            <div class="mt-5 grid gap-5 sm:grid-cols-2">
+              <label class="hs-falt"><span>Organisationsnummer</span><input name="orgnr" required inputmode="numeric" maxlength="13" pattern="\s*\d{6}[\s\-]?\d{4}\s*" autocomplete="off" /></label>
               <label class="hs-falt"><span>Antal hushåll <small>(valfritt)</small></span><input name="hushall" type="number" inputmode="numeric" min="1" max="10000" /></label>
             </div>
             <div class="mt-5 grid gap-5 sm:grid-cols-2">

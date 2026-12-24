@@ -201,8 +201,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     ok(await p.locator('[data-test=tyck-till]').count() === 1, t('revisorn kan också tycka till'));
 
     // ---- Läsläge: ingen frågar eller svarar, men allt går att läsa
-    await p.locator('summary', { hasText: 'Prova läsläge' }).click(); await vanta(p, 300);
-    await p.getByLabel('Föreningens abonnemang').selectOption({ label: 'Låst' }); await vanta(p, 1200);
+    await p.locator('.visningsrad-mer > summary').click(); await vanta(p, 300);
+    await p.getByLabel('Prova läsläge').selectOption({ label: 'Låst' }); await vanta(p, 1200);
     await sida('revisorsfragor');
     ok(await p.locator('[data-test=revisorsfraga]').count() === 4, t('i läsläge går frågorna att läsa'));
     ok(await knapp('Ställ en fråga till styrelsen').count() === 0 && await knapp(/^Ta tillbaka frågan/).count() === 0, t('i läsläge kan revisorn inte fråga eller ta tillbaka'));

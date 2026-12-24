@@ -36,7 +36,7 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   return ut.sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '').localeCompare(b.tid ?? '') || a.titel.localeCompare(b.titel, 'sv'))
 }
 
-const plusDagar = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+export const plusDagar = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const MANADER = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december']
 export const manadsnamn = (iso: string) => MANADER[Number(iso.slice(5, 7)) - 1]
 

@@ -25,12 +25,13 @@ ${a.meddelande ? `<p>${skydda(a.meddelande)}</p>` : ''}
   return true
 }
 
-export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSkriva, klar }: {
+export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSkriva, klar, skriver = false, setSkriver = () => {} }: {
   a: LiveArende; nr: string; rader: Handelse[]; dokument: Dok[]; namn: (id: string | null) => string; foreningNamn: string; farSkriva: boolean; klar: (text: string) => void
+  // Formuläret öppnas från ärendets Mer när loggen är tom, och annars här under loggen.
+  skriver?: boolean; setSkriver?: (v: boolean) => void
 }) {
   const { meddela, meddelaFel } = useApp()
   const idag = lokalIdag()
-  const [skriver, setSkriver] = useState(false)
   const [datum, setDatum] = useState(idag)
   const [typ, setTyp] = useState('samtal')
   const [text, setText] = useState('')
@@ -52,7 +53,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
     setSparar(false)
   }
 
-  if (rader.length === 0 && !farSkriva) return null
+  if (rader.length === 0 && !(farSkriva && skriver)) return null
   return (
     <div className="mt-4" data-test="handelselogg">
       {rader.length > 0 && (

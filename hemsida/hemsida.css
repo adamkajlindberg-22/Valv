@@ -221,6 +221,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 /* ---- Stora bilder ur huset, från kant till kant. De glider lite långsammare än sidan där webbläsaren kan det. */
 .hs-bild { position: relative; overflow: hidden; height: clamp(17rem, 44vw, 40rem); background: #0B1020; }
 .hs-bild img { position: absolute; inset: -9% 0; width: 100%; height: 118%; object-fit: cover; }
+@media (min-width: 900px) and (max-width: 1500px) { #bedragerier .hs-bild img { object-position: 100% 50%; } }
 @media (max-width: 899px) { .hs-bild { height: 68vw; } #bedragerier .hs-bild img { object-position: 78% 50%; } #kontakt .hs-bild img { object-position: 12% 50%; } }
 .hs-nattsida .hs-bild::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #0B1020); }
 @supports (animation-timeline: view()) {
@@ -451,7 +452,7 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-anmalan .hs-ordning li::before { color: var(--c-ink); opacity: 1; }
 .hs-anmalan { background: var(--c-card); color: var(--c-ink); border-radius: var(--radius-card); padding: 1.75rem 1.375rem 2rem; box-shadow: 0 40px 80px -40px rgb(0 0 0 / .7); }
 @media (min-width: 640px) { .hs-anmalan { padding: 2.75rem 3rem 3rem; } }
-.hs-falt { display: grid; gap: .375rem; }
+.hs-falt { display: grid; gap: .375rem; align-content: start; }
 .hs-falt > span { font-weight: 620; }
 .hs-falt small { font-size: 1rem; font-weight: 400; color: var(--c-muted); }
 .hs-falt input, .hs-falt select, .hs-falt textarea { width: 100%; min-height: 3.25rem; border: 1px solid var(--c-kontroll); border-radius: var(--radius-knapp); background: var(--c-card); color: var(--c-ink); padding: .7rem .9rem; font-size: 1.125rem; transition: border-color .2s, box-shadow .2s; }

@@ -121,6 +121,15 @@ def bankirlampa(M, x, y, z, k=1., m='gront', watt=9):
     for s in (-1, 1): ring(x + s * .24 * k, y, z + .36 * k, .1 * k, .007 * k, M['massing'], rot=(0, math.pi / 2, 0), sidor=32)
     cyl(x, y, z + .33 * k, .035 * k, .02 * k, M['glob'], sidor=16); lampa('lampa', x, y - .02, z + .33 * k, watt, r=.05)
 
+def taklampa(gor):
+    """Märker allt som hör till en taklampa, så att en beskuren bild kan ta bort lampan men behålla ljuset (UTAN_TAKLAMPA i stillbilder.py)."""
+    def ny(*a, **k):
+        fore = set(bpy.data.objects); svar = gor(*a, **k)
+        for o in set(bpy.data.objects) - fore: o['taklampa'] = 1
+        return svar
+    return ny
+
+@taklampa
 def pendel(M, x, y, topp, langd, r=.17, watt=45, klotlampa=True):
     cyl(x, y, topp - .03, .07, .03, M['massing']); cyl(x, y, topp - langd, .008, langd, M['massing'], sidor=10)
     klot(x, y, topp - langd - r * .8, r, M['glob'], sidor=32); cyl(x, y, topp - langd - .02, .05, .06, M['massing'], r2=.03); lampa('lampa', x, y, topp - langd - r * .8, watt, r=r)
@@ -201,6 +210,7 @@ def fonstergardin(M, k, x=0., y=0., z=0., h=1.89):
         g.matrix_basis = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((1, 1, h / 1.89, 1))
     g = gardin(M, 0, -.03, 1.60 if k == 0 else 1.48, 1.3, .32 if k == 0 else .44, seed=20 + k, m=lin); g.matrix_basis = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((1, 1, h / 1.89, 1))
 
+@taklampa
 def kronan(M, x, y, topp, s=.6):
     """Takkronan över bordet. Tygskärmarna lyser av sig själva: det är det enda ljusa i modellens bild."""
     h = .8155 * s * 1.75; o = modell('Chandelier_01', x, y, topp - h, 0, hojd=h, tri=9000, bort=('lamps',))

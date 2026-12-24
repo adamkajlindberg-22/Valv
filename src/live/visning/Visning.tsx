@@ -40,8 +40,8 @@ const RUNDTUR: { vem: string; sida: string; rubrik: string; text: string; knapp:
   { vem: 'p4', sida: 'idag', rubrik: 'Två fakturor är spärrade',
     text: 'Hissfirman har skickat en faktura till ett annat bankgiro än förut. Den andra ska betalas till ett bankgiro som en annan förening har larmat om. Styrsam spärrar båda tills någon i styrelsen har kontrollerat dem.',
     knapp: 'Visa de spärrade fakturorna' },
-  { vem: 'p4', sida: 'ekonomi', rubrik: 'Attestera med två tryck',
-    text: 'Kassören Anna lade in fakturan från Lindgrens Fastighetsservice. Hon får inte attestera den själv, men Johan får. Tryck på Attestera vid fakturan och bekräfta.',
+  { vem: 'p4', sida: 'ekonomi', rubrik: 'Attestera med ett tryck',
+    text: 'Kassören Anna lade in fakturan från Lindgrens Fastighetsservice. Hon får inte attestera den själv, men Johan får. Läs varningarna vid fakturan och tryck på Attestera. Den sparas efter en liten stund, så det går att ångra.',
     knapp: 'Visa fakturorna som Johan' },
   { vem: 'p1', sida: 'kontroll', rubrik: 'Rapporten till revisorn',
     text: 'Varje attest, spärr och kontrollerat bankgiro samlas i en rapport som går att skriva ut till revisorn och stämman.',
@@ -57,12 +57,12 @@ function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
   // Rundturen börjar hopfälld, så att raden överst inte skjuter ner appen på telefonen.
   if (lage === 'klar') return null
   if (lage === 'av') return (
-    <button type="button" className={LITEN_LANK} onClick={() => { setLage('pa'); visa(RUNDTUR[0].vem, RUNDTUR[0].sida) }}>Gå en rundtur</button>
+    <button type="button" className={`visningsrad-start ${LITEN_LANK}`} onClick={() => { setLage('pa'); visa(RUNDTUR[0].vem, RUNDTUR[0].sida) }}><span><span className="visningsrad-om">Gå en </span>rundtur</span></button>
   )
   const s = RUNDTUR[steg]
   const sist = steg === RUNDTUR.length - 1
   return (
-    <div data-test="rundtur" className="mb-3 mt-2 basis-full rounded-card border border-line bg-card p-4 md:max-w-xl">
+    <div data-test="rundtur" className="visningsrad-tur mb-3 mt-2 rounded-card border border-line bg-card p-4 md:max-w-xl">
       <p className="text-help text-muted">Rundtur, steg {steg + 1} av {RUNDTUR.length}</p>
       <h2 className="mt-1 text-h3">{s.rubrik}</h2>
       <p className="mt-2">{s.text}</p>
@@ -109,45 +109,33 @@ export function Visning() {
 
   return (
     <>
-      <section aria-label="Visningsläge" className="utskrift-dold visningsrad px-5 pb-1 pt-3 md:px-10">
+      <section aria-label="Visningsläge" className="utskrift-dold visningsrad px-5 md:px-10">
         <div className="visningsrad-in">
-          <div className="visningsrad-val">
-          {/* Länken står i meningen, så att rutan inte blir högre på telefonen. */}
-          <p data-test="visning-registrera" className="visningsrad-text"><span className="font-bold">Visningsläge.</span> <span className="text-muted">Påhittad förening, inget sparas.</span>{' '}
-            <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
-          <div className="visningsrad-vem mt-2 md:mt-0">
-            <Falt etikett="Du ser appen som" >
+          <p data-test="visning-registrera" className="visningsrad-text"><span className="font-bold">Visningsläge.</span> <span className="visningsrad-om text-muted">Påhittad förening, inget sparas. </span>
+            <a href="../#registrera" className="whitespace-nowrap py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
+          <div className="visningsrad-vem">
+            <Falt etikett="Du ser appen som">
               <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>
                 {vemId === 'ny' && <option value="" disabled>{NY.namn}</option>}
                 {VEM.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
               </select>
             </Falt>
           </div>
-          </div>
-          {!styrelsevy && <p className="visningsrad-om mt-2 text-help text-muted">{vem.om}</p>}
-          <div className="visningsrad-lankar flex flex-wrap items-start gap-x-5">
-          {styrelsevy && (
-            <details className="open:basis-full">
-              <summary className={LITEN_LANK}>Om rollen</summary>
-              <p data-test="om-rollen" className="mb-3 max-w-prose">{vem.om}</p>
-            </details>
-          )}
           <Rundtur visa={visa} />
-          <details className="open:basis-full">
-            <summary className={LITEN_LANK}>
-              {lage === 'aktiv' ? 'Prova läsläge' : `Abonnemang: ${lageOm.namn.toLowerCase()}`}
-            </summary>
+          <details className="visningsrad-mer mer">
+            <summary className={LITEN_LANK}>{lage === 'aktiv' ? <span>Mer<span className="visningsrad-om"> om visningen</span></span> : `Abonnemang: ${lageOm.namn.toLowerCase()}`}</summary>
             <div className="mb-4 mt-2 space-y-4 md:max-w-xl">
-              <Falt etikett="Föreningens abonnemang" hjalp={lageOm.om}>
+              {styrelsevy && <p data-test="om-rollen"><b>{vem.namn}.</b> {vem.om}</p>}
+              <p className="text-muted">Föreningen är påhittad och inget sparas. Det du gör finns kvar när du byter person, så att du kan lägga in en faktura som kassör och attestera den som ordförande. Laddar du om sidan börjar allt om.</p>
+              <Falt etikett="Prova läsläge" hjalp={lageOm.om}>
                 <select className={inmatning} value={lage} onChange={(e) => bytLage(e.target.value as Abonnemangslage)}>
                   {LAGEN.map((l) => <option key={l.id} value={l.id}>{l.namn}</option>)}
                 </select>
               </Falt>
-              <p className="text-muted">Allt du har gjort finns kvar när du byter person, så att du kan lägga in en faktura som kassör och attestera den som ordförande. Laddar du om sidan börjar allt om.</p>
               <Knapp variant="lank" onClick={() => location.reload()}>Börja om från början</Knapp>
             </div>
           </details>
-          </div>
+          {!styrelsevy && <p className="visningsrad-roll text-help text-muted">{vem.om}</p>}
         </div>
       </section>
       {klar && (

@@ -24,8 +24,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 
   // ---- Rundturen
   const ruta = await p.locator('section[aria-label="Visningsläge"]').boundingBox();
-  ok(ruta.height < 260, 'rundturen är hopfälld och raden överst är låg: ' + Math.round(ruta.height));
-  await p.getByRole('button', { name: 'Gå en rundtur' }).click(); await vanta(p, 1300);
+  ok(ruta.height < 130, 'rundturen är hopfälld och raden överst är låg: ' + Math.round(ruta.height));
+  await p.getByRole('button', { name: 'rundtur' }).click(); await vanta(p, 1300);
   ok(await p.getByText('Rundtur, steg 1 av 3').isVisible(), 'rundturen börjar på steg 1');
   ok((await p.getByLabel('Du ser appen som').inputValue()) === 'p4', 'steg 1 visar appen som Johan');
   ok((await main()).includes('Lyftkraft Hiss AB'), 'steg 1 visar den spärrade fakturan på Idag');
@@ -36,7 +36,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok((await main()).includes('Kontrollrapport'), 'steg 3 öppnar kontrollrapporten');
   ok(!(await p.getByRole('button', { name: 'Nästa steg' }).count()), 'sista steget har ingen Nästa');
   await p.getByRole('button', { name: 'Stäng rundturen' }).click(); await vanta(p, 300);
-  ok(!(await p.locator('[data-test="rundtur"]').count()) && !(await p.getByRole('button', { name: 'Gå en rundtur' }).count()), 'rundturen går att stänga');
+  ok(!(await p.locator('[data-test="rundtur"]').count()) && !(await p.getByRole('button', { name: 'rundtur' }).count()), 'rundturen går att stänga');
 
   // ---- Attestreglerna: en föreslår, en annan godkänner
   await som('Birgitta Holm, ordförande'); await meny('Föreningen');

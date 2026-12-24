@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaMoten, hamtaStamma, lokalIdag, senasteBesiktningar,
   type Mig,
 } from './data'
-import { grupper, kalenderfil, kommande, manadsnamn, type Handelse, type Kallor, type Slag } from './kommande'
+import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
 import { dagarText, dagarTill, ihopBelopp, klockan } from './text'
 
 const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi' }
@@ -54,12 +55,27 @@ export function KommandeSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
   const [data, setData] = useState<{ k: Kallor; saknas: boolean } | null>(null)
   const [version, setVersion] = useState(0)
   const [val, setVal] = useState('Allt')
+  const [langreOppen, setLangreOppen] = useState(false)
   useEffect(() => { let borta = false; hamtaKallor(foreningId).then((d) => { if (!borta) setData(d) }); return () => { borta = true } }, [foreningId, version])
   const idag = lokalIdag()
   const alla = data ? kommande(data.k, idag) : []
   const slag = ['Allt', ...new Set(alla.map((h) => SLAG[h.slag]))]
   const visa = alla.filter((h) => val === 'Allt' || SLAG[h.slag] === val)
   const framat = visa.filter((h) => h.datum >= idag)
+  // Det närmaste kvartalet står öppet. Resten viks ihop, så att listan inte blir sju skärmar lång på telefonen.
+  const grans = plusDagar(idag, 90)
+  const nara = visa.filter((h) => h.datum <= grans), langre = visa.filter((h) => h.datum > grans)
+  const vik = nara.length > 0 && langre.length > 2
+  const Lista = ({ rader }: { rader: Handelse[] }) => (
+    <div className="space-y-10">
+      {grupper(rader, idag).map((g) => (
+        <section key={g.namn} aria-label={g.namn} data-test="kommande-grupp">
+          <h2 className={`text-h3 ${g.sen ? 'text-err' : ''}`}>{g.namn}</h2>
+          <ul className="ark mt-3">{g.rader.map((h) => <Rad key={h.slag + h.id} h={h} mig={mig} />)}</ul>
+        </section>
+      ))}
+    </div>
+  )
   const hamtaFil = () => {
     const url = URL.createObjectURL(new Blob([kalenderfil(framat, foreningNamn, new Date())], { type: 'text/calendar;charset=utf-8' }))
     const a = document.createElement('a')
@@ -94,15 +110,14 @@ export function KommandeSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
             )}
             {framat.length > 0 && <Knapp ikon="kalender" onClick={hamtaFil}>Lägg i min kalender</Knapp>}
           </div>
-          <div className="space-y-10">
-            {grupper(visa, idag).map((g) => (
-              <section key={g.namn} aria-label={g.namn} data-test="kommande-grupp">
-                <h2 className={`text-h3 ${g.sen ? 'text-err' : ''}`}>{g.namn}</h2>
-                <ul className="ark mt-3">{g.rader.map((h) => <Rad key={h.slag + h.id} h={h} mig={mig} />)}</ul>
-              </section>
-            ))}
-          </div>
-          <div className="utskrift-dold mt-8"><Knapp variant="lank" onClick={() => window.print()}>Skriv ut listan</Knapp></div>
+          {Lista({ rader: vik ? nara : visa })}
+          {vik && (
+            <details className="mt-10 border-y border-line" data-test="kommande-langre" open={langreOppen} onToggle={(e) => setLangreOppen(e.currentTarget.open)}>
+              <summary className="min-h-14 cursor-pointer py-3"><span><span className="block font-serif text-h4">Längre fram</span><span className="block text-muted">{langre.length} saker, efter {talat(grans)}</span></span></summary>
+              <div className="pb-8 pt-4">{Lista({ rader: langre })}</div>
+            </details>
+          )}
+          <div className="utskrift-dold mt-8"><Knapp variant="lank" onClick={() => { flushSync(() => setLangreOppen(true)); window.print() }}>Skriv ut listan</Knapp></div>
         </>
       )}
     </div>
