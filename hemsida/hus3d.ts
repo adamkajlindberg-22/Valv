@@ -232,6 +232,21 @@ function rutmaterial(g: BufferGeometry, delat: Delat) {
   })
 }
 
+// Medan ett rum hämtas visas en bild av det i rummets öppning, tagen i samma scen från platsen där besökaren står
+// (scripts/scen/platsbilder.mjs). Den tonar bort när det riktiga rummet är på plats, så att ingen möter en tom låda på ett långsamt nät.
+function platshallare(nr: number, plats: Texture): Mesh<PlaneGeometry, ShaderMaterial> {
+  const [x, y] = PLATS[RUM[nr]], vind = nr === 6, b = vind ? 5.8 : B, h = vind ? 3.3 : 3.1
+  const o = new Mesh(new PlaneGeometry(b, h), new ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { plats: { value: plats }, ruta: { value: new Vector2(nr % 2, Math.floor(nr / 2)) }, vind: { value: vind ? 1.17 : 0 }, ton: { value: new Color(1, 1, 1) }, syns: { value: 1 } },
+    vertexShader: 'varying vec2 u; void main(){ u=vec2(uv.x,1.-uv.y); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 u; uniform sampler2D plats; uniform vec2 ruta; uniform float vind; uniform vec3 ton; uniform float syns;
+      void main(){ if(u.y<abs(u.x-.5)*vind) discard; gl_FragColor=vec4(texture2D(plats,(clamp(u,.003,.997)+ruta)/vec2(2.,4.)).rgb*ton,syns);
+        #include <colorspace_fragment>
+      }`,
+  }))
+  o.position.set(x, y + h / 2, -0.01); o.renderOrder = 4; return o
+}
+
 function skenbild(): Texture {
   const c = document.createElement('canvas'); c.width = c.height = 128
   const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -291,6 +306,8 @@ export class Hus3D {
   private vy: Vy = { ...VYER[0][0] }
   private yta = { x: 0.7, y: 0.5, b: 0.6, h: 0.9 }
   private nu = { oppen: 0, tid: 0, k: 0 }
+  private hallare: Mesh<PlaneGeometry, ShaderMaterial>[] = []   // bilden av varje rum medan det hämtas
+  private vid = 0   // rummet man är vid, eller på väg till
   private lampor: Record<string, number> = {}
   private forsta = true
   private synlig = 1
@@ -327,7 +344,7 @@ export class Hus3D {
     const pm = new PMREMGenerator(this.r), miljo = pm.fromScene(s, 0).texture; pm.dispose(); return { runt, miljo }
   }
 
-  /** Hämtar gatan och huset först, sedan rummen i den ordning man går genom dem. */
+  /** Hämtar gatan och huset först, sedan rummen i den ordning man går genom dem. Rullar man i förväg hämtas rummet man är vid först. */
   async ladda(klart: () => void) {
     const runtblob = fetch(fil('runt.webp')).then((s) => s.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }))
     const [kvistar, fonster, karm, kvall, morgon, runtom] = await Promise.all([hamtaBild('kvistar.webp'), hamtaBild('fonster.webp'), hamtaBild('karm.webp'), hamtaBild('himmel-kvall.webp'), hamtaBild('himmel-morgon.webp'), runtblob])
@@ -344,9 +361,14 @@ export class Hus3D {
     }
     await Promise.all(FORST.map(lagg))
     klart()
+    await hamtaBild(this.liten ? 'plats-liten.webp' : 'plats.webp').then((plats) => RUM.forEach((_, nr) => { const o = this.hallare[nr] = platshallare(nr, plats); o.visible = false; this.scen.add(o) })).catch(() => {})
     await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { this.papper.set(n, await hamtaBild('p-' + n + '.webp')) }))
     await document.fonts?.load('600 84px "Jost Variable"').catch(() => {})
-    for (const r of RUM) { await lagg(r); await new Promise((k) => setTimeout(k, 40)) }   // ett andetag mellan rummen, så att sidan går att rulla under tiden
+    const kvar = RUM.map((_, nr) => nr), langt = (nr: number) => nr >= this.vid ? nr - this.vid : 10 + this.vid - nr
+    while (kvar.length) {
+      const nr = kvar.reduce((a, b) => langt(b) < langt(a) ? b : a); kvar.splice(kvar.indexOf(nr), 1)
+      await lagg(RUM[nr]); await new Promise((k) => setTimeout(k, 40))   // ett andetag mellan rummen, så att sidan går att rulla under tiden
+    }
     this.farSkarpt = true
   }
 
@@ -454,12 +476,19 @@ export class Hus3D {
     const tid = this.nu.tid
     for (const [n, tecken] of [['fasadV', -1], ['fasadH', 1]] as const) { const g = this.delar[n]?.grupp.userData.gangjarn as Group | undefined; if (g) { const o = mjuk(this.nu.oppen); g.rotation.y = tecken * o * 2.62; g.position.x = tecken * (HB - 0.002 * (1 - Math.min(1, o * 20))) } }   // halvorna överlappar lite när huset är stängt, så att skarven inte syns
 
+    this.vid = Math.min(6, Math.max(0, Math.round(i) - 2))
     // Ljuset: det rum man är i lyser, de andra vilar.
     const natt = new Color(0.1, 0.125, 0.22), dag = new Color(1, 1, 1), ute = new Color(1 + tid * 0.75, 1 + tid * 0.5, 1 + tid * 0.28)
     RUM.forEach((n, j) => {
       const avst = Math.abs(i - (j + 2)), mal = i <= 1 ? (i < 0.25 ? 0 : mellan(l.kapitel === 1 ? l.k : s * 0.3 - 0.1, 0.1 + j * 0.09, 0.3 + j * 0.09)) : i > sist - 1 ? 1 : Math.max(0.2, 1 - avst * 0.85)
       this.lampor[n] = lin(this.lampor[n] ?? 0, mal, fl); const d = this.delar[n]
       if (d) { d.tona(this.lampor[n], natt, dag); d.grupp.visible = this.nu.oppen > 0.01 }
+      const h = this.hallare[j]
+      if (h) {
+        const u = h.material.uniforms; u.ton.value.copy(natt).lerp(dag, this.lampor[n]); if (d) u.syns.value -= dt * 2.2
+        h.visible = this.nu.oppen > 0.01
+        if (u.syns.value <= 0) { this.scen.remove(h); h.geometry.dispose(); h.material.dispose(); delete this.hallare[j] }
+      }
     })
     for (const n of ['stomme', 'gata']) this.delar[n]?.tona(1, natt, ute)
     // Står huset öppet vilar portarnas insidor, så att rummen är det som lyser.

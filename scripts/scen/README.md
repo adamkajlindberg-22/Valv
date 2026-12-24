@@ -15,6 +15,7 @@ Huset, gatan och de sju rummen byggs med Python i Blender, och ljuset räknas ut
 | `husfil.py` | Packar `.hus`-filerna till ungefär halva storleken, utan att något går förlorat. Hemsidan läser bara packade filer |
 | `dubbla.py` | Letar efter ytor som ligger exakt i varandra. De flimrar på hemsidan. Kör den när något har byggts om |
 | `fonster.py` | Det man ser genom fönstren från gatan (`fonster.webp`), gardiner och saker på fönsterbrädan (`karm.webp`), rundbilder av rummen till blänket (`runt.webp`) och de två himlarna |
+| `platsbilder.mjs <mapp>` | Fotograferar varje rum i hemsidans egen 3D-scen, från där besökaren står på dator och på telefon. Ger `plats.png` och `plats-liten.png`, som sparas som webp (kvalitet 72) i `hemsida/hus/`. Bilden visas i rummets öppning medan rummet hämtas. Kör om den när ett rum har bakats om. |
 | `stillbilder.py` | Stillbilder: rummen när huset inte ritas i tre dimensioner, de stora bilderna längre ned och bilden till delningsbilden |
 | `prov.py`, `prov_hus.py` | Snabba provbilder av ett rum eller hela huset |
 
