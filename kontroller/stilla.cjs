@@ -6,6 +6,7 @@ const HEM = process.env.STILLA_ADRESS || 'http://127.0.0.1:4190/';
 const ARG = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const text = (p) => p.evaluate(() => ['h1', 'p', 'a'].map((q) => { const r = document.querySelector('.kapitel-topp ' + q).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join() }).join(' '));
 // Hur olika två bilder är, från 0 till 255 i snitt per punkt, när den ena har skalats lite. Rätt läge ska vara det bästa.
+// Himlens ton skiljer någon nyans på korta telefoner. Felet som provet är till för gav 27 till 34.
 const olika = (p, a, b) => p.evaluate(async ([a, b]) => {
   const W = 400, las = async (s, z) => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob()), H = Math.round(W * i.height / i.width), c = new OffscreenCanvas(W, H).getContext('2d'); c.drawImage(i, W / 2 * (1 - z), H / 2 * (1 - z), W * z, H * z); return c.getImageData(0, 0, W, H).data };
   const mal = await las(b, 1), ut = {};
@@ -30,7 +31,7 @@ async function prova(b, w, h) {
   await p.addStyleTag({ content: '.resa-duk,.resa-dis,.resa-in,.hs-huvud,.kapitel-text{transition:none!important}.kapitel-text,.resa-dis,.resa-in,.hs-huvud{visibility:hidden!important}html.utan3d .resa-duk{opacity:0!important}' });
   const tre = (await p.screenshot()).toString('base64'); await p.evaluate(() => document.documentElement.classList.add('utan3d')); await p.waitForTimeout(200);
   const d = await olika(p, (await p.screenshot()).toString('base64'), tre);
-  ok(d[1] < 4 && d[1] < d[1.03] * 0.8 && d[1] < d[0.97] * 0.8, `${w}×${h}: huset är lika stort och står på samma plats i stillbilden och i 3D (skillnad ${d[1]}, 3 % större ${d[1.03]}, 3 % mindre ${d[0.97]})`);
+  ok(d[1] < 6 && d[1] < d[1.03] * 0.8 && d[1] < d[0.97] * 0.8, `${w}×${h}: huset är lika stort och står på samma plats i stillbilden och i 3D (skillnad ${d[1]}, 3 % större ${d[1.03]}, 3 % mindre ${d[0.97]})`);
   ok(konsol.length === 0, `${w}×${h}: inga fel ${konsol.join(' | ').slice(0, 200)}`); await c.close();
 }
 (async () => {
