@@ -13,6 +13,7 @@ Huset, gatan och de sju rummen byggs med Python i Blender, och ljuset räknas ut
 | `baka.py` | Bakar ljuset i en del och skriver `<del>.hus` och tre bilder av samma yta: `<del>-stor.webp`, `<del>.webp` och `<del>-liten.webp`. För rummen också `<rum>-yta.webp`: hur ytan lutar och hur blank den är |
 | `laga.py` | Lagar prickar på små ytor efter bakningen. De blev för små för att få eget ljus och lånar färgen från ytan bredvid |
 | `husfil.py` | Packar `.hus`-filerna till ungefär halva storleken, utan att något går förlorat. Hemsidan läser bara packade filer |
+| `dubbla.py` | Letar efter ytor som ligger exakt i varandra. De flimrar på hemsidan. Kör den när något har byggts om |
 | `fonster.py` | Det man ser genom fönstren från gatan (`fonster.webp`), gardiner och saker på fönsterbrädan (`karm.webp`), rundbilder av rummen till blänket (`runt.webp`) och de två himlarna |
 | `stillbilder.py` | Stillbilder: rummen när huset inte ritas i tre dimensioner, de stora bilderna längre ned och bilden till delningsbilden |
 | `prov.py`, `prov_hus.py` | Snabba provbilder av ett rum eller hela huset |
