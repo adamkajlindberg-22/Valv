@@ -1175,7 +1175,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                       <span className="mt-2 block text-help text-muted">{andra.join(' och ')} har attesterat. {farAttestera && !inlagdAvMig ? 'Din attest är den andra.' : 'En attest till behövs.'}</span>
                     )}
                   </span>
-                  <span className="col-span-2 mt-3 flex [&>button]:w-full sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-end sm:[&>button]:w-auto">
+                  <span className="col-span-2 mt-3 flex [&>button]:w-full sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:min-h-[3.25rem] sm:items-center sm:justify-end sm:[&>button]:w-auto">
                   {pagar === 'attest' ? <Stampel ny>Attesterad av dig</Stampel>
                     : f.status === 'sparrad' ? <Stampel ton="varning">Spärrad</Stampel>
                     : jag ? <Markning ton="mässing">Väntar på en attest till</Markning>
