@@ -41,7 +41,7 @@ Sätt `BIB` först, se ovan.
 3. `python fonster.py <bilder> <ut> 48 <del>` för `karm`, `himmel` och `rum-<rum>` och `runt-<rum>` för varje rum samt `runt-ute`. Sist `samla`, som sätter ihop bilderna. Ändras ett rum behöver båda dess bilder göras om.
 4. `python stillbilder.py <bilder> <ut> 44` gör stillbilderna. Med namn efter siffran görs bara de bilderna, till exempel `40 bild-fore bild-efter` för jämförelsen av bordet på startsidan. De två behöver också `jost.ttf` (lapparna) och `skarm-idag.png` (en skärmbild av sidan Idag, 390×800 i tre gångers skärpa) i mappen med bilder. `SKALA=25` ger små provbilder.
 5. Kopiera `.hus` och `.webp` till `hemsida/hus/`. PNG-filerna behövs inte där. Delningsbilden görs med `scripts/delningsbild.mjs`.
-6. Fotografera den första vyn med `scripts/hus-stillbild.mjs` och lägg bilderna i `hemsida/hus/hem-bred.webp`, `hemsida/hus/hem-hog.webp` och `src/live/rum/kvall.webp`. Har fasaden ändrats måste fönstrens läge i `src/live/Kvallshus.tsx` mätas om.
+6. `node scripts/scen/startbilder.mjs <mapp>` gör den första vyn, `hem-bred.webp` och `hem-hog.webp` (kvalitet 78) i `hemsida/hus/`. Huset i dem ska stå exakt där 3D-huset står, annars ser sidan ut att zooma när de byts. Reglerna finns vid `.resa-bild` i `hemsida.css`, och `kontroller/stilla.cjs` prövar det. Bilden i appen, `src/live/rum/kvall.webp`, tas med `scripts/hus-stillbild.mjs`. Har fasaden ändrats måste fönstrens läge i `src/live/Kvallshus.tsx` mätas om.
 
 En enda del kan bakas om för sig när bara den har ändrats.
 

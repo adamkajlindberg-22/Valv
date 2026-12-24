@@ -196,11 +196,11 @@ function rutmaterial(g: BufferGeometry, delat: Delat) {
   const van = Math.min(3, Math.floor((mitt.y + 0.2) / VAN)), nr = van > 2 ? 6 : van * 2 + (mitt.x > 0 ? 1 : 0), [rx, ry] = PLATS[RUM[nr]]
   return new ShaderMaterial({
     uniforms: {
-      pa: { value: 0 }, advent: ADVENT, mitt: { value: mitt }, hel: { value: hel }, fro: { value: Math.abs(mitt.x * 0.731 + mitt.y * 0.317) % 1 }, dag: { value: 0 }, fonster: { value: delat.fonster }, karm: { value: delat.karm },
+      advent: ADVENT, mitt: { value: mitt }, hel: { value: hel }, fro: { value: Math.abs(mitt.x * 0.731 + mitt.y * 0.317) % 1 }, dag: { value: 0 }, fonster: { value: delat.fonster }, karm: { value: delat.karm },
       rum: { value: new Vector3(rx, ry, nr) }, matt: { value: nr === 6 ? new Vector3(5.8, 3.3, 4.3) : new Vector3(B, 3.1, 4.3) },
     },
     vertexShader: 'varying vec3 q; varying vec3 d; varying vec3 w0; uniform vec3 mitt; void main(){ w0=position; q=position-mitt; d=position-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 q; varying vec3 d; varying vec3 w0; uniform float pa; uniform float fro; uniform vec3 hel; uniform float advent; uniform float dag; uniform sampler2D fonster; uniform sampler2D karm; uniform vec3 rum; uniform vec3 matt;
+    fragmentShader: `varying vec3 q; varying vec3 d; varying vec3 w0; uniform float fro; uniform vec3 hel; uniform float advent; uniform float dag; uniform sampler2D fonster; uniform sampler2D karm; uniform vec3 rum; uniform vec3 matt;
       float h1(float n){ return fract(sin(n*91.345+fro*47.13)*4375.85); }
       float rund(vec2 p, float r){ return 1.-smoothstep(r-.008,r+.008,length(p)); }
       void main(){ vec3 r=normalize(d); float hojd=hel.y, bas=-hojd*.5; vec2 p=q.xy; bool stor=hojd>1.2 && hel.x>1.; float a=h1(1.), b=h1(2.), c=h1(3.); float tat=max(fwidth(w0.x),fwidth(w0.y));
@@ -220,7 +220,7 @@ function rutmaterial(g: BufferGeometry, delat: Delat) {
             if(stake){ float lys=0.; for(int i=0;i<7;i++){ float m=float(i)-3.; vec2 o=s-vec2(m*.09,.343-abs(m)*.068); lys+=exp(-dot(o,o)*160.)*.30; } f+=vec3(1.,.70,.36)*lys; } }
         }
         // Glaset: himlen speglas svagt, mer när det är släckt
-        vec3 kall=mix(vec3(.022,.028,.055),vec3(.13,.13,.22),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=mix(kall,f*mix(1.,.8,dag)+kall*.10,pa);
+        vec3 kall=mix(vec3(.022,.028,.055),vec3(.13,.13,.22),clamp(q.y/hojd+.5+q.x*.12,0.,1.)); kall=mix(kall,vec3(.62,.42,.34),dag*.55); f=f*mix(1.,.8,dag)+kall*.10;
         if(r.z>0.){   // sett inifrån, när huset är öppet: huset mitt emot i skymningen, bakom rummets gardiner
           vec2 u=w0.xy+clamp(r.xy/max(r.z,.2),vec2(-1.6),vec2(1.6))*7.; float tak=11.4-abs(mod(u.x+3.,9.)-4.5)*.42; vec2 fc=vec2(u.x/1.9,(u.y+.4)/3.05), fi=floor(fc), ff=fract(fc)-.5; float tand=fract(sin(dot(fi,vec2(12.99,78.23)))*4375.5);
           vec3 himmel=mix(vec3(.17,.095,.075),vec3(.022,.034,.090),smoothstep(8.,13.5,u.y)); float ut=(1.-smoothstep(.19,.24,abs(ff.x)))*(1.-smoothstep(.26,.31,abs(ff.y))); vec3 hus=mix(vec3(.020,.018,.026),vec3(.034,.024,.026),step(4.5,mod(u.x+3.,9.)));
@@ -405,7 +405,7 @@ export class Hus3D {
   /** b och h är ytan som ritas, synlig höjden som alltid syns också när webbläsarens fält är framme. */
   mata(b: number, h: number, synlig: number) {
     this.bredd = b; this.hojd = h; this.synlig = synlig; this.smal = b / synlig < 1
-    this.punkter = Math.min(window.devicePixelRatio || 1, this.liten ? 1.75 : 2); this.storlek()
+    this.punkter = Math.min(window.devicePixelRatio || 1, this.liten ? 1.75 : 2); this.storlek(); this.manen()
   }
   private storlek() {
     this.r.setPixelRatio(this.punkter); this.r.setSize(this.bredd, this.hojd, false); this.kam.aspect = this.bredd / this.hojd
@@ -462,7 +462,8 @@ export class Hus3D {
 
     // Kameran
     const v = this.vy, tan = Math.tan((this.kam.fov * Math.PI) / 360), av = Math.max(v.h / y.h, v.w / (y.b * this.kam.aspect)) / (2 * tan)
-    const vrid = v.vrid + l.pekare[0] * 0.05, lut = v.lut + l.pekare[1] * -0.025 + 0.012
+    const foljer = l.kapitel === 0 ? s : 1   // den första vyn rör sig bara när man rullar
+    const vrid = v.vrid + l.pekare[0] * 0.05 * foljer, lut = v.lut + l.pekare[1] * -0.025 * foljer + 0.012
     this.kam.position.set(v.x + Math.sin(vrid) * av, v.y + Math.sin(lut) * av, v.z + Math.cos(vrid) * Math.cos(lut) * av)
     this.kam.lookAt(v.x, v.y, v.z)
     this.kam.setViewOffset(this.bredd, this.hojd, (0.5 - y.x) * this.bredd, (0.5 - y.y) * this.hojd, this.bredd, this.hojd)
@@ -494,16 +495,14 @@ export class Hus3D {
     // Står huset öppet vilar portarnas insidor, så att rummen är det som lyser.
     const op = mjuk(this.nu.oppen), port = ute.clone().multiply(new Color(1 - 0.5 * op, 1 - 0.56 * op, 1 - 0.5 * op))
     for (const n of ['fasadV', 'fasadH']) this.delar[n]?.tona(1, natt, port)
-    let nr = 0
-    for (const n of ['fasadV', 'fasadH']) for (const o of this.delar[n]?.rutor ?? []) { nr++; o.material.uniforms.pa.value = mjuk((t - 0.25 - ((nr * 5) % 14) * 0.13) / 0.7); o.material.uniforms.dag.value = tid }
+    for (const n of ['fasadV', 'fasadH']) for (const o of this.delar[n]?.rutor ?? []) { o.material.uniforms.dag.value = tid }
 
     // Träden, bänkarna och lyktorna på gatan löses upp när kameran går in i huset, så att de inte skymmer rummen.
     const bort = mellan(i, 1.05, 1.5) * (1 - mellan(i, sist - 0.55, sist - 0.1))
     if (this.delar.gata) { this.delar.gata.bortom.value = bort; this.delar.gata.dampa(1 - bort) }
 
     this.rorelser(l, t, i)
-    this.himmel.uniforms.mane.value.set(this.smal ? 0.315 : -0.15, this.smal ? 0.31 : 0.29, -1)
-    this.himmel.uniforms.mr.value = this.smal ? 0.024 : 0.018; this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
+    this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
     const rum = RUM[Math.min(6, Math.max(0, Math.round(i) - 2))], dm = (this.damm.material as ShaderMaterial).uniforms
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
     this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)
@@ -559,6 +558,19 @@ export class Hus3D {
       if (vi.visare) { const h = vi.visare.userData.hem as Vector3, v = -mjuk(a7 / 0.85) * Math.PI * 2, c = PLATS.vind[1] + 1.52, d = h.y - c; vi.visare.rotation.z = v; vi.visare.position.set(h.x - Math.sin(v) * d, c + Math.cos(v) * d, h.z) }
       for (const n of Object.keys(vi)) if (n.startsWith('nyckel')) { flytta(vi[n], 0, lin(0.35, 0, mellan(a7, 0.3, 0.7)) + Math.sin(t * 0.8) * 0.02, 0); vi[n].rotation.y = lin(-1.3, 0.25, mellan(a7, 0.3, 0.8)) + Math.sin(t * 0.6) * 0.22 }
     }
+  }
+
+  // Månen står på samma plats intill huset i den första vyn hur fönstret än ser ut, precis som i stillbilden. Himlen är ett klot runt
+  // gatan och kameran står olika långt bort, så platsen räknas om från det vanliga fönstret, där huset har höjden h0.
+  private manen() {
+    const u = this.himmel.uniforms, f = VYER[0][0], r = this.ruta(0), h0 = this.smal ? 0.505 : 0.83, h = Math.min(r.h, (r.b * this.kam.aspect * f.h) / f.w), q = h / h0
+    const vrid = f.vrid, lut = f.lut + 0.012, mal = new Vector3(f.x, f.y, f.z), tan = Math.tan((this.kam.fov * Math.PI) / 360)
+    const kam = (h: number) => new Vector3(Math.sin(vrid), Math.sin(lut), Math.cos(vrid) * Math.cos(lut)).multiplyScalar(f.h / h / (2 * tan)).add(mal)
+    const c0 = kam(h0), c = kam(h), fram = mal.clone().sub(c0).normalize(), sida = fram.clone().cross(new Vector3(0, 1, 0)).normalize(), upp = sida.clone().cross(fram)
+    const d0 = new Vector3(this.smal ? 0.315 : -0.15, this.smal ? 0.31 : 0.29, -1).setLength(150).sub(c0), djup = d0.dot(fram)
+    const d = fram.clone().addScaledVector(sida, (q * d0.dot(sida)) / djup).addScaledVector(upp, (q * d0.dot(upp)) / djup).normalize()
+    const cd = c.dot(d), langd = Math.sqrt(cd * cd - c.lengthSq() + 150 * 150) - cd
+    u.mane.value.copy(c).addScaledVector(d, langd); u.mr.value = (this.smal ? 0.024 : 0.018) * q * (langd / d0.length())
   }
 
   // Går det trögt tas speglingen bort först, och sedan ritas huset med färre bildpunkter i stället för att hacka.
