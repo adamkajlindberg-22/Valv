@@ -104,7 +104,8 @@ export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: strin
                   aria-invalid={r.fel ? true : undefined} aria-describedby={r.fel ? `${formId}-fel-${r.id}` : undefined}
                   className={inmatning} />
               </label>
-              {rader.length > 1 && (
+              {/* Tomma rader hoppas över, så bara en rad som inte gick behöver kunna tas bort. */}
+              {rader.length > 1 && r.fel && (
                 <Knapp variant="lank" onClick={() => setRader((rs) => rs.filter((x) => x.id !== r.id))}>
                   Ta bort<span className="sr-only"> person {i + 1}</span>
                 </Knapp>

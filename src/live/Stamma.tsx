@@ -4,6 +4,7 @@ import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, s
 import { dagarText, dagarTill, datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
 import { FelRad } from './Sidor'
+import { pappersark, skrivUtPapper } from './papper.ts'
 
 const VECKOR: [number, string][] = [[2, 'Två veckor före'], [3, 'Tre veckor före'], [4, 'Fyra veckor före'], [6, 'Sex veckor före']]
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -175,14 +176,16 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
     const motionsPunkt = dagordning.findIndex((p) => /motion/i.test(p))
     const punkter = dagordning.map((p, i) => `<li>${skydda(p)}${i === motionsPunkt && stamma.motioner.length
       ? `<ul>${stamma.motioner.map((m) => `<li>Motion: ${skydda(m.rubrik)}${m.inlamnadAv ? `, från ${skydda(m.inlamnadAv)}` : ''}</li>`).join('')}</ul>` : ''}</li>`).join('')
-    flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Kallelse till föreningsstämma</title>
-<style>body{font:13pt/1.5 Georgia,serif;max-width:40em;margin:3em auto;padding:0 1em;color:#111}h1{font-size:20pt;margin:0 0 .3em}ol{padding-left:1.4em}li{margin:.2em 0}.liten{font-size:10.5pt;color:#444}</style></head>
-<body><p class="liten">${skydda(foreningNamn)}</p><h1>Kallelse till ordinarie föreningsstämma</h1>
-<p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma<br><strong>${skydda(datumMedAr(stamma.datum))} klockan ${skydda(klockan(stamma.tid))}</strong>${stamma.plats ? `<br>${skydda(stamma.plats)}` : ''}</p>
-<h2 style="font-size:14pt">Dagordning</h2><ol>${punkter}</ol>
-<p>Årsredovisningen och revisionsberättelsen finns hos styrelsen senast ${skydda(datumMedAr(handlingar.datum))}.</p>
-<p class="liten">Styrelsen</p></body></html>`)
-    flik.document.close(); flik.focus(); flik.print()
+    skrivUtPapper(flik, pappersark({
+      titel: 'Kallelse till föreningsstämma', forening: foreningNamn, hoger: 'Kallelse',
+      extra: `.nar{border:.8pt solid #A8853F;border-radius:2mm;padding:5mm 6mm;margin:0 0 4mm}.nar b{display:block;font:300 18pt/1.25 "Jost Variable",Jost,sans-serif}ol{columns:1}ol>li::marker{color:#555}`,
+      kropp: `<h1>Kallelse till ordinarie föreningsstämma</h1>
+<p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma.</p>
+<p class="nar"><b>${skydda(datumMedAr(stamma.datum))} klockan ${skydda(klockan(stamma.tid))}</b>${stamma.plats ? skydda(stamma.plats) : ''}</p>
+<h2>Dagordning</h2><ol>${punkter}</ol>
+<div class="ihop"><p>Årsredovisningen och revisionsberättelsen finns hos styrelsen senast ${skydda(datumMedAr(handlingar.datum))}.</p>
+<p>Styrelsen i ${skydda(foreningNamn)}</p></div>`,
+    }))
   }
 
   return (

@@ -144,7 +144,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
           )}
 
           {stammer.length > 0 && (
-            <details data-test="avst-stammer">
+            <details className="papper-oppen" data-test="avst-stammer">
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Stämmer med en attesterad faktura: {antalText(stammer.length, 'en utbetalning', 'utbetalningar')}, {kr(summa(stammer))}</summary>
               <ul className="ark mt-3">
                 {stammer.map((r) => {
@@ -161,7 +161,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
           )}
 
           {forklarade.length > 0 && (
-            <details data-test="avst-forklarade">
+            <details className="papper-oppen" data-test="avst-forklarade">
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Förklarade: {antalText(forklarade.length, 'en utbetalning', 'utbetalningar')}, {kr(summa(forklarade))}</summary>
               <ul className="ark mt-3">
                 {forklarade.map((r) => (

@@ -50,7 +50,7 @@ export async function hamtaKallor(f: string): Promise<{ k: Kallor; saknas: boole
 }
 
 // Allt som har ett datum, på ett ställe. Sidan läser bara: raden ändras på sin egen sida.
-export function KommandeSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
+export function KommandeSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela } = useApp()
   const [data, setData] = useState<{ k: Kallor; saknas: boolean } | null>(null)
   const [version, setVersion] = useState(0)
@@ -95,7 +95,7 @@ export function KommandeSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
       {!data && <Skelett rader={4} />}
       {data?.saknas && <Kort ton="varning" className="mb-6"><p className="font-bold">Allt gick inte att hämta, så listan kan sakna något.</p><div className="mt-4"><Knapp onClick={() => { setData(null); setVersion((v) => v + 1) }}>Försök igen</Knapp></div></Kort>}
       {data && alla.length === 0 && !data.saknas && (
-        <Kort><p className="font-bold">Inget med ett datum är inlagt</p><p className="mt-1 max-w-prose text-muted">Lägg in årets uppgifter, avtalens uppsägningstider eller nästa styrelsemöte, så samlas de här.</p></Kort>
+        <Kort><p className="font-bold">Inget med ett datum är inlagt</p><p className="mt-1 max-w-prose text-muted">Lägg in årets uppgifter, avtalens uppsägningstider eller nästa styrelsemöte, så samlas de här.</p>{farSkriva && <div className="mt-4"><Knapp variant="primar" onClick={() => ga('aret')}>Lägg in årets uppgifter</Knapp></div>}</Kort>
       )}
       {alla.length > 0 && (
         <>

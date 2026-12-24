@@ -3,6 +3,7 @@ import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inm
 import { hamtaAllt, lokalIdag, type Uttag } from './data'
 import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
 import { datumMedAr, felText, kr } from './text'
+import { pappersark, skrivUtPapper } from './papper.ts'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
 
@@ -43,11 +44,11 @@ const POPUP = 'Webbläsaren stoppade fönstret med sammanfattningen. Tillåt fö
 function skrivUtSammanfattning(foreningNamn: string, period: string, stycken: string[], meddela: (t: string) => void) {
   const flik = window.open('', '_blank')
   if (!flik) { meddela(POPUP); return }
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Kontroll av fakturorna, ${skydda(foreningNamn)}</title>
-<style>body{font:13pt/1.55 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}.liten{font-size:11pt;color:#444}</style></head>
-<body><p class="liten">${skydda(foreningNamn)}</p><h1>Så har föreningens fakturor kontrollerats</h1><p class="liten">${skydda(period)}</p>
-${stycken.map((t) => `<p>${skydda(t)}</p>`).join('')}</body></html>`)
-  flik.document.close(); flik.focus(); flik.print()
+  skrivUtPapper(flik, pappersark({
+    titel: `Kontroll av fakturorna, ${foreningNamn}`, forening: foreningNamn, hoger: datumMedAr(lokalIdag()), extra: 'body{font-size:13pt}p{margin-bottom:4mm}',
+    kropp: `<h1>Så har föreningens fakturor kontrollerats</h1><p class="liten">${skydda(period)}</p>
+${stycken.map((t) => `<p>${skydda(t)}</p>`).join('')}`,
+  }))
 }
 
 // Jäv, rutinen mot bedrägerier och behörigheter utanför Styrsam.

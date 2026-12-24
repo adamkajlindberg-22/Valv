@@ -7,6 +7,7 @@ import {
 import { skydda } from './hjalp'
 import { FelRad } from './Sidor'
 import { datumMedAr, felText, kr } from './text'
+import { pappersark, skrivUtPapper } from './papper.ts'
 
 // Revisorns frågor till styrelsen. Revisorn frågar om en faktura, ett beslut eller något allmänt.
 // En ordinarie ledamot svarar, och svaret står kvar som det skrevs. Styrsam skickar inga mejl om frågan:
@@ -18,19 +19,16 @@ const POPUP = 'Webbläsaren stoppade fönstret med utskriften. Tillåt fönster 
 const kort = (t: string, n = 90) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
 
 function skrivUt(flik: Window | null, foreningNamn: string, lista: Revisorsfraga[], namn: (id: string | null) => string) {
-  if (!flik) return false
   const rader = lista.map((q) => `<div class="fraga">${q.galler ? `<p class="liten">${skydda(q.galler)}</p>` : ''}
 <p><strong>Fråga:</strong> ${skydda(q.text)}<br><span class="liten">Ställd ${skydda(datumMedAr(q.stalld))} av ${skydda(namn(q.stalldAv))}</span></p>
 ${q.svar ? `<p><strong>Svar:</strong> ${skydda(q.svar)}<br><span class="liten">Besvarad ${skydda(datumMedAr(q.svarad ?? ''))} av ${skydda(namn(q.svaradAv))}</span></p>` : '<p class="liten">Inte besvarad.</p>'}</div>`).join('')
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Revisorns frågor</title>
-<style>body{font:12pt/1.45 Georgia,serif;max-width:46em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:18pt;margin:0 0 .6em}.fraga{border-top:1px solid #999;padding:.6em 0;break-inside:avoid}p{margin:.3em 0;white-space:pre-line}.liten{font-size:10pt;color:#444}</style></head>
-<body><p class="liten">${skydda(foreningNamn)}<br>Utskrivet ${skydda(datumMedAr(lokalIdag()))}</p><h1>Revisorns frågor till styrelsen</h1>
+  return skrivUtPapper(flik, pappersark({
+    titel: 'Revisorns frågor', forening: foreningNamn, hoger: `Utskrivet ${datumMedAr(lokalIdag())}`,
+    extra: '.fraga{border-top:.6pt solid #999;padding:3.5mm 0 1.5mm;break-inside:avoid}.fraga p{white-space:pre-line}',
+    kropp: `<h1>Revisorns frågor till styrelsen</h1>
 ${rader}
-<p class="liten">Frågorna och svaren är skrivna i Styrsam. Ett svar går inte att ändra i efterhand.</p></body></html>`)
-  flik.document.close()
-  flik.focus()
-  flik.print()
-  return true
+<p class="liten">Frågorna och svaren är skrivna i Styrsam. Ett svar går inte att ändra i efterhand.</p>`,
+  }))
 }
 
 export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean }) {

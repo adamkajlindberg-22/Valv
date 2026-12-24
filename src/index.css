@@ -232,7 +232,10 @@ input::-webkit-datetime-edit { padding: 0; }
   nav, .utskrift-dold, [data-utskrift="dold"] { display: none !important; }
   main { max-width: none !important; padding: 0 !important; }
   body { font-size: 12pt; }
-  section, li, tr, .rounded-\[12px\] { break-inside: avoid; }
+  /* Rader och kort hålls ihop, men ett helt avsnitt får delas. Annars flyttas det till nästa blad och lämnar halva sidan tom. */
+  li:not(:has(li)), tr, .kort { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  p { orphans: 3; widows: 3; }
   a { text-decoration: none; }
 }
 
@@ -274,8 +277,9 @@ input::-webkit-datetime-edit { padding: 0; }
   .rumsbild, .rumsband::after, .idagsband .kvallshus { display: none; }
   .kvallsband, .kvallsband * { color: #000 !important; text-shadow: none !important; }
   .bandinne.bandinne { max-width: none; min-height: 0; padding: 0; }
-  .grupp-lage::details-content { content-visibility: visible; block-size: auto; }
-  .grupp-lage summary svg:last-child { display: none; }
+  .grupp-lage::details-content, .papper-oppen::details-content { content-visibility: visible; block-size: auto; }
+  .grupp-lage summary svg:last-child, .papper-oppen summary svg { display: none; }
+  .papper-oppen summary { text-decoration: none; } .papper-oppen summary::after { display: none !important; }
 }
 
 /* Kvällshuset på Idag och vid inloggningen. Glasen mörknar när något väntar. */
@@ -418,3 +422,6 @@ summary::-webkit-details-marker { display: none; }
 }
 /* Krysset i sökfältet följer textfärgen i stället för webbläsarens blå. */
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 1.25rem; height: 1.25rem; cursor: pointer; background: var(--c-muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* Kom igång: ett litet fönster per steg, släckt tills steget är gjort. */
+.stegfonster { width: 1.125rem; height: 1.75rem; border: 1px solid var(--c-kontroll); outline: 2px solid var(--c-card); outline-offset: -3px; border-radius: 1px; background: linear-gradient(var(--c-card), var(--c-card)) center / 1.5px 100% no-repeat, linear-gradient(var(--c-card), var(--c-card)) 0 36% / 100% 1.5px no-repeat, #2B3658; }
+.stegfonster-tant { background-color: var(--c-ljus); }

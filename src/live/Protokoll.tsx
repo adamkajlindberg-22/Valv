@@ -9,6 +9,7 @@ import { OPPNA_PROTOKOLL } from './Moten'
 import { MotetsInspelning } from './Inspelning'
 import { arVisning } from './klient'
 import { dag, dagarTill, datumMedAr, felText, svDatum } from './text'
+import { pappersark, skrivUtPapper } from './papper.ts'
 
 // Punkten som anmäler beslut som styrelsen har fattat mellan mötena. Rubriken känns igen av databasen också.
 export const ANMALAN = 'Anmälan av beslut mellan möten'
@@ -41,22 +42,21 @@ function skrivUt(p: Protokoll, forening: string, namn: (id?: string | null) => s
   const flik = window.open('', '_blank')
   if (!flik) { meddela(POPUP); return }
   const i = p.innehall
-  const punkter = i.punkter.map((pk, n) => `<section><h2>§ ${n + 1} ${skydda(pk.rubrik)}</h2>
+  const paragrafer = i.punkter.map((pk, n) => `<section><h2>§ ${n + 1} ${skydda(pk.rubrik)}</h2>
 ${pk.text.trim() ? pk.text.trim().split(/\n+/).map((s) => `<p>${skydda(s)}</p>`).join('') : ''}
-${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text.trim().replace(/[.!?]+$/, ''))}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>${(b.reservationer ?? []).map((r) => `<p class="beslut"><strong>Reservation:</strong> ${skydda(namn(r.person))} reserverade sig mot beslutet.${r.skal ? ` Skäl: ${skydda(r.skal)}` : ''}</p>`).join('')}`).join('')}</section>`).join('')
+${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.text.trim().replace(/[.!?]+$/, ''))}${b.ansvarig ? `. Ansvarig: ${skydda(namn(b.ansvarig))}` : ''}${b.uppfoljning ? `. Följs upp ${skydda(datumMedAr(b.uppfoljning))}` : ''}.</p>${(b.reservationer ?? []).map((r) => `<p class="beslut"><strong>Reservation:</strong> ${skydda(namn(r.person))} reserverade sig mot beslutet.${r.skal ? ` Skäl: ${skydda(r.skal)}` : ''}</p>`).join('')}`).join('')}</section>`)
   const signatur = (roll: string, id?: string) => `<div class="sign"><div class="linje"></div><p>${skydda(roll)}${id ? `<br>${skydda(namn(id))}` : ''}</p></div>`
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Protokoll ${skydda(p.datum)}, ${skydda(forening)}</title>
-<style>body{font:12.5pt/1.55 Georgia,serif;max-width:40em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:19pt;margin:0 0 .2em}
-h2{font-size:13pt;margin:1.4em 0 .3em}.liten{font-size:11pt;color:#444}.beslut{border-left:3px solid #999;padding-left:.7em}
-.signaturer{display:grid;grid-template-columns:1fr 1fr;gap:2.5em 2em;margin-top:3.5em}.linje{border-bottom:1px solid #111;height:2.5em}.sign p{margin:.3em 0 0;font-size:11pt}
-@media print{body{margin:0 auto}}</style></head>
-<body><p class="liten">${skydda(forening)}</p><h1>Protokoll fört vid styrelsemöte</h1>
+  // Underskrifterna följer alltid med den sista paragrafen, så att de aldrig står ensamma på ett eget blad.
+  skrivUtPapper(flik, pappersark({
+    titel: `Protokoll ${p.datum}, ${forening}`, forening, hoger: datumMedAr(p.datum),
+    extra: `h2{margin-top:4.6mm}.huvud{margin-bottom:9mm}.beslut{border-left:2pt solid #A8853F;padding-left:3.5mm}.signaturer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm;margin-top:6mm}.linje{border-bottom:.8pt solid #161B24;height:10mm}.sign p{margin:1.5mm 0 0;font-size:10.5pt}`,
+    kropp: `<h1>Protokoll fört vid styrelsemöte</h1>
 <p>${skydda(datumMedAr(p.datum))}${p.plats ? `, ${skydda(p.plats)}` : ''}</p>
 <p><strong>Närvarande:</strong> ${i.narvarande.length ? skydda(i.narvarande.map((id) => namn(id)).join(', ')) : 'inte angivet'}.</p>
-${punkter}
-<div class="signaturer">${signatur('Vid protokollet', i.sekreterare)}${signatur('Ordförande', i.ordforande)}${signatur('Justerare', i.justerare)}</div>
-</body></html>`)
-  flik.document.close(); flik.focus(); flik.print()
+${paragrafer.slice(0, -1).join('')}
+<div class="ihop">${paragrafer.at(-1) ?? ''}
+<div class="signaturer">${signatur('Vid protokollet', i.sekreterare)}${signatur('Ordförande', i.ordforande)}${signatur('Justerare', i.justerare)}</div></div>`,
+  }))
 }
 
 export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {

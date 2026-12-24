@@ -3,6 +3,8 @@
 // Här finns det som går att räkna ut i appen: varningstecknen på en faktura och brevet som bestrider den.
 // Spärrarna själva sitter i databasen, så att ingen kan klicka förbi dem.
 
+import { pappersark } from './papper.ts'
+
 export type Grund = 'avtal' | 'beslut' | 'bestallning' | 'okand'
 
 export type FakturaForTecken = {
@@ -72,17 +74,17 @@ const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': 
 export function bestridandeBrev(d: {
   forening: string; leverantor: string; fakturanummer: string; belopp: number; bankgiro: string; datum: string
 }): string {
-  return `<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Bestridande av faktura ${skydda(d.fakturanummer)}</title>
-<style>body{font:12.5pt/1.55 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em;color:#111}h1{font-size:18pt;margin:1.6em 0 .6em}.liten{font-size:10.5pt;color:#444}.rad{margin-top:3.2em;border-top:1px solid #111;width:16em;padding-top:.3em}</style></head>
-<body><p class="liten">${skydda(d.forening)}<br>${skydda(d.datum)}</p>
-<p>Till ${skydda(d.leverantor)}</p>
+  return pappersark({
+    titel: `Bestridande av faktura ${d.fakturanummer}`, forening: d.forening, hoger: d.datum,
+    extra: '.till{margin:0 0 10mm}.rad{margin-top:16mm;border-top:.8pt solid #161B24;width:80mm;padding-top:1.5mm;font-size:10.5pt}',
+    kropp: `<p class="till">Till ${skydda(d.leverantor)}</p>
 <h1>Bestridande av faktura</h1>
 <p>Faktura ${skydda(d.fakturanummer)} på ${skydda(kr(d.belopp))}, att betala till bankgiro ${skydda(d.bankgiro)}.</p>
 <p>${skydda(d.forening)} bestrider fakturan i sin helhet. Föreningen känner inte till någon beställning eller något avtal som ger er rätt att ta betalt för det fakturan gäller. Fakturan kommer inte att betalas.</p>
 <p>Menar ni att det finns en beställning, skicka en kopia av den skriftliga beställningen eller avtalet, med namnet på den som beställde och dagen det gjordes.</p>
 <p>Skicka inga påminnelser. Föreningen bestrider hela beloppet.</p>
-<p>För styrelsen i ${skydda(d.forening)}</p>
+<div class="ihop"><p>För styrelsen i ${skydda(d.forening)}</p>
 <p class="rad">Namnteckning</p>
-<p class="rad">Namnförtydligande</p>
-</body></html>`
+<p class="rad">Namnförtydligande</p></div>`,
+  })
 }

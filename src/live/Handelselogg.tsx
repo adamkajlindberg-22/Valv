@@ -3,6 +3,7 @@ import { Falt, inmatning, Knapp, useApp } from '../ui'
 import { HANDELSETYPER, lokalIdag, loggaHandelse, nyttArende, type Dok, type Handelse, type LiveArende } from './data'
 import { oppnaFil, skydda } from './hjalp'
 import { datumMedAr, felText } from './text'
+import { pappersark, skrivUtPapper } from './papper.ts'
 
 // Händelseloggen på ett ärende: vad som hände, när, och vem som skrev det. En rad går inte att ändra.
 // Den är till för ärenden som drar ut på tiden, som en störning, där styrelsen behöver kunna visa vad den har gjort.
@@ -10,19 +11,16 @@ import { datumMedAr, felText } from './text'
 const POPUP = 'Webbläsaren stoppade fönstret med händelseloggen. Tillåt fönster från Styrsam och försök igen.'
 
 function skrivUt(flik: Window | null, foreningNamn: string, a: LiveArende, nr: string, rader: Handelse[], namn: (id: string | null) => string) {
-  if (!flik) return false
   const lista = rader.map((h) => `<tr><td>${skydda(datumMedAr(h.datum))}</td><td>${skydda(HANDELSETYPER[h.typ] ?? 'Annat')}</td><td>${skydda(h.text)}${h.titel ? `<br><span class="liten">Dokument: ${skydda(h.titel)}</span>` : ''}<br><span class="liten">Skrivet ${skydda(datumMedAr(h.skapad.slice(0, 10)))} av ${skydda(namn(h.av))}</span></td></tr>`).join('')
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Händelselogg, ärende ${skydda(nr)}</title>
-<style>body{font:12pt/1.45 Georgia,serif;max-width:46em;margin:2.5em auto;padding:0 1em;color:#111}h1{font-size:18pt;margin:0 0 .2em}table{width:100%;border-collapse:collapse;margin-top:1.2em}td{vertical-align:top;padding:.5em .6em .5em 0;border-top:1px solid #999}td:first-child{white-space:nowrap}.liten{font-size:10pt;color:#444}p{white-space:pre-line}</style></head>
-<body><p class="liten">${skydda(foreningNamn)}<br>Utskrivet ${skydda(datumMedAr(lokalIdag()))}</p><h1>Händelselogg</h1>
+  return skrivUtPapper(flik, pappersark({
+    titel: `Händelselogg, ärende ${nr}`, forening: foreningNamn, hoger: `Utskrivet ${datumMedAr(lokalIdag())}`,
+    extra: 'table{width:100%;border-collapse:collapse;margin:5mm 0}tr{break-inside:avoid}td{vertical-align:top;padding:2.5mm 3mm 2.5mm 0;border-top:.6pt solid #999}td:first-child{white-space:nowrap}',
+    kropp: `<h1>Händelselogg</h1>
 <p>Ärende ${skydda(nr)}: ${skydda(a.rubrik)}<br>Kom in ${skydda(datumMedAr(a.skapad.slice(0, 10)))}${a.avsandare ? ` från ${skydda(a.avsandare)}` : ''}</p>
 ${a.meddelande ? `<p>${skydda(a.meddelande)}</p>` : ''}
 <table>${lista}</table>
-<p class="liten">Raderna är skrivna av styrelsen i Styrsam. En rad går inte att ändra eller ta bort i efterhand.</p></body></html>`)
-  flik.document.close()
-  flik.focus()
-  flik.print()
-  return true
+<p class="liten">Raderna är skrivna av styrelsen i Styrsam. En rad går inte att ändra eller ta bort i efterhand.</p>`,
+  }))
 }
 
 export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSkriva, klar, skriver = false, setSkriver = () => {} }: {

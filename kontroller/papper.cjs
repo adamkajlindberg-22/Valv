@@ -1,0 +1,51 @@
+// Det som skrivs ut: anslaget, kallelsen, protokollet och rapporterna. Samma form, rätt typsnitt och inga tomma blad.
+const UT = require('./ut.cjs')
+const { chromium } = require('playwright')
+let n = 0, fel = 0
+const ok = (v, t) => { n++; if (!v) fel++; console.log((v ? 'OK   ' : 'FEL  ') + t) }
+const blad = (pdf) => (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length
+;(async () => {
+  const b = await chromium.launch()
+  const c = await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', reducedMotion: 'reduce' })
+  await c.addInitScript(() => { window.print = () => { window.utskrivet = (window.utskrivet ?? 0) + 1 } })
+  const p = await c.newPage(), konsol = []
+  p.on('pageerror', (e) => konsol.push(String(e)))
+  await p.goto('http://127.0.0.1:4180/?visning#idag'); await p.getByRole('heading', { name: 'Hej Birgitta' }).waitFor()
+  const sida = async (s) => { await p.evaluate((x) => { location.hash = x }, s); await p.waitForTimeout(800) }
+  const brev = async (s, knapp) => {
+    await sida(s)
+    const [f] = await Promise.all([p.waitForEvent('popup'), p.getByRole('button', { name: knapp }).first().click()])
+    await f.waitForFunction(() => document.fonts.status === 'loaded' && !!document.querySelector('.huvud')); await f.waitForTimeout(400)
+    return f
+  }
+  const form = (f) => f.evaluate(() => ({
+    rubrik: getComputedStyle(document.querySelector('h1')).fontFamily, laddat: [...document.fonts].filter((x) => x.status === 'loaded').map((x) => x.family).join(),
+    huvud: document.querySelector('.huvud').innerText,
+  }))
+
+  let f = await brev('nyheter', /Skriv ut anslag/)
+  let i = await form(f)
+  ok(/Jost/.test(i.rubrik) && /Jost/.test(i.laddat) && /Atkinson/.test(i.laddat), 'anslaget har Styrsams typsnitt')
+  ok(i.huvud === 'Brf Linden' && await f.locator('.hus .gavel').isVisible() && await f.locator('.hus .vagg svg').isVisible(), 'anslaget har föreningens namn och koden i huset')
+  const kod = await f.locator('.hus .vagg svg').boundingBox()
+  ok(kod.width > 260 && Math.abs(kod.width - kod.height) < 2, 'koden är minst sju centimeter bred och kvadratisk')
+  ok(await f.locator('.jour').evaluate((e) => e.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'nowrap'), 'jourens nummer står på en rad')
+  ok(blad(await f.pdf({ format: 'A4', preferCSSPageSize: true })) === 1, 'anslaget får plats på ett blad'); await f.screenshot({ path: UT + 'papper-anslag.png', fullPage: true }); await f.close()
+
+  f = await brev('stamma', 'Skriv ut kallelsen'); i = await form(f)
+  ok(/^Brf Linden/.test(i.huvud) && blad(await f.pdf({ preferCSSPageSize: true })) === 1, 'kallelsen får plats på ett blad med föreningens namn överst'); await f.close()
+
+  f = await brev('protokoll', /Skriv ut/); i = await form(f)
+  ok(/^Brf Linden/.test(i.huvud) && await f.locator('.ihop > section + .signaturer').count() === 1, 'underskrifterna hålls ihop med protokollets sista paragraf')
+  ok(blad(await f.pdf({ preferCSSPageSize: true })) === 1, 'ett vanligt protokoll får plats på ett blad'); await f.close()
+
+  // Rapporterna: ett avsnitt får delas mellan bladen, så att det första bladet inte blir halvtomt.
+  await p.emulateMedia({ media: 'print' })
+  for (const [s, mest] of [['besiktningar', 2], ['forvaltning', 3], ['handelse', 5], ['underhall', 2]]) {
+    await sida(s); const antal = blad(await p.pdf({ format: 'A4' })); ok(antal <= mest, `${s}: högst ${mest} blad (${antal})`)
+  }
+  await sida('avstamning')
+  ok(await p.locator('[data-test=avst-stammer] li').first().isVisible(), 'avstämningen skriver ut det som är hopfällt på skärmen')
+  ok(konsol.length === 0, 'inga fel ' + konsol.join(' | '))
+  console.log(`\n${n - fel} av ${n}`); await b.close(); process.exit(fel ? 1 : 0)
+})()

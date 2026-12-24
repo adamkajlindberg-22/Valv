@@ -383,6 +383,16 @@ export function borjaOm() {
   const ranta = db.bankrader.find((r) => String(r.text).startsWith('RÄNTA'))
   if (ranta) Object.assign(ranta, { forklaring_typ: 'lan', forklaring: 'Ränta på föreningens lån för kvartalet', forklarad_av: 'p3', forklarad: new Date(Date.now() - 3600e3).toISOString() })
   db.logg = db.logg.filter((l) => l.tabell !== 'avstamningar')
+
+  // ?visning&ny visar appen som en förening ser den första dagen: bara den som registrerade den, och inget inlagt.
+  if (new URLSearchParams(location.search).has('ny')) {
+    for (const k of Object.keys(db)) if (!['foreningar', 'personer', 'roller', 'abonnemang', 'attestordning'].includes(k)) db[k] = []
+    db.roller = db.roller.filter((r) => r.person_id === 'p1')
+    db.personer = db.personer.filter((p) => p.id === 'p1')
+    Object.assign(db.foreningar[0], { jour_telefon: null, forvaltare: null, betalar_sjalv: null, boarea: null })
+    lage = 'prov'
+    db.abonnemang = [abonnemangsrad()]
+  }
 }
 
 // Samma jämförelse som spara_avstamning i databasen: en utbetalning hör till en faktura med samma belopp som inte redan har en betalning.

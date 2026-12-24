@@ -66,6 +66,7 @@ import styrelserum from './rum/styrelserum.webp'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
 import type { GrundSvar } from './data'
 import { bankgiroForm, kanGallras, oppnaFil, uppfoljText, uppsagningText, type Uppgift } from './hjalp'
+import { pappersark, skrivUtPapper } from './papper.ts'
 const KATEGORI: Record<string, string> = {
   felanmalan: 'Felanmälan', fraga: 'Fråga', ovrigt: 'Meddelande', andrahand: 'Andrahand',
   renovering: 'Ombyggnad', storning: 'Störning', overlatelse: 'Överlåtelse',
@@ -546,7 +547,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'rutin' ? <RutinSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'moten' ? <MotenSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'underhall' ? <UnderhallSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
-        : sida === 'kommande' ? <KommandeSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
+        : sida === 'kommande' ? <KommandeSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'lan' ? <LanSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'handelse' ? <HandelseSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'sok' ? <SokSida foreningId={forening.id} />
@@ -839,6 +840,10 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     })
   }
 
+  // En helt ny förening ställer först in Styrsam. Det som väntar på den enskilda ledamoten kommer efter.
+  const nystart = !!data && farSkriva && !las && komKvar !== 0 && data.f.length === 0 && data.sty.length > 0
+    && data.sty.filter((l) => !['revisor', 'forvaltare', 'valberedning'].includes(l.roll)).length < 3
+
   // Nästa möte står som en lugn rad under listan, om det inte redan är en uppgift i dag.
   const nastaMote = data?.mo.find((m) => m.planerat && dagarTill(m.datum) > 0 && m.protokollStatus !== 'for_justering' && m.protokollStatus !== 'justerat')
 
@@ -847,13 +852,13 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       {/* Kvällsbandet: Styrsams hus i skymningen. Ett släckt fönster är något som väntar, och när inget väntar lyser
           alla. Siffran står också i text, så att ingen behöver tolka bilden. */}
       <header className="idagsband kvallsband text-pa-natt">
-        <Kvallshus slackta={data ? Math.min(HUSETS_FONSTER, uppgifter.length) : 0} className="kvallshus-ton" />
+        <Kvallshus slackta={data ? Math.min(HUSETS_FONSTER, nystart ? komKvar ?? 0 : uppgifter.length) : 0} className="kvallshus-ton" />
         <div className="bandinne idagstext">
           <p className="text-help">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
           <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3.25rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
-          <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+          <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
           {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
-          {(las || (data && uppgifter.length === 0 && farSkriva && !!komKvar)) && (
+          {(las || (data && (nystart || uppgifter.length === 0) && farSkriva && !!komKvar)) && (
             <p className="mt-2 max-w-[34ch] md:max-w-[46ch]">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
               : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
           )}
@@ -863,7 +868,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       <div className="min-w-0">
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!data && !fel && <Skelett rader={2} />}
-      {data && uppgifter.length === 0 && farSkriva && <KomIgangKort foreningId={foreningId} onKvar={setKomKvar} forst />}
+      {data && (nystart || uppgifter.length === 0) && farSkriva && <KomIgangKort foreningId={foreningId} onKvar={setKomKvar} forst />}
       {data && uppgifter.length === 0 && (komKvar === 0 || !farSkriva) && (
         <div className="flex items-center gap-5 py-6">
           <Sigill className="size-20 shrink-0" />
@@ -873,6 +878,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
           </div>
         </div>
       )}
+      {nystart && uppgifter.length > 0 && <h2 className="mb-4 mt-10 text-h3">Väntar också på dig</h2>}
       {uppgifter.length > 0 && (
         <ol className="space-y-4">
           {(allt ? uppgifter : uppgifter.slice(0, FORST)).map((u, i) => (
@@ -883,7 +889,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{u.varning && <span className="sr-only">Varning: </span>}{u.titel}</p>
                     <p className="mt-1 text-muted">{u.text}</p>
-                    <div className="mt-4"><Knapp variant={i === 0 && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
+                    <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
                       if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
                       // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
                       if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
@@ -900,7 +906,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         <div className="mt-4"><Knapp variant="lank" onClick={() => setAllt(true)}>{uppgifter.length - FORST === 1 ? 'En sak till kan vänta. Visa den' : `${uppgifter.length - FORST} saker till kan vänta. Visa dem`}</Knapp></div>
       )}
       <AndraForeningar mig={mig} foreningId={foreningId} byt={bytForening} />
-      {data && farSkriva && uppgifter.length > 0 && <KomIgangKort foreningId={foreningId} />}
+      {data && farSkriva && !nystart && uppgifter.length > 0 && <KomIgangKort foreningId={foreningId} />}
       {ab && <div className="mt-4"><ProvKort ab={ab} /></div>}
       </div>
       {data && (
@@ -1135,7 +1141,10 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         </div>
       )}
       <div role="tabpanel" id="flikpanel" aria-labelledby={'flik-' + flik}>
-      {flik === 'attestera' && fakturor && synas.length === 0 && (
+      {flik === 'attestera' && fakturor && fakturor.length === 0 && farSkriva && (
+        <Kort><p className="font-bold">Inga fakturor än</p><p className="mt-1 max-w-prose text-muted">Fotografera fakturan eller välj en pdf, så läser Styrsam av belopp, bankgiro och förfallodag. Du kontrollerar uppgifterna, och en annan ledamot attesterar.</p></Kort>
+      )}
+      {flik === 'attestera' && fakturor && synas.length === 0 && !(fakturor.length === 0 && farSkriva) && (
         <p className="flex items-center gap-2 py-4 font-bold"><Ikon namn="klar" className="size-5 text-ok" />{fakturor.length === 0 ? 'Inga fakturor väntar' : 'Alla fakturor är attesterade'}</p>
       )}
       {flik === 'attestera' && synas.length > 0 && (() => {
@@ -1901,15 +1910,10 @@ const POPUP_STOPP = 'Webbläsaren stoppade fönstret med brevet. Tillåt fönste
 
 // Ett enkelt brev i en egen flik, som skrivs ut direkt. Svarar false om webbläsaren inte öppnade fliken.
 function skrivUtBrev(flik: Window | null, foreningNamn: string, a: LiveArende, text: string) {
-  if (!flik) return false
-  const idag = new Date().toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
-  flik.document.write(`<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Brev till ${skydda(a.avsandare ?? 'medlem')}</title>
-<style>body{font:14pt/1.5 Georgia,serif;max-width:40em;margin:3em auto;padding:0 1em;color:#111}p{white-space:pre-line}.liten{font-size:11pt;color:#444}</style></head>
-<body><p class="liten">${skydda(foreningNamn)}<br>${idag}</p><p><strong>Till ${skydda(a.avsandare ?? 'medlemmen')}</strong><br>Angående: ${skydda(a.rubrik)}</p><p>${skydda(text.trim())}</p></body></html>`)
-  flik.document.close()
-  flik.focus()
-  flik.print()
-  return true
+  return skrivUtPapper(flik, pappersark({
+    titel: `Brev till ${a.avsandare ?? 'medlem'}`, forening: foreningNamn, hoger: datumMedAr(lokalIdag()), extra: 'body{font-size:13pt}.till{margin-bottom:8mm}',
+    kropp: `<p class="till"><strong>Till ${skydda(a.avsandare ?? 'medlemmen')}</strong><br>Angående: ${skydda(a.rubrik)}</p><p class="rader">${skydda(text.trim())}</p>`,
+  }))
 }
 
 /* ---------------------------------------------------------------- styrelsen */

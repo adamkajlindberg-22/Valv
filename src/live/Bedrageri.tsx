@@ -7,6 +7,7 @@ import {
 import { bestridandeBrev, RAD_VID_BEDRAGERI, type Grund, type Tecken } from './bedrageri'
 import { datumMedAr, felText } from './text'
 import { FelRad } from './Sidor'
+import { skrivUtPapper } from './papper.ts'
 
 // Det som en faktura kan gälla. Listorna hämtas en gång per sida.
 export type GrundListor = { avtal: LiveAvtal[]; beslut: LiveBeslut[]; styrelsen: Ledamot[] }
@@ -184,8 +185,7 @@ const POPUP = 'Webbläsaren stoppade fönstret med brevet. Tillåt fönster frå
 export function skrivUtBestridande(forening: string, f: { leverantor: string; fakturanummer: string; belopp: number; bankgiro: string }, meddela: (t: string) => void) {
   const flik = window.open('', '_blank')
   if (!flik) { meddela(POPUP); return }
-  flik.document.write(bestridandeBrev({ forening, ...f, datum: datumMedAr(lokalIdag()) }))
-  flik.document.close(); flik.focus(); flik.print()
+  skrivUtPapper(flik, bestridandeBrev({ forening, ...f, datum: datumMedAr(lokalIdag()) }))
 }
 
 // Vad styrelsen gör nu, i den ordning det är bråttom.
