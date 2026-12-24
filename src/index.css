@@ -261,7 +261,7 @@ input::-webkit-datetime-edit { padding: 0; }
 .rumsband::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgb(8 12 24 / .62), rgb(8 12 24 / .25) 38%, transparent 66%); }
 .rumstext { display: flex; flex-direction: column; min-height: 9.5rem; padding-block: .75rem 1.25rem; }
 .rumstext h1 { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
-.rumsskylt { background: rgb(10 14 26 / .62); }
+.rumsskylt { background: rgb(10 14 26 / .82); }
 .boendeband h1, .boendeband p { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
 @media (min-width: 768px) {
   .rumsbild { width: 68%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }

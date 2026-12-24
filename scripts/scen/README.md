@@ -18,6 +18,7 @@ Huset, gatan och de sju rummen byggs med Python i Blender, och ljuset räknas ut
 | `platsbilder.mjs <mapp>` | Fotograferar varje rum i hemsidans egen 3D-scen, från där besökaren står på dator och på telefon. Ger `plats.png` och `plats-liten.png`, som sparas som webp (kvalitet 72) i `hemsida/hus/`. Bilden visas i rummets öppning medan rummet hämtas. Kör om den när ett rum har bakats om. |
 | `stillbilder.py` | Stillbilder: rummen när huset inte ritas i tre dimensioner, de stora bilderna längre ned och bilden till delningsbilden |
 | `lampfri.py` | Klistrar in ytan där taklampan satt, i bilder där den annars skärs av i överkanten |
+| `opal.py` | Ger taklampans glob samma opalglas och sken som i 3D-resan. Körs på stillbilderna av rummen, före export till webp |
 | `prov.py`, `prov_hus.py` | Snabba provbilder av ett rum eller hela huset |
 
 ## Var materialen kommer ifrån
