@@ -106,6 +106,7 @@ npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 npm run test:avlas # reglerna som hittar fakturans uppgifter i dess text
 npm run test:kontroll # reglerna som räknar fram kontrollrapporten
 npm run test:bank   # reglerna som läser bankens kontoutdrag
+npm run test:styrelsear  # räkningen i Styrelsens år och förslaget till de boende
 npm run test:forvaltning # reglerna som sammanställer underlaget till förvaltningsberättelsen
 npm run test:infor       # reglerna för vilka som kommer och om mötet blir beslutsfört
 kontroller/kor.sh        # webbläsarkontrollerna mot egna byggen, ungefär 25 minuter, eller 10 med KONTROLL_SAMTIDIGT=4. Kräver Playwright och Python 3
@@ -211,6 +212,8 @@ Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det
 - Under Meny, Kommande samlas allt som har ett datum: fakturor, beslut, avtal, årets uppgifter, möten, stämman, besiktningar, frågor och lån. Listan går att lägga i den egna kalendern som en fil (`src/live/kommande.ts`). Filen är en kopia och ändras inte av sig själv.
 - Under Meny, Föreningens lån skriver styrelsen in lånen från bankens lånebesked. Styrsam räknar ut skulden, snitträntan, vad en procentenhet kostar och skulden per kvadratmeter, och påminner på Idag 90 dagar innan en ränta ska bindas om. Inget hämtas från banken och inga råd ges.
 - Under Meny, Om något händer står vad man gör först vid vattenläcka, brand, hisstopp, strömavbrott, inbrott och en felaktig betalning, med föreningens egna nummer och var huvudkranen och elcentralen sitter. Sidan är gjord för att skrivas ut.
+- Under Meny, Styrelsens år räknas det som styrelsen har fått gjort: fakturor, svar till medlemmar, protokoll, beslut, underhåll och besiktningar. Sidan går att skriva ut till stämman. Berätta för de boende fyller i ett förslag till nyhet utan belopp och utan stoppade fakturor, och inget publiceras förrän styrelsen gör det.
+- Alla formulär i appen får hjälp av `src/formularhjalp.ts`: saknas något flyttas markören till fältet och felet står där, formuläret öppnas vid sin rubrik, och efteråt är man tillbaka där man var. Ett nytt formulär behöver bara `noValidate`, `required` på fälten och en felrad med `role="alert"`.
 - Under Meny, Underlag till förvaltningsberättelsen sammanställs årets styrelse, sammanträden, beslut, underhåll, besiktningar och kontroll av betalningar som text att kopiera. Siffrorna i årsredovisningen kommer ur bokföringen, inte ur Styrsam.
 - På Styrelsemöten svarar var och en om den kommer. Sidan visar vilka som kommer, vilka som inte kan och vilka som inte har svarat, och säger om det räcker för att mötet ska vara beslutsfört (fler än hälften av de ordinarie, om inte stadgarna kräver fler). Idag påminner den som inte har svarat, och varnar ordföranden och sekreteraren när för få har svarat tre dagar före mötet.
 - Vid varje punkt på dagordningen går det att lägga en handling: ett dokument som redan ligger under Dokument, en kort text eller båda. Kallelsen räknar upp handlingarna. Var och en kan också skriva egna anteckningar per punkt, som bara den själv ser och som visas igen när protokollet skrivs.
