@@ -259,7 +259,8 @@ function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
               className={`relative flex min-h-20 w-full flex-col items-center justify-center gap-1 ${aktiv === v.id ? 'font-bold' : 'text-muted'}`}>
               {aktiv === v.id && <motion.span layoutId="bottenlinje" className="absolute top-0 h-0.5 w-12 rounded-full bg-brass" transition={t('normal')} />}
               <Ikon namn={v.ikon} className="size-7" />
-              <span className="text-help">{v.namn}</span>
+              {/* Orden får inte gå ihop på en liten telefon med stor text. */}
+              <span className="text-help" style={{ fontSize: 'min(var(--text-help), 5.4vw)' }}>{v.namn}</span>
             </button>
           </li>
         ))}
