@@ -56,9 +56,11 @@ const ALLA = 27;
     for (const [s, omrade] of [['kontroll', 'Kontroll'], ['moten', 'Möten och beslut'], ['dokument', 'Huset och pappren'], ['styrelsen', 'Föreningen och du']]) {
       await sida(s);
       const o = p.locator('main [data-test=omrade]');
-      // På telefonen skulle skylten täcka bilden av rummet. Där räcker rubriken.
-      const smal = await p.evaluate(() => innerWidth < 768);
-      ok(await o.count() === 1 && (await o.textContent()).trim() === omrade && await o.isVisible() === !smal, t(`${s}: området ${omrade} ${smal ? 'täcker inte bilden på telefonen' : 'står överst'}`));
+      // Skylten hjälper på platta. På telefon skulle den täcka bilden av rummet, och på dator säger sidomenyn var man är.
+      const fonster = p.viewportSize(), syns = {};
+      for (const w of [390, 820, 1280]) { await p.setViewportSize({ width: w, height: fonster.height }); syns[w] = await o.isVisible(); }
+      await p.setViewportSize(fonster);
+      ok(await o.count() === 1 && (await o.textContent()).trim() === omrade && !syns[390] && syns[820] && !syns[1280], t(`${s}: skylten ${omrade} syns på platta och täcker inte bilden på telefonen`));
     }
     await sida('meny'); ok(await p.locator('main [data-test=omrade]').count() === 0, t('Meny: ingen områdesrad'));
     await sida('ekonomi'); ok(await p.locator('main [data-test=omrade]').count() === 0, t('Fakturor: ingen områdesrad'));
