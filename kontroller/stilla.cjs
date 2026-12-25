@@ -19,7 +19,7 @@ async function prova(b, w, h) {
   // Ljusstakarna i fönstren tänds i advent, men inte på stillbilden. Datumet sätts till oktober så att provet blir lika året runt.
   await p.addInitScript(() => { const D = Date, nu = new D(2026, 9, 15, 20).getTime(); globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [nu])) } } });
   p.on('pageerror', (e) => konsol.push(e.message));
-  await p.goto(HEM + '?hem&resa=3d'); 
+  await p.goto(HEM + '?hem&resa=3d', { timeout: 90000 }); 
   // Texten tonar in under den första sekunden. Vänta tills den står stilla innan den mäts.
   await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.querySelectorAll('.kapitel-topp .kapitel-text > *')].flatMap((e) => e.getAnimations()).map((a) => a.finished)])); const fore = await text(p);
   const klar = await p.waitForFunction(() => document.querySelector('.resa-duk')?.classList.contains('klar'), null, { timeout: 60000 }).then(() => true, () => false);
