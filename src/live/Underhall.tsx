@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKlart, type Underhall } from './data'
 import { felText, kr, gemen } from './text'
+import { TioArsplan } from './Bilder'
 
 // Underhållsplanen: större arbeten i huset, år för år, med ungefärlig kostnad. Styrsam räknar inte ut avgifter
 // eller avsättningar. Sidan visar bara det styrelsen har skrivit in och summan per år.
@@ -105,8 +106,10 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
             <p className="max-w-prose" data-test="underhall-summa">
               De närmaste tio åren: {tioAr.length === 1 ? 'ett arbete' : `${tioAr.length} arbeten`}, ungefär <span className="font-serif text-h4 font-semibold tabular-nums">{kr(summa(tioAr))}</span>.
               {utanKostnad > 0 && ` ${utanKostnad === 1 ? 'Ett arbete' : `${utanKostnad} arbeten`} har ingen kostnad angiven och är inte med i summan.`}
+              {tioAr.length > 1 && summa(tioAr) > 0 && ` Utslaget på tio år blir det ungefär ${kr(Math.round(summa(tioAr) / 10000) * 1000)} om året.`}
             </p>
           )}
+          <TioArsplan arbeten={kvar} arNu={arNu} />
 
           {ar.map((a) => {
             const rader = kvar.filter((u) => u.ar === a)

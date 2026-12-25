@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Arsklocka } from './Bilder'
+import { MANADER } from './bilder.ts'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, inmatning, Knapp, Kort, Markning, Mer, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   andraArsuppgift, arsuppgiftKlar, hamtaAret, hamtaStyrelsen, lokalIdag, sparaArsuppgifter, taBortArsuppgift,
@@ -74,6 +76,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   const [pagar, setPagar] = useState<Record<string, 'klar' | 'bort'>>({})
   const timers = useRef(new Map<string, number>())
   const [version, setVersion] = useState(0)
+  const [manad, setManad] = useState<number | null>(null)
 
   useEffect(() => {
     let borta = false
@@ -109,6 +112,14 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   const finns = new Set((lista ?? []).map((u) => u.text.toLowerCase()))
   const forslag = FORSLAG.filter((f) => !finns.has(f.text.toLowerCase())).sort((a, b) => forslagDag(a).localeCompare(forslagDag(b)))
   const tom = !!lista && lista.length === 0
+  // På telefonen ligger listan under klockan. Då rullar sidan precis så långt att månadens första uppgift syns.
+  const manadRubrik = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (manad != null) manadRubrik.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [manad])
+  // Månaden som är vald på klockan. Finns inget kvar i den visas hela året igen.
+  const iManaden = (u: Arsuppgift) => Number(u.datum.slice(5, 7)) - 1 === manad
+  const vald = manad != null && (lista ?? []).some(iManaden) ? manad : null
+  const visas = vald == null ? lista ?? [] : (lista ?? []).filter(iManaden)
+  const klocka = !!lista && lista.length > 1
 
   return (
     <div>
@@ -139,8 +150,12 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
       )}
       {tom && !farSkriva && <Kort><p>Styrelsen har inte lagt in några uppgifter för året än.</p></Kort>}
       {lista && lista.length > 0 && (
+        <div className={klocka ? 'klockrad' : undefined}>
+        {klocka && <Arsklocka uppgifter={lista} vald={vald} valj={(m) => { setManad(m); if (form !== 'ny') setForm('') }} />}
+        <div className="min-w-0">
+        {vald != null && <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6"><h2 ref={manadRubrik} className="scroll-mb-64 text-h3">{MANADER[vald]}</h2><Knapp variant="lank" onClick={() => setManad(null)}>Visa hela året</Knapp></div>}
         <ul className="ark">
-          {lista.map((u) => {
+          {visas.map((u) => {
             const d = dagarTill(u.datum)
             if (form === u.id) {
               return (
@@ -176,6 +191,8 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
             )
           })}
         </ul>
+        </div>
+        </div>
       )}
       {lista && lista.length > 0 && farSkriva && forslag.length > 0 && !visaForslag && form === '' && (
         <div className="mt-6"><Knapp variant="lank" onClick={() => setVisaForslag(true)}>Visa förslag på fler uppgifter</Knapp></div>

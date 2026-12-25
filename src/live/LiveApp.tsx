@@ -1113,7 +1113,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
 
   return (
     <div>
-      <Sidhuvud titel="Fakturor"
+      <Sidhuvud titel="Fakturor" ingress="Varje faktura kontrolleras och attesteras innan den betalas i banken."
         forklaring={<>
           <p>Upp till {kr(grans)} räcker en attest. Över det, och första gången till ett nytt bankgiro, krävs två olika ledamöter.</p>
           <p>Den som har lagt in en faktura kan inte attestera den själv. Styrsam flyttar aldrig pengar: betalningen görs i banken.</p>

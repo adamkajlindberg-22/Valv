@@ -5,6 +5,7 @@ import {
   STYRELSEROLLER, type Forslag, type ForslagSvar, type Ledamot, type Mig,
 } from './data'
 import { datumMedAr, felText } from './text'
+import { Bordet } from './Bilder'
 
 // Beslut mellan möten. En fråga som inte kan vänta ställs till de ordinarie ledamöterna. Den är avgjord först när
 // alla har svarat och ingen har sagt nej. Den som har jäv deltar inte. Ett enda nej flyttar frågan till nästa möte, där styrelsen kan prata om den.
@@ -61,6 +62,12 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
       klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
   }
 
+  const bordet = (f: Forslag) => {
+    const svaret = (l: Ledamot) => f.svar.find((x) => x.personId === l.personId)?.svar
+    const ja = ordinarie.filter((l) => svaret(l) === 'ja').length, nej = ordinarie.filter((l) => svaret(l) === 'nej').length, ej = ordinarie.filter((l) => !svaret(l)).length
+    return <Bordet rubrik={nej > 0 ? `${ja} ja, ${nej} nej` : `${ja} ja`} under={ej === 0 ? 'alla har svarat' : ej === 1 ? 'en har inte svarat' : `${ej} har inte svarat`}
+      stolar={ordinarie.map((l) => ({ id: l.personId, namn: l.namn, lage: svaret(l) === 'ja' ? 'ja' : svaret(l) === 'nej' ? 'nej' : svaret(l) ? 'utan' : 'vantar' }))} />
+  }
   const svarslista = (f: Forslag) => (
     <ul className="mt-3 space-y-1" aria-label="Svar från de ordinarie ledamöterna">
       {ordinarie.map((l) => {
@@ -112,7 +119,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                       <p className="max-w-prose font-serif text-h4 font-semibold">{f.text}</p>
                       {f.bakgrund && <p className="mt-2 max-w-prose whitespace-pre-line">{f.bakgrund}</p>}
                       <p className="mt-2 text-muted">Frågan ställdes {datumMedAr(f.skapad)} av {namn(f.skapadAv)}. {ute ? `Svarstiden gick ut ${datumMedAr(f.svaraSenast)}.` : `Svara senast ${datumMedAr(f.svaraSenast)}.`}{f.ansvarigId ? ` Ansvarig om det blir ett beslut: ${namn(f.ansvarigId)}.` : ''}</p>
-                      {svarslista(f)}
+                      <div className="bordrad">{bordet(f)}{svarslista(f)}</div>
                       {!ute && <p className="mt-3 text-muted">{kvar === 0 ? '' : kvar === 1 ? 'En ledamot har inte svarat än.' : `${kvar} ledamöter har inte svarat än.`}</p>}
                       {ute && <p className="mt-3 flex max-w-prose items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Alla hann inte svara. Ta upp frågan på nästa möte.</p>}
                       {jagOrdinarie && !ute && <SvaraForm f={f} mitt={mitt?.svar ?? null} klar={(status) => {

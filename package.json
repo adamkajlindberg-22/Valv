@@ -21,6 +21,7 @@
     "test:bank": "node --experimental-strip-types --test scripts/bank.test.mjs",
     "test:forvaltning": "node --experimental-strip-types --test scripts/forvaltning.test.mjs",
     "test:styrelsear": "node --experimental-strip-types --test scripts/styrelsear.test.mjs",
+    "test:bilder": "node --experimental-strip-types --test scripts/bilder.test.mjs",
     "test:infor": "node --experimental-strip-types --test scripts/infor.test.mjs",
     "test:utskrift": "node --experimental-strip-types --test scripts/utskrift.test.mjs",
     "test:kommande": "node --experimental-strip-types --test scripts/kommande.test.mjs",

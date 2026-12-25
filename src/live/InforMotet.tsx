@@ -7,6 +7,7 @@ import {
 import { beslutsforText, svarslage, type Sittande } from './infor'
 import { oppnaFil } from './hjalp'
 import { felText } from './text'
+import { Bordet, type Plats } from './Bilder'
 
 // Inför mötet: vilka som kommer, handlingarna till punkterna och den egna anteckningen.
 // Svaren och handlingarna ser hela styrelsen och revisorn. Anteckningen ser bara den som skrev den.
@@ -36,6 +37,13 @@ export function Vilkakommer({ m, mig, farSkriva, infor, styrelsen, klar }: {
   const svar = infor.svar.filter((s) => s.moteId === m.id)
   const lage = svarslage(styrelsen, svar)
   const mitt = svar.find((s) => s.personId === mig.personId)
+  const antalSvar = lage.kommer.length, vantar = lage.inteSvarat.length
+  // Stolarna står i styrelsens ordning, så att ingen byter plats när svaren kommer in.
+  const stolar: Plats[] = [
+    ...lage.kommer.map((l): Plats => ({ id: l.personId, namn: l.namn, lage: 'ja' })),
+    ...lage.kommerInte.map((l): Plats => ({ id: l.personId, namn: l.namn, lage: 'nej' })),
+    ...lage.inteSvarat.map((l): Plats => ({ id: l.personId, namn: l.namn, lage: 'vantar' })),
+  ].sort((a, b) => styrelsen.findIndex((l) => l.personId === a.id) - styrelsen.findIndex((l) => l.personId === b.id))
   const borjat = new Date(`${m.datum}T${m.tid}`).getTime() < Date.now()
   const farSvara = farSkriva && !!mig.roll && STYRELSEROLLER.includes(mig.roll) && !borjat
 
@@ -77,11 +85,14 @@ export function Vilkakommer({ m, mig, farSkriva, infor, styrelsen, klar }: {
           </div>
         </div>
       ))}
+      <div className="bordrad">
+      <Bordet stolar={stolar} rubrik={antalSvar === 0 ? 'Ingen än' : antalSvar === 1 ? 'En kommer' : `${antalSvar} kommer`} under={vantar === 0 ? 'alla har svarat' : vantar === 1 ? 'en har inte svarat' : `${vantar} har inte svarat`} />
       <dl className="mt-4 space-y-1" data-test="mote-svarslista">
         {lage.kommer.length > 0 && <div><dt className="inline font-bold">Kommer: </dt><dd className="inline">{uppraknat(lage.kommer.map(medRoll))}.</dd></div>}
         {lage.kommerInte.length > 0 && <div><dt className="inline font-bold">Kan inte: </dt><dd className="inline">{uppraknat(lage.kommerInte.map((l) => (l.kommentar ? `${medRoll(l)} (${l.kommentar.replace(/[.!]+$/, '')})` : medRoll(l))))}.</dd></div>}
         {lage.inteSvarat.length > 0 && <div><dt className="inline font-bold">Har inte svarat: </dt><dd className="inline">{uppraknat(lage.inteSvarat.map(medRoll))}.</dd></div>}
       </dl>
+      </div>
       {lage.ordinarie > 0 && (
         <p className={`mt-3 max-w-prose text-help ${lage.allaSvarat && !lage.beslutsfort ? 'flex items-start gap-2 font-bold text-ink' : 'text-muted'}`} data-test="mote-beslutsfort">
           {lage.allaSvarat && !lage.beslutsfort && <Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />}{beslutsforText(lage)}

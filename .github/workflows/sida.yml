@@ -64,6 +64,8 @@ jobs:
         run: npm run test:forvaltning
       - name: Styrelsens år och förslaget till de boende
         run: npm run test:styrelsear
+      - name: Appens bilder, klockan, bordet och tioårsplanen
+        run: npm run test:bilder
       - name: Svar på kallelsen och beslutsförhet
         run: npm run test:infor
       - name: Utskriften av inspelade möten och förslaget till protokoll

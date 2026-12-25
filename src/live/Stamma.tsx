@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Falt, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
 import { dagarText, dagarTill, datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
@@ -126,27 +126,29 @@ function Planera({ spara, avbryt }: {
   )
 }
 
-function FristLista({ frister, skickad, kort }: { frister: Frist[]; skickad?: string | null; kort?: boolean }) {
+function FristLista({ frister, skickad, kort, resten }: { frister: Frist[]; skickad?: string | null; kort?: boolean; resten?: boolean }) {
   // När kallelsen är skickad behövs inte raden om när den tidigast fick skickas.
   const rader = skickad ? frister.filter((f) => f.id !== 'kallelse-tidigast') : frister
   // På sidan om stämman räcker det som kommer närmast. I formuläret syns alla, så att man ser vad dagen leder till.
   const nasta = rader.filter((f) => dagarTill(f.datum) >= 0 && !(f.id === 'kallelse' && skickad)).slice(0, 3)
+  const forst = resten ? undefined : nasta[0]?.id
   if (kort && nasta.length > 0 && rader.length - nasta.length > 2) return (
     <>
       <FristLista frister={nasta} skickad={skickad} />
       <details className="mt-3" data-test="alla-frister">
         <summary className="min-h-12 cursor-pointer py-2 font-bold">{rader.length - nasta.length} frister till</summary>
-        <FristLista frister={rader.filter((f) => !nasta.includes(f))} skickad={skickad} />
+        <FristLista frister={rader.filter((f) => !nasta.includes(f))} skickad={skickad} resten />
       </details>
     </>
   )
   return (
-    <ol className="ark mt-3">
+    <ol className="vagen mt-5">
       {rader.map((f) => {
         const d = dagarTill(f.datum)
         const klar = f.id === 'kallelse' && skickad
         return (
-          <li key={f.id} className="py-3">
+          <li key={f.id} className={klar ? 'klar' : f.id === 'stamma' ? 'malet' : d < 0 ? 'forbi' : f.id === forst ? 'nasta' : ''}>
+            {klar && <Ikon namn="klar" className="vagmarke" />}
             <span className={`block text-help tabular-nums ${!klar && d >= 0 && d <= 7 ? 'font-bold text-ink' : 'text-muted'}`}>
               {datumMedAr(f.datum)}{klar ? '' : `, ${narText(f.datum)}`}
             </span>

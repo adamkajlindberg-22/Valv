@@ -249,8 +249,9 @@ input::-webkit-datetime-edit { padding: 0; }
 .app { --rals: 17.5rem; }
 .innehall { --topp: 2rem; width: 100%; max-width: var(--innehall, 48rem); margin-inline: auto; padding-top: var(--topp); padding-inline: 1.25rem; }
 @media (min-width: 768px) { .innehall { --topp: 3.5rem; padding-inline: 2.5rem; } }
-@media (min-width: 1024px) { .app { --innehall: 58rem; } .app-bred { --innehall: 72rem; } }
-.kvallsband { margin-inline: calc(50% - var(--spalt, 100vw) / 2); margin-top: calc(var(--topp, 2rem) * -1); }
+/* Alla sidor börjar på samma plats, så att rubriken inte hoppar i sidled mellan dem. Bara Idag använder hela bredden. */
+@media (min-width: 1024px) { .app { --innehall: 72rem; } .app:not(.app-bred) .innehall:not(:has(.porten)) { --luft: max(0px, min(var(--spalt), 72rem) - 58rem); padding-right: calc(2.5rem + var(--luft)); } }
+.kvallsband { margin-inline: calc(50% + var(--luft, 0px) / 2 - var(--spalt, 100vw) / 2) calc(50% - var(--luft, 0px) / 2 - var(--spalt, 100vw) / 2); margin-top: calc(var(--topp, 2rem) * -1); }
 .bandinne { width: 100%; max-width: var(--innehall, 48rem); margin-inline: auto; padding-inline: 1.25rem; }
 /* Står det en ruta ovanför, till exempel att Styrsam är i läsläge, börjar bandet under den. */
 .ovanfor:not(:empty) ~ * .kvallsband { margin-top: 0; }
@@ -436,3 +437,68 @@ fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
 .arsrader > li { display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr); column-gap: 1.5rem; align-items: baseline; padding: 1.25rem 0; border-bottom: 1px solid var(--c-line); }
 .arstal { font-family: var(--font-serif); font-size: clamp(2.75rem, 9vw, 4.25rem); font-weight: 300; line-height: .95; text-align: right; font-variant-numeric: lining-nums; }
 @media (min-width: 48rem) { .arsrader > li { grid-template-columns: 8rem minmax(0, 1fr); column-gap: 2.5rem; padding: 1.5rem 0; } }
+
+/* Årets klocka: tavlan från vinden. Månadsnamnen är knappar, och de tomma månaderna är tysta. */
+.arsklocka { position: relative; width: min(100%, 23.5rem); aspect-ratio: 1; margin-inline: auto; }
+.arsklocka svg { display: block; width: 100%; height: 100%; }
+.arsklocka .tavla { fill: var(--c-card); stroke: var(--c-brass); stroke-width: .7; }
+.arsklocka .mitten { fill: var(--c-card); stroke: var(--c-line); stroke-width: .35; }
+.arsklocka .streck { stroke: var(--c-kontroll); stroke-width: .3; }
+.arsklocka .tarta { fill: var(--c-brass-soft); }
+.arsklocka .prick { fill: var(--c-ink); stroke: var(--c-card); stroke-width: .5; }
+.arsklocka .prick.senare { fill: var(--c-card); stroke: var(--c-ink); stroke-width: .6; }
+.arsklocka .prick.forsenad { fill: var(--c-err); }
+.arsklocka .visare line { stroke: var(--c-brass); stroke-width: .9; stroke-linecap: round; }
+.arsklocka .visare path { fill: var(--c-brass); }
+.arsklocka .manad { position: absolute; display: grid; place-items: center; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; border-radius: 50%; font-size: 1.125rem; }
+.arsklocka button.manad { font-weight: 700; cursor: pointer; }
+.arsklocka button.manad > span:first-child { border-bottom: 2px solid var(--c-line); line-height: 1.25; }
+.arsklocka button.manad:hover > span:first-child, .arsklocka button.manad[aria-pressed="true"] > span:first-child { border-color: var(--c-brass); }
+.arsklocka .manad.tom { color: var(--c-muted); }
+.klocktext { position: absolute; inset: 27%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; line-height: 1.25; }
+.klocktext strong { font-family: var(--font-serif); font-size: 1.375rem; font-weight: 400; }
+.klocktext span { color: var(--c-muted); }
+.klockrad > :first-child { margin-bottom: 2.5rem; }
+@media (min-width: 1160px) {
+  .klockrad { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 3rem; align-items: start; }
+  .klockrad > :first-child { position: sticky; top: 5.5rem; margin-bottom: 0; }
+}
+
+/* Styrelsebordet uppifrån, med en stol för var och en. */
+.bordet { position: relative; width: min(100%, 22rem); aspect-ratio: 16 / 10; margin: 1.5rem 0 1.25rem; }
+.bordet .skiva { position: absolute; inset: 20% 13%; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(ellipse at 38% 28%, #33405F, #1A2239 72%); box-shadow: inset 0 0 0 5px #1A2239, inset 0 0 0 6px var(--massing), 0 10px 22px -14px rgb(8 12 24 / .7); color: var(--c-pa-natt); text-align: center; line-height: 1.25; }
+.bordet .skiva strong { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 400; }
+.bordet .skiva span { font-size: 1.125rem; color: var(--c-pa-natt-svag); }
+.stol { transition: background-color .5s var(--ease-mjuk), border-color .5s var(--ease-mjuk), color .5s var(--ease-mjuk); position: absolute; display: grid; place-items: center; width: 2.875rem; height: 2.875rem; margin: -1.4375rem 0 0 -1.4375rem; border-radius: 50%; background: var(--c-card); border: 1.5px solid var(--c-kontroll); font-weight: 700; font-size: 1.125rem; }
+.stol.ja { background: var(--c-ok-soft); border-color: var(--c-ok); color: var(--c-ok); }
+.stol.nej { background: var(--c-err-soft); border-color: var(--c-err); color: var(--c-err); }
+.stol.vantar, .stol.utan { border-style: dashed; color: var(--c-muted); }
+.stol i { position: absolute; right: -.375rem; bottom: -.25rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1.5px solid var(--c-card); background: var(--c-ok); color: var(--c-card); }
+.stol.nej i { background: var(--c-err); }
+@media (min-width: 900px) { .bordrad:has(.bordet) { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 2.5rem; align-items: center; } }
+@media print { .bordet { display: none; } }
+
+/* Tio år framåt: en stapel per år med arbeten. */
+.staplar { display: flex; margin-top: .75rem; }
+.staplar > div { flex: 1 1 0; min-width: 0; text-align: center; color: var(--c-muted); }
+.staplar > .har { color: var(--c-ink); font-weight: 700; }
+.stapelyta { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 11rem; padding-top: 2rem; border-bottom: 1px solid var(--c-kontroll); }
+.stapelyta i { display: block; width: min(72%, 2.75rem); border-radius: 4px 4px 0 0; background: var(--c-brass); flex: none; }
+.stapelyta i.okand { height: 1.75rem; background: none; border: 1.5px dashed var(--c-kontroll); border-bottom: 0; }
+.stapelyta b { font-family: var(--font-serif); font-weight: 600; font-size: 1.0625rem; white-space: nowrap; margin-bottom: .375rem; color: var(--c-ink); display: none; }
+.stapelyta b.storst { display: block; }
+.staplar span { display: block; padding-top: .375rem; font-variant-numeric: tabular-nums; }
+.staplar em { display: none; font-style: normal; }
+@media (min-width: 1024px) { .stapelyta b { display: block; } .staplar em { display: inline; } .stapelyta { height: 13rem; } }
+
+/* Vägen till stämman: en linje med ett märke för varje frist, och stämman sist. */
+.vagen { list-style: none; margin-left: 0; padding: 0; }
+.vagen > li { position: relative; padding: 0 0 1.5rem 2.75rem; }
+.vagen > li::before { content: ""; position: absolute; left: .6875rem; top: .75rem; bottom: -.75rem; width: 2px; background: var(--c-line); }
+.vagen > li:last-child::before { display: none; }
+.vagen > li::after { content: ""; position: absolute; left: .3125rem; top: .375rem; width: .875rem; height: .875rem; border-radius: 50%; background: var(--c-bg); border: 2px solid var(--c-kontroll); }
+.vagen > .forbi::after { background: var(--c-kontroll); }
+.vagen > .nasta::after { left: .125rem; top: .1875rem; width: 1.25rem; height: 1.25rem; border: 6px solid var(--c-brass); background: var(--c-card); }
+.vagen > .malet::after { left: 0; top: .1875rem; width: 1.5rem; height: 1.5rem; background: var(--c-brass); border: 4px solid var(--c-brass-soft); box-shadow: 0 0 0 1.5px var(--c-brass); }
+.vagen > .klar::after { left: 0; top: .0625rem; width: 1.5rem; height: 1.5rem; background: var(--c-ok); border-color: var(--c-ok); }
+.vagmarke { position: absolute; z-index: 1; left: .25rem; top: .3125rem; width: 1rem; height: 1rem; color: var(--c-card); }

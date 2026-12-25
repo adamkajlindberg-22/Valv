@@ -106,6 +106,7 @@ npm run test:text  # språkvakten, efter npm run build. Kräver Playwright
 npm run test:avlas # reglerna som hittar fakturans uppgifter i dess text
 npm run test:kontroll # reglerna som räknar fram kontrollrapporten
 npm run test:bank   # reglerna som läser bankens kontoutdrag
+npm run test:bilder      # var sakerna står på klockan, runt bordet och i tioårsplanen
 npm run test:styrelsear  # räkningen i Styrelsens år och förslaget till de boende
 npm run test:forvaltning # reglerna som sammanställer underlaget till förvaltningsberättelsen
 npm run test:infor       # reglerna för vilka som kommer och om mötet blir beslutsfört
@@ -213,6 +214,7 @@ Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det
 - Under Meny, Föreningens lån skriver styrelsen in lånen från bankens lånebesked. Styrsam räknar ut skulden, snitträntan, vad en procentenhet kostar och skulden per kvadratmeter, och påminner på Idag 90 dagar innan en ränta ska bindas om. Inget hämtas från banken och inga råd ges.
 - Under Meny, Om något händer står vad man gör först vid vattenläcka, brand, hisstopp, strömavbrott, inbrott och en felaktig betalning, med föreningens egna nummer och var huvudkranen och elcentralen sitter. Sidan är gjord för att skrivas ut.
 - Under Meny, Styrelsens år räknas det som styrelsen har fått gjort: fakturor, svar till medlemmar, protokoll, beslut, underhåll och besiktningar. Sidan går att skriva ut till stämman. Berätta för de boende fyller i ett förslag till nyhet utan belopp och utan stoppade fakturor, och inget publiceras förrän styrelsen gör det.
+- Fyra bilder i appen bär information: årets klocka på Årets uppgifter, styrelsebordet på Styrelsemöten och Beslut mellan möten, tio år framåt i Underhållsplanen och vägen till stämman. De ritas i `src/live/Bilder.tsx`, räknas ut i `src/live/bilder.ts` och prövas med `npm run test:bilder`. Allt som syns i en bild står också i text, och färgen är aldrig det enda som skiljer.
 - Alla formulär i appen får hjälp av `src/formularhjalp.ts`: saknas något flyttas markören till fältet och felet står där, formuläret öppnas vid sin rubrik, och efteråt är man tillbaka där man var. Ett nytt formulär behöver bara `noValidate`, `required` på fälten och en felrad med `role="alert"`.
 - Under Meny, Underlag till förvaltningsberättelsen sammanställs årets styrelse, sammanträden, beslut, underhåll, besiktningar och kontroll av betalningar som text att kopiera. Siffrorna i årsredovisningen kommer ur bokföringen, inte ur Styrsam.
 - På Styrelsemöten svarar var och en om den kommer. Sidan visar vilka som kommer, vilka som inte kan och vilka som inte har svarat, och säger om det räcker för att mötet ska vara beslutsfört (fler än hälften av de ordinarie, om inte stadgarna kräver fler). Idag påminner den som inte har svarat, och varnar ordföranden och sekreteraren när för få har svarat tre dagar före mötet.
