@@ -69,13 +69,13 @@ export function GrundVal({ listor, varde, satt, namn = 'grund', medVetInte = tru
         {val.map(([id, rubrik, hjalp]) => (
           <div key={id}>
             <label className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-card border bg-card p-4 ${varde?.grund === id ? 'border-ink' : 'border-kontroll'}`}>
-              <input type="radio" name={namn} checked={varde?.grund === id} onChange={() => satt({ grund: id })} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
+              <input type="radio" name={namn} required checked={varde?.grund === id} onChange={() => satt({ grund: id })} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
               <span><span className="block font-bold">{rubrik}</span><span className="block text-help text-muted">{hjalp}</span></span>
             </label>
             {varde?.grund === id && id === 'avtal' && listor && (
               <div className="mt-2 pl-4">
                 <Falt etikett="Vilket avtal?">
-                  <select data-falt="grund-val" value={varde.avtal ?? ''} onChange={(e) => satt({ grund: 'avtal', avtal: e.target.value || null })} className={inmatning}>
+                  <select data-falt="grund-val" required value={varde.avtal ?? ''} onChange={(e) => satt({ grund: 'avtal', avtal: e.target.value || null })} className={inmatning}>
                     <option value="">Välj avtal</option>
                     {listor.avtal.map((a) => <option key={a.id} value={a.id}>{a.motpart}</option>)}
                   </select>
@@ -85,7 +85,7 @@ export function GrundVal({ listor, varde, satt, namn = 'grund', medVetInte = tru
             {varde?.grund === id && id === 'beslut' && listor && (
               <div className="mt-2 pl-4">
                 <Falt etikett="Vilket beslut?">
-                  <select data-falt="grund-val" value={varde.beslut ?? ''} onChange={(e) => satt({ grund: 'beslut', beslut: e.target.value || null })} className={inmatning}>
+                  <select data-falt="grund-val" required value={varde.beslut ?? ''} onChange={(e) => satt({ grund: 'beslut', beslut: e.target.value || null })} className={inmatning}>
                     <option value="">Välj beslut</option>
                     {listor.beslut.map((b) => <option key={b.id} value={b.id}>{kort(`${b.paragraf ? b.paragraf + ': ' : ''}${b.text}`, 60)}</option>)}
                   </select>
@@ -95,7 +95,7 @@ export function GrundVal({ listor, varde, satt, namn = 'grund', medVetInte = tru
             {varde?.grund === id && id === 'bestallning' && listor && (
               <div className="mt-2 pl-4">
                 <Falt etikett="Vem beställde?">
-                  <select data-falt="grund-val" value={varde.bestallare ?? ''} onChange={(e) => satt({ grund: 'bestallning', bestallare: e.target.value || null })} className={inmatning}>
+                  <select data-falt="grund-val" required value={varde.bestallare ?? ''} onChange={(e) => satt({ grund: 'bestallning', bestallare: e.target.value || null })} className={inmatning}>
                     <option value="">Välj person</option>
                     {listor.styrelsen.map((l) => <option key={l.personId} value={l.personId}>{l.namn}</option>)}
                   </select>
@@ -135,7 +135,7 @@ export function GrundSvarFormular({ f, listor, klar }: { f: LiveFaktura; listor:
     }
   }
   return (
-    <form className="space-y-4" onSubmit={spara}>
+    <form noValidate className="space-y-4" onSubmit={spara}>
       <GrundVal listor={listor} varde={g} satt={setG} namn={`grund-${f.id}`} medVetInte={false} />
       <FelRad text={fel} />
       <Knapp type="submit" disabled={sparar}>Spara svaret</Knapp>
@@ -167,10 +167,10 @@ export function FalskFaktura({ f, klar, avbryt }: { f: LiveFaktura; klar: () => 
     catch (err) { setFel(`Det sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form className="mt-3 kort space-y-4 rounded-card border border-err/60 bg-card p-4" onSubmit={spara}>
+    <form noValidate className="mt-3 kort space-y-4 rounded-card border border-err/60 bg-card p-4" onSubmit={spara}>
       <p>Fakturan avvisas och attesteras inte. {f.leverantor} spärras, så att nästa faktura från dem också stoppas. Har någon använt ett okänt bankgiro i en känd leverantörs namn spärras bara det bankgirot.</p>
       <Falt etikett="Varför tror ni att den är falsk?" hjalp="Till exempel att ingen har beställt det, att arbetet aldrig gjordes eller att leverantören säger att den inte är från dem.">
-        <input value={skal} onChange={(e) => setSkal(e.target.value)} maxLength={300} autoComplete="off" className={inmatning} />
+        <input required minLength={3} value={skal} onChange={(e) => setSkal(e.target.value)} maxLength={300} autoComplete="off" className={inmatning} />
       </Falt>
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

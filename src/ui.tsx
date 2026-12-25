@@ -1,3 +1,4 @@
+import { startaFormularhjalp } from './formularhjalp'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { t, tempo, ease } from './motion'
@@ -511,7 +512,7 @@ export function useOsparat(aktivt: boolean) {
 const AppCtx = createContext<App>(null as unknown as App)
 export const useApp = () => useContext(AppCtx)
 
-const SIDOR = ['installningar', 'nyheter', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse']
+const SIDOR = ['installningar', 'nyheter', 'logga-in', 'idag', 'moten', 'justering', 'minne', 'huset', 'ekonomi', 'medlemmar', 'arshjulet', 'fraga', 'meny', 'designsystem', 'styrelsear', 'arenden', 'profil', 'kopplingar', 'registret', 'stamman', 'arsredovisning', 'lamna', 'avtal', 'kom-igang', 'brevet', 'forsaljning', 'offerter', 'styrelsen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'dokument', 'beslut', 'foreningen', 'om', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse']
 const lasHash = (nuvarande = 'logga-in') => {
   const h = location.hash.replace('#', '')
   return SIDOR.includes(h) ? h : nuvarande
@@ -581,6 +582,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { document.documentElement.dataset.size = String(storlek) }, [storlek])
   useEffect(() => { document.documentElement.dataset.theme = kvall ? 'kvall' : '' }, [kvall])
 
+  useEffect(startaFormularhjalp, [])
+
   const stangAngra = useCallback(() => setAngra(null), [])
   const angrat = useCallback(() => setAngra({ id: Date.now(), text: 'Ångrat. Allt är som innan.' }), [])
   const ga = (s: string) => {
@@ -633,14 +636,13 @@ function AngraRuta({ angra, stang, angrat, ms }: { angra: Angra | null; stang: (
         {angra && (
           <motion.div key={angra.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={t('normal')}
             className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-card bg-primary p-4 pl-6 text-on-primary">
-            <div className="flex items-center gap-4">
-              <Ikon namn={angra.fel ? 'varning' : 'klar'} className="size-6 shrink-0 text-brass" />
-              <p className="min-w-0 flex-1">{angra.text}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <p className="flex min-w-0 grow basis-56 items-start gap-4"><Ikon namn={angra.fel ? 'varning' : 'klar'} className="mt-0.5 size-6 shrink-0 text-brass" /><span className="min-w-0">{angra.text}</span></p>
               {angra.fel && (
-                <button onClick={stang} className="min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Stäng</button>
+                <button onClick={stang} className="ml-auto min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Stäng</button>
               )}
               {angra.angra && (
-                <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Ångra</button>
+                <button ref={knapp} onClick={() => { if (angra.angra?.() !== false) angrat() }} className="ml-auto min-h-12 rounded-knapp border border-on-primary/40 px-5 font-bold">Ångra</button>
               )}
             </div>
             {angra.angra && (

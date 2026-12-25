@@ -31,3 +31,6 @@ export const dagOchTid = (iso: string) =>
 // Belopp som någon har skrivit själv, 12 000 kr, hålls också ihop.
 export const ihopBelopp = (text: string) => text.replace(/\d[\d \u00a0]*(kr|kronor)\b/g, (b) => b.replace(/ /g, '\u00a0'))
 export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (nr) => nr.replace(/ /g, '\u00a0'))
+
+// Liten begynnelsebokstav mitt i en mening. En förkortning, till exempel LED eller OVK, behåller sina stora bokstäver.
+export const gemen = (text: string) => (/^\p{Lu}[\p{Lu}\d]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1))

@@ -153,10 +153,10 @@ function UppgiftForm({ foreningId, rad, slag, klar }: { foreningId: string; rad:
           <Falt etikett="Vad det gäller">
             <select className={inmatning} value={typ} onChange={(e) => byt(e.target.value as Handelsetyp)}>{typer.map((t) => <option key={t} value={t}>{TYPNAMN[t]}</option>)}</select>
           </Falt>
-          <Falt etikett={ring ? 'Vem man ringer' : 'Vad som sitter där'}><input className={inmatning} maxLength={80} value={rubrik} onChange={(e) => setRubrik(e.target.value)} /></Falt>
-          {ring && <Falt etikett="Telefon"><input type="tel" className={inmatning} maxLength={20} value={telefon} onChange={(e) => setTelefon(e.target.value)} /></Falt>}
+          <Falt etikett={ring ? 'Vem man ringer' : 'Vad som sitter där'}><input className={inmatning} required maxLength={80} value={rubrik} onChange={(e) => setRubrik(e.target.value)} /></Falt>
+          {ring && <Falt etikett="Telefon"><input type="tel" className={inmatning} required pattern="[0-9 +\(\)\-]{3,20}" maxLength={20} value={telefon} onChange={(e) => setTelefon(e.target.value)} /></Falt>}
           <Falt etikett={ring ? 'Bra att veta, om du vill' : 'Var det sitter'} hjalp={ring ? 'Till exempel avtalsnumret eller när de svarar.' : 'Till exempel: I källaren under trapphus B, bakom den grå dörren. Skriv inga koder.'}>
-            <textarea rows={3} className={inmatning} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea rows={3} className={inmatning} required={!ring} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>
           {typ === 'nycklar' ? <p className="text-muted">Var nycklarna finns visas aldrig för de boende.</p> : (
             <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2">

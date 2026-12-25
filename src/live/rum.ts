@@ -30,6 +30,6 @@ const SIDANS_RUM: Record<string, keyof typeof RUM> = {
   aret: 'vind', kommande: 'vind',
   avstamning: 'revisor', kontroll: 'revisor', revisorsfragor: 'revisor', forvaltning: 'revisor', jav: 'revisor', behorigheter: 'revisor',
   arenden: 'trapphus', nyheter: 'trapphus', styrelsen: 'trapphus', ny: 'trapphus', foreningen: 'trapphus', installningar: 'trapphus', tycktill: 'trapphus', abonnemang: 'trapphus', overlamning: 'trapphus',
-  meny: 'hus', handelse: 'hus', drift: 'hus',
+  meny: 'hus', styrelsear: 'hus', handelse: 'hus', drift: 'hus',
 }
 export const rumFor = (sida: string): Rum | null => (SIDANS_RUM[sida] ? RUM[SIDANS_RUM[sida]] : null)

@@ -6,7 +6,7 @@ let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 const ROLLER = [['Birgitta Holm, ordförande', 22], ['Erik Sandberg, sekreterare', 13], ['Anna Ek, kassör', 20], ['Johan Nilsson, ledamot', 15], ['Per Åström, suppleant', 11], ['Gunnar Berglund, revisor', 16]];
-const ALLA = 26;
+const ALLA = 27;
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {
@@ -41,7 +41,7 @@ const ALLA = 26;
     ok(/Sök i Styrsam/.test(m), t('Meny: sökningen står kvar överst'));
     ok((await sma()).length === 0 && !(await bredare()), t('Meny: tryckytorna är minst 44 och sidan sticker inte ut'));
     await p.locator('[data-test=meny-hela] button').click(); await vanta(p, 400);
-    ok(await rader() === ALLA, t('Visa hela menyn: alla 26 rader syns'));
+    ok(await rader() === ALLA, t(`Visa hela menyn: alla ${ALLA} rader syns`));
     ok(/Styrelsemöten/.test(await main()) && /Det som inte behövs varje dag/.test(await main()), t('Visa hela menyn: också styrelsemöten syns, och ingressen ändras'));
     await p.reload(); await vanta(p, 1500); await som('Gunnar Berglund, revisor'); await sida('meny');
     ok(await rader() === ALLA, t('Valet att se hela menyn sparas på enheten'));

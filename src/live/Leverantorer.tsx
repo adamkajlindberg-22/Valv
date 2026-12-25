@@ -218,14 +218,14 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
     }
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} noValidate className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en leverantör</h2>
       <p className="text-muted">Lägg in de leverantörer ni redan betalar till, som el, städning och försäkring. Skriv av bankgirot från avtalet eller från en faktura som redan är betald, inte från en ny faktura.</p>
-      <Falt etikett="Leverantör"><input value={f.namn} onChange={satt('namn')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Leverantör"><input required minLength={2} value={f.namn} onChange={satt('namn')} maxLength={200} autoComplete="off" className={inmatning} /></Falt>
       <Falt etikett="Organisationsnummer" hjalp="Frivilligt. Då känner Styrsam igen leverantören även om namnet skrivs lite olika.">
         <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />
       </Falt>
-      <Falt etikett="Bankgiro"><input value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Bankgiro"><input required value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} /></Falt>
       <p className="flex items-start gap-2 text-muted"><Ikon namn="profil" className="mt-0.5 size-5 shrink-0" />En annan ledamot godkänner bankgirot innan det gäller.</p>
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-4">
@@ -253,7 +253,7 @@ function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boo
     setSparar(false)
   }
   if (oppen) return (
-    <form onSubmit={spara} className="mt-2 w-full" data-test="telefon-form">
+    <form onSubmit={spara} noValidate className="mt-2 w-full" data-test="telefon-form">
       <Falt etikett={`Telefonnummer till ${l.namn}`} hjalp="Ta numret från avtalet eller från leverantörens webbplats, aldrig från en faktura eller ett mejl.">
         <input className={inmatning} type="tel" inputMode="tel" autoComplete="off" value={nr} onChange={(e) => setNr(e.target.value)} />
       </Falt>

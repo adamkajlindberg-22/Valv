@@ -77,6 +77,7 @@ export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
     { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
     { till: 'nyheter', ikon: 'anslag', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
+    { till: 'styrelsear', ikon: 'sigill', titel: 'Styrelsens år', text: 'Det ni har fått gjort, till stämman och de boende.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },
     { till: 'foreningen', ikon: 'huset', titel: 'Föreningen', text: 'Abonnemang, överlämning och att ta ut uppgifterna.', roller: ['ordforande', 'kassor'] },
     { till: 'installningar', ikon: 'profil', titel: 'Inställningar', text: '', roller: ALLA },
@@ -277,7 +278,7 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
         <div className="mt-4"><Knapp variant="lank" onClick={() => setForm({ grans: String(r.grans), suppleanter: r.suppleanter, beslut: '', fel: '' })}>Ändra attestreglerna</Knapp></div>
       )}
       {!f && form && (
-        <form onSubmit={skicka} className="mt-6 max-w-md space-y-5">
+        <form onSubmit={skicka} noValidate className="mt-6 max-w-md space-y-5">
           <Falt etikett="En attest räcker upp till, i kronor"><input value={form.grans} onChange={(e) => setForm({ ...form, grans: e.target.value })} inputMode="numeric" autoComplete="off" maxLength={12} className={inmatning} /></Falt>
           <label className="flex min-h-12 items-center gap-3">
             <input type="checkbox" checked={form.suppleanter} onChange={(e) => setForm({ ...form, suppleanter: e.target.checked })} className="size-6 shrink-0 accent-[var(--c-ink)]" />
@@ -332,9 +333,9 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
         </>
       )}
       {utkast && (
-        <form onSubmit={spara} className="mt-4 max-w-md space-y-5">
+        <form onSubmit={spara} noValidate className="mt-4 max-w-md space-y-5">
           <Falt etikett="Jourens nummer" hjalp="Det nummer medlemmarna ringer vid vattenläcka eller stopp, dygnet runt.">
-            <input value={utkast.jourTelefon} onChange={(e) => setUtkast({ ...utkast, jourTelefon: e.target.value })} inputMode="tel" maxLength={20} className={inmatning} />
+            <input pattern="[0-9 +\(\)\-]{6,20}" value={utkast.jourTelefon} onChange={(e) => setUtkast({ ...utkast, jourTelefon: e.target.value })} inputMode="tel" maxLength={20} className={inmatning} />
           </Falt>
           <Falt etikett="Förvaltare" hjalp="Företaget som sköter ekonomin eller fastigheten, om ni har ett.">
             <input value={utkast.forvaltare} onChange={(e) => setUtkast({ ...utkast, forvaltare: e.target.value })} maxLength={200} className={inmatning} />
@@ -761,7 +762,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
   }
 
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} noValidate className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg till ett dokument</h2>
       <Filval etikett="Filen" val={val} satt={valj}
         hjalp="En pdf, eller ett foto av varje sida. Flera foton blir en pdf. På telefonen kan du fotografera direkt. Högst 20 MB." />
@@ -771,7 +772,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
         </select>
       </Falt>
       <Falt etikett="Vad dokumentet heter" hjalp="Till exempel Protokoll styrelsemöte 12 november.">
-        <input value={titel} onChange={(e) => setTitel(e.target.value)} maxLength={200} className={inmatning} />
+        <input required value={titel} onChange={(e) => setTitel(e.target.value)} maxLength={200} className={inmatning} />
       </Falt>
       <Falt etikett="Datum på dokumentet" hjalp={['stadgar', 'forsakring', 'energideklaration'].includes(typ) ? 'Med datum visar Styrsam vilket som gäller.' : typ === 'ansokan' ? 'Med datum påminner Styrsam när den kan gallras.' : 'Frivilligt.'}>
         <input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} />
@@ -780,10 +781,10 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
         <fieldset className="space-y-5 border-t border-line pt-5">
           <legend className="sr-only">Avtalet</legend>
           <Falt etikett="Vem avtalet är med">
-            <input value={motpart} onChange={(e) => setMotpart(e.target.value)} maxLength={200} className={inmatning} />
+            <input required value={motpart} onChange={(e) => setMotpart(e.target.value)} maxLength={200} className={inmatning} />
           </Falt>
           <Falt etikett="När avtalet löper ut" hjalp="Står ofta under avtalstid eller giltighet.">
-            <input type="date" value={slut} onChange={(e) => setSlut(e.target.value)} className={inmatning} />
+            <input type="date" required value={slut} onChange={(e) => setSlut(e.target.value)} className={inmatning} />
           </Falt>
           <Falt etikett="Uppsägningstid i månader" hjalp="Styrsam räknar ut sista dagen att säga upp och visar den på Idag i god tid.">
             <input inputMode="numeric" value={tid} onChange={(e) => setTid(e.target.value.replace(/\D/g, '').slice(0, 3))} className={inmatning} />
@@ -938,9 +939,9 @@ function AndraBeslut({ b, ledamoter, mig, klar }: { b: LiveBeslut; ledamoter: Le
     }
   }
   return (
-    <form onSubmit={spara} className="mt-3 space-y-5 kort rounded-card border border-ink bg-card p-4">
+    <form onSubmit={spara} noValidate className="mt-3 space-y-5 kort rounded-card border border-ink bg-card p-4">
       <Falt etikett="Vad styrelsen beslutade">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
+        <textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
       </Falt>
       <Falt etikett="Vem som ser till att det blir gjort">
         <select value={ansvarig} onChange={(e) => setAnsvarig(e.target.value)} className={inmatning}>
@@ -994,7 +995,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
+    <form onSubmit={spara} noValidate className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Skriv in ett beslut</h2>
       {antal > 0 && <p role="status" className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{antal === 1 ? 'Ett beslut sparat' : `${antal} beslut sparade`}</p>}
       {protokoll.length > 0 && (
@@ -1011,7 +1012,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
         </Falt>
       )}
       <Falt etikett="Vad styrelsen beslutade" hjalp="Som det står i protokollet, till exempel Byta lås till cykelrummet före årsskiftet.">
-        <textarea ref={ruta} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
+        <textarea ref={ruta} required minLength={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
       </Falt>
       <Falt etikett="Vem som ser till att det blir gjort">
         <select value={ansvarig} onChange={(e) => setAnsvarig(e.target.value)} className={inmatning}>

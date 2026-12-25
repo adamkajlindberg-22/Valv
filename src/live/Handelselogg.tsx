@@ -84,7 +84,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
           </div>
           <div className="mt-4 space-y-4">
             <Falt etikett="Vad som sades eller gjordes" hjalp="Till exempel vem du talade med, vad ni kom överens om och vad som ska hända sedan.">
-              <textarea className={`${inmatning} min-h-28`} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+              <textarea className={`${inmatning} min-h-28`} required minLength={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
             </Falt>
             {valbara.length > 0 && (
               <Falt etikett="Dokument" hjalp="Frivilligt. Till exempel ett brev som styrelsen har skickat. Det ska först ligga under Dokument.">
@@ -136,7 +136,7 @@ export function NyttArende({ foreningId, klar }: { foreningId: string; klar: (te
       <p className="font-bold">Lägg upp ett ärende själv</p>
       <p className="mt-1 text-help text-muted">När någon har ringt eller sagt något i trappan. Ärendet får en händelselogg, där styrelsen skriver vad som sägs och görs.</p>
       <div className="mt-4 space-y-4">
-        <Falt etikett="Vad ärendet gäller" hjalp="Till exempel Hög musik på nätterna i trapphus B."><input className={inmatning} maxLength={120} value={rubrik} onChange={(e) => setRubrik(e.target.value)} /></Falt>
+        <Falt etikett="Vad ärendet gäller" hjalp="Till exempel Hög musik på nätterna i trapphus B."><input className={inmatning} required minLength={3} maxLength={120} value={rubrik} onChange={(e) => setRubrik(e.target.value)} /></Falt>
         <Falt etikett="Slag av ärende">
           <select className={inmatning} value={kategori} onChange={(e) => setKategori(e.target.value)}>{KATEGORIER.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </Falt>

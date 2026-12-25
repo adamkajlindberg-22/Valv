@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKlart, type Underhall } from './data'
-import { felText, kr } from './text'
+import { felText, kr, gemen } from './text'
 
 // Underhållsplanen: större arbeten i huset, år för år, med ungefärlig kostnad. Styrsam räknar inte ut avgifter
 // eller avsättningar. Sidan visar bara det styrelsen har skrivit in och summan per år.
@@ -36,14 +36,15 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
     setArbetar(u.id)
     try {
       await underhallKlart(foreningId, u.id, ja)
-      meddela(ja ? `${u.del}: ${u.atgard.toLowerCase()} är markerat som gjort.` : `${u.del}: ${u.atgard.toLowerCase()} står i planen igen.`)
       setVersion((v) => v + 1)
+      if (ja) meddela(`${u.del}: ${gemen(u.atgard)} är markerat som gjort.`, () => { void klar(u, false); return false })
+      else meddela(`${u.del}: ${gemen(u.atgard)} står i planen igen.`)
     } catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`) }
     setArbetar('')
   }
   const bort = async (u: Underhall) => {
     setArbetar(u.id)
-    try { await taBortUnderhall(foreningId, u.id); meddela(`${u.del}: ${u.atgard.toLowerCase()} är borttaget ur planen.`); setTarBort(null); setVersion((v) => v + 1) }
+    try { await taBortUnderhall(foreningId, u.id); meddela(`${u.del}: ${gemen(u.atgard)} är borttaget ur planen.`); setTarBort(null); setVersion((v) => v + 1) }
     catch (e) { meddelaFel(`Det togs inte bort. ${felText(e)}`) }
     setArbetar('')
   }
@@ -179,18 +180,18 @@ function UnderhallForm({ foreningId, rad, arNu, klar }: { foreningId: string; ra
       <Kort>
         <div className="space-y-5">
           <Falt etikett="Del av huset" hjalp="Till exempel Tak, Fasad, Stammar eller Hiss.">
-            <input className={inmatning} maxLength={120} list="uh-delar" value={del} onChange={(e) => setDel(e.target.value)} />
+            <input className={inmatning} maxLength={120} list="uh-delar" required value={del} onChange={(e) => setDel(e.target.value)} />
           </Falt>
           <datalist id="uh-delar">{DELAR.map((d) => <option key={d} value={d} />)}</datalist>
           <Falt etikett="Vad som ska göras" hjalp="Till exempel Lägga om taket eller Byta stammar i kök och badrum.">
-            <input className={inmatning} maxLength={300} value={atgard} onChange={(e) => setAtgard(e.target.value)} />
+            <input className={inmatning} maxLength={300} required value={atgard} onChange={(e) => setAtgard(e.target.value)} />
           </Falt>
           <div className="grid gap-5 sm:grid-cols-2">
             <Falt etikett="Planerat år" hjalp={`Till exempel ${arNu + 5}. Lämna tomt om ni inte vet.`}>
-              <input className={inmatning} inputMode="numeric" maxLength={4} value={ar} onChange={(e) => setAr(e.target.value)} />
+              <input className={inmatning} inputMode="numeric" maxLength={4} pattern="(19[9][0-9]|20[0-9][0-9]|2100)" value={ar} onChange={(e) => setAr(e.target.value)} />
             </Falt>
             <Falt etikett="Ungefärlig kostnad i kronor" hjalp="Lämna tomt om ni inte vet.">
-              <input className={inmatning} inputMode="numeric" maxLength={14} value={kostnad} onChange={(e) => setKostnad(e.target.value)} />
+              <input className={inmatning} inputMode="numeric" maxLength={14} pattern="[0-9\s.,krKR]*" value={kostnad} onChange={(e) => setKostnad(e.target.value)} />
             </Falt>
           </div>
         </div>

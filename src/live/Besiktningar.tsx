@@ -40,6 +40,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
   const [atgardar, setAtgardar] = useState<string | null>(null)
   const [atgard, setAtgard] = useState('')
   const [nyAnm, setNyAnm] = useState<string | null>(null)
+  const [anmFel, setAnmFel] = useState('')
   const [nyText, setNyText] = useState('')
   const [arbetar, setArbetar] = useState('')
 
@@ -106,10 +107,11 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
           </ul>
         )}
         {farSkriva && nyAnm === b.id && (
-          <form className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); if (nyText.trim()) gor(b.id, () => nyAnmarkning(b.id, nyText), 'Anmärkningen är tillagd.').then(() => { setNyAnm(null); setNyText('') }) }}>
-            <Falt etikett="Anmärkning"><input className={inmatning} maxLength={300} value={nyText} onChange={(e) => setNyText(e.target.value)} /></Falt>
+          <form noValidate className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); if (!nyText.trim()) { setAnmFel('Skriv vad som ska åtgärdas.'); return } setAnmFel(''); gor(b.id, () => nyAnmarkning(b.id, nyText), 'Anmärkningen är tillagd.').then(() => { setNyAnm(null); setNyText('') }) }}>
+            <Falt etikett="Anmärkning"><input required className={inmatning} maxLength={300} value={nyText} onChange={(e) => setNyText(e.target.value)} /></Falt>
+            {anmFel && <p className="mt-3 font-bold text-err" role="alert">{anmFel}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Knapp type="submit" disabled={arbetar === b.id || !nyText.trim()}>Lägg till anmärkningen</Knapp>
+              <Knapp type="submit" disabled={arbetar === b.id}>Lägg till anmärkningen</Knapp>
               <Knapp variant="lank" onClick={() => setNyAnm(null)}>Avbryt</Knapp>
             </div>
           </form>
@@ -192,10 +194,10 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
   const fran = rad ?? mall
   const [typ, setTyp] = useState<Besiktningstyp>(fran?.typ ?? 'ovk')
   const [namn, setNamn] = useState(fran?.namn ?? BESIKTNING.ovk.forslag)
-  const [utford, setUtford] = useState(rad?.utford ?? idag)
+  const [utford, setUtford] = useState(rad?.utford ?? '')
   const [utfordAv, setUtfordAv] = useState(fran?.utfordAv ?? '')
-  const [resultat, setResultat] = useState<Besiktning['resultat']>(rad?.resultat ?? 'utan')
-  const [nasta, setNasta] = useState(rad ? rad.nasta ?? '' : BESIKTNING[fran?.typ ?? 'ovk'].ar ? plusAr(idag, BESIKTNING[fran?.typ ?? 'ovk'].ar!) : '')
+  const [resultat, setResultat] = useState<Besiktning['resultat'] | null>(rad?.resultat ?? null)
+  const [nasta, setNasta] = useState(rad?.nasta ?? '')
   const [nastaRord, setNastaRord] = useState(!!rad)
   const [dokument, setDokument] = useState(rad?.dokumentId ?? '')
   const [anteckning, setAnteckning] = useState(rad?.anteckning ?? '')
@@ -215,6 +217,7 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
     const rader = anm.split('\n').map((x) => x.trim()).filter(Boolean)
     if (!namn.trim()) { setFel('Skriv vad som besiktades, till exempel Hissen i trapphus B.'); return }
     if (!utford || utford > idag) { setFel('Välj dagen då besiktningen gjordes. Den kan inte ligga i framtiden.'); return }
+    if (!resultat) { setFel('Välj hur besiktningen gick. Det står i protokollet.'); return }
     if (nasta && nasta <= utford) { setFel('Nästa besiktning ska ligga efter den här.'); return }
     if (!rad && rader.length > 0 && resultat === 'utan') { setFel('Du har skrivit anmärkningar. Välj Med anmärkningar eller Inte godkänd.'); return }
     if (rader.some((x) => x.length > 300)) { setFel('En anmärkning får vara högst 300 tecken. Dela upp den på flera rader.'); return }
@@ -237,11 +240,11 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
             </select>
           </Falt>
           <Falt etikett="Vad som besiktades" hjalp="Skriv så att det går att skilja från andra, till exempel Hissen i trapphus B.">
-            <input className={inmatning} maxLength={120} value={namn} onChange={(e) => setNamn(e.target.value)} />
+            <input className={inmatning} required maxLength={120} value={namn} onChange={(e) => setNamn(e.target.value)} />
           </Falt>
           <div className="grid gap-5 sm:grid-cols-2">
             <Falt etikett="Besiktningen gjordes">
-              <input type="date" className={inmatning} max={idag} value={utford} onChange={(e) => { setUtford(e.target.value); foresla(typ, e.target.value) }} />
+              <input type="date" className={inmatning} required max={idag} value={utford} onChange={(e) => { setUtford(e.target.value); foresla(typ, e.target.value) }} />
             </Falt>
             <Falt etikett="Vem som gjorde den" hjalp="Företaget eller personen.">
               <input className={inmatning} maxLength={120} value={utfordAv} onChange={(e) => setUtfordAv(e.target.value)} />
@@ -252,19 +255,19 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
             <div className="grid gap-2 sm:grid-cols-3">
               {(Object.keys(RESULTAT) as Besiktning['resultat'][]).map((r) => (
                 <label key={r} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${resultat === r ? 'border-ink' : 'border-kontroll'}`}>
-                  <input type="radio" name="bes-resultat" checked={resultat === r} onChange={() => setResultat(r)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
+                  <input type="radio" name="bes-resultat" required checked={resultat === r} onChange={() => setResultat(r)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
                   <span>{RESULTAT[r]}</span>
                 </label>
               ))}
             </div>
           </fieldset>
-          {!rad && resultat !== 'utan' && (
+          {!rad && resultat && resultat !== 'utan' && (
             <Falt etikett="Anmärkningar" hjalp="En anmärkning per rad. De står kvar under Ska åtgärdas tills någon märker dem som åtgärdade.">
               <textarea rows={4} className={inmatning} value={anm} onChange={(e) => setAnm(e.target.value)} />
             </Falt>
           )}
           <Falt etikett="Nästa besiktning senast" hjalp={`${BESIKTNING[typ].hjalp} Lämna tomt om ni inte vet.`}>
-            <input type="date" className={inmatning} value={nasta} onChange={(e) => { setNasta(e.target.value); setNastaRord(true) }} />
+            <input type="date" className={inmatning} min={utford || undefined} value={nasta} onChange={(e) => { setNasta(e.target.value); setNastaRord(true) }} />
           </Falt>
           <Falt etikett="Protokoll eller intyg" hjalp="Välj bland föreningens dokument. Lägg först in det under Dokument om det inte finns där.">
             <select className={inmatning} value={dokument} onChange={(e) => setDokument(e.target.value)}>

@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const axeFynd = require('./axe.cjs');
 const APP = 'http://localhost:4180/', SAJT = 'http://localhost:4190/';
-const ALLA = ['idag', 'ekonomi', 'meny', 'kontroll', 'forvaltning', 'stamma', 'moten', 'protokoll', 'beslut', 'forslag', 'arenden', 'dokument', 'leverantorer', 'avstamning',
+const ALLA = ['idag', 'ekonomi', 'meny', 'kontroll', 'forvaltning', 'styrelsear', 'stamma', 'moten', 'protokoll', 'beslut', 'forslag', 'arenden', 'dokument', 'leverantorer', 'avstamning',
   'aret', 'underhall', 'besiktningar', 'underlag', 'styrelsen', 'nyheter', 'behorigheter', 'jav', 'rutin', 'revisorsfragor', 'foreningen', 'abonnemang', 'overlamning', 'installningar',
   'ny', 'tycktill', 'sok', 'kommande', 'lan', 'handelse'];
 const OFTA = ['idag', 'ekonomi', 'meny', 'kontroll', 'forvaltning', 'stamma'];

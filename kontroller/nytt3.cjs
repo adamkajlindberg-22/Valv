@@ -79,7 +79,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // ---- Attest-text efter attest säger vad som händer sedan
   await som('Johan Nilsson, ledamot'); await flik('Fakturor');
   await p.getByRole('button', { name: 'Attestera' }).first().click(); await vanta(p, 400);
-  ok((await p.locator('body').innerText()).includes('Den står sedan under Att betala'), 'attesten säger att fakturan hamnar under Att betala');
+  ok((await p.locator('body').innerText()).includes('Sedan står den under Att betala'), 'attesten säger att fakturan hamnar under Att betala');
   await vanta(p, 11500);
   await tab(/Att betala/);
   ok((await text()).includes('24-1187') && await p.locator('#flikpanel').getByRole('button', { name: 'Markera som betald' }).count() >= 1, 'attesterad faktura flyttar till fliken Att betala');

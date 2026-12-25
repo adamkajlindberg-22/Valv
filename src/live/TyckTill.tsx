@@ -46,14 +46,14 @@ export function TyckTillSida({ foreningId }: { foreningId: string }) {
           </div>
         </Kort>
       ) : (
-        <form onSubmit={skicka} className="max-w-xl space-y-6" data-test="tyck-till">
+        <form onSubmit={skicka} noValidate className="max-w-xl space-y-6" data-test="tyck-till">
           <Falt etikett="Vad gäller det?">
             <select className={inmatning} value={sida} onChange={(e) => setSida(e.target.value)}>
               {DELAR.map(([id, namn]) => <option key={id} value={id}>{namn}</option>)}
             </select>
           </Falt>
           <Falt etikett="Din synpunkt" hjalp="Skriv som du skulle säga det. Skriv inte personnummer eller uppgifter om enskilda medlemmar.">
-            <textarea rows={6} className={inmatning} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea rows={6} className={inmatning} required minLength={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>
           <label className="flex min-h-12 items-start gap-3">
             <input type="checkbox" checked={svar} onChange={(e) => setSvar(e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--c-ink)]" />

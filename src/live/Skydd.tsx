@@ -118,13 +118,15 @@ export function BehorighetSida({ mig, foreningId, farSkriva }: { mig: Mig; foren
 
 function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp: Uppdrag[]; mig: Mig; klar: (text: string) => void }) {
   const personer = [...new Map(upp.map((u) => [u.personId, u.namn])).entries()]
-  const [person, setPerson] = useState(personer.find(([id]) => id !== mig.personId)?.[0] ?? personer[0]?.[0] ?? '')
-  const [typ, setTyp] = useState<BehorighetTyp>('bank_betala')
+  const [person, setPerson] = useState('')
+  const [typ, setTyp] = useState<BehorighetTyp | ''>('')
   const [besk, setBesk] = useState('')
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!person) { setFel('Välj vem som har behörigheten.'); return }
+    if (!typ) { setFel('Välj vad personen kan göra eller har.'); return }
     if (typ === 'annat' && !besk.trim()) { setFel('Skriv vad behörigheten gäller.'); return }
     setSparar(true); setFel('')
     try {
@@ -135,26 +137,28 @@ function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp:
     setSparar(false)
   }
   return (
-    <form onSubmit={spara} className="mb-10 kort rounded-card border border-ink bg-card p-5 sm:p-6" data-test="ny-behorighet">
+    <form onSubmit={spara} noValidate className="mb-10 kort rounded-card border border-ink bg-card p-5 sm:p-6" data-test="ny-behorighet">
       <h2 className="text-h3">Lägg in en behörighet</h2>
       <div className="mt-5 space-y-5">
         <Falt etikett="Vem">
-          <select className={inmatning} value={person} onChange={(e) => setPerson(e.target.value)}>
+          <select required className={inmatning} value={person} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">Välj person</option>
             {personer.map(([id, n]) => <option key={id} value={id}>{id === mig.personId ? `${n} (du)` : n}</option>)}
           </select>
         </Falt>
         <Falt etikett="Vad">
-          <select className={inmatning} value={typ} onChange={(e) => setTyp(e.target.value as BehorighetTyp)}>
+          <select required className={inmatning} value={typ} onChange={(e) => setTyp(e.target.value as BehorighetTyp)}>
+            <option value="">Välj behörighet</option>
             {(Object.keys(BEHORIGHET) as BehorighetTyp[]).map((t) => <option key={t} value={t}>{BEHORIGHET[t]}</option>)}
           </select>
         </Falt>
         <Falt etikett={typ === 'annat' ? 'Vad gäller det' : 'Mer om det, om det behövs'} hjalp="Till exempel vilken bank, vilket kort eller vilka nycklar. Skriv aldrig koder eller lösenord här.">
-          <input className={inmatning} value={besk} maxLength={200} onChange={(e) => setBesk(e.target.value)} />
+          <input required={typ === 'annat'} className={inmatning} value={besk} maxLength={200} onChange={(e) => setBesk(e.target.value)} />
         </Falt>
       </div>
       {fel && <p className="mt-4 font-bold text-err" role="alert">{fel}</p>}
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <Knapp type="submit" disabled={sparar || !person}>Spara behörigheten</Knapp>
+        <Knapp type="submit" disabled={sparar}>Spara behörigheten</Knapp>
         <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
       </div>
     </form>
@@ -173,6 +177,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const [andrar, setAndrar] = useState(false)
+  const [brist, setBrist] = useState('')
   const [version, setVersion] = useState(0)
   const ar = Number(lokalIdag().slice(0, 4))
 
@@ -195,8 +200,8 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
   const lamna = async (e: React.FormEvent) => {
     e.preventDefault()
     const kopplingar = Object.entries(val).map(([leverantor, beskrivning]) => ({ leverantor, beskrivning: beskrivning.trim() }))
-    if (kopplingar.some((k) => k.beskrivning.length < 3)) { meddelaFel('Skriv kort vad kopplingen är för varje leverantör du har kryssat i.'); return }
-    setSparar(true)
+    if (kopplingar.some((k) => k.beskrivning.length < 3)) { setBrist('Skriv kort vad kopplingen är för varje leverantör du har kryssat i.'); return }
+    setBrist(''); setSparar(true)
     try {
       await lamnaJavsdeklaration(foreningId, kopplingar)
       meddela(kopplingar.length === 0 ? `Din jävsdeklaration för ${ar} är lämnad. Du har ingen koppling till någon leverantör.`
@@ -227,7 +232,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
       )}
 
       {lev && jav && visaFormular && (
-        <form onSubmit={lamna} className="mb-12" data-test="javsformular">
+        <form onSubmit={lamna} noValidate className="mb-12" data-test="javsformular">
           <h2 className="text-h3">Din deklaration för {ar}</h2>
           <p className="mt-1 text-muted">Kryssa i de leverantörer du har en koppling till. Har du ingen, lämna deklarationen utan kryss.</p>
           {lev.length === 0 ? <p className="mt-4 text-muted">Föreningen har inga leverantörer inlagda än.</p> : (
@@ -244,7 +249,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
                     {med && (
                       <div className="mt-2 pl-9">
                         <Falt etikett="Vad är kopplingen" hjalp="Till exempel att din bror äger firman.">
-                          <input className={inmatning} value={val[l.id]} maxLength={300} onChange={(e) => setVal((v) => ({ ...v, [l.id]: e.target.value }))} />
+                          <input required minLength={3} className={inmatning} value={val[l.id]} maxLength={300} onChange={(e) => setVal((v) => ({ ...v, [l.id]: e.target.value }))} />
                         </Falt>
                       </div>
                     )}
@@ -253,6 +258,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
               })}
             </ul>
           )}
+          {brist && <p className="mt-4 font-bold text-err" role="alert">{brist}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <Knapp type="submit" variant="primar" disabled={sparar}>{Object.keys(val).length === 0 ? 'Lämna deklarationen utan jäv' : 'Lämna deklarationen'}</Knapp>
             {andrar && <Knapp variant="lank" onClick={() => setAndrar(false)}>Avbryt</Knapp>}

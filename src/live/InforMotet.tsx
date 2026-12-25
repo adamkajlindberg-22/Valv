@@ -102,6 +102,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
   const [dokId, setDokId] = useState('')
   const [text, setText] = useState('')
   const [arbetar, setArbetar] = useState(false)
+  const [brist, setBrist] = useState('')
   const handlingar = infor.handlingar.filter((h) => h.moteId === m.id)
   const anteckningar = infor.anteckningar.filter((a) => a.moteId === m.id)
   const punkter = [...new Set(m.dagordning)]
@@ -109,7 +110,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
   const valbara = dokument.filter((d) => !d.borttagen)
 
   const oppna = (typ: 'handling' | 'anteckning', punkt: string) => {
-    setOppen({ typ, punkt }); setDokId('')
+    setOppen({ typ, punkt }); setDokId(''); setBrist('')
     setText(typ === 'anteckning' ? anteckningar.find((a) => a.punkt === punkt)?.text ?? '' : '')
   }
   const bytPunkt = (punkt: string) => {
@@ -118,7 +119,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
     setOppen({ ...oppen, punkt })
   }
   const gor = async (f: () => Promise<void>, klart: string, felet: string) => {
-    setArbetar(true)
+    setArbetar(true); setBrist('')
     try { await f(); setOppen(null); klar(klart) } catch (e) { meddelaFel(`${felet} ${felText(e)}`) }
     setArbetar(false)
   }
@@ -126,11 +127,11 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
     e.preventDefault()
     if (!oppen) return
     if (oppen.typ === 'handling') {
-      if (!dokId && !text.trim()) { meddelaFel('Välj ett dokument eller skriv en kort text.'); return }
+      if (!dokId && !text.trim()) { setBrist('Välj ett dokument eller skriv en kort text.'); return }
       void gor(() => laggTillHandling(m.id, oppen.punkt, dokId || null, text), 'Handlingen ligger vid punkten. Hela styrelsen ser den.', 'Handlingen sparades inte.')
     } else {
       const fanns = anteckningar.some((a) => a.punkt === oppen.punkt)
-      if (!text.trim() && !fanns) { meddelaFel('Skriv anteckningen först.'); return }
+      if (!text.trim() && !fanns) { setBrist('Skriv anteckningen först.'); return }
       void gor(() => sparaAnteckning(m.id, oppen.punkt, text), text.trim() ? 'Anteckningen är sparad. Bara du ser den.' : 'Anteckningen är borttagen.', 'Anteckningen sparades inte.')
     }
   }
@@ -173,7 +174,7 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
         </div>
       )}
       {farSkriva && (oppen ? (
-        <form className="mt-5 max-w-xl rounded-card border border-line p-4 sm:p-5" onSubmit={spara} data-test={oppen.typ === 'handling' ? 'handling-form' : 'anteckning-form'}>
+        <form noValidate className="mt-5 max-w-xl rounded-card border border-line p-4 sm:p-5" onSubmit={spara} data-test={oppen.typ === 'handling' ? 'handling-form' : 'anteckning-form'}>
           <p className="font-bold">{oppen.typ === 'handling' ? 'Lägg en handling vid en punkt' : 'Egen anteckning inför mötet'}</p>
           <p className="mt-1 text-help text-muted">{oppen.typ === 'handling'
             ? 'Ett dokument som redan ligger under Dokument, en kort text eller båda. Hela styrelsen och revisorn ser handlingen.'
@@ -186,16 +187,17 @@ export function Dagordning({ m, farSkriva, infor, dokument, klar }: {
             </Falt>
             {oppen.typ === 'handling' && (
               <Falt etikett="Dokument" hjalp={valbara.length ? undefined : 'Det finns inga dokument än. Lägg in dokumentet under Dokument och avtal först, eller skriv en text här.'}>
-                <select className={inmatning} value={dokId} onChange={(e) => setDokId(e.target.value)}>
+                <select required={!text.trim()} className={inmatning} value={dokId} onChange={(e) => setDokId(e.target.value)}>
                   <option value="">Inget dokument</option>
                   {valbara.map((d) => <option key={d.id} value={d.id}>{d.titel}</option>)}
                 </select>
               </Falt>
             )}
             <Falt etikett={oppen.typ === 'handling' ? 'Kort text' : 'Anteckning'} hjalp={oppen.typ === 'handling' ? 'Till exempel vad styrelsen ska ta ställning till.' : 'Töm rutan och spara för att ta bort anteckningen.'}>
-              <textarea className={`${inmatning} min-h-28`} maxLength={oppen.typ === 'handling' ? 1000 : 2000} value={text} onChange={(e) => setText(e.target.value)} />
+              <textarea required={oppen.typ !== 'handling' && !anteckningar.some((a) => a.punkt === oppen.punkt)} className={`${inmatning} min-h-28`} maxLength={oppen.typ === 'handling' ? 1000 : 2000} value={text} onChange={(e) => setText(e.target.value)} />
             </Falt>
           </div>
+          {brist && <p className="mt-4 font-bold text-err" role="alert">{brist}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Knapp type="submit" disabled={arbetar}>{oppen.typ === 'handling' ? 'Lägg till handlingen' : 'Spara anteckningen'}</Knapp>
             <Knapp variant="lank" onClick={() => setOppen(null)}>Avbryt</Knapp>

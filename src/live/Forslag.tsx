@@ -200,7 +200,7 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
         <div className="grid gap-2 sm:grid-cols-3">
           {(['ja', 'nej', 'jav'] as const).map((s) => (
             <label key={s} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${svar === s ? 'border-ink' : 'border-kontroll'}`}>
-              <input type="radio" name={`svar-${f.id}`} checked={svar === s} onChange={() => setSvar(s)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
+              <input type="radio" name={`svar-${f.id}`} required checked={svar === s} onChange={() => setSvar(s)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
               <span>{SVAR[s]}</span>
             </label>
           ))}
@@ -249,13 +249,13 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
       <Kort>
         <div className="space-y-5">
           <Falt etikett="Vad styrelsen ska besluta" hjalp="Skriv det som en mening som går att svara ja eller nej på. Till exempel: Anta offerten på 48 000 kronor för stamspolning.">
-            <textarea rows={3} className={inmatning} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea rows={3} className={inmatning} maxLength={500} required minLength={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>
           <Falt etikett="Bakgrund, om du vill" hjalp="Det som ledamöterna behöver veta för att kunna svara, och varför det inte kan vänta till nästa möte.">
             <textarea rows={4} className={inmatning} maxLength={2000} value={bakgrund} onChange={(e) => setBakgrund(e.target.value)} />
           </Falt>
           <Falt etikett="Svara senast">
-            <input type="date" className={inmatning} min={idag} max={dagarFran(30)} value={senast} onChange={(e) => setSenast(e.target.value)} />
+            <input type="date" className={inmatning} required min={idag} max={dagarFran(30)} value={senast} onChange={(e) => setSenast(e.target.value)} />
           </Falt>
           <div className="grid gap-5 sm:grid-cols-2">
             <Falt etikett="Ansvarig om det blir ett beslut">

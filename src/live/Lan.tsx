@@ -132,7 +132,7 @@ function Boarea({ boarea, far, spara }: { boarea: number | null; far: boolean; s
   if (!far) return null
   if (!oppen) return <div className="utskrift-dold mt-3"><Knapp variant="lank" onClick={() => { setText(boarea != null ? String(boarea).replace('.', ',') : ''); setFel(''); setOppen(true) }}>{boarea != null ? `Ändra ytan, ${boarea.toLocaleString('sv-SE')} kvadratmeter` : 'Skriv in ytan, så räknas skulden per kvadratmeter ut'}</Knapp></div>
   return (
-    <form className="utskrift-dold mt-5 max-w-md" onSubmit={async (e) => {
+    <form noValidate className="utskrift-dold mt-5 max-w-md" onSubmit={async (e) => {
       e.preventDefault()
       const n = tal(text)
       if (n != null && !(n >= 10 && n <= 1000000)) { setFel('Skriv ytan i kvadratmeter, bara siffror.'); return }
@@ -177,15 +177,15 @@ function LanForm({ foreningId, rad, klar }: { foreningId: string; rad: Lan | nul
       <Kort>
         <div className="space-y-5">
           <div className="grid gap-5 sm:grid-cols-2">
-            <Falt etikett="Vad lånet kallas" hjalp="Till exempel Taklånet."><input className={inmatning} maxLength={80} value={namn} onChange={(e) => setNamn(e.target.value)} /></Falt>
+            <Falt etikett="Vad lånet kallas" hjalp="Till exempel Taklånet."><input className={inmatning} required maxLength={80} value={namn} onChange={(e) => setNamn(e.target.value)} /></Falt>
             <Falt etikett="Bank" hjalp="Lämna tomt om du vill."><input className={inmatning} maxLength={80} value={bank} onChange={(e) => setBank(e.target.value)} /></Falt>
-            <Falt etikett="Kvar av lånet, i kronor"><input className={inmatning} inputMode="numeric" maxLength={16} value={belopp} onChange={(e) => setBelopp(e.target.value)} /></Falt>
+            <Falt etikett="Kvar av lånet, i kronor"><input className={inmatning} inputMode="numeric" required maxLength={16} value={belopp} onChange={(e) => setBelopp(e.target.value)} /></Falt>
             <Falt etikett="Ränta i procent"><input className={inmatning} inputMode="decimal" maxLength={7} value={ranta} onChange={(e) => setRanta(e.target.value)} /></Falt>
           </div>
           <label className="flex min-h-12 cursor-pointer items-center gap-3">
             <input type="checkbox" checked={rorlig} onChange={(e) => setRorlig(e.target.checked)} className="size-6 shrink-0 accent-[var(--c-ink)]" />Räntan är rörlig
           </label>
-          {!rorlig && <Falt etikett="Räntan är bunden till"><input type="date" className={inmatning} value={bunden} onChange={(e) => setBunden(e.target.value)} /></Falt>}
+          {!rorlig && <Falt etikett="Räntan är bunden till"><input type="date" className={inmatning} required value={bunden} onChange={(e) => setBunden(e.target.value)} /></Falt>}
           <Falt etikett="Amortering i kronor per år" hjalp="Lämna tomt om ni inte amorterar."><input className={inmatning} inputMode="numeric" maxLength={14} value={amortering} onChange={(e) => setAmortering(e.target.value)} /></Falt>
           <Falt etikett="Anteckning, om du vill" hjalp="Till exempel vem på banken ni brukar tala med."><input className={inmatning} maxLength={500} value={anteckning} onChange={(e) => setAnteckning(e.target.value)} /></Falt>
         </div>

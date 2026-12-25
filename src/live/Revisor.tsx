@@ -157,9 +157,9 @@ function SvaraForm({ q, avbryt, klar }: { q: Revisorsfraga; avbryt: () => void; 
     catch (x) { setFel(felText(x)); setSparar(false) }
   }
   return (
-    <form onSubmit={spara} className="mt-4 space-y-4" data-test="svara-form">
+    <form onSubmit={spara} noValidate className="mt-4 space-y-4" data-test="svara-form">
       <Falt etikett="Svar till revisorn" hjalp="Svaret går inte att ändra när det är sparat.">
-        <textarea rows={4} className={inmatning} maxLength={2000} value={svar} onChange={(e) => setSvar(e.target.value)} />
+        <textarea rows={4} className={inmatning} required maxLength={2000} value={svar} onChange={(e) => setSvar(e.target.value)} />
       </Falt>
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -193,7 +193,7 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
   return (
     <div>
       <Sidhuvud tillbaka={() => klar()} titel="Ställ en fråga till styrelsen" ingress="En ordinarie ledamot svarar. Frågan och svaret sparas och syns för hela styrelsen." />
-      <form onSubmit={spara} className="max-w-xl space-y-6" data-test="ny-fraga">
+      <form onSubmit={spara} noValidate className="max-w-xl space-y-6" data-test="ny-fraga">
         <Falt etikett="Vad frågan gäller">
           <select className={inmatning} value={slag} onChange={(e) => setSlag(e.target.value as typeof slag)}>
             <option value="allmant">Något allmänt</option>
@@ -203,7 +203,7 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
         </Falt>
         {slag === 'faktura' && (
           <Falt etikett="Faktura" hjalp={fakturor.length === 0 ? 'Det finns inga fakturor att välja. Välj Något allmänt och skriv vilken faktura du menar.' : 'Fakturor som väntar, är spärrade eller har attesterats den senaste tiden.'}>
-            <select className={inmatning} value={faktura} onChange={(e) => setFaktura(e.target.value)}>
+            <select className={inmatning} required value={faktura} onChange={(e) => setFaktura(e.target.value)}>
               <option value="">Välj faktura</option>
               {fakturor.map((f) => <option key={f.id} value={f.id}>{f.leverantor}, faktura {f.fakturanummer}, {kr(f.belopp)}</option>)}
             </select>
@@ -211,14 +211,14 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
         )}
         {slag === 'beslut' && (
           <Falt etikett="Beslut" hjalp={beslut.length === 0 ? 'Det finns inga beslut att välja. Välj Något allmänt och skriv vilket beslut du menar.' : undefined}>
-            <select className={inmatning} value={vilketBeslut} onChange={(e) => setVilketBeslut(e.target.value)}>
+            <select className={inmatning} required value={vilketBeslut} onChange={(e) => setVilketBeslut(e.target.value)}>
               <option value="">Välj beslut</option>
               {beslut.map((b) => <option key={b.id} value={b.id}>{kort(b.text)}</option>)}
             </select>
           </Falt>
         )}
         <Falt etikett="Frågan">
-          <textarea rows={5} className={inmatning} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea rows={5} className={inmatning} required minLength={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
         </Falt>
         <FelRad text={fel} />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

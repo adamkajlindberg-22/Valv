@@ -62,6 +62,8 @@ jobs:
         run: npm run test:bank
       - name: Underlaget till förvaltningsberättelsen
         run: npm run test:forvaltning
+      - name: Styrelsens år och förslaget till de boende
+        run: npm run test:styrelsear
       - name: Svar på kallelsen och beslutsförhet
         run: npm run test:infor
       - name: Utskriften av inspelade möten och förslaget till protokoll

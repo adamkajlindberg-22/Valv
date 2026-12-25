@@ -1,3 +1,4 @@
+import { NYHET_FORSLAG } from './nyhetforslag'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat } from '../ui'
 import {
@@ -145,9 +146,14 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
 
 function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: number; klar: () => void }) {
   const { meddela } = useApp()
-  const [oppen, setOppen] = useState(false)
-  const [rubrik, setRubrik] = useState('')
-  const [text, setText] = useState('')
+  // Ett förslag från Styrelsens år öppnar formuläret ifyllt. Det läses en gång och försvinner sedan.
+  const [forslag] = useState<{ rubrik: string; text: string } | null>(() => {
+    try { const f = sessionStorage.getItem(NYHET_FORSLAG); return f ? JSON.parse(f) : null } catch { return null }
+  })
+  useEffect(() => { try { sessionStorage.removeItem(NYHET_FORSLAG) } catch { /* inget att städa */ } }, [])
+  const [oppen, setOppen] = useState(!!forslag)
+  const [rubrik, setRubrik] = useState(forslag?.rubrik.slice(0, RUBRIK_MAX) ?? '')
+  const [text, setText] = useState(forslag?.text.slice(0, TEXT_MAX) ?? '')
   const [visasTill, setVisasTill] = useState('')
   const [mejla, setMejla] = useState(false)
   useOsparat(rubrik.trim() !== '' || text.trim() !== '')
@@ -174,11 +180,12 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     <Kort className="mb-10">
       <form onSubmit={skicka} noValidate className="max-w-xl space-y-5" data-test="skriv-nyhet">
         <h2 className="text-h3">Skriv en nyhet</h2>
+        {forslag && text === forslag.text && <p className="text-muted">Ett förslag ur Styrelsens år. Läs igenom och ändra så att det låter som ni.</p>}
         <Falt etikett="Rubrik">
-          <input className={inmatning} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} />
+          <input className={inmatning} required minLength={2} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} />
         </Falt>
         <Falt etikett="Text" hjalp="Skriv aldrig namn på boende eller något som rör en enskild lägenhet. Alla med länken kan läsa.">
-          <textarea rows={6} className={inmatning} maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea rows={6} className={inmatning} required maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} />
         </Falt>
         <Falt etikett="Visas till och med (frivilligt)" hjalp="Efter det datumet syns nyheten inte längre för de boende. Lämna tomt så syns den tills ni tar bort den.">
           <input type="date" className={inmatning} value={visasTill} min={lokalIdag()} onChange={(e) => setVisasTill(e.target.value)} />
@@ -214,8 +221,8 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
   }
   return (
     <form onSubmit={spara} noValidate className="max-w-xl space-y-4">
-      <Falt etikett="Rubrik"><input className={inmatning} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} /></Falt>
-      <Falt etikett="Text"><textarea rows={6} className={inmatning} maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} /></Falt>
+      <Falt etikett="Rubrik"><input className={inmatning} required minLength={2} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} /></Falt>
+      <Falt etikett="Text"><textarea rows={6} className={inmatning} required maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} /></Falt>
       <Falt etikett="Visas till och med (frivilligt)"><input type="date" className={inmatning} value={visasTill} onChange={(e) => setVisasTill(e.target.value)} /></Falt>
       {fel && <p className="font-bold text-err" role="alert">{fel}</p>}
       <div className="flex flex-wrap gap-3"><Knapp type="submit">Spara ändringen</Knapp><Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp></div>
@@ -355,7 +362,7 @@ function Prenumerera({ nyckel }: { nyckel: string }) {
           <p className="mt-1">Lämna din e-post så skickar vi ett mejl med en länk. När du har öppnat länken får du ett mejl när styrelsen skriver en nyhet. Du kan sluta när du vill.</p>
           <form onSubmit={skicka} noValidate className="mt-4">
             <label htmlFor="nyhet-epost" className="mb-2 block font-bold">E-post</label>
-            <input id="nyhet-epost" type="email" autoComplete="email" value={epost} onChange={(e) => setEpost(e.target.value)} maxLength={200}
+            <input id="nyhet-epost" type="email" autoComplete="email" required value={epost} onChange={(e) => setEpost(e.target.value)} maxLength={200}
               aria-invalid={!!fel || undefined} aria-describedby={fel ? 'nyhet-epost-fel' : undefined} className={inmatning} />
             {fel && <p id="nyhet-epost-fel" className="mt-2 font-bold text-err">{fel}</p>}
             <div className="mt-3"><Knapp type="submit" disabled={skickar}>{skickar ? 'Skickar' : 'Skicka länken'}</Knapp></div>

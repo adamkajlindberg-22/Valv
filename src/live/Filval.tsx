@@ -76,7 +76,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
         </ol>
       )}
       <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <input ref={input} type="file" multiple accept="application/pdf,image/*" disabled={laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
+        <input ref={input} type="file" required={!harVal(val)} multiple accept="application/pdf,image/*" disabled={laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
         <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
           {knapptext}
         </span>

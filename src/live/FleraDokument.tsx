@@ -93,7 +93,7 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
       <label className={`flera-slapp ${over ? 'flera-over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); taEmot([...e.dataTransfer.files]) }}>
-        <input ref={input} type="file" multiple disabled={sparar} accept="application/pdf,image/*" className="peer sr-only"
+        <input ref={input} type="file" required={rader.length === 0} multiple disabled={sparar} accept="application/pdf,image/*" className="peer sr-only"
           onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; taEmot(l) }} />
         <Ikon namn="mapp" className="size-8 shrink-0 text-brass" />
         <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">{rader.length ? 'Välj fler filer' : 'Välj filer'}</span>

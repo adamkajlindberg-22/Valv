@@ -220,7 +220,7 @@ function Forklara({ ids, forslag, kravText, stang, klar, fel }: { ids: string[];
         <div className="space-y-2">
           {(Object.keys(FORKLARING) as Forklaringstyp[]).map((t) => (
             <label key={t} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-card border bg-card px-4 py-2 ${typ === t ? 'border-ink' : 'border-kontroll'}`}>
-              <input type="radio" name={`forkl-${ids[0]}`} checked={typ === t} onChange={() => setTyp(t)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
+              <input type="radio" name={`forkl-${ids[0]}`} required checked={typ === t} onChange={() => setTyp(t)} className="size-5 shrink-0 accent-[var(--c-ink)]" />
               <span>{FORKLARING[t]}</span>
             </label>
           ))}
@@ -228,7 +228,7 @@ function Forklara({ ids, forslag, kravText, stang, klar, fel }: { ids: string[];
       </fieldset>
       <div className="mt-4">
         <Falt etikett={behoverText ? 'Förklaring' : 'Förklaring, om du vill'} hjalp={kravText ? 'Skriv vad som hände och vem som har kontrollerat det.' : 'Till exempel vilket avtal eller vilket lån det gäller.'}>
-          <input className={inmatning} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
+          <input className={inmatning} required={behoverText} minLength={behoverText ? 3 : undefined} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
         </Falt>
       </div>
       {brist && <p className="mt-4 flex items-start gap-2 font-bold text-err" role="alert"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{brist}</p>}

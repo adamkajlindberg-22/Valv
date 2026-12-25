@@ -425,3 +425,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 /* Kom igång: ett litet fönster per steg, släckt tills steget är gjort. */
 .stegfonster { width: 1.125rem; height: 1.75rem; border: 1px solid var(--c-kontroll); outline: 2px solid var(--c-card); outline-offset: -3px; border-radius: 1px; background: linear-gradient(var(--c-card), var(--c-card)) center / 1.5px 100% no-repeat, linear-gradient(var(--c-card), var(--c-card)) 0 36% / 100% 1.5px no-repeat, #2B3658; }
 .stegfonster-tant { background-color: var(--c-ljus); }
+/* Felet står vid fältet det gäller, och markören är redan där. Samma text finns i felraden vid knappen, som skärmläsaren läser. */
+[data-fel]::after { content: attr(data-fel); display: block; margin-top: .5rem; font-weight: 700; color: var(--c-err); }
+[data-fel] :is(input, textarea, select)[aria-invalid] { border-color: var(--c-err); box-shadow: 0 0 0 1px var(--c-err); }
+fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
+.formularstart:focus { outline: none; }
+.formularstart:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 6px; }
+/* Styrelsens år: siffran till vänster och meningen till höger, som en sida ur en liggare. */
+.arsrader { border-top: 1px solid var(--c-line); }
+.arsrader > li { display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr); column-gap: 1.5rem; align-items: baseline; padding: 1.25rem 0; border-bottom: 1px solid var(--c-line); }
+.arstal { font-family: var(--font-serif); font-size: clamp(2.75rem, 9vw, 4.25rem); font-weight: 300; line-height: .95; text-align: right; font-variant-numeric: lining-nums; }
+@media (min-width: 48rem) { .arsrader > li { grid-template-columns: 8rem minmax(0, 1fr); column-gap: 2.5rem; padding: 1.5rem 0; } }

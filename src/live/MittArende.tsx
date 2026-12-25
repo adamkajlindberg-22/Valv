@@ -142,7 +142,7 @@ function Skriv({ nyckel, klar }: { nyckel: string; klar: () => Promise<void> }) 
     <form onSubmit={skicka} noValidate className="mt-10">
       <label htmlFor="skriv" className="mb-2 block font-bold">Skriv till styrelsen</label>
       <p id="skriv-hjalp" className="mb-2 text-help text-muted">Till exempel om något har hänt igen, eller om du har en fråga om svaret.</p>
-      <textarea ref={falt} id="skriv" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
+      <textarea ref={falt} id="skriv" rows={4} required maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
         aria-invalid={!!fel || undefined} aria-describedby={`skriv-hjalp${fel ? ' skriv-fel' : ''}`} className={inmatning} />
       {fel && <p id="skriv-fel" className="mt-2 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
       <div className="mt-4"><Knapp variant="primar" type="submit" disabled={skickar}>{skickar ? 'Skickar' : 'Skicka'}</Knapp></div>

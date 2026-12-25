@@ -180,17 +180,17 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
         <section aria-labelledby="bestall" className="mt-12">
           <h2 id="bestall" className="text-h3">Beställ Styrsam</h2>
           <p className="mt-1 max-w-prose">Du beställer för styrelsens räkning. Föreningen får en faktura för ett år i taget. Ni kan säga upp Styrsam inför varje nytt år.</p>
-          <form onSubmit={skicka} className="mt-6 max-w-md space-y-6">
+          <form onSubmit={skicka} noValidate className="mt-6 max-w-md space-y-6">
             <label className="block">
               <span className="block font-bold">{ab.typ === 'samfallighet' ? 'Antal fastigheter i samfälligheten' : 'Antal hushåll i föreningen'}</span>
-              <input inputMode="numeric" value={u.hushall} onChange={(e) => satt('hushall', e.target.value.replace(/[^0-9]/g, ''))} className={falt} />
+              <input inputMode="numeric" required value={u.hushall} onChange={(e) => satt('hushall', e.target.value.replace(/[^0-9]/g, ''))} className={falt} />
               <span aria-live="polite" className="mt-2 block text-help text-muted">
                 {niva ? `Fakturan blir ${kr(inklMoms(niva.exklMoms))} per år: ${kr(niva.exklMoms)} plus ${kr(momsPa(niva.exklMoms))} i moms.` : 'Priset visas när du har skrivit antalet.'}
               </span>
             </label>
             <label className="block">
               <span className="block font-bold">Fakturaadress</span>
-              <textarea rows={3} value={u.fakturaadress} onChange={(e) => satt('fakturaadress', e.target.value)} autoComplete="street-address"
+              <textarea rows={3} required minLength={5} value={u.fakturaadress} onChange={(e) => satt('fakturaadress', e.target.value)} autoComplete="street-address"
                 className="mt-2 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 py-3 text-body" />
               <span className="mt-2 block text-help text-muted">Samma adress som andra leverantörer skickar fakturor till. Står ofta på förvaltarens fakturor.</span>
             </label>
@@ -208,7 +208,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
             </fieldset>
             <label className="block">
               <span className="block font-bold">{u.leverans === 'pdf' ? 'E-postadress för fakturan' : 'Adress för e-faktura'}</span>
-              <input type={u.leverans === 'pdf' ? 'email' : 'text'} value={u.mottagare} onChange={(e) => satt('mottagare', e.target.value)} className={falt} />
+              <input type={u.leverans === 'pdf' ? 'email' : 'text'} required value={u.mottagare} onChange={(e) => satt('mottagare', e.target.value)} className={falt} />
               {u.leverans === 'peppol' && <span className="mt-2 block text-help text-muted">Ofta föreningens organisationsnummer med 0007: framför, till exempel 0007:7696001234.</span>}
             </label>
             <label className="block">
@@ -219,7 +219,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
             {bestallRatt === 'beslut' && (
               <label className="block">
                 <span className="block font-bold">Styrelsebeslutet om att beställa</span>
-                <input value={u.beslut} onChange={(e) => satt('beslut', e.target.value)} maxLength={200} className={falt} />
+                <input required minLength={3} value={u.beslut} onChange={(e) => satt('beslut', e.target.value)} maxLength={200} className={falt} />
                 <span className="mt-2 block text-help text-muted">Till exempel: Styrelsemöte 12 januari 2027, paragraf 5. Ordföranden eller en firmatecknare kan beställa utan att skriva det här.</span>
               </label>
             )}
@@ -240,7 +240,7 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
               </p>
             </div>
             <label className="flex min-h-14 cursor-pointer items-start gap-3">
-              <input type="checkbox" checked={u.godkant} onChange={(e) => satt('godkant', e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--c-ink)]" />
+              <input type="checkbox" required checked={u.godkant} onChange={(e) => satt('godkant', e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--c-ink)]" />
               <span>Jag godkänner villkoren och biträdesavtalet för styrelsens räkning i {foreningNamn}.</span>
             </label>
             <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Beställningen skickas' : 'Beställ Styrsam'}</Knapp>

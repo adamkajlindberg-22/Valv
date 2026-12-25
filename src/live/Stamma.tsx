@@ -97,8 +97,8 @@ function Planera({ spara, avbryt }: {
     <form onSubmit={skicka} className="kort rounded-card border border-ink bg-card p-5 sm:p-6" noValidate>
       <h2 className="text-h3">Planera stämman</h2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Falt etikett="Dag"><input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
-        <Falt etikett="Klockan"><input type="time" value={tid} onChange={(e) => setTid(e.target.value)} className={inmatning} /></Falt>
+        <Falt etikett="Dag"><input type="date" required min={lokalIdag()} value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
+        <Falt etikett="Klockan"><input type="time" required value={tid} onChange={(e) => setTid(e.target.value)} className={inmatning} /></Falt>
       </div>
       <div className="mt-5"><Falt etikett="Plats" hjalp="Till exempel föreningslokalen eller en adress."><input value={plats} onChange={(e) => setPlats(e.target.value)} maxLength={200} className={inmatning} /></Falt></div>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -264,12 +264,12 @@ function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean;
         <div className="mt-2"><Knapp variant="lank" onClick={() => setSkriver(true)}>{m.yttrande ? 'Ändra yttrandet' : 'Skriv styrelsens yttrande'}</Knapp></div>
       )}
       {skriver && (
-        <form className="mt-3" onSubmit={async (e) => {
+        <form noValidate className="mt-3" onSubmit={async (e) => {
           e.preventDefault()
           if (text.trim().length < 3) { setFel('Skriv yttrandet, till exempel att styrelsen föreslår att motionen bifalls eller avslås och varför.'); return }
           try { await sparaYttrande(m.id, text); meddela('Yttrandet är sparat.'); setSkriver(false); uppdatera() } catch (err) { setFel(`Yttrandet sparades inte. ${felText(err)}`) }
         }}>
-          <Falt etikett="Styrelsens yttrande"><textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={5000} className={inmatning} /></Falt>
+          <Falt etikett="Styrelsens yttrande"><textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={5000} className={inmatning} /></Falt>
           <FelRad text={fel} />
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <Knapp type="submit">Spara yttrandet</Knapp>
@@ -299,11 +299,11 @@ function NyMotion({ spara, avbryt }: { spara: (m: { rubrik: string; text: string
     }}>
       <h3 className="text-h4">Lägg in en motion</h3>
       <div className="mt-4 grid gap-5">
-        <Falt etikett="Vad den handlar om"><input value={rubrik} onChange={(e) => setRubrik(e.target.value)} maxLength={200} className={inmatning} /></Falt>
-        <Falt etikett="Motionen"><textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={10000} className={inmatning} /></Falt>
+        <Falt etikett="Vad den handlar om"><input required minLength={3} value={rubrik} onChange={(e) => setRubrik(e.target.value)} maxLength={200} className={inmatning} /></Falt>
+        <Falt etikett="Motionen"><textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={10000} className={inmatning} /></Falt>
         <div className="grid gap-5 sm:grid-cols-2">
           <Falt etikett="Från" hjalp="Namn och lägenhet, om medlemmen har skrivit det."><input value={av} onChange={(e) => setAv(e.target.value)} maxLength={200} className={inmatning} /></Falt>
-          <Falt etikett="Kom in"><input type="date" value={inkom} onChange={(e) => setInkom(e.target.value)} className={inmatning} /></Falt>
+          <Falt etikett="Kom in"><input type="date" required value={inkom} onChange={(e) => setInkom(e.target.value)} className={inmatning} /></Falt>
         </div>
       </div>
       <FelRad text={fel} />
