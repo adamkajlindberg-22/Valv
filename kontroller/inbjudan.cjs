@@ -81,7 +81,7 @@ const NY = 'd'.repeat(64);
   ok(await p.getByRole('button', { name: 'Meny', exact: true }).isVisible(), 'menyn längst ner har Meny');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'menyn med fyra sidor får plats på mobilen');
   await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Styrelsen/ }).click(); await p.waitForTimeout(1000);
+  await p.getByRole('button', { name: /^Styrelsen\b/ }).click(); await p.waitForTimeout(1000);
   ok(await p.getByRole('heading', { name: 'Styrelsen', level: 1 }).isVisible(), 'sidan Styrelsen öppnas');
   const namn = await p.locator('main ul').first().locator('li > span:first-child').allInnerTexts();
   ok(JSON.stringify(namn) === JSON.stringify(['Olle Provsson', 'Karin Kassör (du)', 'Bertil Testberg']), 'ordföranden först, sedan kassören, avgångna och boende syns inte: ' + namn.join(', '));

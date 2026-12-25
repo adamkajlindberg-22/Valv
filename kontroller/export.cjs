@@ -85,7 +85,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(await p.evaluate(() => localStorage.getItem('valv-angra')) === '30', 'valet sparas på enheten');
   await p.getByRole('button', { name: 'Fakturor', exact: true }).click(); await p.waitForTimeout(1000);
   await p.getByRole('button', { name: 'Attestera' }).first().click(); await p.waitForTimeout(300);
-  const besked = await p.locator('[aria-live=polite]').innerText(); ok(besked.includes('attesterad av Anna och dig'), 'beskedet säger vad som hände: ' + besked);
+  const besked = await p.locator('[aria-live=polite]').innerText(); ok(besked.includes('Attesterad av Anna och dig'), 'beskedet säger vad som hände: ' + besked);
   await p.mouse.move(5, 5); await p.waitForTimeout(12500);
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/attester')), 'efter tolv sekunder är inget sparat');
   ok(await p.getByRole('button', { name: 'Ångra' }).isVisible(), 'Ångra finns kvar efter tolv sekunder');

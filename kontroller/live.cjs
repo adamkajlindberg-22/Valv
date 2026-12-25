@@ -93,7 +93,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
 
   const lumen = p.locator('li', { hasText: 'Testlumen El AB' });
   await lumen.getByRole('button', { name: 'Attestera' }).click(); await p.waitForTimeout(400);
-  ok(await p.getByText(/attesterad av Anna och dig/).isVisible(), 'meddelandet säger vem som attesterat');
+  ok(await p.getByText(/Attesterad av Anna och dig/).isVisible(), 'meddelandet säger vem som attesterat');
   ok(!anrop.some((a) => a.startsWith('POST /rest/v1/attester')), 'inget sparas under ångra-tiden');
   await p.waitForTimeout(10800);
   ok(anrop.some((a) => a.startsWith('BODY {"forening_id":"f1","faktura_id":"fa4"}')), 'efter tio sekunder sparas attesten, utan person_id från webbläsaren');

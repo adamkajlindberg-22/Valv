@@ -116,7 +116,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
 
   // 3. Avsluta uppdrag och överlämning
   await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(700);
-  await p.getByRole('button', { name: /^Styrelsen/ }).click(); await p.waitForTimeout(900);
+  await p.getByRole('button', { name: /^Styrelsen\b/ }).click(); await p.waitForTimeout(900);
   ok(!(await p.getByRole('button', { name: 'Avsluta uppdraget' }).count()), 'avsluta uppdrag ligger bakom ett eget val');
   await p.getByRole('button', { name: 'Avsluta ett uppdrag' }).click(); await p.waitForTimeout(300);
   const bertil = p.locator('li', { hasText: 'Bertil Testberg' });
