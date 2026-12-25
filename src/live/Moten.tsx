@@ -174,11 +174,11 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                 <Kort>
                   <h2 id={`mote-${m.id}`} className="text-h3">{moteRubrik(m)}</h2>
                   <p className="mt-1 text-muted">{m.plats ? `${m.plats}. ` : ''}{narText(m.datum)}.</p>
-                  <p className="mt-3">
+                  <p className="mt-3 flex flex-wrap gap-2">
                     {m.andratEfterKallelse ? <Markning ton="varning">Ändrat sedan kallelsen skickades {dag(m.kallelseSkickad!)}</Markning>
                       : m.kallelseSkickad ? <Markning ton="klar">Kallelsen skickades {dag(m.kallelseSkickad)}</Markning>
                       : <Markning>Kallelsen är inte skickad</Markning>}
-                    {m.spelasIn && <span className="ml-2"><Markning ton="klar">Spelas in</Markning></span>}
+                    {m.spelasIn && <Markning ton="klar">Spelas in</Markning>}
                   </p>
                   {infor && <Vilkakommer m={m} mig={mig} farSkriva={farSkriva} infor={infor} styrelsen={styrelsen} klar={sagt} />}
                   {infor ? <Dagordning m={m} farSkriva={farSkriva} infor={infor} dokument={dokument} klar={sagt} /> : <>
