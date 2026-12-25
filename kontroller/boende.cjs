@@ -35,7 +35,7 @@ const MEJL = 'c'.repeat(64);
     ok(await p.getByText('3 boende har bett om mejl när styrelsen skriver. Styrelsen ser inte adresserna.').isVisible(), `${bredd}: antalet som vill ha mejl, utan adresser`);
     ok(await p.getByRole('heading', { name: 'Vattnet stängs av på tisdag' }).isVisible(), `${bredd}: nyheterna syns`);
     ok(await p.getByText('Mejlad till 3').isVisible(), `${bredd}: det står hur många som fick nyheten med mejl`);
-    ok(await p.getByText('Stadgar, registrerade 2019').isVisible() && await p.getByText('Årsredovisning 2025').isVisible(), `${bredd}: dokumenten som syns för de boende står listade`);
+    ok(await p.getByText('Stadgar, registrerade 2019').isVisible() && await p.getByText(/^Årsredovisning 20\d\d$/).isVisible(), `${bredd}: dokumenten som syns för de boende står listade`);
     ok(await passar(p, bredd), `${bredd}: sidan får plats`);
     ok((await sma(p)).length === 0, `${bredd}: tryckytorna är minst 44: ${JSON.stringify(await sma(p))}`);
 
@@ -64,7 +64,7 @@ const MEJL = 'c'.repeat(64);
 
     // Visa försäkringen för de boende under Dokument.
     await p.goto(B + '?visning#dokument'); await p.waitForTimeout(1500);
-    const rad = p.locator('main ul.ark > li', { hasText: 'Fastighetsförsäkring 2026' });
+    const rad = p.locator('main ul.ark > li', { hasText: /Fastighetsförsäkring 20/ });
     await rad.locator('summary', { hasText: 'Mer' }).click(); await p.waitForTimeout(200);
     await rad.getByRole('button', { name: 'Visa för de boende' }).click(); await p.waitForTimeout(800);
     ok(await rad.getByText('Syns för de boende').isVisible(), `${bredd}: dokumentet märks Syns för de boende`);
@@ -82,7 +82,7 @@ const MEJL = 'c'.repeat(64);
     await vemSom(p, 'En boende som läser nyheterna');
     ok(await p.getByRole('heading', { name: 'Från styrelsen', level: 1 }).isVisible(), `${bredd}: de boendes sida öppnas`);
     ok(await p.getByRole('heading', { name: 'Ny portkod från 1 juni' }).isVisible(), `${bredd}: den nya nyheten syns för de boende`);
-    ok(await p.getByRole('button', { name: 'Öppna Fastighetsförsäkring 2026' }).isVisible(), `${bredd}: dokumentet som just valdes syns`);
+    ok(await p.getByRole('button', { name: /^Öppna Fastighetsförsäkring 20\d\d$/ }).isVisible(), `${bredd}: dokumentet som just valdes syns`);
     ok(!(await p.getByText(/^Styrelsemöte/).isVisible().catch(() => false)), `${bredd}: styrelsens protokoll syns inte`);
     ok(!/Birgitta|Erik Sandberg|Holm/.test(await p.locator('main').innerText()), `${bredd}: inga namn från styrelsen syns`);
     ok(await p.getByRole('link', { name: '08-465 004 10' }).isVisible(), `${bredd}: jouren går att ringa direkt`);

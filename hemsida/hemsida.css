@@ -403,12 +403,12 @@ html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[d
 .hs-pris small { font-family: var(--font-sans); font-size: 1.0625rem; font-weight: 400; letter-spacing: 0; color: var(--c-muted); }
 
 /* Kvarteret om kvällen, där ett fönster tänds för varje hushåll. */
-.prisval { overflow: hidden; border-radius: 3px; color: var(--c-pa-natt); background: linear-gradient(180deg, #0B1020, #1B2342 34%, #54476F 62%, #0E1428 62%); box-shadow: 0 0 0 1px #6F5827, 0 0 0 6px #B8964F, 0 0 0 7px #6F5827, 0 50px 80px -40px rgb(15 22 38 / .6); }
-.prisval svg { display: block; width: 100%; height: auto; padding: 2rem 1rem 0; box-sizing: border-box; background: linear-gradient(180deg, #0B1020, #1B2342 40%, #4E4570 76%, #9A6A78 100%); }
-.prisval rect { fill: rgb(8 12 26 / .72); transition: fill .5s; }
-.prisval rect.tand { fill: #FFD892; }
+.prisval { overflow: hidden; border-radius: 3px; color: var(--c-pa-natt); background: #0E1428; box-shadow: 0 0 0 1px #6F5827, 0 0 0 6px #B8964F, 0 0 0 7px #6F5827, 0 50px 80px -40px rgb(15 22 38 / .6); }
+.prisval svg { display: block; width: 100%; height: auto; padding-top: clamp(1.25rem, 4vw, 2.75rem); box-sizing: border-box; background: #0B1020; }
+.prisval rect { opacity: 0; transition: opacity .5s; }
+.prisval rect.tand { opacity: 1; }
 .prisval-in { padding: 1.75rem 1.375rem 2rem; background: #0E1428; }
-@media (min-width: 640px) { .prisval svg { padding: 3rem 2.5rem 0; } .prisval-in { padding: 2.25rem 2.5rem 2.75rem; } }
+@media (min-width: 640px) { .prisval-in { padding: 2.25rem 2.5rem 2.75rem; } }
 .prisval label { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 1.1875rem; color: var(--c-pa-natt-svag); }
 .prisval label b { font-family: var(--font-serif); font-weight: 400; font-size: 1.75rem; color: var(--c-pa-natt); font-variant-numeric: tabular-nums; }
 .prisval input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: .25rem 0 0; background: linear-gradient(90deg, #D9B568 calc(var(--del, .2) * 100%), rgb(243 241 234 / .26) 0) center / 100% 3px no-repeat; cursor: grab; touch-action: pan-y; }

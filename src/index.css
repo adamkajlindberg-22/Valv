@@ -260,12 +260,14 @@ input::-webkit-datetime-edit { padding: 0; }
 
 /* Rumsbandet: rubriken står i rummets skugga till vänster, och rummet lyser till höger. */
 .rumsband { position: relative; overflow: hidden; color: var(--c-pa-natt); isolation: isolate; }
-.rumsbild { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / .3) 45%, #000 88%); animation: rum-in 900ms var(--ease-mjuk) both; }
+.rumsbild { position: absolute; z-index: -1; inset: 0 0 0 auto; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / .12), rgb(0 0 0 / .62) 42%, #000 72%); mask-image: linear-gradient(90deg, rgb(0 0 0 / .12), rgb(0 0 0 / .62) 42%, #000 72%); animation: rum-in 900ms var(--ease-mjuk) both; }
 /* Mjukt mörker under rubriken, så att den går att läsa var bilden än är ljus. */
-.rumsband::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgb(8 12 24 / .62), rgb(8 12 24 / .25) 38%, transparent 66%); }
-.rumstext { display: flex; flex-direction: column; min-height: 9.5rem; padding-block: .75rem 1.25rem; }
-.rumstext h1 { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
+.rumsband::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(160deg, rgb(8 12 24 / .5), transparent 34%), linear-gradient(0deg, rgb(8 12 24 / .7), rgb(8 12 24 / .42) 34%, transparent 68%); }
+.rumstext { display: flex; flex-direction: column; min-height: 11rem; padding-block: .5rem 1.125rem; }
+.rumstext h1 { text-shadow: 0 1px 3px rgb(8 12 24 / .45), 0 0 24px rgb(8 12 24 / .75); }
 .rumsskylt { background: rgb(10 14 26 / .82); }
+/* På telefon skulle skylten täcka rummet. Där säger rummets färg och menyn var man är. */
+@media (max-width: 767px) { .rumsskylt { display: none; } }
 .boendeband h1, .boendeband p { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
 @media (min-width: 768px) {
   .rumsbild { width: 68%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }

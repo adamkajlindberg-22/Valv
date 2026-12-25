@@ -107,6 +107,16 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
       ga('protokoll')
     } catch (e) { meddelaFel(`Protokollet gick inte att börja på. ${felText(e)}`); setArbetar(false) }
   }
+  // Ett tryck räcker. Mötet märks som inspelat, och kallelsen säger det.
+  const spelaIn = async (m: Mote) => {
+    setArbetar(true)
+    try {
+      await planeraMote(foreningId, m.id, { datum: m.datum, tid: m.tid.slice(0, 5), plats: m.plats, dagordning: m.dagordning, spelasIn: true })
+      meddela(`Mötet ${dag(m.datum)} spelas in. ${m.kallelseSkickad ? 'Skicka kallelsen igen, så att alla vet.' : 'Det står i kallelsen, så att alla vet.'}`)
+      setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`) }
+    setArbetar(false)
+  }
   const skickad = async (m: Mote) => {
     setArbetar(true)
     try { await markeraKallelse(m.id); meddela(`Kallelsen till mötet ${dag(m.datum)} är märkt som skickad.`); setKallar(null); setVersion((v) => v + 1) }
@@ -144,7 +154,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
       {!moten && !fel && <Skelett rader={3} />}
       {moten && (
         <div className="space-y-10">
-          {farSkriva && !planerade.some((m) => m.spelasIn) && <SpelaInPresentation nasta={kommande.find((m) => !m.protokollId) ?? null} markera={(m) => setRedigerar(m)} />}
+          {farSkriva && !planerade.some((m) => m.spelasIn) && <SpelaInPresentation nasta={kommande.find((m) => !m.protokollId) ?? null} arbetar={arbetar} markera={spelaIn} />}
           {kommande.length === 0 && (
             <Kort>
               <p className="font-bold">Inget styrelsemöte är bestämt</p>
@@ -364,7 +374,7 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
 
 // ---------------------------------------------------------------- att spela in mötet
 // Visas för styrelsen tills föreningen har märkt sitt första möte som inspelat.
-function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: (m: Mote) => void }) {
+function SpelaInPresentation({ nasta, arbetar, markera }: { nasta: Mote | null; arbetar: boolean; markera: (m: Mote) => void }) {
   return (
     <section aria-labelledby="spela-in-rubrik" data-test="spela-in-presentation">
       <Kort>
@@ -375,7 +385,7 @@ function SpelaInPresentation({ nasta, markera }: { nasta: Mote | null; markera: 
             <p className="mt-2 max-w-prose">Spela in styrelsemötet, så skriver Styrsam ut det och gör ett förslag till protokoll efter dagordningen.</p>
           </div>
         </div>
-        {nasta && <div className="mt-5"><Knapp onClick={() => markera(nasta)}>Välj att spela in mötet {dag(nasta.datum)}</Knapp></div>}
+        {nasta && <div className="mt-5"><Knapp disabled={arbetar} onClick={() => markera(nasta)}>Välj att spela in mötet {dag(nasta.datum)}</Knapp></div>}
         <details className="mt-3">
         <summary className="min-h-12 cursor-pointer py-2 font-bold">Så går det till</summary>
         <ol className="mt-2 space-y-3">

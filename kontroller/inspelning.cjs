@@ -136,6 +136,12 @@ function wav(sekunder) {
       // Mötet i dag på Styrelsemöten: där spelas det in. Det märks som inspelat, och kallelsen säger det.
       await hash('#moten');
       ok(await p.locator('[data-test=spela-in-presentation]').count() === 1, t('Styrelsemöten visar hur mötet spelas in'));
+      // Ett tryck märker nästa möte. Sedan tas det tillbaka, så att presentationen syns igen.
+      await p.locator('[data-test=spela-in-presentation]').getByRole('button', { name: /^Välj att spela in mötet/ }).click(); await vanta(p, 1200);
+      ok(await p.locator('[data-test=spela-in-presentation]').count() === 0 && (await p.locator('[data-test=mote]').first().innerText()).includes('Spelas in') && await p.getByText(/spelas in\. Det står i kallelsen/).count() > 0, t('ett tryck märker nästa möte som inspelat'));
+      await p.getByRole('button', { name: 'Ändra mötet' }).first().click(); await vanta(p, 600);
+      ok(await p.locator('[data-test=mote-spelas-in] input').isChecked(), t('rutan är ikryssad när mötet öppnas'));
+      await p.locator('[data-test=mote-spelas-in] input').uncheck(); await p.getByRole('button', { name: 'Spara ändringarna' }).click(); await vanta(p, 1200);
       await p.getByRole('button', { name: /^Bestäm (nästa möte|ett möte till)$/ }).click(); await vanta(p, 600);
       await p.locator('[data-test=mote-spelas-in] input').check();
       const idag = await p.evaluate(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }));

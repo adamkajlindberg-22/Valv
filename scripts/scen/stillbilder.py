@@ -190,6 +190,7 @@ def bild(namn):
         if namn == 'delning': storlek = (2400, 1260); lib.kamera((-7.6, -33, 7.4), (-5.6, 0, 6.6), 42)
         if namn == 'bild-port': storlek = (2560, 1510); lib.kamera((-.6, -7.4, 1.5), (-2.55, 0, 1.55), 40, 7.6, 1.4)
     if os.environ.get('UTAN_TAKLAMPA'): lampfri(sc, storlek)
+    if os.environ.get('BIT'): sc.render.use_border = sc.render.use_crop_to_border = True; sc.render.border_min_y, sc.render.border_max_y = map(float, os.environ['BIT'].split(','))      # bara en del av höjden, räknat nedifrån
     bib.uvalla(); eld(); sc.render.resolution_x, sc.render.resolution_y = storlek; sc.render.resolution_percentage = int(os.environ.get('SKALA', 100)); sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = f'{UT}/{namn}.png'; bpy.ops.render.render(write_still=True)
     if namn == 'bild-efter' and not os.environ.get('UTAN_TAKLAMPA'): skarm(sc.render.filepath, horn)
     print('klar', namn, flush=True)

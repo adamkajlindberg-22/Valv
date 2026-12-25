@@ -1,24 +1,25 @@
 // Priset man ställer in själv. Ett fönster tänds för varje hushåll, och priset räknas ur samma tabell som appen.
 // Utan skript visas hela prislistan i stället.
 import { inklMoms, prisniva } from '../src/pris'
+import AV from './bilder/pris-av.webp'
+import PA from './bilder/pris-pa.webp'
+import PLATS from './pris-fonster.json'
 
 const ruta = document.querySelector<HTMLElement>('.prisval')
 const reglage = ruta?.querySelector<HTMLInputElement>('input')
 if (ruta && reglage) {
   const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, '\u00a0') + '\u00a0kr'
   const falt = (n: string) => ruta.querySelector<HTMLElement>(`[data-falt="${n}"]`)!
-  const kvarter = ruta.querySelector<SVGSVGElement>('svg')!, NS = 'http://www.w3.org/2000/svg'
-  // Fem hus med trettio fönster var: sex i bredd och fem våningar.
-  const fonster: SVGRectElement[] = []
-  const lagg = (namn: string, a: Record<string, string | number>) => { const e = document.createElementNS(NS, namn); for (const k in a) e.setAttribute(k, String(a[k])); kvarter.append(e); return e }
-  const HUS = [['#3A2A30', 0, 14], ['#2C3142', 10, 0], ['#40312A', 3, 18], ['#26363B', 14, 0], ['#352B3E', 5, 15]] as const
-  HUS.forEach(([farg, ner, nock], h) => {
-    const x = h * 122, topp = 42 + ner
-    lagg('path', { d: nock ? `M${x} 200V${topp}L${x + 60} ${topp - nock}L${x + 120} ${topp}V200Z` : `M${x} 200V${topp}H${x + 120}V200Z`, fill: farg })
-    lagg('path', { d: nock ? `M${x - 1} ${topp}L${x + 60} ${topp - nock}L${x + 121} ${topp}` : `M${x} ${topp}H${x + 120}`, stroke: '#8E7443', 'stroke-width': 1.2, fill: 'none' })
-    const steg = (200 - topp - 14) / 5
-    for (let v = 4; v >= 0; v--) for (let k = 0; k < 6; k++) fonster.push(lagg('rect', { x: x + 10 + k * 17.6, y: topp + 10 + v * steg, width: 11, height: steg - 9.5 }) as SVGRectElement)
-  })
+  // Kvarteret är två bilder ur samma 3D-modell, med alla fönster släckta och alla tända (scripts/scen/kvarter.py).
+  // Den släckta ligger underst, och varje fönster är en ruta som visar sin bit av den tända.
+  const kvarter = ruta.querySelector<SVGSVGElement>('svg')!, NS = 'http://www.w3.org/2000/svg', [B, H] = PLATS.storlek
+  const ny = (namn: string, a: Record<string, string | number>, i: Element = kvarter) => { const e = document.createElementNS(NS, namn); for (const k in a) e.setAttribute(k, String(a[k])); i.append(e); return e }
+  const bild = { width: B, height: H, preserveAspectRatio: 'none' }
+  kvarter.setAttribute('viewBox', `0 0 ${B} ${H}`)
+  const slackt = ny('image', bild), tant = ny('image', bild, ny('pattern', { id: 'tanda-fonster', patternUnits: 'userSpaceOnUse', width: B, height: H }, ny('defs', {})))
+  const fonster = PLATS.fonster.map(([x, y, b, h]) => ny('rect', { x: x - 2, y: y - 2, width: b + 4, height: h + 4, fill: 'url(#tanda-fonster)' }) as SVGRectElement)
+  // Bilderna hämtas först när man närmar sig priset.
+  new IntersectionObserver(([p], o) => { if (p.isIntersecting) { slackt.setAttribute('href', AV); tant.setAttribute('href', PA); o.disconnect() } }, { rootMargin: '1200px' }).observe(ruta.parentElement!)
   // Fönstren tänds i oregelbunden ordning inom varje hus, som om kvällen.
   const ordning = fonster.map((_, i) => i).sort((a, b) => Math.floor(a / 30) - Math.floor(b / 30) || ((a * 37) % 101) - ((b * 37) % 101))
   let visat = 0, mal = 0, ruta0 = 0

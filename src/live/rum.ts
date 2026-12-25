@@ -20,7 +20,7 @@ const RUM = {
   trapphus: { bild: trapphus, ton: '#18291F', lage: '50% 45%' },
   sparren: { bild: sparren, ton: '#131D42', lage: '50% 55%' },
   vind: { bild: vind, ton: '#1B2342', lage: '50% 45%' },
-  hus: { bild: hus, ton: '#1A2646', lage: '50% 42%' },
+  hus: { bild: hus, ton: '#1A2646', lage: '50% 43%' },
 } satisfies Record<string, Rum>
 
 const SIDANS_RUM: Record<string, keyof typeof RUM> = {

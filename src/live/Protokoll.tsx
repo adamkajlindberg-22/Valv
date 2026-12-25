@@ -92,7 +92,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const forening = mig.forening?.namn ?? 'Föreningen'
 
   if (redigerar) {
-    return <Skrivare mig={mig} foreningId={foreningId} styrelsen={styrelsen} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
+    return <Skrivare mig={mig} foreningId={foreningId} senastePlats={(lista ?? []).find((p) => p.plats)?.plats ?? ''} styrelsen={styrelsen} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
       klar={(text) => { setRedigerar(null); setVersion((v) => v + 1); if (text) meddela(text) }} skrivUt={(p) => skrivUt(p, forening, namn, meddela)} />
   }
 
@@ -237,8 +237,8 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
 }
 
 // ---------------------------------------------------------------- att skriva protokollet
-function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skrivUt: skrivUtP }: {
-  mig: Mig; foreningId: string; styrelsen: Ledamot[]; oanmalda: Forslag[]; protokoll: Protokoll | null
+function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokoll, klar, skrivUt: skrivUtP }: {
+  mig: Mig; foreningId: string; senastePlats: string; styrelsen: Ledamot[]; oanmalda: Forslag[]; protokoll: Protokoll | null
   klar: (text?: string) => void; skrivUt: (p: Protokoll) => void
 }) {
   const { meddelaFel } = useApp()
@@ -269,7 +269,7 @@ function Skrivare({ mig, foreningId, styrelsen, oanmalda, protokoll, klar, skriv
     )
   }
   const [datum, setDatum] = useState(protokoll?.datum || lokalIdag())
-  const [plats, setPlats] = useState(protokoll?.plats ?? '')
+  const [plats, setPlats] = useState(protokoll?.plats ?? senastePlats)
   const [inn, setInn] = useState<ProtokollInnehall>(() => protokoll?.innehall ?? {
     narvarande: ledamoter.map((l) => l.personId),
     ordforande: forslag('ordforande'),

@@ -17,6 +17,9 @@ export const NY_LEDAMOT_EPOST = 'sara.lindqvist@exempel.se'
 
 const dagStr = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 const dag = (n: number) => dagStr(new Date(Date.now() + n * 864e5))
+// Exempeldokumenten följer året, så att försäkringen som gäller aldrig bär fjolårets siffra.
+const AR = Number(dag(0).slice(0, 4))
+const BOKSLUT = dag(0) > `${AR}-03-15` ? AR - 1 : AR - 2
 const dagOchManad = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
 // Dagen i ord, till exempel 26 november, så att en titel stämmer med datumet.
 const dagOrd = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long' })
@@ -204,8 +207,8 @@ export function borjaOm() {
     dok('d2', 'avtal', 'Städning och fastighetsskötsel, Lindgrens', '2024-04-01', 90, 'p1', ['Avtalet löper i två år och förlängs ett år i taget.', 'Uppsägningstid tre månader.']),
     dok('d3', 'avtal', 'Hisservice, Lyftkraft Hiss AB', '2025-01-01', 120, 'p3', ['Service fyra gånger per år.', 'Uppsägningstid sex månader.']),
     dok('d4', 'stadgar', 'Stadgar, registrerade 2019', '2019-06-12', 200, 'p1', ['Föreningens stadgar enligt bostadsrättslagen.'], { for_boende: true }),
-    dok('d5', 'arsredovisning', 'Årsredovisning 2025', '2026-03-15', 180, 'p3', ['Resultaträkning, balansräkning och förvaltningsberättelse.'], { for_boende: true }),
-    dok('d6', 'forsakring', 'Fastighetsförsäkring 2026', '2026-01-01', 150, 'p3', ['Fullvärde, inklusive kollektivt bostadsrättstillägg.']),
+    dok('d5', 'arsredovisning', `Årsredovisning ${BOKSLUT}`, `${BOKSLUT + 1}-03-15`, 180, 'p3', ['Resultaträkning, balansräkning och förvaltningsberättelse.'], { for_boende: true }),
+    dok('d6', 'forsakring', `Fastighetsförsäkring ${AR}`, `${AR}-01-01`, 150, 'p3', ['Fullvärde, inklusive kollektivt bostadsrättstillägg.']),
     dok('d7', 'energideklaration', 'Energideklaration', '2019-10-01', 200, 'p1', ['Gäller till 2029.']),
     dok('d8', 'ovrigt', 'Gammal offert på cykelställ', '2023-05-10', 60, 'p4', ['Offerten gäller inte längre.'],
       { borttagen: tid(-5), borttagen_av: 'p4', radering_begard: tid(-5), radering_begard_av: 'p4' }),

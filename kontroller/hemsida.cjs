@@ -42,6 +42,9 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
       await satt(n); const t = await text()
       kolla(t.includes(med + ' om året, med moms') && t.includes(utan + ' utan moms') && await ruta.locator('rect.tand').count() === n, `prisväljaren: ${n} hushåll kostar ${med} och tänder ${n} fönster`)
     }
+    await ruta.scrollIntoViewIfNeeded(); await p.waitForTimeout(800)
+    const bilder = await ruta.locator('image').evaluateAll((l) => Promise.all(l.map(async (e) => { const i = new Image(); i.src = e.getAttribute('href') || ''; await i.decode().catch(() => {}); return i.naturalWidth })))
+    kolla(bilder.length === 2 && bilder.every((n) => n >= 1600), `prisväljaren: kvarterets två bilder hämtas när man kommer dit (${bilder.join(', ')})`)
     kolla((await text()).includes('150 eller fler') && !(await text()).includes('per hushåll'), 'prisväljaren: sista läget säger 150 eller fler')
     await satt(40); kolla((await text()).includes('125 kr per hushåll'), 'prisväljaren: priset per hushåll räknas'); kolla(await p.locator('#anmalan [name=hushall]').inputValue() === '40', 'prisväljaren: antalet följer med till registreringen')
     await val.focus(); await p.keyboard.press('ArrowRight'); kolla((await val.getAttribute('aria-valuetext')) === '41 hushåll, 5\u00a0000\u00a0kr om året med moms', 'prisväljaren: går att ställa med tangentbordet och läses upp')

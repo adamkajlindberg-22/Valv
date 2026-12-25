@@ -15,14 +15,11 @@ const UT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'hem
 const ARBETE = fs.mkdtempSync(path.join(os.tmpdir(), 'styrsam-film-'))
 const B = 390, H = 780
 
-const meny = (p, namn) => p.getByRole('navigation', { name: 'Huvudmeny' }).last().getByRole('button', { name: namn })
 const FILMER = {
   // Johan attesterar en faktura, och ser varför en annan är spärrad. Varje markera() börjar ett nytt moment i texten bredvid filmen.
   attest: async ({ p, som, tryck, rulla, vila, gomAngra, markera }) => {
-    await som('Johan Nilsson, ledamot'); markera()
-    await vila(1300)
-    await tryck(meny(p, 'Fakturor'))
-    await vila(1100)
+    await som('Johan Nilsson, ledamot', 'ekonomi'); markera()
+    await vila(1700)
     const rad = p.locator('li', { hasText: 'Norrström Energi' }).filter({ has: p.getByRole('button', { name: /^Attestera/ }) }).first()
     await rulla(rad, 150); await vila(900)
     markera()
@@ -34,12 +31,10 @@ const FILMER = {
   },
   // Birgitta avvisar en faktura som ingen har beställt, och leverantören spärras.
   bluff: async ({ p, som, tryck, rulla, vila, gomAngra, markera }) => {
-    await som('Birgitta Holm, ordförande'); markera()
-    await vila(1200)
-    await tryck(p.getByRole('button', { name: 'Se varför de är spärrade' }))
-    await vila(900)
+    // Den förra filmen börjar överst på samma sida, så den här börjar vid den spärrade fakturan.
     const rad = p.locator('li', { hasText: 'Exempelregistret AB' }).first()
-    await rulla(rad, 100, 1000); await vila(2400)
+    await som('Birgitta Holm, ordförande', 'ekonomi', rad); markera()
+    await vila(3400)
     markera()
     const k = rad.getByRole('button', { name: /Något stämmer inte/ })
     await rulla(k, 430, 900); await vila(400)
@@ -57,10 +52,8 @@ const FILMER = {
   },
   // Birgitta svarar på kallelsen och ser om mötet blir beslutsfört.
   mote: async ({ p, som, tryck, rulla, vila, markera }) => {
-    await som('Birgitta Holm, ordförande'); markera()
-    await vila(1200)
-    await tryck(meny(p, 'Meny')); await vila(900)
-    await tryck(p.getByRole('button', { name: /Styrelsemöten/ }).first()); await vila(1300)
+    await som('Birgitta Holm, ordförande', 'moten'); markera()
+    await vila(1700)
     const fraga = p.getByText('Kommer du på mötet?')
     await rulla(fraga, 150, 1000); await vila(700)
     markera()
@@ -82,12 +75,8 @@ const FILMER = {
     // Raden om att mötet är utskrivet syns när man har lämnat mötet. Den stängs innan filmen börjar.
     const rad0 = p.locator('[data-test=inspelning-rad]')
     if (await rad0.count()) { await rad0.getByRole('button', { name: 'Stäng' }).click(); await vila(500) }
-    await som('Erik Sandberg, sekreterare'); markera()
-    await vila(1100)
-    await tryck(meny(p, 'Meny')); await vila(900)
-    const rad = p.getByRole('button', { name: /^Protokoll/ }).first()
-    await rulla(rad, 380, 1000); await vila(300)
-    await tryck(rad); await vila(1200)
+    await som('Erik Sandberg, sekreterare', 'protokoll'); markera()
+    await vila(1500)
     await tryck(p.getByRole('button', { name: /Fortsätt skriva/ }).first()); await vila(1300)
     markera()
     const klar = p.locator('[data-test=inspelning-klar]')
@@ -103,12 +92,8 @@ const FILMER = {
   },
   // Revisorn Gunnar läser årets kontrollrapport.
   revisor: async ({ p, som, tryck, rulla, vila, markera }) => {
-    await som('Gunnar Berglund, revisor'); markera()
-    await vila(1200)
-    await tryck(meny(p, 'Meny')); await vila(900)
-    const rad = p.getByRole('button', { name: /Kontrollrapport/ }).first()
-    await rulla(rad, 380, 1100); await vila(400)
-    await tryck(rad); await vila(1400)
+    await som('Gunnar Berglund, revisor', 'kontroll'); markera()
+    await vila(2200)
     markera()
     await rulla(p.getByText('Inga avvikelser mot attestreglerna'), 110, 1200); await vila(2800)
     markera()
@@ -119,6 +104,8 @@ const FILMER = {
 async function spela(VILKEN) {
   const b = await chromium.launch({ args: ['--lang=sv-SE'], env: { ...process.env, LANG: 'sv_SE.UTF-8', LANGUAGE: 'sv' } })
   const c = await b.newContext({ viewport: { width: B, height: H }, deviceScaleFactor: 2, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', hasTouch: false, reducedMotion: 'no-preference' })
+  // En vanlig dag i oktober, så att filmerna inte visar jul mitt i sommaren.
+  await c.addInitScript(() => { const D = Date, skift = new D(2026, 9, 13, 10, 0).getTime() - D.now(); globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + skift])) } static now() { return D.now() + skift } } })
   const p = await c.newPage()
   await p.goto(ADRESS + '/?visning'); await p.waitForTimeout(1500)
   const som = async (n) => { await p.getByLabel('Du ser appen som').selectOption({ label: n }); await p.waitForTimeout(700) }
@@ -165,7 +152,7 @@ async function spela(VILKEN) {
   const moment = []
   const markera = () => { moment.push(Date.now() / 1000) }
   const hjalp = { p, som, pek, tryck, rulla, vila, gomAngra, markera }
-  // Rollen väljs innan inspelningen börjar, så att filmen öppnar på sidan Idag.
+  // Rollen väljs innan inspelningen börjar, så att varje film börjar i sitt eget rum i appen.
   const kat = path.join(ARBETE, VILKEN); fs.mkdirSync(kat, { recursive: true })
   let spelar = false
   const cdp = await c.newCDPSession(p)
@@ -176,7 +163,7 @@ async function spela(VILKEN) {
   })
   // Första varvet: rollen väljs utanför filmen genom att FILMER anropar som() först. Därför börjar inspelningen efter det.
   const riktigSom = som
-  hjalp.som = async (n) => { await riktigSom(n); await forbered(); await vila(400) /* annars kan den första rutan visa visningslägets list */; await cdp.send('Page.startScreencast', { format: 'png', maxWidth: B * 2, maxHeight: H * 2, everyNthFrame: 1 }); spelar = true }
+  hjalp.som = async (n, sida, vid) => { await riktigSom(n); if (sida) { await p.evaluate((x) => { location.hash = x }, sida); await vila(1300) } await forbered(); if (vid) { const r = await vid.boundingBox(); await p.evaluate((y) => window.scrollBy(0, y), r.y - 18) } await vila(400) /* annars kan den första rutan visa visningslägets list */; await cdp.send('Page.startScreencast', { format: 'png', maxWidth: B * 2, maxHeight: H * 2, everyNthFrame: 1 }); spelar = true }
   await film(hjalp)
   // Skärmen skickar bara en ny bild när något ändras. Den sista bilden står kvar tills filmen slutar.
   const stopp = Date.now() / 1000
