@@ -67,9 +67,11 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, 'Rapport: inget sticker ut i sidled på telefonen');
 
   // Perioden går att byta
-  await p.locator('main select').selectOption({ label: '2026, hittills' }); await vanta(p, 400);
-  ok(/1 januari 2026 till/.test(await p.locator('[data-test="period"]').innerText()), 'Rapport: perioden byts till året hittills');
-  ok(/^Kom in 13 /.test(await rad('Kom in')), 'Rapport: året hittills har samma tretton fakturor');
+  await p.locator('main select').selectOption({ label: `${new Date().getFullYear()}, hittills` }); await vanta(p, 400);
+  ok(new RegExp(`1\\s+januari ${new Date().getFullYear()} till`).test(await p.locator('[data-test="period"]').innerText()), 'Rapport: perioden byts till året hittills');
+  // Exempelfakturorna kom in det senaste året. Tidigt på året ligger därför bara en del av dem i årets rapport.
+  const iAr = Number((await rad('Kom in')).match(/^Kom in (\d+) /)?.[1] ?? -1), dagPaAret = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 1)) / 864e5);
+  ok(dagPaAret > 330 ? iAr === 13 : iAr >= 0 && iAr <= 13, `Rapport: året hittills har de fakturor som kom in i år, ${iAr} stycken`);
 
   // Adressen fungerar efter en omladdning
   ok(/#kontroll$/.test(p.url()), 'Rapport: sidan har en egen adress');

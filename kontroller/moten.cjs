@@ -103,7 +103,7 @@ const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockhol
     await som('Anna Ek, kassör');
     await p.goto(B + '#underhall'); await vanta(p, 1300);
     m = await main();
-    ok(/2029[\s\S]*1 990 000 kr/.test(m) && m.includes('Tak.') && m.includes('1 850 000 kr'), t('planen visar arbetena år för år med summa'));
+    ok(new RegExp(`${new Date().getFullYear() + 3}[\\s\\S]*1 990 000 kr`).test(m) && m.includes('Tak.') && m.includes('1 850 000 kr'), t('planen visar arbetena år för år med summa'));
     ok((await p.locator('[data-test=underhall-summa]').innerText()).length > 20, t('planen har en summa för tio år'));
     ok(await p.locator('[data-test=underhall-rad]').count() === 5, t('fem arbeten är kvar att göra'));
     ok(!(await bredare()), t('planen sticker inte ut åt sidan'));

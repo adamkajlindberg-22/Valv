@@ -44,7 +44,7 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
         fel_7d: 4, registreringar: 2, registrering_aldst: dagar(3), synpunkter_30d: 1,
       });
       if (u.pathname === '/rest/v1/rpc/admin_registreringar') return svara(route, 200, [
-        { id: 'r1', skapad: dagar(3), forening: 'Brf Lönnen', orgnr: '769600-0099', hushall: 42, namn: 'Ada Ordförande', roll: 'ordforande', epost: 'ada@exempel.se', telefon: '070-000 00 00', meddelande: 'Vi har styrelsemöte i januari.', hanterad: null, avslagen: false, forening_id: null },
+        { id: 'r1', skapad: dagar(3.1), forening: 'Brf Lönnen', orgnr: '769600-0099', hushall: 42, namn: 'Ada Ordförande', roll: 'ordforande', epost: 'ada@exempel.se', telefon: '070-000 00 00', meddelande: 'Vi har styrelsemöte i januari.', hanterad: null, avslagen: false, forening_id: null },
         { id: 'r2', skapad: dagar(0), forening: 'Brf Aspen', orgnr: '769600-0098', hushall: null, namn: 'Bo Kassör', roll: 'kassor', epost: 'bo@exempel.se', telefon: null, meddelande: null, hanterad: null, avslagen: false, forening_id: null },
         { id: 'r3', skapad: dagar(20), forening: 'Brf Eken', orgnr: '769600-0097', hushall: 12, namn: 'Cia', roll: 'ordforande', epost: 'cia@exempel.se', telefon: null, meddelande: null, hanterad: dagar(18), avslagen: false, forening_id: 'f9' },
       ]);

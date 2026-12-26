@@ -136,7 +136,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   t = await text();
   ok(/Gå igenom föreningens försäkring[\s\S]*Senast klart/.test(t), 'klar uppgift flyttas fram och visar när den senast var klar');
   const ar = new Date(Date.now() + 24 * 864e5).getFullYear() + 1;
-  ok(new RegExp('Gå igenom föreningens försäkring\\s+\\d+ \\w+ ' + ar).test(t), 'nästa gång är om ett år');
+  ok(new RegExp('Gå igenom föreningens försäkring\\s+\\d+\\s+\\w+ ' + ar).test(t), 'nästa gång är om ett år');
   await p.getByRole('button', { name: 'Lägg till en uppgift' }).click(); await vanta(p, 300);
   await p.getByLabel('Vad som ska göras').fill('Hissbesiktning');
   await p.getByLabel('Nästa gång det ska vara klart').fill(new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE'));

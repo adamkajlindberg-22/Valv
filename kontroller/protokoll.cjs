@@ -10,6 +10,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {
     const ctx = await b.newContext({ viewport: { width: bredd, height: hojd } });
     const p = await ctx.newPage();
+    let serverfil = '';   // visningslägets databas, för att spara som någon annan längre ned
+    p.on('request', (r) => { if (/\/server-[^/]+\.js/.test(r.url())) serverfil = r.url() });
     const fel = [];
     p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) });
     p.on('pageerror', (e) => fel.push('PAGE ' + e.message));
@@ -39,8 +41,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     await p.evaluate(() => { location.hash = 'idag' }); await vanta(p, 500);
     ok(fragor.length === 2 && await falt().inputValue() === 'Eriks text om ekonomin.' && await p.evaluate(() => location.hash) === '#protokoll', t('samma sak när adressen byts, som med bakåtknappen'));
     svar = 'ja';
-    const annanSparar = (text) => p.evaluate(async (text) => {
-      const vag = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x));
+    const annanSparar = (text) => p.evaluate(async ([text, vag]) => {
       const alla = Object.values(await import(vag)).filter((x) => typeof x === 'function');
       const svara = alla.find((x) => /Authorization/.test(x.toString()));
       const huvud = { Authorization: 'Bearer ' + JSON.parse(JSON.stringify(alla.find((x) => /access_token/.test(x.toString()))('u-p1'))).access_token, 'Content-Type': 'application/json' };
@@ -48,7 +49,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
       const pr = (await fraga('protokoll?select=*&status=eq.utkast')).find((x) => x.status === 'utkast');
       const inn = structuredClone(pr.innehall); inn.punkter[1].text = text;
       return fraga('rpc/spara_protokollutkast', { p_forening: pr.forening_id, p_protokoll: pr.id, p_datum: '2026-12-20', p_plats: '', p_innehall: inn, p_sedan: pr.andrad });
-    }, text);
+    }, [text, serverfil]);
     const sparat = await annanSparar('Birgittas text om ekonomin.');
     ok(!!sparat.id, t('en annan i styrelsen sparar samma utkast' + (sparat.id ? '' : ': ' + JSON.stringify(sparat))));
     await p.getByRole('button', { name: 'Spara utkastet' }).click(); await vanta(p, 900);
