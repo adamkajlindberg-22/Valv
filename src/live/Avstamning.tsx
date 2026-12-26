@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import { avkoda, FORKLARING, gissaForklaring, lasTabell, lasUtbetalningar, type Forklaringstyp, type Kolumnval, type Lasning, type Tabell } from './bank'
 import { arAvvikelse, behoverForklaring, forklaraBetalningar, hamtaAvstamning, hamtaNamn, lokalIdag, sparaAvstamning, type Avstamning, type Bankrad, type Fakturanamn } from './data'
-import { datumMedAr, felText, kr } from './text'
+import { datumIhop as datumMedAr, felText, kr } from './text'
 
 // Avstämning mot banken. Styrsam ser vad styrelsen har attesterat, men inte vad som har lämnat kontot.
 // Här läser kassören in bankens kontoutdrag, och varje utbetalning jämförs med de attesterade fakturorna.

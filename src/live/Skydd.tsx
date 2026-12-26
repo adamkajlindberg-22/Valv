@@ -6,7 +6,7 @@ import {
   type Behorighet, type BehorighetTyp, type Jav, type Javsdeklaration, type Ledamot, type Leverantor, type Mig, type RutinLasning, type Uppdrag,
 } from './data'
 import { MEJL_OM_BETALNING, rutinText, rutinVersion } from './rutin'
-import { dag, felText } from './text'
+import { dagIhop as dag, felText } from './text'
 
 const fornamn = (n: string) => n.split(' ')[0]
 

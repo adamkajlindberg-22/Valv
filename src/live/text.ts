@@ -7,6 +7,10 @@ const tidpunkt = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00
 const sv = { timeZone: 'Europe/Stockholm' } as const
 export const dag = (iso: string) => tidpunkt(iso).toLocaleDateString('sv-SE', { ...sv, day: 'numeric', month: 'long' })
 export const datumMedAr = (iso: string) => tidpunkt(iso).toLocaleDateString('sv-SE', { ...sv, day: 'numeric', month: 'long', year: 'numeric' })
+// Samma datum för löpande text på skärmen: dagen och månaden hålls ihop, så att ”1 januari” inte delas mellan två rader.
+// Används inte i det som sparas, söks eller skickas, eftersom mellanslaget är ett annat tecken.
+export const dagIhop = (iso: string) => dag(iso).replace(' ', '\u00a0')
+export const datumIhop = (iso: string) => datumMedAr(iso).replace(' ', '\u00a0')
 // En tidpunkt som ÅÅÅÅ-MM-DD i Sverige, för att räkna dagar.
 export const svDatum = (iso: string) => iso.length > 10 ? new Date(iso).toLocaleDateString('sv-SE', sv) : iso
 export const felText = (e: unknown) => e instanceof Fel ? e.message : 'Styrsam fick inget svar. Kontrollera att du är uppkopplad och försök igen.'

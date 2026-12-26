@@ -16,6 +16,7 @@ const vanta = (p, ms) => p.waitForTimeout(ms);
     ok((await p.locator('main button.bg-primary').count()) === 1, `${namn}: en huvudknapp`);
     const kn = await p.getByRole('button', { name: 'Logga in', exact: true }).boundingBox();
     ok(kn && kn.height >= 48, `${namn}: knappen Logga in är minst 48 punkter hög`);
+    ok(kn && kn.y + kn.height <= 660, `${namn}: knappen Logga in syns utan att man rullar, också i en webbläsare med fält uppe och nere`);
     ok(await p.getByRole('link', { name: 'Prova utan konto' }).isVisible(), `${namn}: Prova utan konto finns`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${namn}: inget sticker ut åt sidan`);
     ok(await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.childNodes.length && [...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim())).every((e) => parseFloat(getComputedStyle(e).fontSize) >= 16)), `${namn}: all text är minst 16 punkter`);

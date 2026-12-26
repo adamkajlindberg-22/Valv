@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
-import { dagarText, dagarTill, datumMedAr, felText, klockan } from './text'
+import { dagarText, dagarTill, datumIhop as datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
 import { FelRad } from './Sidor'
 import { pappersark, skrivUtPapper } from './papper.ts'

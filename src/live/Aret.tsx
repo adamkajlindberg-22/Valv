@@ -6,7 +6,7 @@ import {
   andraArsuppgift, arsuppgiftKlar, hamtaAret, hamtaStyrelsen, lokalIdag, sparaArsuppgifter, taBortArsuppgift,
   type Arsuppgift, type Ledamot, type Mig, type NyArsuppgift,
 } from './data'
-import { dagarText, dagarTill, datumMedAr, felText } from './text'
+import { dagarText, dagarTill, datumIhop as datumMedAr, felText } from './text'
 import { FelRad } from './Sidor'
 
 const UPPREPNING: [string, string][] = [

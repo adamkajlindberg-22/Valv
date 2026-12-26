@@ -7,7 +7,7 @@ import {
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
   hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut, hamtaAret, hamtaVemBetalar, type Arsuppgift,
 } from './data'
-import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
+import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 
 // Abonnemanget: provperiod, beställning, faktura och läsläge. Läget räknas av databasen ur datumen,
 // så att ingen behöver minnas något och ingen blir överraskad.

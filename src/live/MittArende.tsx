@@ -96,7 +96,9 @@ function Sida({ forening, titel, under, children }: { forening: string; titel?: 
 
 // Tre steg i ordning: skickat, styrelsen arbetar med det, klart.
 function Steg({ steg, skapad }: { steg: number; skapad: string }) {
-  const namn = [`Skickat ${dag(skapad)}`, 'Styrelsen arbetar med det', 'Klart']
+  const d = new Date(skapad), iAr = d.getFullYear() === new Date().getFullYear()   // året behövs bara när det är ett annat
+  const nar = d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', ...(iAr ? {} : { year: 'numeric' }) }).replace('.', '').replace(' ', '\u00a0')
+  const namn = [`Skickat ${nar}`, 'Styrelsen arbetar med det', 'Klart']
   return (
     <ol className="mt-8 grid grid-cols-3 gap-2" aria-label="Hur långt ärendet har kommit">
       {namn.map((n, i) => {

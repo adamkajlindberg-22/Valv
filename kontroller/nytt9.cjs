@@ -43,7 +43,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     ok(s.includes('Kan inte: Leila Haddad (Bortrest den veckan).'), t('listan säger vem som inte kan, med hälsningen'));
     ok(s.includes('Har inte svarat: Birgitta Holm, Erik Sandberg och Johan Nilsson.'), t('listan säger vilka ordinarie som inte har svarat'));
     let bf = await mote().locator('[data-test=mote-beslutsfort]').innerText();
-    ok(bf.startsWith('Än har två sagt att de kommer.') && bf.includes('minst tre, om inte stadgarna kräver fler'), t('texten säger hur många som har svarat ja och vad som krävs'));
+    ok(bf.startsWith('Än så länge har två sagt att de kommer.') && bf.includes('minst tre, om inte stadgarna kräver fler'), t('texten säger hur många som har svarat ja och vad som krävs'));
     ok(await mote().locator('[data-test=handling]').count() === 2, t('två handlingar ligger vid sina punkter'));
     ok((await mote().locator('[data-test=anteckning]').innerText()).includes('Fråga Anna om elkostnaden i november.'), t('ordföranden ser sin egen anteckning'));
     const ol = await mote().locator('[data-test=dagordning] > li').allInnerTexts();
@@ -61,7 +61,7 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     await mote().getByRole('button', { name: 'Svara att jag inte kan komma' }).click(); await vanta(p, 900);
     s = await svar();
     ok((await mote().innerText()).includes('Du har svarat att du inte kan komma') && /Kan inte: [^.]*Birgitta Holm \(Sjuk\)/.test(s), t('svaret går att ändra, och hälsningen syns'));
-    ok((await mote().locator('[data-test=mote-beslutsfort]').innerText()).startsWith('Än har två sagt att de kommer.'), t('räkningen följer det ändrade svaret'));
+    ok((await mote().locator('[data-test=mote-beslutsfort]').innerText()).startsWith('Än så länge har två sagt att de kommer.'), t('räkningen följer det ändrade svaret'));
 
     // En handling vid en punkt
     await mote().getByRole('button', { name: 'Lägg till en handling' }).click(); await vanta(p, 300);

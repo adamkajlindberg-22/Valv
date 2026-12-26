@@ -138,6 +138,19 @@ const ALLA = 27;
     ok(fel.length === 0, t('inga fel i konsolen' + (fel.length ? ' ' + JSON.stringify(fel.slice(0, 3)) : '')));
     await ctx.close();
   }
+  // På en låg datorskärm får inte hela sidomenyn plats. Den valda sidan ska ändå synas, och det man fäller ut.
+  {
+    const p = await (await b.newContext({ viewport: { width: 1280, height: 680 }, reducedMotion: 'reduce' })).newPage(); await p.goto(B + '#idag'); await p.waitForSelector('.rals'); await vanta(p);
+    const missar = [];
+    for (const [s, namn] of [['behorigheter', 'Behörigheter'], ['installningar', 'Inställningar'], ['abonnemang', 'Föreningen'], ['underlag', 'Styrelsemöten'], ['lan', 'Föreningens lån'], ['idag', 'Idag']]) {
+      await p.evaluate((x) => { location.hash = x }, s); await vanta(p, 400);
+      const v = await p.evaluate(() => { const m = document.querySelector('.rals'), e = m.querySelector('[aria-current]'), a = m.getBoundingClientRect(), r = e?.getBoundingClientRect(); return r && r.top >= a.top && r.bottom <= a.bottom && scrollY === 0 ? e.textContent.trim() : 'syns inte' });
+      if (v !== namn) missar.push(`${s}: ${v}`);
+    }
+    ok(missar.length === 0, `låg skärm: den valda sidan syns i sidomenyn ${missar.join(', ')}`);
+    await p.locator('.rals summary').last().click(); await vanta(p, 400);
+    ok(await p.evaluate(() => { const a = document.querySelector('.rals').getBoundingClientRect(), d = document.querySelector('.rals details[open]').getBoundingClientRect(); return d.top >= a.top && d.bottom <= a.bottom }), 'låg skärm: området man fäller ut syns helt');
+  }
   await b.close();
   console.log(`${n - fail}/${n} gick igenom`);
   process.exit(fail ? 1 : 0);

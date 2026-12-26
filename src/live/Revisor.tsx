@@ -6,7 +6,7 @@ import {
 } from './data'
 import { skydda } from './hjalp'
 import { FelRad } from './Sidor'
-import { datumMedAr, felText, kr } from './text'
+import { datumIhop as datumMedAr, felText, kr } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
 // Revisorns frågor till styrelsen. Revisorn frågar om en faktura, ett beslut eller något allmänt.

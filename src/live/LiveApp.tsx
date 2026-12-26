@@ -412,14 +412,15 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
     <div className="porten mx-auto" data-test="valkommen">
       <div className="porten-kort overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
         <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
-        <Sidhuvud titel="Välkommen till Styrsam" ingress="Enklare och tryggare styrelsearbete. Fakturor och attest, ärenden från medlemmarna, beslut och dokument i en app, med stor text och en sak i taget." />
-        <ul className="mb-7 space-y-3">
+        {/* Knappen står före punkterna, så att den syns på en telefon utan att man rullar. */}
+        <Sidhuvud titel="Välkommen till Styrsam" ingress="Fakturor, möten, ärenden från medlemmarna och dokument i en app, med stor text och en sak i taget." />
+        <Knapp variant="primar" full onClick={loggaIn}>Logga in</Knapp>
+        <p className="mt-3 text-center text-help text-muted">Med en kod till din e-post. Inget lösenord att komma ihåg.</p>
+        <ul className="mt-7 space-y-3 border-t border-line pt-6">
           {STARTPUNKTER.map((t) => (
             <li key={t} className="flex items-start gap-3"><Ikon namn="klar" className="mt-1 size-5 shrink-0 text-ok" />{t}</li>
           ))}
         </ul>
-        <Knapp variant="primar" full onClick={loggaIn}>Logga in</Knapp>
-        <p className="mt-3 text-center text-help text-muted">Med en kod till din e-post. Inget lösenord att komma ihåg.</p>
       </div>
       <div className="porten-mer mt-8 px-1 text-muted sm:px-8">
         <p>

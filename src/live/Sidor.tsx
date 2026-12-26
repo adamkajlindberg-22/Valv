@@ -639,7 +639,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                   const g = galler.get(d.id)
                   return (
                     <li key={d.id} className="flex flex-wrap items-center gap-3">
-                      <span className="min-w-48 flex-1">
+                      <span className="min-w-full flex-1 sm:min-w-48">
                         <span className="block font-bold">{d.titel}</span>
                         <span className="text-help text-muted">
                           {typnamn(d.typ)}{d.datum ? `, ${dag(d.datum)} ${d.datum.slice(0, 4)}` : ''}.

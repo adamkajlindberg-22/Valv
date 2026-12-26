@@ -8,7 +8,7 @@ import {
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { FelRad } from './Sidor'
 import { BOENDERUBRIK, Boendeband } from './Boendeband'
-import { datumMedAr, felText } from './text'
+import { datumIhop as datumMedAr, felText } from './text'
 
 // Från styrelsen: styrelsen skriver nyheter till de boende och väljer vilka dokument de ser.
 // De boende läser på en egen sida utan konto. Det går bara åt ett håll: inga kommentarer, och inga grannar syns för varandra.

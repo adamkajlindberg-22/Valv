@@ -7,7 +7,7 @@ import {
 } from './data'
 import { oppnaFil } from './hjalp'
 import { rutinVersion } from './rutin'
-import { dag, datumMedAr, felText, kr } from './text'
+import { dagIhop as dag, datumIhop as datumMedAr, felText, kr } from './text'
 
 // En kort genomgång för den som är ny i styrelsen, eller ny i Styrsam: rollen, de andra, det som ska göras först
 // och hur en faktura går till betalning. Allt hämtas ur det som redan finns i föreningen. Inget sparas härifrån.

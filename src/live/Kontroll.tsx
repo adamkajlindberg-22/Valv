@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, lokalIdag, type Uttag } from './data'
 import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
-import { datumMedAr, felText, kr } from './text'
+import { datumIhop as datumMedAr, felText, kr } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)

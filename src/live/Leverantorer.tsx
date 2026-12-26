@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
 import { skrivUtBestridande } from './Bedrageri'
-import { dag, felText, kr } from './text'
+import { dagIhop as dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
 import { FelRad } from './Sidor'
 

@@ -3,7 +3,7 @@ import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '..
 import { hamtaBoarea, hamtaLan, lokalIdag, sparaBoarea, sparaLan, taBortLan, type Lan, type NyttLan } from './data'
 import { omsattning, procent, summera, tal } from './lan'
 import { FelRad } from './Sidor'
-import { dagarText, dagarTill, datumMedAr, felText, kr } from './text'
+import { dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 
 const hela = (n: number) => kr(Math.round(n))
 const bindning = (l: Lan) => {

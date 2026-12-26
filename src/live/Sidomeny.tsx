@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Ikon, Logo, useApp } from '../ui'
 import { MENY } from './Sidor'
 import type { Mig } from './data'
@@ -22,15 +22,26 @@ type Val = { id: string; namn: string; ikon: string }
 // Området man är i är utfällt. Allt i Styrsam är då högst två tryck bort.
 export function Sidomeny({ sida, aktiv, val, mig, admin, loggaUt }: { sida: string; aktiv: string; val: Val[]; mig: Mig; admin: boolean; loggaUt: () => void }) {
   const { ga } = useApp()
-  const har = MENY.find((g) => g.rader.some((r) => r.till === sida))?.id ?? null
+  const har = MENY.find((g) => g.rader.some((r) => r.till === (UNDER[sida] ?? sida)))?.id ?? null
   const [oppen, setOppen] = useState<string | null>(har)
   useEffect(() => { if (har) setOppen(har) }, [har])
+  // På en låg skärm får inte allt plats. Då rullar menyn, inte sidan, så att den valda sidan eller det man nyss öppnade syns.
+  const ruta = useRef<HTMLDivElement>(null), forra = useRef('')
+  useEffect(() => {
+    const m = ruta.current, vald = m?.querySelector('[aria-current]'), omrade = m?.querySelector('details[open]')
+    const mal = forra.current === sida && omrade && !omrade.contains(vald ?? null) ? omrade : vald
+    forra.current = sida
+    if (!m || !mal) return
+    const a = m.getBoundingClientRect(), b = mal.getBoundingClientRect(), luft = 24
+    if (b.bottom > a.bottom - luft) m.scrollTop += Math.min(b.bottom - a.bottom + luft, b.top - a.top - luft)
+    else if (b.top < a.top + luft) m.scrollTop += b.top - a.top - luft
+  }, [sida, oppen])
   const lank = (till: string) => ({
-    href: `#${till}`, 'aria-current': sida === till ? 'page' as const : undefined,
+    href: `#${till}`, 'aria-current': sida === till ? 'page' as const : UNDER[sida] === till ? 'true' as const : undefined,
     onClick: (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); ga(till) },
   })
   return (
-    <div className="rals utskrift-dold" data-test="sidomeny">
+    <div ref={ruta} className="rals utskrift-dold" data-test="sidomeny">
       <div className="shrink-0 px-5 pb-2 pt-6"><Logo /></div>
       {mig.foreningar.length > 1
         ? <button data-test="byt-forening" onClick={() => { ga('meny'); setTimeout(() => document.getElementById('dina-foreningar')?.scrollIntoView({ block: 'start' }), 60) }} className="rals-val shrink-0 font-bold">
@@ -65,5 +76,7 @@ export function Sidomeny({ sida, aktiv, val, mig, admin, loggaUt }: { sida: stri
     </div>
   )
 }
+// Sidor som ligger under en annan sida i menyn.
+const UNDER: Record<string, string> = { abonnemang: 'foreningen', overlamning: 'foreningen', underlag: 'moten' }
 // Namn som inte får plats på en rad i sidomenyn.
 const KORTA: Record<string, string> = { forvaltning: 'Förvaltningsberättelsen', tycktill: 'Tyck till' }

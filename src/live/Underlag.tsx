@@ -4,7 +4,7 @@ import {
   hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
   type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
 } from './data'
-import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
+import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 import { uppsagningText } from './hjalp'
 
 // Hur långt fram underlaget ser: det som ska vara gjort före mötet efter nästa.

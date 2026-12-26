@@ -5,7 +5,7 @@ import {
   type Anmarkning, type Besiktning, type Besiktningstyp, type Dok, type NyBesiktning,
 } from './data'
 import { oppnaFil } from './hjalp'
-import { dagarTill, datumMedAr, felText } from './text'
+import { dagarTill, datumIhop as datumMedAr, felText } from './text'
 
 // Husets besiktningar: när de gjordes, när de ska göras igen, intyget och det som ska åtgärdas.
 // Intervallen är de vanliga. Föreningens egna står i det senaste protokollet från besiktningen.

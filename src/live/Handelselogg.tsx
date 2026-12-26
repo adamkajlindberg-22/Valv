@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Falt, inmatning, Knapp, useApp } from '../ui'
 import { HANDELSETYPER, lokalIdag, loggaHandelse, nyttArende, type Dok, type Handelse, type LiveArende } from './data'
 import { oppnaFil, skydda } from './hjalp'
-import { datumMedAr, felText } from './text'
+import { datumIhop as datumMedAr, felText } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
 // Händelseloggen på ett ärende: vad som hände, när, och vem som skrev det. En rad går inte att ändra.
