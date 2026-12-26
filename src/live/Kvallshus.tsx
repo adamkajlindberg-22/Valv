@@ -1,5 +1,8 @@
 import kvall from './rum/kvall.webp'
 
+// Bilden är det första man ser på Idag, så den börjar hämtas innan sidan har ritats.
+if (typeof Image !== 'undefined') new Image().src = kvall
+
 // Huset i skymningen, ur samma 3D-modell som hemsidan. Fönstren på fasaden säger hur det står till: ett släckt
 // fönster är något som väntar, och när inget väntar lyser alla. Siffran står alltid i text bredvid bilden.
 // Måtten är fönsterglasens läge i bilden, i procent: vänster, topp, bredd, höjd.

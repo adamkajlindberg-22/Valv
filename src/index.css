@@ -276,6 +276,7 @@ input::-webkit-datetime-edit { padding: 0; }
 .rumsskylt { background: rgb(10 14 26 / .82); }
 /* På telefon skulle skylten täcka rummet. Där säger rummets färg och menyn var man är. */
 @media (max-width: 767px) { .rumsskylt { display: none; } }
+@media (max-width: 767px) { .boendeband .rumsbild { right: auto; width: 138%; max-width: none; } }   /* lampan hamnar till höger om loggan, inte bakom namnet */
 .boendeband h1, .boendeband p { text-shadow: 0 1px 14px rgb(8 12 24 / .55); }
 @media (min-width: 768px) {
   .rumsbild { width: 68%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
@@ -354,11 +355,11 @@ input::-webkit-datetime-edit { padding: 0; }
 /* På datorn får allt plats på en rad. */
 @media (min-width: 1200px) {
   .visningsrad-in { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 1.375rem; }
-  .visningsrad-text { grid-area: 1 / 1; display: block; }
+  .visningsrad-text { grid-area: 1 / 1; display: block; min-height: 0; }
   .visningsrad-start { grid-area: 1 / 2; }
   .visningsrad-mer { grid-area: 1 / 3; }
   .visningsrad-vem { grid-area: 1 / 4; }
-  .visningsrad-vem > label { grid-template-columns: auto 15.5rem; gap: 0 .75rem; }
+  .visningsrad-vem > label { grid-template-columns: auto 17rem; gap: 0 .75rem; }
 }
 
 /* Idag: hälsningen i mörkret till vänster, huset till höger. */

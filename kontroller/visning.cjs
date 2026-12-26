@@ -57,7 +57,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(revisor.length > 0, 'revisorn kommer in');
 
   // Medlemmen skickar ett ärende, och ordföranden ser det.
-  await som('En medlem som skickar ett ärende');
+  await som('Medlem, skickar ärende');
   ok(await p.getByText(/Brf Linden/).first().isVisible(), 'medlemmen ser föreningens formulär');
   ok(!(await p.getByRole('button', { name: 'Fakturor', exact: true }).count()), 'medlemmen ser ingenting av styrelsens sidor');
   await p.getByText('Jag har en fråga').click();
@@ -69,14 +69,14 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(await p.getByText(/Porten till gården/).first().isVisible(), 'ordföranden ser medlemmens nya ärende');
 
   // En ny ledamot tackar ja med vilken kod som helst.
-  await som('En ny ledamot som har fått en inbjudan');
+  await som('Ny ledamot, inbjuden');
   ok(await p.getByText(/Brf Linden/).first().isVisible(), 'inbjudan visar föreningen');
   await p.getByLabel(/namn/i).first().fill('Sara Lindqvist'); await p.getByLabel(/E-post/i).fill('sara.lindqvist@exempel.se');
   await p.getByRole('button', { name: 'Skicka kod' }).click(); await vanta(p, 900);
   await p.locator('input[autocomplete="one-time-code"]').fill('123456');
   await p.getByRole('button', { name: /Logga in|Tacka ja/ }).first().click(); await vanta(p, 1800);
   ok(await p.getByRole('heading', { name: 'Hej Sara' }).isVisible(), 'den nya ledamoten kommer in efter att ha tackat ja');
-  await som('En ny ledamot som har fått en inbjudan');
+  await som('Ny ledamot, inbjuden');
   ok(await p.getByRole('button', { name: 'Skicka kod' }).isVisible(), 'inbjudan går att prova igen');
 
   // Låst abonnemang ger läsläge.

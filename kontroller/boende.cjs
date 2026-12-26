@@ -79,7 +79,7 @@ const MEJL = 'c'.repeat(64);
     ok(!(await prot.getByText('Syns för de boende').isVisible()), `${bredd}: det går att sluta visa ett dokument`);
 
     // Den boende läser.
-    await vemSom(p, 'En boende som läser nyheterna');
+    await vemSom(p, 'Boende, läser nyheterna');
     ok(await p.getByRole('heading', { name: 'Från styrelsen', level: 1 }).isVisible(), `${bredd}: de boendes sida öppnas`);
     ok(await p.getByRole('heading', { name: 'Ny portkod från 1 juni' }).isVisible(), `${bredd}: den nya nyheten syns för de boende`);
     ok(await p.getByRole('button', { name: /^Öppna Fastighetsförsäkring 20\d\d$/ }).isVisible(), `${bredd}: dokumentet som just valdes syns`);

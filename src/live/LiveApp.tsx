@@ -1,23 +1,39 @@
 import { flikFranRubrik } from '../fokus.ts'
 import { startKlar } from '../start'
+import { hamtaResten, lat } from './lat'
 import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
-import { BehorighetSida, JavSida, RutinSida } from './Skydd'
-import { ProtokollSida } from './Protokoll'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
+const BehorighetSida = lat(() => import('./Skydd').then((m) => m.BehorighetSida))
+const JavSida = lat(() => import('./Skydd').then((m) => m.JavSida))
+const RutinSida = lat(() => import('./Skydd').then((m) => m.RutinSida))
+const ProtokollSida = lat(() => import('./Protokoll').then((m) => m.ProtokollSida))
+const LanSida = lat(() => import('./Lan').then((m) => m.LanSida))
+const HandelseSida = lat(() => import('./Handelse').then((m) => m.HandelseSida))
+const LeverantorSida = lat(() => import('./Leverantorer').then((m) => m.LeverantorSida))
+const AretSida = lat(() => import('./Aret').then((m) => m.AretSida))
+const StammaSida = lat(() => import('./Stamma').then((m) => m.StammaSida))
+const Underlag = lat(() => import('./Underlag').then((m) => m.Underlag))
+const UnderhallSida = lat(() => import('./Underhall').then((m) => m.UnderhallSida))
+const SokSida = lat(() => import('./Sok').then((m) => m.SokSida))
+const AvstamningSida = lat(() => import('./Avstamning').then((m) => m.AvstamningSida))
+const ForslagSida = lat(() => import('./Forslag').then((m) => m.ForslagSida))
+const BesiktningarSida = lat(() => import('./Besiktningar').then((m) => m.BesiktningarSida))
+const ForvaltningSida = lat(() => import('./Forvaltning').then((m) => m.ForvaltningSida))
+const StyrelsearSida = lat(() => import('./Styrelsear').then((m) => m.StyrelsearSida))
+const TyckTillSida = lat(() => import('./TyckTill').then((m) => m.TyckTillSida))
+const Kontrollrapport = lat(() => import('./Kontroll').then((m) => m.Kontrollrapport))
 const Visning = lazy(() => import('./visning/Visning').then((m) => ({ default: m.Visning })))
 import { Lamna } from '../screens/Lamna'
 import { HUSETS_FONSTER, Kvallshus } from './Kvallshus'
 import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
-import { LanSida } from './Lan'
-import { HandelseSida } from './Handelse'
 import {
   arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
@@ -33,24 +49,13 @@ import { hamtaIgen, useBorta } from './nat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
 import { AttBetala } from './Betala'
-import { LeverantorSida } from './Leverantorer'
-import { AretSida } from './Aret'
 import { KomIgangKort } from './KomIgang'
 import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
-import { StammaSida } from './Stamma'
 import { omradeFor } from './omraden'
-import { Underlag } from './Underlag'
 import { MotenSida, moteRubrik, OPPNA_PROTOKOLL } from './Moten'
 import { InspelningsRad } from './Inspelning'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
-import { UnderhallSida } from './Underhall'
-import { SokSida } from './Sok'
-import { AvstamningSida } from './Avstamning'
-import { ForslagSida } from './Forslag'
-import { BesiktningarSida } from './Besiktningar'
-import { ForvaltningSida } from './Forvaltning'
-import { StyrelsearSida } from './Styrelsear'
 import { FRAGA_OM, RevisorSida } from './Revisor'
 import { NySida, nySedd } from './Ny'
 import { DriftPaIdag, DriftSida } from './Drift'
@@ -58,8 +63,6 @@ import { arStyrsamAdmin, forvaldFelsida, lyssnaEfterFel, sattFelsida } from './d
 
 // Fel som uppstår i appen skickas till Styrsam, tvättade från e-post, id, nycklar och siffror.
 lyssnaEfterFel()
-import { TyckTillSida } from './TyckTill'
-import { Kontrollrapport } from './Kontroll'
 import { MittArende } from './MittArende'
 import { boendeLank, formularLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { Boendesidan, FranStyrelsen, Nyhetsmejl } from './FranStyrelsen'
@@ -436,6 +439,7 @@ function Inloggad({ userId }: { userId: string }) {
   useEffect(() => flikFranRubrik(sida), [sida])
   useEffect(() => () => { document.title = 'Styrsam' }, [])
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
+  useEffect(() => { if (mig) hamtaResten() }, [mig])
   // Den som driver Styrsam ser sidan Styrsams drift. Databasen släpper bara fram administratörer.
   const [admin, setAdmin] = useState(false)
   useEffect(() => { let borta = false; arStyrsamAdmin().then((a) => { if (!borta) setAdmin(a) }); return () => { borta = true } }, [userId])
@@ -533,6 +537,7 @@ function Inloggad({ userId }: { userId: string }) {
       {loggaUtBred}</span>}>
       <OmradeCtx.Provider key={forening.id} value={omradeFor(sida)}>
       <RumCtx.Provider value={rumFor(sida)}>
+      <Suspense fallback={<Skelett rader={4} />}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
         : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} />
@@ -569,6 +574,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'kontroll' ? <Kontrollrapport foreningId={forening.id} foreningNamn={forening.namn} mittNamn={mig.namn} />
         : sida === 'overlamning' ? <Overlamning foreningId={forening.id} foreningNamn={forening.namn} ab={ab} />
         : <Idag mig={mig} foreningId={forening.id} foreningNamn={forening.namn} ab={ab} las={las} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} bytForening={bytForening} />}
+      </Suspense>
       </RumCtx.Provider>
       </OmradeCtx.Provider>
       <Huvudmeny plats="nere" />

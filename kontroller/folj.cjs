@@ -28,7 +28,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     await p.goto(B + '?visning'); await p.waitForTimeout(1500);
 
     // Medlemmen skickar en störning och ber om mejl.
-    await vemSom(p, 'En medlem som skickar ett ärende');
+    await vemSom(p, 'Medlem, skickar ärende');
     await p.getByLabel(/Något stör mig/).check();
     ok(await p.getByText(/kan styrelsen behöva berätta för grannen vem som har hört av sig/).isVisible(), `${bredd}: störning säger att grannen kan få veta vem som klagat`);
     ok(await p.getByText(/ring 112\. Polisen når du på 114 14/).isVisible(), `${bredd}: störning hänvisar till 112 och 114 14`);
@@ -89,7 +89,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (process.env.BILD) await p.screenshot({ path: `${UT}folj-styrelsen-${bredd}.png`, fullPage: true });
 
     // Medlemmen ser svaret, men inte vem som skrev.
-    await vemSom(p, 'En medlem som följer sitt ärende');
+    await vemSom(p, 'Medlem, följer ärendet');
     ok(await p.getByText('Vi pratar med grannen i veckan.', { exact: false }).isVisible(), `${bredd}: medlemmen ser styrelsens svar`);
     ok(!(await p.locator('main').innerText()).includes('Birgitta'), `${bredd}: medlemmen ser inte vem i styrelsen som skrev`);
     ok(await p.locator('[aria-current=step]').innerText().then((t) => t.startsWith('Styrelsen arbetar')), `${bredd}: steget visar att styrelsen arbetar med det`);
@@ -99,7 +99,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   // Margaretas ärende, som det ser ut från början i visningsläget.
   const m = await ny(390);
   await m.goto(B + '?visning'); await m.waitForTimeout(1500);
-  await vemSom(m, 'En medlem som följer sitt ärende');
+  await vemSom(m, 'Medlem, följer ärendet');
   ok(await m.getByRole('heading', { name: 'Hej Margareta' }).isVisible(), 'Margareta ser sitt ärende');
   ok(await m.getByText(/Kommer det att stå byggställningar/).isVisible() && await m.getByText(/Taket läggs om \d{4}/).isVisible(), 'tråden med styrelsen syns i ordning');
 

@@ -135,7 +135,7 @@ const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', 
     ok(await p.locator('[data-test=handelse-rad]', { hasText: 'Jordfelsbrytaren' }).getByText('Syns för de boende').count() === 1, t('platsen är sparad och märkt'));
     await p.screenshot({ path: `${UT}/vardag-handelse-${bredd}.png`, fullPage: true });
     // De boende ser bara det som styrelsen har valt.
-    await p.getByLabel('Du ser appen som').selectOption({ label: 'En boende som läser nyheterna' }); await p.waitForSelector('[data-test=boende-handelse]');
+    await p.getByLabel('Du ser appen som').selectOption({ label: 'Boende, läser nyheterna' }); await p.waitForSelector('[data-test=boende-handelse]');
     m = await p.locator('[data-test=boende-handelse]').innerText();
     ok(m.includes('Lyftkraft Hiss AB') && m.includes('Jordfelsbrytaren') && !m.includes('Exempellås') && !m.includes('Röd ratt'), t('de boende ser bara det styrelsen har valt'));
     await p.screenshot({ path: `${UT}/vardag-boende-${bredd}.png`, fullPage: true });

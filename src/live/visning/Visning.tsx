@@ -19,10 +19,10 @@ const VEM: Vem[] = [
   { id: 'p4', auth: 'u-p4', vy: 'styrelse', namn: 'Johan Nilsson, ledamot', om: 'Attesterar, svarar på ärenden och följer upp beslut. Han får inte bjuda in eller beställa.' },
   { id: 'p6', auth: 'u-p6', vy: 'styrelse', namn: 'Per Åström, suppleant', om: 'Ser allt och kan svara på ärenden, men attesterar inte. Styrelsen har inte beslutat att suppleanter får göra det.' },
   { id: 'p8', auth: 'u-p8', vy: 'styrelse', namn: 'Gunnar Berglund, revisor', om: 'Kan läsa allt och ladda ner, men inte ändra något.' },
-  { id: 'medlem', vy: 'medlem', namn: 'En medlem som skickar ett ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen, och medlemmen får en egen länk till ärendet.' },
-  { id: 'folj', vy: 'arende', namn: 'En medlem som följer sitt ärende', om: 'Margareta Dahl har fått svar från styrelsen och skrivit tillbaka. Med sin egen länk ser hon bara sitt ärende, utan konto, och inte vem i styrelsen som skrev.' },
-  { id: 'boende', vy: 'boende', namn: 'En boende som läser nyheterna', om: 'Sidan Från styrelsen, som de boende når med QR-koden i trapphuset. Där finns nyheterna, stadgarna och årsredovisningen, och knappen för att skriva till styrelsen. Ingen behöver logga in, och inga namn syns.' },
-  { id: 'inbjudan', vy: 'inbjudan', namn: 'En ny ledamot som har fått en inbjudan', om: `Sara Lindqvist är inbjuden av Birgitta. Skriv adressen ${NY_LEDAMOT_EPOST} och sedan vilka sex siffror som helst som kod.` },
+  { id: 'medlem', vy: 'medlem', namn: 'Medlem, skickar ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen, och medlemmen får en egen länk till ärendet.' },
+  { id: 'folj', vy: 'arende', namn: 'Medlem, följer ärendet', om: 'Margareta Dahl har fått svar från styrelsen och skrivit tillbaka. Med sin egen länk ser hon bara sitt ärende, utan konto, och inte vem i styrelsen som skrev.' },
+  { id: 'boende', vy: 'boende', namn: 'Boende, läser nyheterna', om: 'Sidan Från styrelsen, som de boende når med QR-koden i trapphuset. Där finns nyheterna, stadgarna och årsredovisningen, och knappen för att skriva till styrelsen. Ingen behöver logga in, och inga namn syns.' },
+  { id: 'inbjudan', vy: 'inbjudan', namn: 'Ny ledamot, inbjuden', om: `Sara Lindqvist är inbjuden av Birgitta. Skriv adressen ${NY_LEDAMOT_EPOST} och sedan vilka sex siffror som helst som kod.` },
 ]
 
 const NY: Vem = { id: 'ny', vy: 'styrelse', namn: 'Sara Lindqvist, ny ledamot', om: 'Sara Lindqvist har tackat ja och är nu ledamot.' }
