@@ -38,6 +38,9 @@ const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') 
     await sida('behorigheter');
     await tryck(/^Det är borttaget/);
     ok(await nu() !== 'BORTA', `behörigheten tas bort: ${await nu()} (${bredd})`);
+    await sida('foreningen');
+    await tryck(/^Ladda ner attestlistan/, 2800);
+    ok(/Ladda ner attestlistan/.test(await nu()), `knappen får tillbaka fokus när nedladdningen är klar: ${await nu()} (${bredd})`);
     ok(fel.length === 0, `inga fel ${fel.slice(0, 2)} (${bredd})`);
     await p.context().close();
   }

@@ -38,17 +38,24 @@ export function flikFranRubrik(sida: string) {
   return () => clearTimeout(id)
 }
 
-/** Knappen man tryckte på togs bort: ställ fokus på den närmaste ytan runt den som finns kvar. */
+/** Knappen man tryckte på togs bort: ställ fokus på den närmaste ytan runt den som finns kvar.
+    Blev den bara grå medan den arbetade får den tillbaka fokus när den är klar. */
 export function startaFokushjalp() {
   let tider: number[] = []
   const f = (e: MouseEvent) => {
+    if (!e.isTrusted) return // appens egna klick, till exempel länken som startar en nedladdning
     const knapp = (e.target as Element | null)?.closest?.<HTMLElement>('main button, main summary, main a')
     tider.forEach(clearTimeout); tider = []
     if (!knapp) return
+    const hade = document.activeElement === knapp
     const runt: HTMLElement[] = []
     for (let p = knapp.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) runt.push(p)
-    tider = [120, 400, 1000, 2500].map((ms) => window.setTimeout(() => {
-      if (knapp.isConnected || !tomt() || dialog()) return
+    tider = [120, 400, 1000, 2500, 6000].map((ms) => window.setTimeout(() => {
+      if (!tomt() || dialog()) return
+      if (knapp.isConnected) {
+        if (hade && !(knapp as HTMLButtonElement).disabled) knapp.focus({ preventScroll: true })
+        return
+      }
       const yta = runt.find((p) => p.isConnected && p.getBoundingClientRect().height > 0) ?? document.querySelector<HTMLElement>('main h1')
       if (yta) fokusera(yta)
     }, ms))
