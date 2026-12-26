@@ -66,6 +66,11 @@ async function flyt() {
   await p.evaluate(() => { N.program = 0; N.byte = 0 });
   for (let i = 1; i <= 24; i++) { await p.evaluate((i) => { const r = document.querySelector('.resa'); scrollTo({ top: (r.offsetHeight - innerHeight) * i / 24, behavior: 'instant' }) }, i); await p.waitForTimeout(200) }
   const n = await p.evaluate(() => N); ok(n.program === 0 && n.byte < 20000, `flyt: allt i huset är klart innan man rullar dit (${n.program} program, ${n.byte} byte)`);
+  // Går ett rum inte att hämta ska resten av huset fungera som vanligt.
+  const q = await (await b.newContext({ viewport: { width: 200, height: 160 } })).newPage(), brister = []; q.on('pageerror', (e) => brister.push(String(e))); let forsok = 0;
+  await q.route(/\/arkiv-[^/]*\.hus/, (r) => { forsok++; return r.abort() }); await q.goto(B + '?hem&resa=3d');
+  const helt = await q.waitForFunction(() => document.documentElement.dataset.hus === 'klart', null, { timeout: 45000 }).then(() => true, () => false);
+  ok(helt && forsok === 3 && brister.length === 0 && await q.evaluate(() => document.documentElement.classList.contains('resa3d')), `flyt: huset står kvar om ett rum inte går att hämta (${forsok} försök) ${brister.join(' ')}`);
   await b.close();
 }
 

@@ -416,12 +416,14 @@ export class Hus3D {
     await Promise.all(FORST.map(lagg)); await this.film.varm(); this.r.setRenderTarget(this.film.mal); const program = this.r.compileAsync(this.scen, this.kam); this.r.setRenderTarget(null); await program
     klart()
     await bild(this.liten ? 'plats-liten.webp' : 'plats.webp').then(async (plats) => { for (const nr of RUM.keys()) { const o = platshallare(nr, plats), g = new Group(); g.add(o); if (!nr) await this.varm(g); o.visible = false; this.hallare[nr] = o; this.scen.add(o) } }).catch(() => {})
-    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { this.papper.set(n, await bild('p-' + n + '.webp')) }))
+    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { const t = await bild('p-' + n + '.webp').catch(() => null); if (t) this.papper.set(n, t) }))
     await document.fonts?.load('600 84px "Jost Variable"').catch(() => {})
     const kvar = RUM.map((_, nr) => nr), langt = (nr: number) => nr >= this.vid ? nr - this.vid : 10 + this.vid - nr
+    // Hackar nätet försöker vi igen. Går ett rum ändå inte att hämta står bilden av det kvar, och resten av huset fungerar.
+    const igen = async (namn: string) => { for (const vanta of [1000, 3000, 0]) { try { await hamta(namn); return true } catch { delete hamtas[namn]; await new Promise((k) => setTimeout(k, vanta)) } } return false }
     while (kvar.length) {
-      kvar.sort((a, b) => langt(a) - langt(b)); const nr = kvar.shift()!, nasta = hamta(RUM[nr]); if (kvar.length) void hamta(RUM[kvar[0]]).catch(() => {})   // nästa rum hämtas medan det här görs klart
-      await nasta; await lagg(RUM[nr])
+      kvar.sort((a, b) => langt(a) - langt(b)); const nr = kvar.shift()!, nasta = igen(RUM[nr]); if (kvar.length) void hamta(RUM[kvar[0]]).catch(() => {})   // nästa rum hämtas medan det här görs klart
+      if (await nasta) await lagg(RUM[nr])
     }
     this.pm?.dispose(); this.pm = null
     this.farSkarpt = true

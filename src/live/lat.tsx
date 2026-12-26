@@ -3,13 +3,14 @@
 import { lazy, useState, type ComponentType } from 'react'
 
 const kvar: (() => Promise<unknown>)[] = []
+let vantar = 0   // sidor som någon har öppnat och väntar på just nu
 
 export function lat<P extends object>(hamta: () => Promise<ComponentType<P>>): ComponentType<P> {
   let klar: ComponentType<P> | null = null
   let pagar: Promise<ComponentType<P>> | null = null
   const ta = () => (pagar ??= hamta().then((C) => (klar = C), (e) => { pagar = null; throw e }))
   kvar.push(ta)
-  const Senare = lazy(() => ta().then((C) => ({ default: C })))
+  const Senare = lazy(() => { vantar++; return ta().then((C) => ({ default: C })).finally(() => { vantar-- }) })
   return function Lat(p: P) {
     const [Sida] = useState(() => klar ?? Senare)   // väljs en gång, så att sidan inte börjar om när hämtningen blir klar
     return <Sida {...p} />
@@ -24,10 +25,11 @@ export function hamtaResten() {
   window.setTimeout(async () => { for (const f of kvar) await f().catch(() => {}) }, 1200)
 }
 
-// Har Styrsam publicerats på nytt medan sidan stod öppen finns inte de gamla filerna kvar. Då läses sidan om, högst en gång.
+// Har Styrsam publicerats på nytt medan sidan stod öppen finns inte de gamla filerna kvar. Då läses sidan om, högst en
+// gång i minuten, och bara när någon väntar på en sida. Det som hämtas i bakgrunden får aldrig avbryta den som skriver.
 if (typeof window !== 'undefined') addEventListener('vite:preloadError', () => {
   try {
-    if (!navigator.onLine || Date.now() - Number(sessionStorage.getItem('valv-omladdad') ?? 0) < 60000) return
+    if (!vantar || !navigator.onLine || Date.now() - Number(sessionStorage.getItem('valv-omladdad') ?? 0) < 60000) return
     sessionStorage.setItem('valv-omladdad', String(Date.now())); location.reload()
   } catch { /* utan lagring visas felsidan, som har en knapp för att ladda om */ }
 })

@@ -58,4 +58,6 @@ Kvällsljuset ute kommer från `kvall()` i `bib.py`. `LYFT` säger hur mycket lj
 - Fönstren mot gatan visar husets riktiga rum. Bilden av rummet räknas om efter var man tittar ifrån, så att det får djup, och gardinen och det som står på brädan hänger framför. Under advent tänds ljusstakar.
 - Himlen är två fotograferade himlar, en kväll och en morgon. Stjärnorna och månen ritas ovanpå.
 - Lack, marmor och porslin blänker när man rör sig, efter `<rum>-yta.webp` och rummets rundbild.
-- Går det trögt tas speglingen bort först. Sedan ritas huset med färre bildpunkter.
+- Går det trögt tas speglingen bort först. Sedan ritas huset med färre bildpunkter. I vila ritas bara varannan bild, och då mäts inget, så att skärpan inte sänks i onödan.
+- Allt skickas till grafiken i små steg, ett per bildruta, innan man kommer dit: bilderna i remsor, formerna några åt gången och programmen i bakgrunden. Den som lägger till något i ett rum lägger det i gruppen från `tillbehor()`, så att det görs klart i förväg. `kontroller/liv.cjs` stannar om något skickas medan man rullar.
+- Går ett rum inte att hämta försöker sidan tre gånger. Sedan står stillbilden av rummet kvar, och resten av huset fungerar.

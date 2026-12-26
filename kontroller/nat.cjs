@@ -47,6 +47,24 @@ const A = 'http://127.0.0.1:4180/?visning';
     }
     await c.close();
   }
+  {
+    // Sidorna i menyn hämtas efter Idag. Sedan ska alla gå att öppna utan nät, och prototypen ska aldrig hämtas.
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }); const p = await c.newPage();
+    const sidfel = [], filer = [], omladdat = []; p.on('pageerror', (e) => sidfel.push(e.message)); p.on('request', (r) => filer.push(r.url())); p.on('load', () => omladdat.push(1));
+    let bruten = 0; await p.route('**/assets/Lan-*.js', (r) => { bruten++; return r.abort() });
+    await p.goto(A + '#idag'); await p.waitForSelector('main h1'); await p.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /\/Kontroll-[^/]*\.js/.test(r.name)), null, { timeout: 20000 }); await p.waitForTimeout(800);
+    ok(bruten > 0 && omladdat.length === 1, `en sida som inte går att hämta i bakgrunden laddar inte om appen (${bruten} försök, ${omladdat.length} laddning)`);
+    ok(!filer.some((u) => /Prototyp/.test(u)), 'prototypen hämtas aldrig i appen');
+    const fore = filer.length; await c.setOffline(true);
+    const saknas = [];
+    for (const s of 'behorigheter jav rutin protokoll handelse leverantorer aret stamma underlag underhall sok avstamning forslag besiktningar forvaltning styrelsear tycktill kontroll'.split(' ')) {
+      await p.evaluate((x) => { location.hash = x }, s); await p.waitForTimeout(350);
+      if (await p.locator('main h1').count() !== 1 || await p.getByText('Något gick fel').count()) saknas.push(s);
+    }
+    ok(saknas.length === 0 && !filer.slice(fore).some((u) => /\.js/.test(u)), `alla sidor går att öppna utan nät ${saknas.join(', ')}`);
+    ok(sidfel.length === 0, `inga fel när sidorna öppnas utan nät ${sidfel.join(' | ')}`);
+    await c.close();
+  }
   // Dubbelt så stor text på en vanlig telefon: 195 punkter att läsa på. Inget utanför kanten och inga ord som bryts bokstav för bokstav.
   await Promise.all([['Styrsam', 'http://localhost:4180/?visning#idag', 'idag ekonomi arenden moten protokoll stamma underlag dokument aret underhall leverantorer avstamning kontroll handelse overlamning meny lan kommande styrelsen besiktningar'.split(' ')],
     ['hemsidan', 'http://localhost:4190/?hem', ['']], ['bluffakturor', 'http://localhost:4190/bedrageri/', ['']], ['villkoren', 'http://localhost:4190/villkor/', ['']], ['underbiträden', 'http://localhost:4190/underbitraden/', ['']]].map(async ([namn, adress, sidor]) => {
