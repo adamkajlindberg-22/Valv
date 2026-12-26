@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { copyFileSync, createReadStream, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { typsnittForst } from './scripts/typsnitt-forst.ts'
 
 // Säkerhetspolicy för sidan (CSP). Skript får bara komma från Styrsams egen adress, och appen får bara
 // prata med den egna databasen. Stilar tillåts inline eftersom animationerna sätter dem direkt på elementen.
@@ -74,5 +75,5 @@ function avlasFiler(mode: string): Plugin {
 // base './' så att bygget fungerar från vilken sökväg som helst (även som artifact)
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), tailwindcss(), sakerhetspolicy(mode), avlasFiler(mode)],
+  plugins: [react(), tailwindcss(), sakerhetspolicy(mode), avlasFiler(mode), typsnittForst()],
 }))

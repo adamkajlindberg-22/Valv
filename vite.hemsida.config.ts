@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { PRISER, inklMoms } from './src/pris'
+import { typsnittForst } from './scripts/typsnitt-forst.ts'
 
 // Hemsidan på roten, med samma färger och typsnitt som appen. Huset ritas av hemsida/resa.ts
 // och filmerna sköts av hemsida/film.ts. Utan skript eller med minskade rörelser står allt stilla och går att läsa.
@@ -61,5 +62,5 @@ export default defineConfig(({ mode }) => ({
   publicDir: '../public',
   envDir: '..',
   build: { outDir: '../dist-hemsida', emptyOutDir: true },
-  plugins: [tailwindcss(), innehall(mode), sakerhetspolicy(mode)],
+  plugins: [tailwindcss(), innehall(mode), sakerhetspolicy(mode), typsnittForst()],
 }))

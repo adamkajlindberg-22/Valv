@@ -41,6 +41,12 @@ export class Film {
     for (let i = 0; i < this.n; i++) { const x = Math.max(2, b >> (i + 1)), y = Math.max(2, h >> (i + 1)); this.steg[i].setSize(x, y); this.steg[this.n + i]?.setSize(x, y) }
   }
   private kor(m: ShaderMaterial, till: WebGLRenderTarget | null) { this.yta.material = m; this.r.setRenderTarget(till); this.r.render(this.scen, this.kam) }
+  /** Bygger programmen i bakgrunden, så att den första bilden inte får vänta på dem. */
+  async varm() {
+    const vantar: Promise<unknown>[] = []
+    for (const m of [this.ljusa, this.ner, this.upp, this.slut]) { this.yta.material = m; this.r.setRenderTarget(m === this.slut ? null : this.steg[0]); vantar.push(this.r.compileAsync(this.scen, this.kam)) }
+    this.r.setRenderTarget(null); await Promise.all(vantar)
+  }
   rita(t: number, dag: number) {
     const s = this.steg, n = this.n, px = (m: ShaderMaterial, a: WebGLRenderTarget) => (m.uniforms.px.value as Vector2).set(0.5 / a.width, 0.5 / a.height)
     this.ljusa.uniforms.b.value = this.mal.texture; px(this.ljusa, this.mal); this.ljusa.uniforms.px.value.multiplyScalar(2); this.kor(this.ljusa, s[0])
@@ -102,7 +108,9 @@ export const RUNT = `uniform sampler2D runt;
 /** Lack, marmor, läder och porslin blänker olika beroende på varifrån man ser dem. Det bakade ljuset gäller rakt framifrån, här läggs resten till. */
 export const GLANS = `uniform sampler2D ytkarta; uniform vec3 rmitt; uniform vec3 rmatt; varying mat3 vVrid;
   vec3 glans(vec2 uv){ vec3 n=texture2D(ytkarta,uv).rgb*2.-1.; float l=length(n); if(l<.1) return vec3(0.); float blankt=clamp((l-.15)/.85,0.,1.); n=normalize(vVrid*n); vec3 v=normalize(cameraPosition-vPlats); float nv=dot(n,v); if(nv<=0.) return vec3(0.);
-    if(blank>.004 && abs(vPlats.y-golvY)<.005) return vec3(0.);   // golvet har sin egen spegling
+    // Golvet har sin egen spegling. Är den avstängd för att allt ska flyta får golvet bara en svag och suddig glans:
+    // rundbilden är tagen mitt i rummet, så ett papper nära kameran skulle annars synas som en stor vit fläck.
+    bool golv=abs(vPlats.y-rmitt.y)<.005; float andel=golv?.35*(1.-smoothstep(0.,.5,abs(golvY-rmitt.y)<.01?blank:0.)):1.; if(andel<.004) return vec3(0.); float skarpt=golv?min(blankt,.25):blankt;
     vec3 s=reflect(-v,n), p=vPlats-rmitt; vec3 lo=vec3(-rmatt.x*.5,0.,-rmatt.z), hi=vec3(rmatt.x*.5,rmatt.y,1.5); vec3 t=max((hi-p)/s,(lo-p)/s); float a=max(.05,min(t.x,min(t.y,t.z))); vec3 rikt=p+s*a-vec3(0.,1.7,-.3);
-    float f=.035+.85*pow(1.-nv,5.); return min(runtom(normalize(rikt),(1.-blankt)*7.5),vec3(6.))*f*blankt*blankt; }
+    float f=.035+.85*pow(1.-nv,5.); return min(runtom(normalize(rikt),(1.-skarpt)*7.5),vec3(golv?1.2:6.))*f*blankt*blankt*andel; }
 `

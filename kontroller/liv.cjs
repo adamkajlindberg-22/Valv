@@ -56,6 +56,19 @@ async function tre(namn, viewport) {
   await b.close();
 }
 
+// Inget ska skickas till grafiken medan man rullar, för då stannar sidan till. Och skärpan ska vara kvar när man står still och läser.
+async function flyt() {
+  const b = await chromium.launch({ args: ARG }), p = await (await b.newContext({ viewport: { width: 200, height: 160 } })).newPage();
+  await p.addInitScript(() => { window.N = { program: 0, byte: 0 }; const P = WebGL2RenderingContext.prototype, l = P.linkProgram, d = P.bufferData; P.linkProgram = function (...a) { N.program++; return l.apply(this, a) }; P.bufferData = function (...a) { N.byte += a[1]?.byteLength ?? 0; return d.apply(this, a) } });
+  await p.goto(B + '?hem&resa=3d'); await p.waitForFunction(() => document.documentElement.dataset.hus === 'klart', null, { timeout: 45000 });
+  await p.waitForTimeout(1700); const skarpa = () => p.locator('.resa-duk').evaluate((e) => e.width), fore = await skarpa(); await p.waitForTimeout(6000);
+  ok(await skarpa() === fore, `flyt: huset är lika skarpt när man har stått still en stund (${fore} punkter brett)`);
+  await p.evaluate(() => { N.program = 0; N.byte = 0 });
+  for (let i = 1; i <= 24; i++) { await p.evaluate((i) => { const r = document.querySelector('.resa'); scrollTo({ top: (r.offsetHeight - innerHeight) * i / 24, behavior: 'instant' }) }, i); await p.waitForTimeout(200) }
+  const n = await p.evaluate(() => N); ok(n.program === 0 && n.byte < 20000, `flyt: allt i huset är klart innan man rullar dit (${n.program} program, ${n.byte} byte)`);
+  await b.close();
+}
+
 async function stilla() {
   const b = await chromium.launch();
   for (const [namn, vp] of [['mobil', { width: 390, height: 800 }], ['dator', { width: 1280, height: 860 }]]) {
@@ -81,5 +94,6 @@ async function stilla() {
   await Promise.all([tre('mobil', { width: 390, height: 844 }), tre('mobil med Safaris fält', { width: 390, height: 664 })]);
   await Promise.all([tre('liten mobil', { width: 375, height: 553 }), tre('dator', { width: 1280, height: 800 })]);
   await Promise.all([tre('surfplatta', { width: 1024, height: 768 }), stilla()]);
+  await flyt();
   console.log(fel ? fel + ' fel' : 'Allt gick igenom'); process.exit(fel ? 1 : 0);
 })();

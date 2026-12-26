@@ -2,9 +2,9 @@
 // telefon orkar visa dem. Här finns kameran, det som rör sig i varje rum och himlen som går från kväll till morgon.
 // Skenet, filmtonen och speglingarna finns i ljus3d.ts.
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, LatheGeometry,
-  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, RepeatWrapping,
-  Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, ExternalTexture, FrontSide, Group, LatheGeometry,
+  LinearFilter, LinearMipmapLinearFilter, HalfFloatType, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, RepeatWrapping,
+  Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { Film, GLANS, GOLV_FRAGMENT, GOLV_VERTEX, RUNT, Spegel } from './ljus3d'
 
@@ -52,7 +52,7 @@ const FORST = ['fasadV', 'fasadH', 'stomme', 'gata']
 export function forhamta(liten: boolean) { for (const n of FORST) for (const f of [n + '.hus', n + (liten ? '-liten' : '') + '.webp']) void fetch(fil(f)).catch(() => {}) }
 
 /** Punkterna är sparade som skillnaden mot punkten före, med låga och höga siffror var för sig. Se scripts/scen/husfil.py. */
-function packaUpp(fil: ArrayBuffer): { bitar: Bit[]; buf: ArrayBuffer } {
+async function packaUpp(fil: ArrayBuffer): Promise<{ bitar: Bit[]; buf: ArrayBuffer }> {
   const h = new DataView(fil), langd = h.getUint32(0, true) & 0x7fffffff, bitar = JSON.parse(new TextDecoder().decode(new Uint8Array(fil, 8, langd))) as Bit[]
   const buf = new ArrayBuffer(h.getUint32(4, true)), in_ = new Uint8Array(fil, 8 + langd); let i = 0
   const falt = (plats: number | undefined, antal: number, k: number, bredd: 1 | 2 | 4) => {
@@ -61,7 +61,11 @@ function packaUpp(fil: ArrayBuffer): { bitar: Bit[]; buf: ArrayBuffer } {
     for (let c = 0; c < k; c++) for (let j = 0, summa = 0, q = i + c * antal; j < antal; j++, q++) { let v = in_[q]; for (let w = 1; w < bredd; w++) v |= in_[q + w * m] << (8 * w); summa = (summa + v) >>> 0; ut[j * k + c] = summa }
     i += m * bredd
   }
-  for (const b of bitar) { falt(b.p, b.n, 3, 2); falt(b.u, b.n, 2, 2); falt(b.no, b.n, 3, 1); falt(b.f, b.n, 3, 1); falt(b.ix, b.t, 1, b.i4 ? 4 : 2) }
+  let t = performance.now()
+  for (const b of bitar) {
+    if (performance.now() - t > 5) { await new Promise((k) => setTimeout(k)); t = performance.now() }   // släpp fram sidan emellan
+    falt(b.p, b.n, 3, 2); falt(b.u, b.n, 2, 2); falt(b.no, b.n, 3, 1); falt(b.f, b.n, 3, 1); falt(b.ix, b.t, 1, b.i4 ? 4 : 2)
+  }
   return { bitar, buf }
 }
 
@@ -130,7 +134,7 @@ class Del {
   private grund!: Texture
   private bak!: MeshBasicMaterial
   dampa(k: number) { for (const s of this.sken) s.opacity *= k; for (const o of this.grupp.children) if (o instanceof Mesh && o.material !== this.bas[0].m) o.visible = k > 0.5 }
-  bygg(bitar: Bit[], buf: ArrayBuffer, bild: Texture, papper: Map<string, Texture>, skenbild: Texture, golv: Spegel['uniforms'], delat: Delat, rum: { yta: Texture; runt: Texture; miljo: Texture; mitt: Vector3; matt: Vector3 } | null) {
+  bygg(bitar: Bit[], former: Map<Bit, BufferGeometry>, bild: Texture, papper: Map<string, Texture>, skenbild: Texture, golv: Spegel['uniforms'], delat: Delat, rum: { yta: Texture; runt: Texture; miljo: Texture; mitt: Vector3; matt: Vector3 } | null) {
     const losUpp = 'if(bortom>0. && (vPlats.z>.7 || (vPlats.z>.25 && abs(vPlats.x)<4.6)) && vPlats.y>-.5 && fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<bortom) discard;\n#include <clipping_planes_fragment>'
     const bak = new MeshBasicMaterial({ map: bild }); this.bas.push({ m: bak, c: new Color(1, 1, 1) }); this.bak = bak; this.grund = bild
     bak.onBeforeCompile = (s) => {
@@ -149,7 +153,7 @@ class Del {
         }
         continue
       }
-      const g = form(b, buf)
+      const g = former.get(b)!
       let m: MeshBasicMaterial | MeshStandardMaterial | ShaderMaterial
       if (b.sort === 'bak') m = bak
       else if (b.sort === 'metall') { m = new MeshStandardMaterial({ color: 0xd9a951, metalness: 1, roughness: 0.24, side: DoubleSide, envMap: rum?.miljo ?? null }); this.metall.push(m) }
@@ -315,8 +319,9 @@ export class Hus3D {
   private spegel = new Spegel()
   private niva = 0          // 0 allt på, 1 mindre spegling, 2 ingen spegling
   private skarpa = new Map<string, { t: Texture | null; vill: boolean }>()
-  private vantar: { namn: string; t: Texture; sedan: number }[] = []
   private bredd = 0
+  private pm: PMREMGenerator | null = null
+  private ko: Promise<unknown> = Promise.resolve()
   private hojd = 0
   private punkter = 1
   private slo: number[] = []
@@ -324,6 +329,7 @@ export class Hus3D {
 
   constructor(private duk: HTMLCanvasElement, private liten: boolean, tvinga: boolean) {
     this.r = new WebGLRenderer({ canvas: duk, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !tvinga })
+    this.r.debug.checkShaderErrors = tvinga   // felsökningen får grafiken att stanna och vänta, så den är bara på i kontrollerna
     this.r.setClearColor(0x0b1020); this.film = new Film(this.r, liten)
         this.himmel = new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tid: { value: 0 }, t: { value: 0 }, mane: { value: new Vector3() }, mr: { value: 0.03 }, kvall: { value: null }, morgon: { value: null } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: HIMMEL })
     const h = new Mesh(new SphereGeometry(150, 32, 20), this.himmel); h.renderOrder = -1; this.scen.add(h)
@@ -336,70 +342,120 @@ export class Hus3D {
     })); this.damm.frustumCulled = false; this.scen.add(this.damm)
   }
 
+  // Allt som ska till grafiken går i små steg, ett per bildruta och ett i taget. Skickades ett helt rum på en gång skulle
+  // sidan stanna till medan man rullar.
+  private steg<T>(gor: () => T): Promise<T> {
+    const p = this.ko.then(() => new Promise((k) => requestAnimationFrame(k))).then(gor)
+    this.ko = p.catch(() => {}); return p
+  }
+
+  /** Lägger en bild i grafikens minne. En stor bild läggs dit remsa för remsa. */
+  private async tillGrafiken(t: Texture): Promise<Texture> {
+    const b = t.image as ImageBitmap, { width: w, height: h } = b
+    if (w * h < 1.5e6) { await this.steg(() => this.r.initTexture(t)); return t }
+    const gl = this.r.getContext() as WebGL2RenderingContext, st = this.r.state, tex = gl.createTexture()!, aniso = gl.getExtension('EXT_texture_filter_anisotropic')
+    await this.steg(() => {
+      st.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, t.colorSpace === SRGBColorSpace ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(t.anisotropy, this.r.capabilities.getMaxAnisotropy()))
+      st.unbindTexture()
+    })
+    const rad = Math.ceil(1048576 / w)
+    for (let y = 0; y < h; y += rad) {
+      const n = Math.min(rad, h - y), remsa = await createImageBitmap(b, 0, y, w, n, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+      await this.steg(() => { st.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, remsa); st.unbindTexture(); remsa.close() })
+    }
+    await this.steg(() => { st.bindTexture(gl.TEXTURE_2D, tex); gl.generateMipmap(gl.TEXTURE_2D); st.unbindTexture(); b.close() })
+    const ut = new ExternalTexture(tex); ut.colorSpace = t.colorSpace; ut.flipY = false; ut.addEventListener('dispose', () => gl.deleteTexture(tex))
+    return ut
+  }
+
+  /** Gör allt i gruppen klart att visas: grafikens program byggs i bakgrunden, och formerna skickas några åt gången. */
+  private async varm(grupp: Object3D) {
+    const forut = this.r.getRenderTarget(); this.r.setRenderTarget(this.film.mal); const klart = this.r.compileAsync(grupp, this.kam, this.scen); this.r.setRenderTarget(forut); await klart
+    const alla: { o: Object3D; syns: boolean; klipps: boolean; tungt: number }[] = []
+    grupp.traverse((o) => alla.push({ o, syns: o.visible, klipps: o.frustumCulled, tungt: o instanceof Mesh ? Object.values((o.geometry as BufferGeometry).attributes).reduce((a, x) => a + x.array.byteLength, 0) : 0 }))
+    const scen = new Scene(), kam = new PerspectiveCamera(), mal = new WebGLRenderTarget(1, 1, { type: HalfFloatType }); scen.environment = this.scen.environment; scen.add(grupp); kam.layers.set(1)
+    while (alla.length) await this.steg(() => {
+      const nu: typeof alla = []; let summa = 0
+      while (alla.length && (!nu.length || (summa + alla[0].tungt < 7e5 && nu.length < 12))) { const a = alla.shift()!; nu.push(a); summa += a.tungt }
+      for (const { o } of nu) { o.visible = true; o.frustumCulled = false; o.layers.set(1) }
+      this.r.setRenderTarget(mal); this.r.render(scen, kam); this.r.setRenderTarget(null)
+      for (const { o, syns, klipps } of nu) { o.visible = syns; o.frustumCulled = klipps; o.layers.set(0) }
+    })
+    scen.remove(grupp); mal.dispose()
+  }
+
   // Rundbilden av ett rum: som vanlig bild för lack och marmor, och uträknad för mässingen.
   private rundbild(alla: ImageBitmap, nr: number): { runt: Texture; miljo: Texture } {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d')!.drawImage(alla, -(nr % 2) * 512, -Math.floor(nr / 2) * 256)
     const runt = new Texture(c); runt.flipY = false; runt.wrapS = RepeatWrapping; runt.minFilter = LinearMipmapLinearFilter; runt.needsUpdate = true
     const s = new Scene(), k = new Mesh(new SphereGeometry(5, 48, 32), new ShaderMaterial({ side: BackSide, uniforms: { runt: { value: runt } }, vertexShader: 'varying vec3 r; void main(){ r=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 r;\n${RUNT} void main(){ vec3 d=normalize(r); vec3 c=runtom(d,0.);\n   float fram=smoothstep(.05,.75,d.z); c+=vec3(1.,.74,.44)*fram*(.13+.50*smoothstep(-.10,.45,d.y)*smoothstep(.85,.25,abs(d.x)));   // ljuset i salongen, bakom den som tittar\n   gl_FragColor=vec4(c,1.); }` })); s.add(k)
-    const pm = new PMREMGenerator(this.r), miljo = pm.fromScene(s, 0).texture; pm.dispose(); return { runt, miljo }
+    this.pm ??= new PMREMGenerator(this.r); return { runt, miljo: this.pm.fromScene(s, 0).texture }   // samma räknare till alla rum, så att grafikens program byggs en enda gång
   }
 
   /** Hämtar gatan och huset först, sedan rummen i den ordning man går genom dem. Rullar man i förväg hämtas rummet man är vid först. */
   async ladda(klart: () => void) {
     const runtblob = fetch(fil('runt.webp')).then((s) => s.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' }))
-    const [kvistar, fonster, karm, kvall, morgon, runtom] = await Promise.all([hamtaBild('kvistar.webp'), hamtaBild('fonster.webp'), hamtaBild('karm.webp'), hamtaBild('himmel-kvall.webp'), hamtaBild('himmel-morgon.webp'), runtblob])
-    const delat = { kvistar, fonster, karm }; this.himmel.uniforms.kvall.value = kvall; this.himmel.uniforms.morgon.value = morgon; this.scen.environment = this.rundbild(runtom, 7).miljo
+    const bild = (namn: string, farg = true) => hamtaBild(namn, farg).then((t) => this.tillGrafiken(t))
+    const [kvistar, fonster, karm, kvall, morgon, runtom] = await Promise.all([bild('kvistar.webp'), bild('fonster.webp'), bild('karm.webp'), bild('himmel-kvall.webp'), bild('himmel-morgon.webp'), runtblob])
+    const delat = { kvistar, fonster, karm }; this.himmel.uniforms.kvall.value = kvall; this.himmel.uniforms.morgon.value = morgon; this.scen.environment = (await this.steg(() => this.rundbild(runtom, 7))).miljo
+    const hamtas: Record<string, ReturnType<typeof hamtaDel>> = {}, hamta = (namn: string) => (hamtas[namn] ??= hamtaDel(namn, this.liten))
     const lagg = async (namn: string) => {
-      const d = await hamtaDel(namn, this.liten), del = new Del(), nr = RUM.indexOf(namn as Rum)
-      const rum = d.yta ? { yta: d.yta, ...this.rundbild(runtom, nr), mitt: new Vector3(PLATS[namn as Rum][0], PLATS[namn as Rum][1], 0), matt: nr === 6 ? new Vector3(5.8, 3.3, 4.3) : new Vector3(B, 3.1, 4.3) } : null
-      del.bygg(d.bitar, d.buf, d.bild, this.papper, this.sken, this.spegel.uniforms, delat, rum)
-      this.r.initTexture(d.bild)
+      const d = await hamta(namn), del = new Del(), nr = RUM.indexOf(namn as Rum); delete hamtas[namn]
+      const yta = await this.tillGrafiken(d.bild), rum = d.yta ? { yta: await this.tillGrafiken(d.yta), ...await this.steg(() => this.rundbild(runtom, nr)), mitt: new Vector3(PLATS[namn as Rum][0], PLATS[namn as Rum][1], 0), matt: nr === 6 ? new Vector3(5.8, 3.3, 4.3) : new Vector3(B, 3.1, 4.3) } : null
+      const former = new Map<Bit, BufferGeometry>(); let t = 0
+      for (const b of d.bitar) if (b.sort !== 'lampor') { if (performance.now() - t > 5) await this.steg(() => { t = performance.now() }); former.set(b, form(b, d.buf)) }
+      await this.steg(() => del.bygg(d.bitar, former, yta, this.papper, this.sken, this.spegel.uniforms, delat, rum))
+      const mer = namn in PLATS ? this.tillbehor(namn as Rum, del) : null
+      await this.varm(del.grupp); if (mer) { await this.varm(mer); this.scen.add(mer) }
       if (namn === 'fasadV' || namn === 'fasadH') { const s = namn === 'fasadV' ? -1 : 1; const g = new Group(); g.position.set(s * HB, 0, 0); del.grupp.position.set(-s * HB, 0, 0); g.add(del.grupp); this.scen.add(g); del.grupp.userData.gangjarn = g } else this.scen.add(del.grupp)
       this.delar[namn] = del
-      if (namn in PLATS) this.tillbehor(namn as Rum)
-      return del
     }
-    await Promise.all(FORST.map(lagg))
+    await Promise.all(FORST.map(lagg)); await this.film.varm(); this.r.setRenderTarget(this.film.mal); const program = this.r.compileAsync(this.scen, this.kam); this.r.setRenderTarget(null); await program
     klart()
-    await hamtaBild(this.liten ? 'plats-liten.webp' : 'plats.webp').then((plats) => RUM.forEach((_, nr) => { const o = this.hallare[nr] = platshallare(nr, plats); o.visible = false; this.scen.add(o) })).catch(() => {})
-    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { this.papper.set(n, await hamtaBild('p-' + n + '.webp')) }))
+    await bild(this.liten ? 'plats-liten.webp' : 'plats.webp').then(async (plats) => { for (const nr of RUM.keys()) { const o = platshallare(nr, plats), g = new Group(); g.add(o); if (!nr) await this.varm(g); o.visible = false; this.hallare[nr] = o; this.scen.add(o) } }).catch(() => {})
+    await Promise.all(['faktura', 'bluff', 'protokoll', 'rapport', 'anslag', 'urtavla', 'tavla1', 'tavla2', 'tavla3', 'tavla4'].map(async (n) => { this.papper.set(n, await bild('p-' + n + '.webp')) }))
     await document.fonts?.load('600 84px "Jost Variable"').catch(() => {})
     const kvar = RUM.map((_, nr) => nr), langt = (nr: number) => nr >= this.vid ? nr - this.vid : 10 + this.vid - nr
     while (kvar.length) {
-      const nr = kvar.reduce((a, b) => langt(b) < langt(a) ? b : a); kvar.splice(kvar.indexOf(nr), 1)
-      await lagg(RUM[nr]); await new Promise((k) => setTimeout(k, 40))   // ett andetag mellan rummen, så att sidan går att rulla under tiden
+      kvar.sort((a, b) => langt(a) - langt(b)); const nr = kvar.shift()!, nasta = hamta(RUM[nr]); if (kvar.length) void hamta(RUM[kvar[0]]).catch(() => {})   // nästa rum hämtas medan det här görs klart
+      await nasta; await lagg(RUM[nr])
     }
+    this.pm?.dispose(); this.pm = null
     this.farSkarpt = true
   }
 
   // Det som inte är bakat: glaskupan över den falska fakturan och stämplarna.
-  private tillbehor(r: Rum) {
-    const [cx, cy] = PLATS[r]
+  private tillbehor(r: Rum, del: Del): Group {
+    const [cx, cy] = PLATS[r], mer = new Group()
     if (r === 'sparren') {
       const pr: Vector2[] = [new Vector2(0.44, 0), new Vector2(0.44, 0.75)]; for (let i = 1; i <= 14; i++) { const a = (i / 14) * Math.PI / 2; pr.push(new Vector2(0.44 * Math.cos(a), 0.75 + 0.44 * Math.sin(a))) }
       this.kupa = new Mesh(new LatheGeometry(pr, 48), new ShaderMaterial({
         transparent: true, depthWrite: false, side: DoubleSide, uniforms: { ljus: { value: 1 } },
         vertexShader: 'varying vec3 n; varying vec3 v; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
         fragmentShader: 'varying vec3 n; varying vec3 v; uniform float ljus; void main(){ float f=pow(1.-abs(dot(n,v)),2.4); float b=smoothstep(.94,1.,dot(reflect(-v,n),normalize(vec3(-.55,.55,.62)))); gl_FragColor=vec4(mix(vec3(.62,.76,1.),vec3(1.,.95,.85),b),(f*.75+.05+b*.6)*ljus); }',
-      })); this.kupa.position.set(cx + 0.35, cy + 0.915, -1.75); this.kupa.renderOrder = 3; this.scen.add(this.kupa)
+      })); this.kupa.position.set(cx + 0.35, cy + 0.915, -1.75); this.kupa.renderOrder = 3; mer.add(this.kupa)
       this.stopp = new Mesh(new PlaneGeometry(0.62, 0.242), new MeshBasicMaterial({ map: stampelbild('Spärrad', '#a53e2d'), transparent: true, opacity: 0, side: FrontSide }))
-      this.stopp.position.set(cx + 0.35, cy + 1.3, -1.7); this.stopp.rotation.z = 0.2; this.stopp.renderOrder = 2; this.scen.add(this.stopp)
+      this.stopp.position.set(cx + 0.35, cy + 1.3, -1.7); this.stopp.rotation.z = 0.2; this.stopp.renderOrder = 2; mer.add(this.stopp)
     }
     if (r === 'revisor') {   // elden i spisen: lågor som slickar uppåt, i stället för fasta former
-      const ror = this.delar.revisor.ror, c = new Vector3(); let n = 0
+      const ror = del.ror, c = new Vector3(); let n = 0
       for (let i = 0; i < 5; i++) { const e = ror['eld' + i]; if (e) { c.add(e.userData.hem as Vector3); n++; e.visible = false } }
       if (n) {
         this.eld = new Mesh(new PlaneGeometry(0.78, 0.66), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: { value: 0 }, ljus: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: ELD }))
-        this.eld.position.copy(c.divideScalar(n)).add(new Vector3(0, 0.12, 0.06)); this.eld.renderOrder = 2; this.scen.add(this.eld)
+        this.eld.position.copy(c.divideScalar(n)).add(new Vector3(0, 0.12, 0.06)); this.eld.renderOrder = 2; mer.add(this.eld)
       }
     }
     if (r === 'kassor') {
       const t = stampelbild('Attesterad', '#23513f')
       for (const i of [0, 1]) {
         const m = new Mesh(new PlaneGeometry(0.25, 0.098), new MeshBasicMaterial({ map: t, transparent: true, opacity: 0 }))
-        m.rotation.set(-Math.PI / 2, 0, i ? -0.1 : 0.12); m.position.set(cx + 0.2, cy + 0.866 + i * 0.001, -1.84 + i * 0.2); m.renderOrder = 2; this.marken.push(m); this.scen.add(m)
+        m.rotation.set(-Math.PI / 2, 0, i ? -0.1 : 0.12); m.position.set(cx + 0.2, cy + 0.866 + i * 0.001, -1.84 + i * 0.2); m.renderOrder = 2; this.marken.push(m); mer.add(m)
       }
     }
+    return mer
   }
 
   /** b och h är ytan som ritas, synlig höjden som alltid syns också när webbläsarens fält är framme. */
@@ -421,16 +477,13 @@ export class Hus3D {
     if (i < 1.2 || i > KAPITEL - 1.6) return ['fasadV', 'fasadH', 'gata']
     const nu = Math.min(6, Math.max(0, Math.round(i) - 2)), n = Math.min(6, Math.max(0, i - 2 > nu ? nu + 1 : nu - 1)); return [RUM[nu], RUM[n]]
   }
-  private skarpAlla(i: number, t: number, lugn: boolean) {
+  private skarpAlla(i: number) {
     const vill = this.narmast(i)
     for (const n of vill) if (!this.skarpa.has(n) && this.delar[n]) {
       const post = { t: null as Texture | null, vill: true }; this.skarpa.set(n, post)
-      hamtaBild(n + (this.liten ? '' : '-stor') + '.webp').then((b) => { if (this.skarpa.get(n) === post) this.vantar.push({ namn: n, t: b, sedan: t }); else b.dispose() }).catch(() => {})
+      hamtaBild(n + (this.liten ? '' : '-stor') + '.webp').then((b) => this.tillGrafiken(b)).then((b) => { if (this.skarpa.get(n) === post) this.delar[n].skarp(b); else b.dispose() }).catch(() => {})
     }
     if (this.skarpa.size > 4) for (const n of this.skarpa.keys()) if (!vill.includes(n)) { this.delar[n]?.skarp(null); this.skarpa.delete(n); break }
-    // Själva bytet tar en stund för grafiken, så det görs när bilden står stilla
-    const v = this.vantar[0]
-    if (v && (lugn || t - v.sedan > 1.2)) { this.vantar.shift(); if (this.skarpa.has(v.namn)) { this.r.initTexture(v.t); this.delar[v.namn].skarp(v.t) } else v.t.dispose() }
   }
 
   // Var på skärmen huset står, i andelar. Texten står alltid ute i natten bredvid rummet.
@@ -448,8 +501,8 @@ export class Hus3D {
     return hoger ? { x: 0.34, y: 0.52, b: 0.64, h: 0.86 } : { x: 0.66, y: 0.52, b: 0.64, h: 0.86 }
   }
 
-  /** Ritar en bild. dt är sekunder sedan förra. */
-  rita(l: Lage, t: number, dt: number) {
+  /** Ritar en bild. dt är sekunder sedan förra. vila betyder att ingen rullar, och att bara varannan bild ritas. */
+  rita(l: Lage, t: number, dt: number, vila: boolean) {
     const f = this.forsta ? 1 : 1 - Math.exp(-dt * 5.5), fl = this.forsta ? 1 : 1 - Math.exp(-dt * 3.4)
     this.forsta = false
     const blanda = (a: Vy, b: Vy, s: number) => { const u = {} as Vy; for (const n of ['x', 'y', 'z', 'w', 'h', 'vrid', 'lut'] as const) u[n] = lin(a[n], b[n], s); return u }
@@ -505,14 +558,14 @@ export class Hus3D {
     this.himmel.uniforms.tid.value = tid; this.himmel.uniforms.t.value = t
     const rum = RUM[Math.min(6, Math.max(0, Math.round(i) - 2))], dm = (this.damm.material as ShaderMaterial).uniforms
     dm.t.value = t; dm.plats.value.set(PLATS[rum][0], PLATS[rum][1], 0); dm.px.value = this.punkter; dm.styrka.value = i > 1.6 && i < sist - 0.6 ? 1 - Math.min(1, Math.abs(i - Math.round(i)) * 2.4) : 0
-    this.skarpAlla(i, t, Math.abs(this.vy.x - mal.x) + Math.abs(this.vy.y - mal.y) < 0.02)
+    this.skarpAlla(i)
     // Speglingen: gatan när man står ute, golvet i rummet när man är inne. Mellan två rum tonar den bort.
     const ute2 = i < 1.35 || i > sist - 0.6, blank = this.niva > 1 ? 0 : ute2 ? 1 - bort : (1 - Math.min(1, Math.abs(i - Math.round(i)) * 3)) * (STENGOLV.includes(rum) ? 1 : 0.4)
     this.damm.visible = false
     if (blank > 0.01) this.spegel.rita(this.r, this.scen, this.kam, ute2 ? -0.55 : PLATS[rum][1], blank, ute2); else this.spegel.av()
     this.damm.visible = true
     this.r.setRenderTarget(this.film.mal); this.r.clear(); this.r.render(this.scen, this.kam); this.film.rita(t, tid)
-    this.anpassa(dt)
+    if (vila) this.slo = []; else this.anpassa(dt)   // i vila är det längre mellan bilderna med flit, och det säger inget om hur snabb datorn är
   }
 
   // Det som händer i varje rum medan man läser. a är hur långt man har kommit i rummet.
@@ -579,7 +632,7 @@ export class Hus3D {
     this.slo.push(dt)
     if (this.slo.length < 40) return
     const m = [...this.slo].sort((a, b) => a - b)[20]; this.slo = []
-    if (m <= 0.024) return
+    if (m <= (this.farSkarpt ? 0.024 : 0.05)) return   // medan rummen hämtas är det tillfälligt trögare
     if (this.niva < 2) { this.niva++; this.storlek() } else if (this.punkter > 0.9) { this.punkter = Math.max(0.85, this.punkter * 0.8); this.storlek() }
   }
   stang() { this.film.stang(); this.spegel.stang(); this.r.dispose() }

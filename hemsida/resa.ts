@@ -75,7 +75,8 @@ async function start() {
     if (!synlig || document.hidden || !klar) { forra = nu; return }
     // När ingen rullar räcker halva takten. Det sparar batteri.
     udda = !udda
-    if (nu - rort > 1500 && udda) return
+    const vila = nu - rort > 1500
+    if (vila && udda) return
     const dt = Math.min(0.1, (nu - forra) / 1000); forra = nu; tid += dt
     for (const i of [0, 1]) pekare[i] += (mal[i] - pekare[i]) * Math.min(1, dt * 3)
     const l = lage(), har = l.s > 0.5 ? l.till : l.kapitel, visad = l.s < 0.22 ? l.kapitel : l.s > 0.6 ? l.till : -1
@@ -85,7 +86,7 @@ async function start() {
       scen.classList.toggle('nere', har > 0); scen.classList.toggle('inne', har > 0 && har < kapitel.length - 1)
       plan.forEach((p, i) => { p.classList.toggle('har', i + 2 === har); p.classList.toggle('varit', i + 2 < har) })
     }
-    hus.rita(l, tid, dt)
+    hus.rita(l, tid, dt, vila)
   }
 
   const rullat = () => { rort = performance.now(); resa.classList.toggle('rullat', scrollY > 24) }
