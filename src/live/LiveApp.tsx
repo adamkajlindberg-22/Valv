@@ -19,7 +19,7 @@ import { KommandeSida, Framover } from './Kommande'
 import { LanSida } from './Lan'
 import { HandelseSida } from './Handelse'
 import {
-  arLasLage, iRespit, hamtaAttestregler, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -1548,6 +1548,12 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const vantarAntal = arenden?.filter((a) => a.vantar).length ?? 0
   const kategorier = [...new Set((arenden ?? []).map((a) => a.kategori))]
   const synliga = (arenden ?? []).filter((a) => traffar(a, sok) && (bara === 'alla' || a.vantar) && (!kategori || a.kategori === kategori))
+  const [finnsAvslutade, setFinnsAvslutade] = useState(false)
+  useEffect(() => {
+    let slut = false
+    void finnsAvslutat('arenden', foreningId).then((v) => { if (!slut) setFinnsAvslutade(v) })
+    return () => { slut = true }
+  }, [foreningId, arenden])
   const visaAvslutade = () => {
     setVisarAvslutade(true)
     hamtaAvslutadeArenden(foreningId).then(async (a) => {
@@ -1678,7 +1684,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           <p className="mt-2 text-help text-muted">Visar {antal} av {synliga.length}.</p>
         </div>
       )}
-      <section aria-labelledby="avslutade" className="mt-10">
+      {finnsAvslutade && <section aria-labelledby="avslutade" className="mt-10">
         <h2 id="avslutade" className="text-h3">Avslutade ärenden</h2>
         {!visarAvslutade
           ? <div className="mt-3"><Knapp variant="lank" onClick={visaAvslutade}>Visa avslutade ärenden</Knapp></div>
@@ -1708,7 +1714,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
               ))}
             </ul></>
           )}
-      </section>
+      </section>}
       {nyckel && (
         <div className="mt-10 kort rounded-card border border-line bg-card p-5">
           <p className="font-bold">Sidan för de boende</p>

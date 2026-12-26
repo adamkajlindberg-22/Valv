@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
 import {
   visaForBoende,
-  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
+  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, hamtaMotesdokumentAttTaBort, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
@@ -816,6 +816,12 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   const [gjorda, setGjorda] = useState<LiveBeslut[] | null>(null)
   const timers = useRef(new Map<string, number>())
   const [version, setVersion] = useState(0)
+  const [finnsGjorda, setFinnsGjorda] = useState(false)
+  useEffect(() => {
+    let slut = false
+    void finnsAvslutat('beslut', foreningId).then((v) => { if (!slut) setFinnsGjorda(v) })
+    return () => { slut = true }
+  }, [foreningId, version])
   // Den ansvarige och de ordinarie ledamöterna bockar av. Suppleanter bockar av det de själva är ansvariga för.
   const ordinarie = arOrdinarie(mig.roll)
   const visaGjorda = async () => {
@@ -899,7 +905,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
           })}
         </ul>
       )}
-      {beslut && (
+      {beslut && finnsGjorda && (
         <section className="mt-10">
           <Knapp variant="lank" onClick={visaGjorda}>{gjorda ? 'Dölj genomförda beslut' : 'Visa genomförda beslut'}</Knapp>
           {gjorda && (gjorda.length === 0

@@ -229,6 +229,8 @@ export function borjaOm() {
     { id: 'b1', forening_id: F, mote_id: 'm0', dokument_id: 'd1', paragraf: '§ 6', beslutstext: 'Byta belysningen i trapphusen till LED med närvarostyrning', ansvarig_person_id: 'p4', uppfoljning: dag(10), status: 'beslutat' },
     { id: 'b2', forening_id: F, mote_id: 'm0', dokument_id: 'd1', paragraf: '§ 7', beslutstext: 'Begära in offert på takomläggning från tre firmor', ansvarig_person_id: 'p1', uppfoljning: dag(5), status: 'beslutat' },
     { id: 'b3', forening_id: F, mote_id: null, dokument_id: null, paragraf: null, beslutstext: 'Jämföra städavtalet med två andra firmor före uppsägningen', ansvarig_person_id: 'p3', uppfoljning: dag(14), status: 'pagar' },
+    { id: 'b5', forening_id: F, mote_id: null, dokument_id: null, paragraf: null, beslutstext: 'Sätta upp brandvarnare och brandsläckare i alla trapphus', ansvarig_person_id: 'p4', uppfoljning: dag(-41), status: 'genomfort' },
+    { id: 'b6', forening_id: F, mote_id: null, dokument_id: null, paragraf: null, beslutstext: 'Teckna om försäkringen med bostadsrättstillägg för alla medlemmar', ansvarig_person_id: 'p1', uppfoljning: dag(-96), status: 'genomfort' },
   ]
   // Årets uppgifter: nästa gång varje sak ska göras. Datumen räknas från i dag, så att något alltid är nära.
   const ars = (id: string, handelse: string, om: number, upprepning: string, typ: string, ansvarig: string | null) => ({

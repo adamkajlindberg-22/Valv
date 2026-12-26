@@ -78,7 +78,7 @@ export function LanSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { fo
                   <li key={o.namn} className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 sm:grid-cols-[8rem_1fr_9rem]">
                     <span className="font-bold">{o.namn}</span>
                     <span className="text-right tabular-nums sm:order-3">{hela(o.belopp)}</span>
-                    <span className="col-span-2 mt-1.5 block h-3 self-center rounded-[2px] bg-line sm:order-2 sm:col-span-1 sm:mt-0" aria-hidden="true"><span className="block h-full rounded-[2px] bg-brass" style={{ width: `${Math.max(1.5, o.andel * 100)}%` }} /></span>
+                    <span className="stapel col-span-2 mt-1.5 block h-3 self-center rounded-[2px] bg-line sm:order-2 sm:col-span-1 sm:mt-0" aria-hidden="true"><span className="block h-full rounded-[2px] bg-brass" style={{ width: `${Math.max(1.5, o.andel * 100)}%` }} /></span>
                   </li>
                 ))}
               </ul>

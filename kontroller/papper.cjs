@@ -46,6 +46,17 @@ const blad = (pdf) => (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?
   }
   await sida('avstamning')
   ok(await p.locator('[data-test=avst-stammer] li').first().isVisible(), 'avstämningen skriver ut det som är hopfällt på skärmen')
+  // Färgade ytor skrivs bara ut om man ber om det, och en händelse delas aldrig mellan två blad.
+  await p.emulateMedia({ media: 'print' })
+  const stil = (v, k) => p.locator(v).first().evaluate((e, k) => getComputedStyle(e)[k], k)
+  await sida('underhall')
+  ok(await stil('.staplar', 'printColorAdjust') === 'exact', 'underhållsplanens staplar kommer med på papper')
+  ok(await p.locator('.stapelyta b').evaluateAll((l) => l.length > 1 && l.every((e) => e.getClientRects().length > 0)), 'varje stapel har sitt belopp på papper')
+  await sida('lan')
+  ok(await stil('[data-test=lan-ar] .stapel', 'printColorAdjust') === 'exact', 'lånens staplar kommer med på papper')
+  await sida('handelse')
+  ok(await p.locator('.egen.grupp-lage').evaluateAll((l) => l.length > 3 && l.every((e) => getComputedStyle(e).breakInside === 'avoid')), 'allt om en vattenläcka står på ett blad')
+  await p.emulateMedia({ media: null })
   ok(konsol.length === 0, 'inga fel ' + konsol.join(' | '))
   console.log(`\n${n - fel} av ${n}`); await b.close(); process.exit(fel ? 1 : 0)
 })()

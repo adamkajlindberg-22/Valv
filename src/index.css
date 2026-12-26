@@ -233,7 +233,15 @@ input::-webkit-datetime-edit { padding: 0; }
   main { max-width: none !important; padding: 0 !important; }
   body { font-size: 12pt; }
   /* Rader och kort hålls ihop, men ett helt avsnitt får delas. Annars flyttas det till nästa blad och lämnar halva sidan tom. */
-  li:not(:has(li)), tr, .kort { break-inside: avoid; }
+  li:not(:has(li)), tr, .kort, figure, dl > div { break-inside: avoid; }
+  dt { break-after: avoid; }
+  /* Texten som leder in i en ruta står på samma blad som rutan. */
+  p:has(+ .kort) { break-inside: avoid; break-after: avoid; }
+  /* Om något händer: allt om en vattenläcka, också var huvudkranen sitter, står på ett och samma blad. */
+  .egen.grupp-lage { break-inside: avoid; }
+  .egen.grupp-lage dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Webbläsaren skriver inte ut färgade ytor av sig själv. Utan staplar är ett diagram bara siffror i luften. */
+  .staplar, .stapel { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h1, h2, h3 { break-after: avoid; }
   p { orphans: 3; widows: 3; }
   a { text-decoration: none; }
@@ -496,6 +504,7 @@ fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
 .staplar span { display: block; padding-top: .375rem; font-variant-numeric: tabular-nums; }
 .staplar em { display: none; font-style: normal; }
 @media (min-width: 1024px) { .stapelyta b { display: block; } .staplar em { display: inline; } .stapelyta { height: 13rem; } }
+@media print { .stapelyta { height: 11rem; } .stapelyta b { display: block; font-size: 9pt; } .staplar em { display: inline; } }
 
 /* Vägen till stämman: en linje med ett märke för varje frist, och stämman sist. */
 .vagen { list-style: none; margin-left: 0; padding: 0; }

@@ -435,6 +435,14 @@ export async function sparaBeslut(foreningId: string, d: { text: string; ansvari
 }
 
 // Beslut som är genomförda, de senaste först. Listan visas på begäran.
+// Finns det något bakom Visa genomförda beslut och Visa avslutade ärenden? Annars visas inte länken.
+// Går det inte att få svar visas den som vanligt.
+export async function finnsAvslutat(tabell: 'beslut' | 'arenden', foreningId: string): Promise<boolean> {
+  const { data, error } = await supabase.from(tabell).select('id').eq('forening_id', foreningId)
+    .in('status', tabell === 'beslut' ? ['genomfort', 'avbrutet'] : ['klart']).limit(1)
+  return !!error || (data ?? []).length > 0
+}
+
 export async function hamtaGenomfordaBeslut(foreningId: string): Promise<LiveBeslut[]> {
   const { data, error } = await supabase.from('beslut')
     .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf')

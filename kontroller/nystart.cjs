@@ -24,6 +24,10 @@ const ok = (v, t) => { n++; if (!v) fel++; console.log((v ? 'OK   ' : 'FEL  ') +
     ok(await p.getByText('Inga fakturor än').isVisible() && await p.getByText('Fotografera fakturan eller välj en pdf').isVisible(), `${w}: Fakturor säger hur man börjar`)
     await sida('kommande'); await p.getByRole('button', { name: 'Lägg in årets uppgifter' }).click(); await p.waitForTimeout(700)
     ok(await p.getByRole('heading', { name: 'Årets uppgifter', level: 1 }).isVisible(), `${w}: Kommande leder vidare till årets uppgifter`)
+    for (const [sida, knapp] of [['beslut', 'Visa genomförda beslut'], ['arenden', 'Visa avslutade ärenden']]) {
+      await p.evaluate((x) => { location.hash = x }, sida); await p.waitForTimeout(1200)
+      ok(await p.getByRole('button', { name: knapp }).count() === 0, `${w}: ${knapp} visas inte när det inte finns något att visa`)
+    }
     ok(konsol.length === 0, `${w}: inga fel ` + konsol.join(' | '))
     await c.close()
   }))
