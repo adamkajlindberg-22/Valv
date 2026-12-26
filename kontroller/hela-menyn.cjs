@@ -23,6 +23,18 @@ chromium.launch = async (...a) => {
     const c = await nytt(...x);
     if (klocka) await c.clock.setSystemTime(new Date());
     await c.addInitScript(() => { try { localStorage.setItem('valv-hela-menyn', '1') } catch { /* sidan har ingen lagring */ } });
+    // Kontrollerna väntar en kort, fast tid efter goto. När flera webbläsare startar samtidigt räcker den inte alltid,
+    // så i visningsläget väntar goto själv in sidans rubrik.
+    const nySida = c.newPage.bind(c);
+    c.newPage = async (...y) => {
+      const p = await nySida(...y), ga = p.goto.bind(p);
+      p.goto = async (url, ...z) => {
+        const svar = await ga(url, ...z);
+        if (/[?&]visning/.test(url)) await p.locator('main h1').first().waitFor({ timeout: 10000 }).catch(() => {});
+        return svar;
+      };
+      return p;
+    };
     return c;
   };
   b.newPage = async (...x) => (await b.newContext(...x)).newPage();
