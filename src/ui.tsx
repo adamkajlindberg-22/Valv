@@ -1,4 +1,5 @@
 import { startaFormularhjalp } from './formularhjalp'
+import { fokusTillRubrik, startaFokushjalp } from './fokus.ts'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { t, tempo, ease } from './motion'
@@ -583,6 +584,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { document.documentElement.dataset.theme = kvall ? 'kvall' : '' }, [kvall])
 
   useEffect(startaFormularhjalp, [])
+  useEffect(startaFokushjalp, [])
+  const forsta = useRef(true)
+  useEffect(() => {
+    if (forsta.current) { forsta.current = false; return }
+    return fokusTillRubrik()
+  }, [sida])
 
   const stangAngra = useCallback(() => setAngra(null), [])
   const angrat = useCallback(() => setAngra({ id: Date.now(), text: 'Ångrat. Allt är som innan.' }), [])

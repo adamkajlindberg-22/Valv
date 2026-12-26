@@ -117,6 +117,7 @@ html.resa3d .resa-in { transition: opacity .25s, visibility .25s; }
 @media (max-height: 619px) { html.resa3d .resa-in { display: none; } }
 .kapitel-bild { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 2.25rem; border-radius: 3px; }
 /* Rummen som länkar, i samma ordning som i huset: vinden överst och porten längst ned. */
+.kapitel-kvarter { aspect-ratio: 3 / 2; object-fit: cover; }
 .kapitel-rum { list-style: none; margin: 1.75rem 0 0; padding: 0; max-width: 25rem; }
 .kapitel-rum a { display: flex; min-height: 2.875rem; align-items: center; gap: .875rem; font-family: var(--font-serif); font-size: 1.3125rem; color: var(--c-pa-natt); text-decoration: none; border-top: 1px solid rgb(168 133 63 / .55); }
 .kapitel-rum li:last-child a { border-bottom: 1px solid rgb(168 133 63 / .55); }
@@ -135,10 +136,10 @@ html.js .kapitel-topp .kapitel-text > :nth-child(3) { animation-delay: .28s; }
   .kapitel-text { padding-inline: 3rem; }
   .kapitel-text > * { max-width: 34rem; }
   .kapitel-topp { display: grid; align-items: center; padding-top: 4rem; }
-  html:not(.resa3d) .kapitel:not(.kapitel-topp):not(.kapitel-slut) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; align-items: center; max-width: 82rem; margin-inline: auto; padding: 5rem 3rem; }
-  html:not(.resa3d) .kapitel:not(.kapitel-topp, .kapitel-slut) .kapitel-text { padding: 0; }
+  html:not(.resa3d) .kapitel:not(.kapitel-topp) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; align-items: center; max-width: 82rem; margin-inline: auto; padding: 5rem 3rem; }
+  html:not(.resa3d) .kapitel:not(.kapitel-topp) .kapitel-text { padding: 0; }
   html:not(.resa3d) .kapitel[data-sida="v"] .kapitel-bild { order: 2; }
-  html:not(.resa3d) .kapitel[data-sida="v"]:not(.kapitel-topp):not(.kapitel-slut) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  html:not(.resa3d) .kapitel[data-sida="v"]:not(.kapitel-topp) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
   .kapitel-bild { margin: 0; }
 }
 /* På telefonen står texten överst i första bilden och under rummet i de andra. */

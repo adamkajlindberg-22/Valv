@@ -1,3 +1,4 @@
+import { flikFranRubrik } from '../fokus.ts'
 import { startKlar } from '../start'
 import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
@@ -432,6 +433,8 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 
 function Inloggad({ userId }: { userId: string }) {
   const { sida, ga, meddela } = useApp()
+  useEffect(() => flikFranRubrik(sida), [sida])
+  useEffect(() => () => { document.title = 'Styrsam' }, [])
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
   // Den som driver Styrsam ser sidan Styrsams drift. Databasen släpper bara fram administratörer.
   const [admin, setAdmin] = useState(false)

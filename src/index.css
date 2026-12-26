@@ -395,6 +395,9 @@ summary::-webkit-details-marker { display: none; }
 @media (min-width: 1024px) {
   .app { display: grid; grid-template-columns: var(--rals) minmax(0, 1fr); --spalt: calc(100vw - var(--rals)); }
   .rals { position: sticky; top: 0; z-index: 30; display: flex; flex-direction: column; height: 100dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; background: linear-gradient(180deg, #0B1020 0%, #131B35 55%, #232C52 100%); color: var(--c-pa-natt); }
+  /* Visningsraden tar plats ovanför. Menyn blir lika mycket lägre, så att namnet längst ned syns, och ytan under får menyns färg när man rullar. */
+  body:has(.visningsrad) .rals { height: calc(100dvh - 4.625rem); }
+  body:has(.visningsrad) .app { background: linear-gradient(#232C52, #232C52) 0 100% / var(--rals) 100% no-repeat; }
 }
 .rals-val { position: relative; display: flex; width: 100%; min-height: 2.875rem; align-items: center; gap: .75rem; padding: .25rem 1.25rem; text-align: left; text-decoration: none; color: var(--c-pa-natt-svag); transition: color .2s, background-color .2s; }
 .rals-val:hover { color: var(--c-pa-natt); background: rgb(255 255 255 / .05); }
