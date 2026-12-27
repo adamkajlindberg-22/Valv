@@ -91,7 +91,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(await p.getByText(/45 dagar kvar/).first().isVisible(), 'provperioden visar dagar kvar');
 
   // Logga ut leder till inloggningen, som tar vilken kod som helst för en känd adress.
-  await flik('Meny'); await p.getByRole('button', { name: /^Inställningar/ }).click(); await p.waitForTimeout(600); await p.getByRole('button', { name: 'Logga ut' }).click(); await vanta(p);
+  await flik('Meny'); await p.getByRole('button', { name: /^Inställningar/ }).click(); await p.waitForTimeout(600); await p.getByRole('button', { name: 'Logga ut', exact: true }).click(); await vanta(p);
   ok(await p.getByRole('button', { name: /Skicka kod|Logga in/ }).first().isVisible(), 'utloggad syns inloggningen');
 
   // Dator.

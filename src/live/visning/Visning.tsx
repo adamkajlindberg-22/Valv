@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Falt, inmatning, Knapp } from '../../ui'
+import { Falt, inmatning, Knapp, DelaKnapp } from '../../ui'
+import { kanDela } from '../../dela'
 import { startKlar } from '../../start'
 import { visaSom } from '../klient'
 import { LiveFormular, LiveInbjudan, Styrelsen } from '../LiveApp'
@@ -50,6 +51,8 @@ const RUNDTUR: { vem: string; sida: string; rubrik: string; text: string; knapp:
 
 // Raden överst ska ta så lite plats som möjligt: valen under personen är korta länkar på en rad.
 const LITEN_LANK = 'inline-flex min-h-11 cursor-pointer items-center text-[1rem] font-bold underline decoration-brass decoration-1 underline-offset-4 hover:decoration-2 after:!hidden'
+
+const TIPS = 'Jag har tittat på Styrsam, där styrelsens fakturor, möten, protokoll och ärenden finns på ett ställe. Här kan du prova det med en påhittad förening, utan konto.'
 
 function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
   const [steg, setSteg] = useState(0)
@@ -132,7 +135,12 @@ export function Visning() {
                   {LAGEN.map((l) => <option key={l.id} value={l.id}>{l.namn}</option>)}
                 </select>
               </Falt>
-              <Knapp variant="lank" onClick={() => location.reload()}>Börja om från början</Knapp>
+              <div className="flex flex-wrap gap-x-6">
+                <DelaKnapp variant="lank" etikett="Visa för resten av styrelsen" titel="Prova Styrsam" text={TIPS} url={location.origin + location.pathname + '?visning'} />
+                {!kanDela() && <a className="inline-flex min-h-12 items-center font-bold underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2"
+                  href={`mailto:?subject=${encodeURIComponent('Prova Styrsam')}&body=${encodeURIComponent(`Hej\n\n${TIPS}\n\n${location.origin + location.pathname}?visning`)}`}>Mejla visningen till styrelsen</a>}
+                <Knapp variant="lank" onClick={() => location.reload()}>Börja om från början</Knapp>
+              </div>
             </div>
           </details>
           {!styrelsevy && <p className="visningsrad-roll text-help text-muted">{vem.om}</p>}

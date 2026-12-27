@@ -22,7 +22,7 @@ Den här texten är till dem som besöker hemsidan, registrerar en förening ell
 
 ## Hemsidan
 
-Hemsidan använder inga kakor, ingen besöksstatistik och inga verktyg från annonsföretag. Den som är värd för sidorna ser din IP-adress när sidan laddas, se [underbiträden](underbitraden.md). Inställningar i appen, till exempel textstorlek och kvällsläge, sparas bara i din egen webbläsare. Uppstår ett fel i appen sparas felmeddelandet och vilken sida det hände på, utan namn, e-post eller andra uppgifter om dig. Felen raderas efter 90 dagar.
+Hemsidan använder inga kakor, ingen besöksstatistik och inga verktyg från annonsföretag. Den som är värd för sidorna ser din IP-adress när sidan laddas, se [underbiträden](underbitraden.md). Inställningar i appen, till exempel textstorlek och kvällsläge, sparas bara i din egen webbläsare. Det gör också text som du håller på att skriva, så att den inte försvinner om något avbryter. Den tas bort när du har sparat eller loggar ut, och slutar visas efter sju dagar. Medan du väntar på en inloggningskod minns webbläsaren din e-postadress, så att du kan fortsätta när du har hämtat koden. Uppstår ett fel i appen sparas felmeddelandet och vilken sida det hände på, utan namn, e-post eller andra uppgifter om dig. Felen raderas efter 90 dagar.
 
 ## Vilka som får se uppgifterna
 

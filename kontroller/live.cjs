@@ -157,7 +157,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
 
   await p.getByRole('navigation', { name: 'Huvudmeny' }).last().getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(600);
   await p.getByRole('button', { name: /^Inställningar/ }).click(); await p.waitForTimeout(600);
-  await p.getByRole('button', { name: 'Logga ut' }).click(); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: 'Logga ut', exact: true }).click(); await p.waitForTimeout(800);
   ok(await p.getByRole('heading', { name: 'Logga in' }).isVisible(), 'utloggning leder till inloggningen');
 
   // Medlemmarnas formulär, utan inloggning

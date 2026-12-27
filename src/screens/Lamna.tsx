@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, useApp } from '../ui'
+import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, useApp, DelaKnapp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import { BOENDERUBRIK, Boendeband } from '../live/Boendeband'
 import { t } from '../motion'
 
@@ -17,6 +18,8 @@ export type Inskick = { typ: string; lgh: string; namn: string; text: string; ko
 export type Kvitto = { kod: string; lank?: string | null; mejlad?: boolean }
 type Props = {
   foreningNamn: string
+  // Formulärets nyckel. Med den ligger det man skriver kvar i fliken om sidan laddas om.
+  nyckel?: string
   // Jourens nummer, om föreningen har lagt in det. Annars hänvisas till anslagstavlan.
   jour?: { visas: string; tel: string } | null
   // En samfällighet har fastigheter, inte lägenheter, och oftast ingen hiss.
@@ -31,13 +34,16 @@ type Props = {
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDatabasen, svarar = true, oppnaArende }: Props) {
+export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, skicka: tillDatabasen, svarar = true, oppnaArende }: Props) {
   const { ga } = useApp()
-  const [typ, setTyp] = useState('')
-  const [lgh, setLgh] = useState('')
-  const [namn, setNamn] = useState('')
-  const [text, setText] = useState('')
-  const [kontakt, setKontakt] = useState('')
+  // Telefonen kan ladda om sidan när man byter till kameran eller ett sms. Då står det man skrev kvar.
+  const [forra, setForra] = useState(() => (nyckel ? hamtaUtkast<{ typ: string; lgh: string; namn: string; text: string; kontakt: string }>(`formular:${nyckel}`) : null))
+  const [typ, setTyp] = useState(forra?.typ ?? '')
+  const [lgh, setLgh] = useState(forra?.lgh ?? '')
+  const [namn, setNamn] = useState(forra?.namn ?? '')
+  const [text, setText] = useState(forra?.text ?? '')
+  const [kontakt, setKontakt] = useState(forra?.kontakt ?? '')
+  const slang = useUtkast(`formular:${nyckel}`, { typ, lgh, namn, text, kontakt }, nyckel !== '' && [typ, lgh, namn, text, kontakt].some((x) => x.trim() !== ''))
   const [mejla, setMejla] = useState(true)
   const [fel, setFel] = useState<Fel>({})
   const [kvitto, setKvitto] = useState<Kvitto | null>(null)
@@ -67,7 +73,9 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
     if (!tillDatabasen) { setKvitto({ kod: Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, '0') }); return }
     setSkickar(true)
     try {
-      setKvitto(await tillDatabasen({ typ, lgh, namn, text, kontakt, mejla: arEpost && mejla }))
+      const svar = await tillDatabasen({ typ, lgh, namn, text, kontakt, mejla: arEpost && mejla })
+      slang(); setForra(null)
+      setKvitto(svar)
     } catch (err) {
       // Den som skickar ger alltid ett meddelande skrivet för människor.
       const m = err instanceof Error && err.message ? err.message.replace(/\.$/, '') : 'Meddelandet kom inte fram. Kontrollera att du är uppkopplad och försök igen'
@@ -124,6 +132,7 @@ export function Lamna({ foreningNamn, jour, samfallighet = false, skicka: tillDa
               </div>
 
               <form ref={formRef} onSubmit={skicka} noValidate className="mt-8 space-y-7">
+                {forra && <UtkastRad borjaOm={() => { slang(); setTyp(''); setLgh(''); setNamn(''); setText(''); setKontakt(''); setFel({}); setForra(null) }} />}
                 <fieldset aria-describedby={felId('typ')}>
                   <legend className="mb-3 font-bold">Vad gäller det?</legend>
                   <div className="space-y-2">
@@ -213,6 +222,7 @@ function DinLank({ lank, kod, mejlad, epost, oppna }: { lank: string; kod: strin
       <p className="mt-3 break-all rounded-card bg-bg p-3 text-help">{lank}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={lank} className={LANK_SOM_KNAPP} onClick={oppna ? (e) => { e.preventDefault(); oppna(lank) } : undefined}>Öppna ditt ärende</a>
+        <DelaKnapp etikett="Spara eller skicka länken" titel={`Mitt ärende ${kod}`} url={lank} />
         <Knapp onClick={kopiera}>Kopiera länken</Knapp>
       </div>
       <p aria-live="polite" className="mt-2 text-help">{kopierad}</p>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer, DelaKnapp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   arOrdinarie, avslutaForslag, dagarFran, foreslaBeslut, hamtaForslag, hamtaStyrelsen, hamtaStyrelsensEpost, lokalIdag, svaraForslag,
   STYRELSEROLLER, type Forslag, type ForslagSvar, type Ledamot, type Mig,
@@ -129,6 +130,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                       {farSkriva && <div className="mt-2"><Mer om={`frågan ${f.text}`}>
                         {farSkriva && epost.length > 0 && <a className="inline-flex min-h-12 items-center font-bold underline decoration-line decoration-2 underline-offset-4"
                           href={`mailto:${epost.join(',')}?subject=${encodeURIComponent(`Fråga till styrelsen i ${foreningNamn}`)}&body=${encodeURIComponent(mejltext(f))}`}>Mejla frågan till styrelsen</a>}
+                        {farSkriva && <DelaKnapp variant="lank" etikett="Dela frågan" titel={`Fråga till styrelsen i ${foreningNamn}`} text={mejltext(f)} />}
                         {farSkriva && <Knapp variant="lank" onClick={() => kopiera(mejltext(f))}>Kopiera texten</Knapp>}
                         {jagOrdinarie && (ute || f.skapadAv === mig.personId || jagOrdforande) && <Knapp variant="lank" disabled={arbetar === f.id} onClick={() => avsluta(f, 'till_mote')}>Ta frågan på nästa möte</Knapp>}
                         {jagOrdinarie && (f.skapadAv === mig.personId || jagOrdforande) && <Knapp variant="lank" disabled={arbetar === f.id} onClick={() => avsluta(f, 'aterkallat')}>Dra tillbaka frågan</Knapp>}
@@ -227,8 +229,10 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
 
 function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { foreningId: string; styrelsen: Ledamot[]; antalOrdinarie: number; klar: (text?: string) => void }) {
   const { meddelaFel } = useApp()
-  const [text, setText] = useState('')
-  const [bakgrund, setBakgrund] = useState('')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string; bakgrund: string }>(`forslag:${foreningId}`))
+  const [text, setText] = useState(forra?.text ?? '')
+  const [bakgrund, setBakgrund] = useState(forra?.bakgrund ?? '')
+  const slang = useUtkast(`forslag:${foreningId}`, { text, bakgrund }, text.trim() !== '' || bakgrund.trim() !== '')
   const [senast, setSenast] = useState(dagarFran(5))
   const [ansvarig, setAnsvarig] = useState('')
   const [uppfoljning, setUppfoljning] = useState('')
@@ -245,6 +249,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
     setFel(''); setSparar(true)
     try {
       await foreslaBeslut(foreningId, { text, bakgrund, svaraSenast: senast, ansvarigId: ansvarig || null, uppfoljning: uppfoljning || null })
+      slang()
       klar('Frågan är ställd. Mejla den till styrelsen, så att alla vet att den finns.')
     } catch (err) { meddelaFel(`Frågan sparades inte. ${felText(err)}`); setSparar(false) }
   }
@@ -255,6 +260,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
         ingress={`Frågan går till de ${antalOrdinarie} ordinarie ledamöterna. Ditt eget svar räknas som ja.`} />
       <Kort>
         <div className="space-y-5">
+          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setBakgrund(''); setForra(null) }} />}
           <Falt etikett="Vad styrelsen ska besluta" hjalp="Skriv det som en mening som går att svara ja eller nej på. Till exempel: Anta offerten på 48 000 kronor för stamspolning.">
             <textarea rows={3} className={inmatning} maxLength={500} required minLength={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>

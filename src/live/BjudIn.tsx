@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Etikett, Ikon, inmatning, Knapp, useApp } from '../ui'
+import { Etikett, Ikon, inmatning, Knapp, useApp, DelaKnapp } from '../ui'
 import { bjudIn } from './data'
 import { horAvDig } from './Kontakt'
 import { felText } from './text'
@@ -135,8 +135,9 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
   const en = lankar.length === 1
   const amne = `Inbjudan till styrelsen i ${foreningNamn}`
   const rad = (l: NyLank) => `${rollnamn(l.roll)}, ${l.epost}:\n${inbjudanLank(l.nyckel)}`
+  const ensam = (l: NyLank) => `Hej\n\nDu är inbjuden som ${rollnamn(l.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Styrsam. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar bara med den här e-postadressen.\n\n${inbjudanLank(l.nyckel)}\n\nHälsningar\n${minNamn}`
   const text = en
-    ? `Hej\n\nDu är inbjuden som ${rollnamn(lankar[0].roll).toLowerCase()} i styrelsen för ${foreningNamn} i Styrsam. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar bara med den här e-postadressen.\n\n${inbjudanLank(lankar[0].nyckel)}\n\nHälsningar\n${minNamn}`
+    ? ensam(lankar[0])
     : `Hej\n\nVi börjar använda Styrsam i styrelsen för ${foreningNamn}. Här är var och ens egen länk för att tacka ja. En länk fungerar bara när man loggar in med den e-postadress som står vid den, och den gäller i 14 dagar.\n\n${lankar.map(rad).join('\n\n')}\n\nHälsningar\n${minNamn}`
   const mejl = (till: string, kropp: string) => `mailto:${till}?subject=${encodeURIComponent(amne)}&body=${encodeURIComponent(kropp)}`
   const kopiera = async (s: string, vad: string) => {
@@ -158,6 +159,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
           className="inline-flex min-h-12 items-center rounded-knapp bg-primary px-5 font-bold text-on-primary">
           {en ? 'Skicka med mejl' : 'Skicka ett mejl till alla'}
         </a>
+        <DelaKnapp etikett={en ? 'Dela länken' : 'Dela alla länkar'} titel={amne} text={text} />
         <Knapp onClick={() => kopiera(en ? inbjudanLank(lankar[0].nyckel) : text, en ? 'Länken' : 'Texten med alla länkar')}>{en ? 'Kopiera länken' : 'Kopiera alla länkar'}</Knapp>
       </div>
       {!en && (
@@ -169,9 +171,10 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
               <span className="mt-1 block break-all text-help text-muted">{inbjudanLank(l.nyckel)}</span>
               <span className="mt-1 flex flex-wrap gap-x-6">
                 <a className="inline-flex min-h-12 items-center underline decoration-brass decoration-1 underline-offset-4"
-                  href={mejl(encodeURIComponent(l.epost), `Hej\n\nDu är inbjuden som ${rollnamn(l.roll).toLowerCase()} i styrelsen för ${foreningNamn} i Styrsam. Öppna länken för att tacka ja. Den gäller i 14 dagar och fungerar bara med den här e-postadressen.\n\n${inbjudanLank(l.nyckel)}\n\nHälsningar\n${minNamn}`)}>
+                  href={mejl(encodeURIComponent(l.epost), ensam(l))}>
                   Mejla bara den här<span className="sr-only"> till {l.epost}</span>
                 </a>
+                <DelaKnapp variant="lank" om={`länken till ${l.epost}`} titel={amne} text={ensam(l)} />
                 <Knapp variant="lank" onClick={() => kopiera(inbjudanLank(l.nyckel), 'Länken')}>Kopiera<span className="sr-only"> länken till {l.epost}</span></Knapp>
               </span>
             </li>

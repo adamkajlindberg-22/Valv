@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
@@ -249,7 +250,9 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
 function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean; uppdatera: () => void }) {
   const { meddela } = useApp()
   const [skriver, setSkriver] = useState(false)
-  const [text, setText] = useState(m.yttrande ?? '')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>(`yttrande:${m.id}`))
+  const [text, setText] = useState(forra?.text ?? m.yttrande ?? '')
+  const slang = useUtkast(`yttrande:${m.id}`, { text }, text.trim() !== '' && text !== (m.yttrande ?? ''))
   const [fel, setFel] = useState('')
   return (
     <li className="py-4">
@@ -269,13 +272,14 @@ function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean;
         <form noValidate className="mt-3" onSubmit={async (e) => {
           e.preventDefault()
           if (text.trim().length < 3) { setFel('Skriv yttrandet, till exempel att styrelsen föreslår att motionen bifalls eller avslås och varför.'); return }
-          try { await sparaYttrande(m.id, text); meddela('Yttrandet är sparat.'); setSkriver(false); uppdatera() } catch (err) { setFel(`Yttrandet sparades inte. ${felText(err)}`) }
+          try { await sparaYttrande(m.id, text); slang(); setForra(null); meddela('Yttrandet är sparat.'); setSkriver(false); uppdatera() } catch (err) { setFel(`Yttrandet sparades inte. ${felText(err)}`) }
         }}>
+          {forra && <div className="mb-4"><UtkastRad borjaOm={() => { slang(); setText(m.yttrande ?? ''); setForra(null) }} /></div>}
           <Falt etikett="Styrelsens yttrande"><textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={5000} className={inmatning} /></Falt>
           <FelRad text={fel} />
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <Knapp type="submit">Spara yttrandet</Knapp>
-            <Knapp variant="lank" onClick={() => { setSkriver(false); setText(m.yttrande ?? ''); setFel('') }}>Avbryt</Knapp>
+            <Knapp variant="lank" onClick={() => { slang(); setForra(null); setSkriver(false); setText(m.yttrande ?? ''); setFel('') }}>Avbryt</Knapp>
           </div>
         </form>
       )}

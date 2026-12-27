@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, useApp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import { lamnaSynpunkt } from './data'
 import { arVisning } from './klient'
 import { Kontakt } from './Kontakt'
@@ -16,7 +17,9 @@ const DELAR: [string, string][] = [
 export function TyckTillSida({ foreningId }: { foreningId: string }) {
   const { ga } = useApp()
   const [sida, setSida] = useState('')
-  const [text, setText] = useState('')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>('tycktill'))
+  const [text, setText] = useState(forra?.text ?? '')
+  const slang = useUtkast('tycktill', { text }, text.trim() !== '')
   const [svar, setSvar] = useState(false)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
@@ -27,6 +30,7 @@ export function TyckTillSida({ foreningId }: { foreningId: string }) {
     setFel(''); setSparar(true)
     try {
       await lamnaSynpunkt(foreningId, { sida, text, villHaSvar: svar })
+      slang(); setForra(null)
       setSkickat({ svar }); setText(''); setSida(''); setSvar(false)
     } catch (x) { setFel(felText(x)) }
     setSparar(false)
@@ -47,6 +51,7 @@ export function TyckTillSida({ foreningId }: { foreningId: string }) {
         </Kort>
       ) : (
         <form onSubmit={skicka} noValidate className="max-w-xl space-y-6" data-test="tyck-till">
+          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setForra(null) }} />}
           <Falt etikett="Vad gäller det?">
             <select className={inmatning} value={sida} onChange={(e) => setSida(e.target.value)}>
               {DELAR.map(([id, namn]) => <option key={id} value={id}>{namn}</option>)}

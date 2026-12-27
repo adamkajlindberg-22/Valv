@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, DelaKnapp } from '../ui'
 import {
   hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
   attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaStyrelsen, type Dok, type Handling, type InforMotet, type Ledamot,
@@ -194,6 +194,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                         <a className="inline-flex min-h-12 items-center justify-center gap-2 rounded-knapp bg-primary px-6 font-bold text-on-primary hover:opacity-90"
                           href={`mailto:${epost.join(',')}?subject=${encodeURIComponent(amne)}&body=${encodeURIComponent(text)}`}>
                           <Ikon namn="brev" className="size-5" />Öppna ett mejl till styrelsen</a>
+                        <DelaKnapp variant="lank" etikett="Dela kallelsen" titel={amne} text={text} />
                         <Knapp variant="lank" onClick={() => kopiera(text)}>Kopiera kallelsen</Knapp>
                       </div>
                       <p className="mt-3 max-w-prose text-help text-muted">{epost.length

@@ -6,7 +6,8 @@ import { rutinVersion } from './rutin'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat, DelaKnapp, UtkastRad, sparaVantande } from '../ui'
+import { hamtaUtkast, rensaUtkast, sattUtkastagare, useUtkast } from '../utkast'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
 const BehorighetSida = lat(() => import('./Skydd').then((m) => m.BehorighetSida))
@@ -130,6 +131,41 @@ const HUVUDVAL = [
 const huvudval = (sida: string) => (HUVUDVAL.some((v) => v.id === sida) ? sida : SIDOR.includes(sida) ? 'meny' : 'idag')
 const NAMN_NYCKEL = 'valv-inbjudan-namn'
 
+/* Den som hämtar koden i mejlappen kan komma tillbaka till en app som har startat om. Därför minns enheten i en timme,
+   så länge koden gäller, att en kod är på väg och till vilken adress. */
+const VANTAR_NYCKEL = 'valv-vantar-kod'
+type Vantar = { epost: string; nar: number; inbjudan?: string }
+const sparaVantar = (epost: string, inbjudan?: string) => {
+  if (arVisning) return
+  try { localStorage.setItem(VANTAR_NYCKEL, JSON.stringify({ epost, nar: Date.now(), inbjudan })) } catch { /* utan lagring skriver man adressen igen */ }
+}
+const slangVantar = () => { try { localStorage.removeItem(VANTAR_NYCKEL) } catch { /* inget att städa */ } }
+const hamtaVantar = (inbjudan?: string): Vantar | null => {
+  if (arVisning) return null
+  try {
+    const v = JSON.parse(localStorage.getItem(VANTAR_NYCKEL) ?? 'null') as Vantar | null
+    if (v && Date.now() - v.nar < 36e5) return v.inbjudan === inbjudan ? v : null
+    if (v) slangVantar()
+  } catch { /* oläsligt räknas som inget */ }
+  return null
+}
+const sekunderKvar = (v: Vantar | null) => (v ? Math.max(0, 60 - Math.floor((Date.now() - v.nar) / 1000)) : 0)
+// Når appen inte fram säger den det, och skyller inte på koden.
+const kodfel = (error: { name?: string; status?: number }) =>
+  error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine
+    ? 'Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen. Koden gäller fortfarande.'
+    : 'Koden stämmer inte, eller så är den för gammal. Be om en ny kod.'
+
+/* Utloggningen gäller den här enheten. Med alla=true loggas personen ut överallt, till exempel när en telefon är borta. */
+let loggarUtSjalv = false
+async function loggaUtHar(alla = false): Promise<boolean> {
+  loggarUtSjalv = true
+  const { error } = await supabase.auth.signOut({ scope: alla ? 'global' : 'local' })
+  if (alla && error) { loggarUtSjalv = false; return false }
+  rensaUtkast()
+  return true
+}
+
 // Supabases vanliga mejl har en länk i stället för en kod. Länken leder tillbaka hit med inloggningen
 // i adressen efter #. Den läses här och tas sedan bort ur adressen, så att den inte sparas i historiken.
 async function lasLankFranMejl(): Promise<string> {
@@ -177,21 +213,29 @@ function RiktigApp() {
 export function Styrelsen() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [lankfel, setLankfel] = useState('')
+  const [utloggad, setUtloggad] = useState(false)
   useEffect(() => {
     let borta = false
     lasLankFranMejl().then(async (f) => {
       const { data } = await supabase.auth.getSession()
       if (!borta) { setLankfel(f); setSession(data.session) }
     })
-    const { data } = supabase.auth.onAuthStateChange((_h, s) => { if (!borta) setSession(s) })
+    const { data } = supabase.auth.onAuthStateChange((h, s) => {
+      if (borta) return
+      // Har inloggningen gått ut av sig själv ska det stå varför man plötsligt ser inloggningen.
+      if (h === 'SIGNED_OUT' && !loggarUtSjalv) setUtloggad(true)
+      if (s) { loggarUtSjalv = false; setUtloggad(false) }
+      setSession(s)
+    })
     return () => { borta = true; data.subscription.unsubscribe() }
   }, [])
   useEffect(() => {
     if (session !== undefined) startKlar()
-    if (session) try { localStorage.setItem('valv-har-loggat-in', '1') } catch { /* utan lagring visas starten nästa gång */ }
+    if (session) { slangVantar(); try { localStorage.setItem('valv-har-loggat-in', '1') } catch { /* utan lagring visas starten nästa gång */ } }
   }, [session])
   if (session === undefined) return <Ram><Skelett rader={3} /></Ram>
-  if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} /></Ram>
+  if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} utloggad={utloggad} /></Ram>
+  sattUtkastagare(session.user.id)
   return <Inloggad userId={session.user.id} />
 }
 
@@ -288,7 +332,7 @@ export function LiveFormular({ nyckel, oppnaArende }: { nyckel: string; oppnaAre
   }
   if (info === undefined) return <Ram><Skelett rader={3} /></Ram>
   return (
-    <Lamna foreningNamn={info.namn} samfallighet={info.samfallighet} svarar={info.svarar}
+    <Lamna nyckel={nyckel} foreningNamn={info.namn} samfallighet={info.samfallighet} svarar={info.svarar}
       oppnaArende={oppnaArende ? (lank) => oppnaArende(new URL(lank).searchParams.get('arende') ?? '') : undefined}
       jour={info.jour ? { visas: info.jour, tel: info.jour.replace(/[^\d+]/g, '') } : null} skicka={async (d) => {
       try {
@@ -302,19 +346,24 @@ export function LiveFormular({ nyckel, oppnaArende }: { nyckel: string; oppnaAre
 /* ---------------------------------------------------------------- inloggning */
 
 // Kod till e-posten tills BankID är kopplat. Personen måste redan finnas i en styrelse för att se något.
-function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
+function LoggaInMedKod({ lankfel = '', utloggad = false }: { lankfel?: string; utloggad?: boolean }) {
   // Den som kommer hit första gången får först veta vad Styrsam är. Den som har loggat in förut, kommer från
   // hemsidans knapp Logga in eller från en inloggningslänk som inte fungerade går direkt till e-postadressen.
+  const [vantar] = useState(() => (lankfel ? null : hamtaVantar()))
   const [steg, setSteg] = useState<'start' | 'epost' | 'kod'>(() => {
-    if (lankfel || /^#logga-in$/.test(location.hash)) return 'epost'
+    if (vantar) return 'kod'
+    if (lankfel || utloggad || /^#logga-in$/.test(location.hash)) return 'epost'
     try { if (localStorage.getItem('valv-har-loggat-in')) return 'epost' } catch { /* utan lagring visas starten */ }
     return 'start'
   })
-  const [epost, setEpost] = useState('')
+  const [epost, setEpost] = useState(vantar?.epost ?? '')
   const [kod, setKod] = useState('')
   const [fel, setFel] = useState(lankfel)
   const [skickar, setSkickar] = useState(false)
-  const [nyKodOm, setNyKodOm] = useState(0)
+  const [nyKodOm, setNyKodOm] = useState(() => sekunderKvar(vantar))
+  const [nyBegard, setNyBegard] = useState(false)
+  // När koden är på väg står markören redan i rutan där den ska skrivas.
+  const kodruta = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (nyKodOm <= 0) return
     const t = window.setTimeout(() => setNyKodOm((n) => n - 1), 1000)
@@ -338,18 +387,19 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
       return false
     }
     setNyKodOm(60)
+    sparaVantar(epost.trim())
     return true
   }
   const skickaKod = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (await begarKod()) setSteg('kod')
+    if (await begarKod()) { setSteg('kod'); setNyBegard(false); setTimeout(() => kodruta.current?.focus(), 60) }
   }
   const loggaIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setFel(''); setSkickar(true)
     const { error } = await supabase.auth.verifyOtp({ email: epost.trim(), token: kod.replace(/\s/g, ''), type: 'email' })
     setSkickar(false)
-    if (error) setFel('Koden stämmer inte, eller så är den för gammal. Be om en ny kod.')
+    if (error) setFel(kodfel(error)); else slangVantar()
   }
 
   if (steg === 'start') return <Valkommen loggaIn={() => setSteg('epost')} />
@@ -361,6 +411,9 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
         : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
+      {utloggad && steg === 'epost' && !fel && (
+        <p role="status" data-test="utloggad" className="mb-6 rounded-card border border-line bg-bg px-4 py-3">Du har blivit utloggad. Logga in igen, så fortsätter du där du var. Text som du höll på att skriva finns kvar på den här enheten.</p>
+      )}
       {steg === 'epost' ? (
         <form onSubmit={skickaKod} className="space-y-5">
           <label className="block">
@@ -374,16 +427,17 @@ function LoggaInMedKod({ lankfel = '' }: { lankfel?: string }) {
         <form onSubmit={loggaIn} className="space-y-5">
           <label className="block">
             <span className="block font-bold">Koden från mejlet</span>
-            <input inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
+            <input ref={kodruta} inputMode="numeric" autoComplete="one-time-code" required value={kod} onChange={(e) => setKod(e.target.value)}
               className="mt-2 min-h-12 w-full rounded-[8px] border-2 border-kontroll bg-card px-4 text-body tracking-[0.3em] tabular-nums" />
           </label>
           <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Loggar in' : 'Logga in'}</Knapp>
           <div className="flex flex-wrap gap-x-6">
-            <Knapp variant="lank" disabled={skickar || nyKodOm > 0} onClick={() => { setKod(''); begarKod() }}>
+            <Knapp variant="lank" disabled={skickar || nyKodOm > 0} onClick={async () => { setKod(''); if (await begarKod()) setNyBegard(true) }}>
               {nyKodOm > 0 ? `Skicka ny kod om ${nyKodOm} sekunder` : 'Skicka ny kod'}
             </Knapp>
-            <Knapp variant="lank" onClick={() => { setSteg('epost'); setKod(''); setFel('') }}>Skriv en annan adress</Knapp>
+            <Knapp variant="lank" onClick={() => { setSteg('epost'); setKod(''); setFel(''); setNyBegard(false); slangVantar() }}>Skriv en annan adress</Knapp>
           </div>
+          {nyBegard && !fel && <p role="status">Du har bett om en ny kod. Använd den senaste, den förra fungerar inte längre.</p>}
         </form>
       )}
       {fel && <p role="alert" className="mt-5 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
@@ -436,7 +490,7 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 /* ---------------------------------------------------------------- inloggad */
 
 function Inloggad({ userId }: { userId: string }) {
-  const { sida, ga, meddela } = useApp()
+  const { sida, ga, meddela, meddelaFel, tystna } = useApp()
   useEffect(() => flikFranRubrik(sida), [sida])
   useEffect(() => () => { document.title = 'Styrsam' }, [])
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
@@ -481,12 +535,26 @@ function Inloggad({ userId }: { userId: string }) {
     ga('idag')
     meddela(`Nu visas ${ny.namn}.`)
   }
+  const gaUt = async () => {
+    if (!farLamna()) return
+    tystna()   // ett gammalt besked ska inte ligga kvar för nästa person
+    await sparaVantande()
+    await loggaUtHar()
+    ga('idag')
+  }
+  const gaUtOverallt = async () => {
+    if (!farLamna()) return
+    tystna()
+    await sparaVantande()
+    if (await loggaUtHar(true)) ga('idag')
+    else meddelaFel('Styrsam får inget svar, så ingen enhet är utloggad. Försök igen när du är uppkopplad.')
+  }
   const loggaUt = (
-    <button onClick={() => supabase.auth.signOut()} className="inline-flex min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
+    <button onClick={gaUt} className="inline-flex min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4">Logga ut</button>
   )
   // På telefonen ligger Logga ut under Meny, så att ingen råkar trycka på den. Överst står föreningens namn i stället.
   const loggaUtBred = (
-    <button onClick={() => supabase.auth.signOut()} className="hidden min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4 md:inline-flex">Logga ut</button>
+    <button onClick={gaUt} className="hidden min-h-12 items-center rounded-knapp px-3 font-bold underline decoration-1 underline-offset-4 md:inline-flex">Logga ut</button>
   )
 
   if (fel) {
@@ -543,7 +611,7 @@ function Inloggad({ userId }: { userId: string }) {
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
         : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} />
         : sida === 'drift' && admin ? <DriftSida />
-        : sida === 'installningar' ? <Installningssida loggaUt={() => supabase.auth.signOut()} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
+        : sida === 'installningar' ? <Installningssida loggaUt={gaUt} loggaUtOverallt={gaUtOverallt} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
         : sida === 'aret' ? <AretSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'dokument' ? <DokumentSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
@@ -1733,6 +1801,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           </details>
           <div className="mt-4 flex flex-wrap gap-3">
             <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, boendeLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
+            <DelaKnapp etikett="Dela länken" titel={`Sidan för de boende i ${foreningNamn}`} url={boendeLank(nyckel)} />
             <Knapp onClick={kopiera}>Kopiera länken</Knapp>
             <Knapp variant="lank" onClick={() => ga('nyheter')}>Skriv en nyhet till de boende</Knapp>
           </div>
@@ -1767,8 +1836,11 @@ function Trad({ meddelanden, namn }: { meddelanden: Arendemeddelande[]; namn: (i
 function SkrivTillMedlem({ a, foreningNamn, klar, tappat }: { a: LiveArende; foreningNamn: string; klar: (text: string) => void; tappat: () => void }) {
   const fornamn = a.avsandare?.trim().split(' ')[0]
   const tom = `Hej${fornamn ? ' ' + fornamn : ''}\n\n\n\nHälsningar\nStyrelsen i ${foreningNamn}`
-  const [text, setText] = useState(tom)
-  useOsparat(text.trim() !== tom.trim() && text !== '')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>(`till-medlem:${a.id}`))
+  const [text, setText] = useState(forra?.text ?? tom)
+  const skrivet = text.trim() !== tom.trim() && text !== ''
+  const slang = useUtkast(`till-medlem:${a.id}`, { text }, skrivet)
+  useOsparat(skrivet, slang)
   const [valdMall, setValdMall] = useState('')
   const [senaste, setSenaste] = useState('')
   const [fel, setFel] = useState('')
@@ -1786,11 +1858,13 @@ function SkrivTillMedlem({ a, foreningNamn, klar, tappat }: { a: LiveArende; for
     setFel(''); setSparar(true)
     try {
       await skrivTillMedlem(a.id, text)
+      slang()
       klar(`Skickat till medlemmens sida.${a.mejlas ? ' Medlemmen har bett om mejl när styrelsen skriver.' : ''}`)
     } catch (err) { setFel(`Det skickades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
     <form onSubmit={skicka} noValidate className="mt-4 max-w-prose space-y-5 kort rounded-card border border-ink bg-card p-5">
+      {forra && <UtkastRad borjaOm={() => { slang(); setText(tom); setForra(null) }} />}
       <Falt etikett="Börja från ett färdigt svar" hjalp="Läs igenom texten och ändra den efter era stadgar innan ni skickar.">
         <select value={valdMall} onChange={(e) => valjMall(e.target.value)} className={inmatning} data-falt="svarsmall">
           <option value="">Välj ett färdigt svar</option>
@@ -1824,6 +1898,7 @@ function NyLankRuta({ lank, a, foreningNamn, klar, meddela }: { lank: string; a:
       <p className="mt-1">Länken visas bara nu. Ge den till medlemmen, med e-post eller på ett papper i brevlådan. En tidigare länk fungerar inte längre.</p>
       <p className="mt-3 break-all rounded-card bg-bg p-3 text-help">{lank}</p>
       <div className="mt-4 flex flex-wrap gap-3">
+        <DelaKnapp etikett="Dela länken" titel={`Ditt ärende ${arendeNr(a.id)}`} text={kropp} />
         <Knapp onClick={kopiera}>Kopiera länken</Knapp>
         {epost && <a className={NY_LANK + ' font-bold'} href={`mailto:${epost}?subject=${encodeURIComponent(`Ditt ärende ${arendeNr(a.id)}`)}&body=${encodeURIComponent(kropp)}`}>Mejla länken till {epost}</a>}
         <Knapp variant="lank" onClick={klar}>Klar</Knapp>
@@ -1837,11 +1912,14 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
   const epost = somEpost(a.kontakt)
   const telefon = epost ? null : somTelefon(a.kontakt)
   const satt: ('epost' | 'telefon' | 'brev')[] = [...(epost ? ['epost' as const] : []), ...(telefon ? ['telefon' as const] : []), 'brev']
-  const [via, setVia] = useState(satt[0])
+  const [forra, setForra] = useState(() => hamtaUtkast<{ via: (typeof satt)[number]; text: string }>(`svar:${a.id}`))
+  const [via, setVia] = useState(forra && satt.includes(forra.via) ? forra.via : satt[0])
   const fornamn = a.avsandare?.trim().split(' ')[0]
   const mall = (v: typeof via) => v === 'telefon' ? '' : `Hej${fornamn ? ' ' + fornamn : ''}\n\n\n\nHälsningar\n${mig.namn}\nStyrelsen i ${foreningNamn}`
-  const [text, setText] = useState(mall(via))
-  useOsparat(text.trim() !== mall(via).trim() && text.trim() !== '')
+  const [text, setText] = useState(forra?.text ?? mall(via))
+  const skrivet = text.trim() !== mall(via).trim() && text.trim() !== ''
+  const slang = useUtkast(`svar:${a.id}`, { via, text }, skrivet)
+  useOsparat(skrivet, slang)
   // Byter man sätt innan man skrivit något följer mallen med. Det man skrivit själv rörs inte.
   const byt = (v: typeof via) => { if (text === mall(via) || !text.trim()) setText(mall(v)); setVia(v) }
   // Ett färdigt svar. Väljer man ett annat innan man ändrat något byts det, annars läggs det till före underskriften.
@@ -1865,6 +1943,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
     const flik = via === 'brev' ? window.open('', '_blank') : null
     try {
       await svaraArende(a.id, text, via)
+      slang()
     } catch (err) {
       flik?.close()
       setFel(`Svaret sparades inte. ${felText(err)}`)
@@ -1892,6 +1971,7 @@ function SvarMedlem({ a, mig, foreningNamn, klar }: { a: LiveArende; mig: Mig; f
 
   return (
     <form onSubmit={spara} noValidate className="mt-4 max-w-prose space-y-5 kort rounded-card border border-ink bg-card p-5">
+      {forra && <UtkastRad borjaOm={() => { slang(); setText(mall(via)); setForra(null) }} />}
       <fieldset>
         <legend className="mb-3 font-bold">Hur svaret når medlemmen</legend>
         <div className="space-y-2">
@@ -2110,9 +2190,10 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
   const [info, setInfo] = useState<{ forening: string; roll: string; giltigTill: string; inbjudenAv: string | null } | null | undefined>(giltigForm ? undefined : null)
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [harNamn, setHarNamn] = useState(false)
+  const [vantar] = useState(() => hamtaVantar(nyckel))
   const [steg, setSteg] = useState<'uppgifter' | 'kod'>('uppgifter')
   const [namn, setNamn] = useState('')
-  const [epost, setEpost] = useState('')
+  const [epost, setEpost] = useState(vantar?.epost ?? '')
   const [kod, setKod] = useState('')
   const [fel, setFel] = useState('')
   const [laddfel, setLaddfel] = useState('')
@@ -2125,14 +2206,19 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
       .then(async (lankfel) => {
         const [i, { data }] = await Promise.all([inbjudanInfo(nyckel), supabase.auth.getSession()])
         const mig = data.session ? await hamtaMig(data.session.user.id) : null
-        if (!mig) { try { setNamn(localStorage.getItem(NAMN_NYCKEL) ?? '') } catch { /* utan lagring skriver man namnet igen */ } }
+        let sparat = ''
+        try { sparat = localStorage.getItem(NAMN_NYCKEL) ?? '' } catch { /* utan lagring skriver man namnet igen */ }
+        if (!mig) setNamn(sparat)
+        // Koden är redan på väg, och appen har startat om medan den hämtades. Då fortsätter man vid koden.
+        if (vantar && sparat && !lankfel && !data.session) setSteg('kod')
         setFel(lankfel); setHarNamn(!!mig); setSession(data.session); setInfo(i)
       })
       .catch((e) => setLaddfel(felText(e)))
-  }, [nyckel, giltigForm])
+  }, [nyckel, giltigForm, vantar])
 
   const tillbaka = location.origin + location.pathname + location.search
   const klar = () => {
+    slangVantar()
     try { localStorage.removeItem(NAMN_NYCKEL) } catch { /* inget att städa */ }
     if (efterJa) { efterJa(); return }
     location.replace(location.pathname + '#idag')
@@ -2159,6 +2245,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
       try { localStorage.setItem(NAMN_NYCKEL, namn.trim()) } catch { /* namnet frågas igen om länken i mejlet används */ }
       const { error } = await supabase.auth.signInWithOtp({ email: epost.trim(), options: { shouldCreateUser: false, emailRedirectTo: tillbaka } })
       if (error) throw new Fel('Styrsam kunde inte skicka en kod till den adressen just nu. Vänta en stund och försök igen.')
+      sparaVantar(epost.trim(), nyckel)
       setSteg('kod')
     } catch (err) { setFel(felText(err)) }
     setArbetar(false)
@@ -2167,7 +2254,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
     e.preventDefault()
     setFel(''); setArbetar(true)
     const { error } = await supabase.auth.verifyOtp({ email: epost.trim(), token: kod.replace(/\s/g, ''), type: 'email' })
-    if (error) { setArbetar(false); setFel('Koden stämmer inte, eller så är den för gammal. Be om en ny kod.'); return }
+    if (error) { setArbetar(false); setFel(kodfel(error)); return }
     try { await fortsatt(namn.trim()) } catch (err) { setFel(felText(err)); setArbetar(false) }
   }
   const nyKod = async () => {
@@ -2215,7 +2302,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
             <p>Du är inloggad som <span className="font-bold">{session.user.email}</span>. När du tackar ja ser du föreningen direkt.</p>
             {!harNamn && namnfalt}
             <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Tackar ja' : 'Tacka ja'}</Knapp>
-            <Knapp variant="lank" onClick={() => supabase.auth.signOut().then(() => location.reload())}>Det är inte jag. Logga ut</Knapp>
+            <Knapp variant="lank" onClick={() => loggaUtHar().then(() => location.reload())}>Det är inte jag. Logga ut</Knapp>
           </form>
         ) : steg === 'uppgifter' ? (
           <form onSubmit={skickaKod} className="space-y-5">
@@ -2236,7 +2323,10 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
                 className={falt + ' tracking-[0.3em] tabular-nums'} />
             </label>
             <Knapp variant="primar" type="submit" full disabled={arbetar}>{arbetar ? 'Tackar ja' : 'Tacka ja'}</Knapp>
-            <Knapp variant="lank" onClick={nyKod}>Skicka ett nytt mejl</Knapp>
+            <div className="flex flex-wrap gap-x-6">
+              <Knapp variant="lank" onClick={nyKod}>Skicka ett nytt mejl</Knapp>
+              <Knapp variant="lank" onClick={() => { setSteg('uppgifter'); setKod(''); setFel(''); setSkickadIgen(false); slangVantar() }}>Ändra namnet eller adressen</Knapp>
+            </div>
           </form>
         )}
         {felrad}

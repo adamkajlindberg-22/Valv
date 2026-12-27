@@ -1,6 +1,7 @@
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat } from '../ui'
+import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat, DelaKnapp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, lokalIdag,
   nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet,
@@ -121,6 +122,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
           <div className="mt-4 flex flex-wrap gap-3">
             <a href={boendeLank(nyckel)} target="_blank" rel="noopener" className="knapp inline-flex min-h-[3.25rem] items-center justify-center rounded-knapp border border-kontroll bg-card px-6 font-serif text-[1.1875rem] font-semibold text-ink no-underline">Öppna sidan</a>
             <Knapp onClick={() => skrivUtAnslag(window.open('', '_blank'), foreningNamn, boendeLank(nyckel), foreningId).then((ok) => { if (!ok) meddela(POPUP_STOPP_ANSLAG) })}>Skriv ut anslag med QR-kod</Knapp>
+            <DelaKnapp variant="lank" etikett="Dela länken" titel={`Sidan för de boende i ${foreningNamn}`} url={boendeLank(nyckel)} />
             <Knapp variant="lank" onClick={kopiera}>Kopiera länken</Knapp>
           </div>
           <p className="mt-3 text-help text-muted" data-test="nyhetsmejl-antal">{antal === 0
@@ -151,12 +153,15 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     try { const f = sessionStorage.getItem(NYHET_FORSLAG); return f ? JSON.parse(f) : null } catch { return null }
   })
   useEffect(() => { try { sessionStorage.removeItem(NYHET_FORSLAG) } catch { /* inget att städa */ } }, [])
-  const [oppen, setOppen] = useState(!!forslag)
-  const [rubrik, setRubrik] = useState(forslag?.rubrik.slice(0, RUBRIK_MAX) ?? '')
-  const [text, setText] = useState(forslag?.text.slice(0, TEXT_MAX) ?? '')
-  const [visasTill, setVisasTill] = useState('')
+  const [forra, setForra] = useState(() => (forslag ? null : hamtaUtkast<{ rubrik: string; text: string; visasTill: string }>(`nyhet:${foreningId}`)))
+  const [oppen, setOppen] = useState(!!forslag || !!forra)
+  const [rubrik, setRubrik] = useState(forslag?.rubrik.slice(0, RUBRIK_MAX) ?? forra?.rubrik ?? '')
+  const [text, setText] = useState(forslag?.text.slice(0, TEXT_MAX) ?? forra?.text ?? '')
+  const [visasTill, setVisasTill] = useState(forra?.visasTill ?? '')
   const [mejla, setMejla] = useState(false)
-  useOsparat(rubrik.trim() !== '' || text.trim() !== '')
+  const skrivet = rubrik.trim() !== '' || text.trim() !== ''
+  const slang = useUtkast(`nyhet:${foreningId}`, { rubrik, text, visasTill }, skrivet)
+  useOsparat(skrivet, slang)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const skicka = async (e: FormEvent) => {
@@ -167,7 +172,8 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     setFel(''); setSparar(true)
     try {
       const r = await publiceraNyhet(foreningId, { rubrik, text, visasTill: visasTill || null, mejla: mejla && antal > 0 })
-      setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setOppen(false)
+      slang()
+      setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setOppen(false); setForra(null)
       meddela(!mejla || antal === 0 ? 'Nyheten syns nu på sidan för de boende.'
         : r.mejlade > 0 ? `Nyheten syns nu på sidan för de boende och har mejlats till ${r.mejlade === 1 ? 'en boende' : `${r.mejlade} boende`}.`
         : 'Nyheten syns nu på sidan för de boende. Inget mejl gick iväg, eftersom e-posten från Styrsam inte är inställd än.')
@@ -180,6 +186,7 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     <Kort className="mb-10">
       <form onSubmit={skicka} noValidate className="max-w-xl space-y-5" data-test="skriv-nyhet">
         <h2 className="text-h3">Skriv en nyhet</h2>
+        {forra && <UtkastRad borjaOm={() => { slang(); setRubrik(''); setText(''); setVisasTill(''); setForra(null) }} />}
         {forslag && text === forslag.text && <p className="text-muted">Ett förslag ur Styrelsens år. Läs igenom och ändra så att det låter som ni.</p>}
         <Falt etikett="Rubrik">
           <input className={inmatning} required minLength={2} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} />

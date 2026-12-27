@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import { BOENDERUBRIK, Boendeband } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
 import { dagOchTid } from './text'
@@ -124,7 +125,8 @@ function Inlagg({ fran, nar, text, egen }: { fran: string; nar: string | null; t
 }
 
 function Skriv({ nyckel, klar }: { nyckel: string; klar: () => Promise<void> }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => hamtaUtkast<{ text: string }>(`mitt:${nyckel}`)?.text ?? '')
+  const slang = useUtkast(`mitt:${nyckel}`, { text }, text.trim() !== '')
   const [fel, setFel] = useState('')
   const [status, setStatus] = useState('')
   const [skickar, setSkickar] = useState(false)
@@ -135,7 +137,7 @@ function Skriv({ nyckel, klar }: { nyckel: string; klar: () => Promise<void> }) 
     setFel(''); setSkickar(true)
     try {
       await skrivTillStyrelsen(nyckel, text)
-      setText(''); setStatus('Skickat till styrelsen.')
+      slang(); setText(''); setStatus('Skickat till styrelsen.')
       await klar()
     } catch (err) { setFel(`${felText(err)} Det du skrev finns kvar.`) }
     setSkickar(false)

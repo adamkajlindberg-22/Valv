@@ -77,7 +77,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await flik('Meny');
   ok(!(await p.locator('main').getByRole('button', { name: 'Logga ut', exact: true }).count()), 'Logga ut ligger inte direkt under Meny');
   await p.getByRole('button', { name: /^Inställningar/ }).click(); await vanta(p, 700);
-  ok(await p.getByRole('switch', { name: /Kvällsläge/ }).isVisible() && await p.getByRole('button', { name: 'Logga ut' }).isVisible(), 'Inställningar har kvällsläget och Logga ut');
+  ok(await p.getByRole('switch', { name: /Kvällsläge/ }).isVisible() && await p.getByRole('button', { name: 'Logga ut', exact: true }).isVisible(), 'Inställningar har kvällsläget och Logga ut');
   await p.getByRole('button', { name: /Tillbaka/ }).first().click(); await vanta(p, 600);
   ok(await p.getByRole('button', { name: /^Inställningar/ }).isVisible(), 'Tillbaka leder till Meny');
 

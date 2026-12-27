@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   visaForBoende,
   STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
@@ -150,7 +151,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false
 }
 
 // Det som gäller den som är inloggad: hur Styrsam visas, påminnelser, hjälp och att logga ut.
-export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void; namn: string; mejl: boolean }) {
+export function Installningssida({ loggaUt, loggaUtOverallt, namn, mejl }: { loggaUt: () => void; loggaUtOverallt: () => void; namn: string; mejl: boolean }) {
   const { ga } = useApp()
   return (
     <div>
@@ -170,8 +171,11 @@ export function Installningssida({ loggaUt, namn, mejl }: { loggaUt: () => void;
       )}
       <section aria-labelledby="konto" className="mt-10 max-w-md border-t border-line pt-6">
         <h2 id="konto" className="text-h3">Inloggad som {namn}</h2>
-        <p className="mt-1 mb-4 text-help text-muted">När du loggar ut behöver du en ny kod från mejlet för att komma in igen.</p>
+        <p className="mt-1 mb-4 text-help text-muted">När du loggar ut här behöver du en ny kod från mejlet för att komma in igen. Dina andra enheter påverkas inte.</p>
         <Knapp onClick={loggaUt}>Logga ut</Knapp>
+        <h3 className="mt-8 font-bold">Har du tappat bort en telefon?</h3>
+        <p className="mt-1 mb-2 text-help text-muted">Då kan du avsluta inloggningen på alla enheter, även den här. Det slår igenom överallt inom en timme.</p>
+        <Knapp variant="lank" onClick={loggaUtOverallt}>Logga ut överallt</Knapp>
       </section>
     </div>
   )
@@ -972,7 +976,9 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
   mig: Mig; foreningId: string; ledamoter: Ledamot[]; protokoll: Dok[]; startProtokoll: string
   sparat: (text: string) => void; klar: () => void
 }) {
-  const [text, setText] = useState('')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>(`beslut:${foreningId}`))
+  const [text, setText] = useState(forra?.text ?? '')
+  const slang = useUtkast(`beslut:${foreningId}`, { text }, text.trim() !== '')
   const [ansvarig, setAnsvarig] = useState(mig.personId)
   const [datum, setDatum] = useState('')
   const [prot, setProt] = useState(startProtokoll && protokoll.some((p) => p.id === startProtokoll) ? startProtokoll : '')
@@ -993,6 +999,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
       await sparaBeslut(foreningId, { text, ansvarigId: ansvarig || null, uppfoljning: datum || null, dokumentId: prot || null, paragraf })
       const vem = personer.find(([id]) => id === ansvarig)?.[1]
       sparat(`${datum && vem ? `Beslutet är sparat. ${vem === mig.namn ? 'Du' : vem} ser det på Idag två veckor före ${dag(datum)}.` : 'Beslutet är sparat i listan.'} Skriv in nästa, eller tryck Klar.`)
+      slang(); setForra(null)
       setText(''); setDatum(''); setParagraf(''); setAntal((n) => n + 1)
       ruta.current?.focus()
     } catch (err) {
@@ -1003,6 +1010,7 @@ function NyttBeslut({ mig, foreningId, ledamoter, protokoll, startProtokoll, spa
   return (
     <form onSubmit={spara} noValidate className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Skriv in ett beslut</h2>
+      {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setForra(null) }} />}
       {antal > 0 && <p role="status" className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />{antal === 1 ? 'Ett beslut sparat' : `${antal} beslut sparade`}</p>}
       {protokoll.length > 0 && (
         <Falt etikett="Står i protokollet" hjalp="Då kan alla öppna protokollet direkt från beslutet.">

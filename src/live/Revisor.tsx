@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   arOrdinarie, hamtaBeslut, hamtaFakturor, hamtaGenomfordaBeslut, hamtaNamn, hamtaRevisorsfragor, lokalIdag, stallRevisorsfraga,
   svaraRevisorsfraga, taTillbakaRevisorsfraga, type LiveBeslut, type LiveFaktura, type Mig, type Revisorsfraga,
@@ -146,18 +147,21 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
 }
 
 function SvaraForm({ q, avbryt, klar }: { q: Revisorsfraga; avbryt: () => void; klar: () => void }) {
-  const [svar, setSvar] = useState('')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ svar: string }>(`revisorssvar:${q.id}`))
+  const [svar, setSvar] = useState(forra?.svar ?? '')
+  const slang = useUtkast(`revisorssvar:${q.id}`, { svar }, svar.trim() !== '')
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!svar.trim()) { setFel('Skriv svaret.'); return }
     setFel(''); setSparar(true)
-    try { await svaraRevisorsfraga(q.id, svar); klar() }
+    try { await svaraRevisorsfraga(q.id, svar); slang(); klar() }
     catch (x) { setFel(felText(x)); setSparar(false) }
   }
   return (
     <form onSubmit={spara} noValidate className="mt-4 space-y-4" data-test="svara-form">
+      {forra && <UtkastRad borjaOm={() => { slang(); setSvar(''); setForra(null) }} />}
       <Falt etikett="Svar till revisorn" hjalp="Svaret går inte att ändra när det är sparat.">
         <textarea rows={4} className={inmatning} required maxLength={2000} value={svar} onChange={(e) => setSvar(e.target.value)} />
       </Falt>
@@ -173,10 +177,14 @@ function SvaraForm({ q, avbryt, klar }: { q: Revisorsfraga; avbryt: () => void; 
 function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: string; fakturor: LiveFaktura[]; beslut: LiveBeslut[]; fran: string; klar: (text?: string) => void }) {
   const franFaktura = fran.startsWith('faktura:') ? fran.slice(8) : ''
   const franBeslut = fran.startsWith('beslut:') ? fran.slice(7) : ''
-  const [slag, setSlag] = useState<'allmant' | 'faktura' | 'beslut'>(franFaktura ? 'faktura' : franBeslut ? 'beslut' : 'allmant')
-  const [faktura, setFaktura] = useState(franFaktura)
-  const [vilketBeslut, setVilketBeslut] = useState(franBeslut)
-  const [text, setText] = useState('')
+  type Slag = 'allmant' | 'faktura' | 'beslut'
+  const nyckel = `revisorsfraga:${foreningId}:${fran || 'allmant'}`
+  const [forra, setForra] = useState(() => hamtaUtkast<{ slag: Slag; faktura: string; vilketBeslut: string; text: string }>(nyckel))
+  const [slag, setSlag] = useState<Slag>(forra?.slag ?? (franFaktura ? 'faktura' : franBeslut ? 'beslut' : 'allmant'))
+  const [faktura, setFaktura] = useState(forra?.faktura ?? franFaktura)
+  const [vilketBeslut, setVilketBeslut] = useState(forra?.vilketBeslut ?? franBeslut)
+  const [text, setText] = useState(forra?.text ?? '')
+  const slang = useUtkast(nyckel, { slag, faktura, vilketBeslut, text }, text.trim() !== '')
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
@@ -187,6 +195,7 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
     setFel(''); setSparar(true)
     try {
       await stallRevisorsfraga(foreningId, { fakturaId: slag === 'faktura' ? faktura : null, beslutId: slag === 'beslut' ? vilketBeslut : null, text })
+      slang()
       klar('Frågan är ställd. Styrelsen ser den på Idag.')
     } catch (x) { setFel(felText(x)); setSparar(false) }
   }
@@ -194,6 +203,7 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
     <div>
       <Sidhuvud tillbaka={() => klar()} titel="Ställ en fråga till styrelsen" ingress="En ordinarie ledamot svarar. Frågan och svaret sparas och syns för hela styrelsen." />
       <form onSubmit={spara} noValidate className="max-w-xl space-y-6" data-test="ny-fraga">
+        {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setForra(null) }} />}
         <Falt etikett="Vad frågan gäller">
           <select className={inmatning} value={slag} onChange={(e) => setSlag(e.target.value as typeof slag)}>
             <option value="allmant">Något allmänt</option>

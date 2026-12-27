@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat, Mer } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat, Mer, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaInforMotet, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
   type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
@@ -268,18 +269,24 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
       </div>
     )
   }
-  const [datum, setDatum] = useState(protokoll?.datum || lokalIdag())
-  const [plats, setPlats] = useState(protokoll?.plats ?? senastePlats)
-  const [inn, setInn] = useState<ProtokollInnehall>(() => protokoll?.innehall ?? {
+  // Det som inte hann sparas förra gången ligger kvar på enheten. Har någon annan sparat sedan dess märks det när man sparar.
+  type Osparat = { datum: string; plats: string; inn: ProtokollInnehall; sedan: string | null }
+  const nyckel = `protokoll:${id ?? `nytt:${foreningId}`}`
+  const [forra, setForra] = useState(() => hamtaUtkast<Osparat>(nyckel))
+  const [datum, setDatum] = useState(forra?.datum ?? (protokoll?.datum || lokalIdag()))
+  const [plats, setPlats] = useState(forra?.plats ?? protokoll?.plats ?? senastePlats)
+  const fran = (): ProtokollInnehall => protokoll?.innehall ?? {
     narvarande: ledamoter.map((l) => l.personId),
     ordforande: forslag('ordforande'),
     sekreterare: ledamoter.some((l) => l.personId === mig.personId) ? mig.personId : forslag('sekreterare'),
     punkter: MALL.map((p) => ({ ...p, beslut: [] })),
-  })
-  const [andrat, setAndrat] = useState(false)
-  useOsparat(andrat)
+  }
+  const [inn, setInn] = useState<ProtokollInnehall>(() => forra?.inn ?? fran())
+  const [andrat, setAndrat] = useState(!!forra)
   // När utkastet senast sparades. Har någon annan sparat efter det visas deras text innan något skrivs över.
-  const sedan = useRef<string | null>(protokoll?.andrad ?? null)
+  const sedan = useRef<string | null>(forra ? forra.sedan : protokoll?.andrad ?? null)
+  const slang = useUtkast<Osparat>(nyckel, { datum, plats, inn, sedan: sedan.current }, andrat)
+  useOsparat(andrat, slang)
   const [annans, setAnnans] = useState<Protokoll | null>(null)
   const krock = useRef<HTMLDivElement>(null)
   useEffect(() => { if (annans) krock.current?.focus() }, [annans])
@@ -311,6 +318,7 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
       }
       const nytt = svar.id
       sedan.current = svar.andrad
+      slang(); setForra(null)
       setInn(ren)
       setId(nytt); setAndrat(false); setAnnans(null); setSparar(false)
       if (!moteId) hamtaProtokoll(foreningId).then((l) => setMoteId(l.find((x) => x.id === nytt)?.moteId ?? null), () => {})
@@ -338,6 +346,7 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
 
   const tagDeras = (p: Protokoll) => {
     setInn(p.innehall); setDatum(p.datum); setPlats(p.plats); setAiUtkast(!!p.aiUtkast)
+    slang(); setForra(null)
     sedan.current = p.andrad; setAndrat(false); setAnnans(null)
   }
   const behallMin = async (p: Protokoll) => {
@@ -365,11 +374,17 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => { if (!andrat || window.confirm('Du har ändringar som inte är sparade. Vill du lämna utan att spara?')) klar() }}
+      <Sidhuvud tillbaka={() => { if (!andrat || window.confirm('Du har ändringar som inte är sparade. Vill du lämna utan att spara?')) { slang(); klar() } }}
         titel={id ? 'Utkast till protokoll' : 'Nytt protokoll'}
         ingress="Det sparas som ett utkast tills du trycker Protokollet är klart. Alla i styrelsen kan fortsätta skriva på utkastet." />
 
       <div className="space-y-8">
+        {forra && (
+          <UtkastRad borjaOm={() => {
+            slang(); setForra(null); setInn(fran()); setDatum(protokoll?.datum || lokalIdag()); setPlats(protokoll?.plats ?? senastePlats)
+            sedan.current = protokoll?.andrad ?? null; setAndrat(false)
+          }}>Det du skrev förra gången hann inte sparas, men det finns kvar här. Tryck på Spara utkastet längst ned, så ser resten av styrelsen det också.</UtkastRad>
+        )}
         {aiUtkast && (
           <Kort ton="varning">
             <div data-ai-genererat="" data-test="protokoll-ai">

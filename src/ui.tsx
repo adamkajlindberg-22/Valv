@@ -3,6 +3,7 @@ import { fokusTillRubrik, startaFokushjalp } from './fokus.ts'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { t, tempo, ease } from './motion'
+import { dela, kanDela, type Delning } from './dela'
 
 /* ---------- Ikoner: tunn linje, alltid tillsammans med text ---------- */
 const ikonVagar: Record<string, ReactNode> = {
@@ -17,6 +18,7 @@ const ikonVagar: Record<string, ReactNode> = {
   rost: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12.5 2.5 2.5 4.5-5.5" /></>,
   besiktning: <><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 4.5V3h6v1.5" /><path d="m9 13 2.2 2.2 4.3-4.4" /></>,
   meny: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+  dela: <><path d="M12 15V4M8 7.5 12 3.5l4 4" /><path d="M7 11H5.5v9h13v-9H17" /></>,
   mobil: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></>,
   telefon: <path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z" />,
   tillbaka: <path d="M15 5 8 12l7 7" />,
@@ -111,6 +113,27 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
       {ikon && <Ikon namn={ikon} className="size-5" />}
       {children}
     </motion.button>
+  )
+}
+
+/* ---------- Dela: telefonens egen delning. På en dator visas den inte, där finns Kopiera ---------- */
+export function DelaKnapp({ etikett = 'Dela', om, variant = 'sekundar', ...d }: Delning & { etikett?: string; om?: string; variant?: KnappProps['variant'] }) {
+  const { meddelaFel } = useApp()
+  if (!kanDela()) return null
+  return (
+    <Knapp variant={variant} ikon={variant === 'lank' ? undefined : 'dela'} onClick={async () => { if (!(await dela(d))) meddelaFel('Telefonen kunde inte dela just nu. Kopiera i stället.') }}>
+      <span>{etikett}{om && <span className="sr-only"> {om}</span>}</span>
+    </Knapp>
+  )
+}
+
+/* Text som låg kvar från förra gången. Raden säger varför rutan inte är tom, och hur man börjar om. */
+export function UtkastRad({ borjaOm, children }: { borjaOm: () => void; children?: ReactNode }) {
+  return (
+    <div data-test="utkast-rad" role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-card border border-dashed border-kontroll bg-bg px-4 py-2">
+      <p className="min-w-0 flex-1 basis-56">{children ?? 'Det du skrev förra gången finns kvar.'}</p>
+      <Knapp variant="lank" onClick={borjaOm}>Börja om</Knapp>
+    </div>
   )
 }
 
@@ -490,23 +513,28 @@ type App = {
   meddela: (text: string, angra?: () => boolean | void) => void
   // Ett fel ligger kvar tills man stänger det, med en varningssymbol, så att det inte går förbi.
   meddelaFel: (text: string) => void
+  tystna: () => void
   ringOss: () => void
 }
 /* Text som inte är sparad. Så länge en sida har sådan frågar Styrsam innan man går till en annan sida eller stänger fliken. */
-const osparat = new Set<symbol>()
+const osparat = new Map<symbol, (() => void) | undefined>()
 const LAMNA = 'Det du har skrivit är inte sparat. Vill du lämna sidan utan att spara?'
 export const farLamna = () => {
   if (osparat.size === 0) return true
   if (!window.confirm(LAMNA)) return false
+  // Den som väljer att lämna utan att spara menar det. Då ligger inget utkast kvar heller.
+  for (const slang of osparat.values()) slang?.()
   osparat.clear()
   return true
 }
-export function useOsparat(aktivt: boolean) {
+export function useOsparat(aktivt: boolean, slang?: () => void) {
+  const slangNu = useRef(slang)
+  useEffect(() => { slangNu.current = slang })
   useEffect(() => {
     if (!aktivt) return
     const jag = Symbol('osparat')
     const stopp = (e: BeforeUnloadEvent) => { if (osparat.has(jag)) { e.preventDefault(); e.returnValue = '' } }
-    osparat.add(jag)
+    osparat.set(jag, () => slangNu.current?.())
     addEventListener('beforeunload', stopp)
     return () => { osparat.delete(jag); removeEventListener('beforeunload', stopp) }
   }, [aktivt])
@@ -535,8 +563,8 @@ export const angraTid = () => (angraMs() === 30000 ? 'trettio sekunder' : 'tio s
 
 /* Det som väntar på att ångra-tiden ska gå ut. Stängs appen, eller läggs telefonen undan, sparas det direkt
    i stället för att försvinna. Den som kommer tillbaka och trycker Ångra får veta att det redan är sparat. */
-const vantande = new Map<number, () => void>()
-export function skjutUpp(fn: () => void, ms = angraMs()): number {
+const vantande = new Map<number, () => unknown>()
+export function skjutUpp(fn: () => unknown, ms = angraMs()): number {
   const id = window.setTimeout(() => { vantande.delete(id); fn() }, ms)
   vantande.set(id, fn)
   return id
@@ -548,7 +576,11 @@ export function avbrytUppskjutet(id: number | null | undefined): boolean {
   return true
 }
 function sparaAlltSomVantar() {
-  for (const [id, fn] of [...vantande]) { clearTimeout(id); vantande.delete(id); fn() }
+  return [...vantande].map(([id, fn]) => { clearTimeout(id); vantande.delete(id); return fn() })
+}
+/* Före en utloggning: det som väntar sparas klart medan man fortfarande är inloggad, men aldrig längre än åtta sekunder. */
+export const sparaVantande = async () => {
+  await Promise.race([Promise.allSettled(sparaAlltSomVantar()), new Promise((r) => setTimeout(r, 8000))])
 }
 if (typeof window !== 'undefined') {
   addEventListener('pagehide', sparaAlltSomVantar)
@@ -609,6 +641,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setKvall: (b) => { setKvallState(b); spara('valv-kvall', b ? '1' : '0') },
     meddela: (text, fn) => setAngra({ id: Date.now(), text, angra: fn }),
     meddelaFel: (text) => setAngra({ id: Date.now(), text, fel: true }),
+    tystna: stangAngra,
     ringOss: () => setRing(true),
   }
   return (

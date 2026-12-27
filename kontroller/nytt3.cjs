@@ -27,11 +27,11 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 
   // ---- Sidhuvud och meny på telefonen
   ok(await p.getByText('Brf Linden').first().isVisible(), 'föreningens namn syns överst på telefonen');
-  ok(!(await p.getByRole('button', { name: 'Logga ut' }).isVisible().catch(() => false)), 'Logga ut syns inte överst på telefonen');
+  ok(!(await p.getByRole('button', { name: 'Logga ut', exact: true }).isVisible().catch(() => false)), 'Logga ut syns inte överst på telefonen');
   await flik('Meny');
   ok((await text()).includes('Inloggad som Birgitta Holm'), 'Meny säger vem som är inloggad');
   await p.getByRole('button', { name: /^Inställningar/ }).click(); await p.waitForTimeout(600);
-  ok(await p.getByRole('button', { name: 'Logga ut' }).isVisible(), 'Logga ut finns under Meny och Inställningar');
+  ok(await p.getByRole('button', { name: 'Logga ut', exact: true }).isVisible(), 'Logga ut finns under Meny och Inställningar');
   await flik('Meny');
   ok(await p.getByRole('button', { name: /^Leverantörer/ }).isVisible() && await p.getByRole('button', { name: /^Årets uppgifter/ }).isVisible(), 'Meny har Leverantörer och Årets uppgifter');
   await bild('meny');
