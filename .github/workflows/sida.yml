@@ -78,6 +78,8 @@ jobs:
         run: npm run test:budget
       - name: Jämförelsen av offerter
         run: npm run test:offert
+      - name: Listan till förvaltaren
+        run: npm run test:forvaltarlista
       - name: Språkvakten
         run: |
           npm i --no-save playwright

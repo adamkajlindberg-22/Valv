@@ -1,6 +1,8 @@
-import { useState } from 'react'
-import { Ikon, Knapp, Kort, Stampel, useApp, useFler } from '../ui'
-import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
+import { useMemo, useState } from 'react'
+import { DelaKnapp, Falt, Ikon, Knapp, Kort, Stampel, inmatning, useApp, useFler } from '../ui'
+import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, lokalIdag, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
+import { forsta, listpapper, listtext, summa, URVAL, valj, type Urval } from './forvaltarlista.ts'
+import { skrivUtPapper } from './papper.ts'
 import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
 
@@ -36,10 +38,45 @@ export function VemBetalar({ foreningId, klar }: { foreningId: string; klar: (sj
   )
 }
 
+// Betalar förvaltaren behöver förvaltaren veta vad som är attesterat. Styrelsen lämnar listan själv, Styrsam skickar den inte.
+function TillForvaltaren({ fakturor, namn, forening }: { fakturor: LiveFaktura[]; namn: Record<string, string>; forening: string }) {
+  const { meddela, meddelaFel } = useApp()
+  const idag = lokalIdag()
+  const [urval, setUrval] = useState<Urval>(() => forsta(fakturor, idag))
+  const lista = useMemo(() => valj(fakturor, urval, idag), [fakturor, urval, idag])
+  const text = useMemo(() => listtext(lista, namn, forening, idag), [lista, namn, forening, idag])
+  const skrivUt = () => { if (!skrivUtPapper(window.open('', '_blank'), listpapper(lista, namn, forening, idag))) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
+  const kopiera = async () => {
+    try { await navigator.clipboard.writeText(text); meddela('Listan är kopierad. Klistra in den i ett mejl till förvaltaren.') }
+    catch { meddelaFel('Det gick inte att kopiera. Skriv ut listan i stället.') }
+  }
+  return (
+    <div data-test="till-forvaltaren"><Kort>
+      <h2 className="text-h3">Listan till förvaltaren</h2>
+      <p className="mt-1 max-w-prose text-muted">Vad styrelsen har attesterat, med belopp, bankgiro och vem som attesterade. Styrsam skickar den inte, det gör ni.</p>
+      <div className="mt-4 max-w-md">
+        <Falt etikett="Vilka fakturor">
+          <select className={inmatning} value={urval} onChange={(e) => setUrval(e.target.value as Urval)}>
+            {URVAL.map((u) => <option key={u.id} value={u.id}>{u.namn}</option>)}
+          </select>
+        </Falt>
+      </div>
+      <p className="mt-3 font-bold" role="status">{lista.length === 0 ? 'Inga fakturor att lämna.' : `${lista.length === 1 ? 'En faktura' : `${lista.length} fakturor`}, ${kr(summa(lista))} tillsammans.`}</p>
+      {lista.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Knapp ikon="dokument" onClick={skrivUt}>Skriv ut listan</Knapp>
+          <Knapp onClick={kopiera}>Kopiera listan</Knapp>
+          <DelaKnapp om="listan till förvaltaren" titel={`Attesterade fakturor, ${forening}`} text={text} />
+        </div>
+      )}
+    </Kort></div>
+  )
+}
+
 // Det som är attesterat och inte betalt. Styrsam flyttar aldrig pengar: den som har betalat i banken säger till här.
-export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, farBetala, farSkriva, vantar, markera, ladda }: {
+export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, foreningNamn, farBetala, farSkriva, vantar, markera, ladda }: {
   fakturor: LiveFaktura[]; betalda: LiveFaktura[]; sjalv: boolean | null; satSjalv: (s: boolean) => void
-  namn: Record<string, string>; mig: Mig; foreningId: string; farBetala: boolean; farSkriva: boolean
+  namn: Record<string, string>; mig: Mig; foreningId: string; foreningNamn: string; farBetala: boolean; farSkriva: boolean
   vantar: Record<string, string>; markera: (f: LiveFaktura) => void; ladda: () => void
 }) {
   const { ga, meddela, meddelaFel } = useApp()
@@ -70,7 +107,8 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
       )}
       {fakturor.length > 0 && (
         <section aria-label={sjalv === false ? 'Attesterade' : 'Att betala'}>
-          {sjalv === false && <p className="text-muted">Förvaltaren betalar dem. De står kvar här i tre månader efter förfallodagen. Attestlistan till förvaltaren tar ni ut under Meny, Föreningen.</p>}
+          {sjalv === false && <p className="text-muted">Förvaltaren betalar dem. De står kvar här i tre månader efter förfallodagen.</p>}
+          {sjalv === false && <div className="mt-5"><TillForvaltaren fakturor={fakturor} namn={namn} forening={foreningNamn} /></div>}
           {sjalv === true && <p className="text-muted">Betala i banken och markera fakturan här, så ser alla att det är gjort.</p>}
           {sjalv === null && farSkriva && arOrdinarie(mig.roll) && <VemBetalar foreningId={foreningId} klar={satSjalv} />}
           <ul className="mt-4 ark">

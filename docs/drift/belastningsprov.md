@@ -38,3 +38,19 @@ Skripten ligger inte i koden. Provet går att göra om med samma upplägg: fyll 
 - När styrelsen mejlar en nyhet lägger databasen ett mejl per bekräftad adress i kön hos pg_net, som skickar dem till Brevo efter att nyheten är sparad. Styrelsen väntar inte på att mejlen går iväg.
 - Högst tre mejlade nyheter om dagen per förening.
 - Brevos gratisnivå skickar högst 300 mejl om dagen för hela Styrsam. En förening med 900 lägenheter kan ha fler som vill ha nyheter än så. Innan en stor förening börjar mejla nyheter behöver Styrsam en betald nivå hos Brevo, som räknas per mejl i månaden. Mejl över gränsen skickas inte, och nyheten syns ändå på sidan.
+
+## Fem års historik i en stor förening
+
+Databasen lämnar högst 1 000 rader per fråga. Appen hämtar därför långa listor i delar tills allt har kommit (`helaListan` i `src/live/data.ts`), och visar 25 rader i taget. På papper kommer alla rader med.
+
+Provat i december 2026 med 1 608 dokument, 3 006 ärenden, över 4 000 fakturor och en logg på mer än 40 000 rader, mot databasens riktiga regler:
+
+| Vad | Tid |
+|---|---|
+| 1 000 fakturor med attester | 3–4 ms |
+| 1 000 rader långt ner i loggen | 28 ms |
+| En sida i appen | ungefär 0,1 s |
+| Dokument och avtal | 0,1 s, mot 0,9 s innan listan delades |
+| Sök, som läser allt | 1,6 s |
+
+`kontroller/stor.cjs` prövar samma sak i webbläsaren, på telefon och dator.

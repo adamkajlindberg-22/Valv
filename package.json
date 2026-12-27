@@ -27,6 +27,7 @@
     "test:kommande": "node --experimental-strip-types --test scripts/kommande.test.mjs",
     "test:gissning": "node --experimental-strip-types --test scripts/gissning.test.mjs",
     "test:budget": "node --experimental-strip-types --test scripts/budget.test.mjs",
+    "test:forvaltarlista": "node --experimental-strip-types --test scripts/forvaltarlista.test.mjs",
     "test:offert": "node --experimental-strip-types --test scripts/offert.test.mjs"
   },
   "dependencies": {

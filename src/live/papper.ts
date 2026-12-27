@@ -1,7 +1,7 @@
 // Det som skrivs ut på papper: protokoll, kallelser, brev och anslag. Alla har samma form, med föreningens namn överst.
 // Pappret är föreningens, så Styrsams namn står bara på anslaget och där texten själv säger det.
 
-const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+export const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 const STIL = `
 @page{size:A4;margin:18mm 20mm 20mm;@bottom-right{content:"Sida " counter(page) " av " counter(pages);font:9pt "Jost Variable",Jost,sans-serif;color:#555}}

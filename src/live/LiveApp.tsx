@@ -1466,7 +1466,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
       )}
       {flik === 'attestera' && synas.length > 0 && <div className="mt-6"><Etikett>Jämför bankgirot här med det på fakturan. Stämmer det inte ska fakturan inte attesteras. Säg till {mig.roll === 'kassor' ? 'ordföranden' : 'kassören'} eller förvaltaren.</Etikett></div>}
       {flik === 'betala' && fakturor && (
-        <AttBetala fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId}
+        <AttBetala fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId} foreningNamn={mig.forening?.namn ?? ''}
           farBetala={farBetala} farSkriva={farSkriva} vantar={vantar} ladda={ladda}
           markera={(f) => borja(f, 'betald', `Fakturan från ${f.leverantor} på ${kr(f.belopp)} markeras som betald om ${angraTid()}.`)} />
       )}

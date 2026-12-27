@@ -10,10 +10,11 @@ Enklare och tryggare styrelsearbete, i dag för bostadsrättsföreningar. Allt o
 | Skal: sidomeny på dator och surfplatta, tre knappar på mobil | `src/Shell.tsx` | Klart |
 | Skärmar med exempeldata för Brf Linden | `src/screens/` | Klickbar prototyp, ingen backend |
 | Databas med radnivåskydd och loggning | `supabase/migrations/` | Klart och testat |
-| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 63 kontroller, alla gröna |
+| Test av radnivåskydd och säkerhet | `supabase/tests/rls_test.sql` | 75 kontroller, alla gröna |
+| Varje fråga appen, hemsidan och funktionerna ställer finns i databasen, med rätt namn och rättigheter | `scripts/appens-fragor.mjs` | Körs efter databasens test vid varje publicering |
 | Samma test i den riktiga databasen, utan att något sparas | `supabase/tests/kor_i_produktion.sql` | 63 kontroller och kassörens flöde, gröna 18 december |
 | Språkvakten: texter och former följer reglerna | `scripts/sprakvakt.mjs` | Alla sidor på dator och mobil |
-| Webbläsarkontrollerna: flödena i appen och på hemsidan, som en användare gör dem | `kontroller/` | Fyrtiotvå kontroller. De åtta viktigaste körs vid varje publicering, och ett fel stoppar den. En av dem prövar tillgängligheten med axe mot WCAG 2.2 nivå AA |
+| Webbläsarkontrollerna: flödena i appen och på hemsidan, som en användare gör dem | `kontroller/` | Femtiotvå kontroller. De åtta viktigaste körs vid varje publicering, och ett fel stoppar den. En av dem prövar tillgängligheten med axe mot WCAG 2.2 nivå AA |
 | Avläsning av fakturor i webbläsaren | `src/live/avlas/`, `scripts/avlas.test.mjs` | 14 tester av reglerna. Prövad på en pdf och på efterliknade foton, inte på riktiga mobilfoton |
 
 Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och protokollutkast, Justering med sigill, Föreningens minne med Fråga Styrsam, Huset, Ekonomi med Bedrägerivakten och attest mot avtalen, Räntekollen och nyckeltal, Föreningsprofilen för mäklare och banker, Medlemmar med utskick, Ärenden från medlemmarna, Bostadsrättsregistret 2027, Kopplingar, Stämman med motioner och röstning hemifrån, Årsredovisningen med K3, Avtalen med uppsägning och anonym jämförelse, Offerter som jämförs på vad en vanlig vinter kostar, Köp och försäljning med medlemsprövning, pantsättningar och bevakning av avgifter, Kom igång på en kväll, Måndagsbrevet, Årshjulet med överlämning och Meny med instruktion för hemskärmen. Medlemmarnas formulär för ärenden ligger på `#lamna` och visas utan styrelsens meny. Sidan väljs med adressens `#`, till exempel `#moten`.
@@ -64,6 +65,8 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 42. `20270104100000_styrsam_gallring.sql`: Styrsams egna uppgifter raderas varje natt när tiden i integritetspolicyn har gått: registreringar, synpunkter, felrapporter och loggen över skickade brev.
 43. `20270105100000_styrsam_mejlhuvud.sql`: alla mejl från Styrsam får samma brevhuvud.
 44. `20270106100000_styrsam_budget_och_offerter.sql`: en budget per år med rader, höjning och utfall, som låses när styrelsen har antagit den. Leverantören får ett kostnadsslag. Offerterna läggs in av styrelsen, ligger fast när valet är gjort, och den som har uppgett en koppling till firman kan inte välja den.
+45. `20270107100000_styrsam_avtalsvyn.sql`: vyn `avtal_uppsagning` har alla kolumner som avtalet har. Innan dess gick Dokument och avtal inte att öppna i en riktig förening.
+46. `20270107110000_styrsam_tidigare_ledamoter.sql`: den som har lämnat styrelsen behåller sitt namn på det som blev gjort. E-post och telefon syns inte.
 
 ## Riktigt läge
 
@@ -113,6 +116,7 @@ npm run test:bilder      # var sakerna står på klockan, runt bordet och i tio�
 npm run test:styrelsear  # räkningen i Styrelsens år och förslaget till de boende
 npm run test:forvaltning # reglerna som sammanställer underlaget till förvaltningsberättelsen
 npm run test:infor       # reglerna för vilka som kommer och om mötet blir beslutsfört
+npm run test:forvaltarlista # listan över attesterade fakturor till förvaltaren
 kontroller/kor.sh        # webbläsarkontrollerna mot egna byggen, ungefär 25 minuter, eller 10 med KONTROLL_SAMTIDIGT=4. Kräver Playwright och Python 3
 kontroller/kor.sh viktigast   # de åtta som körs vid varje publicering
 ```
@@ -207,7 +211,8 @@ Arbetsflödet `.github/workflows/sida.yml` körs vid varje push till `main`. Det
 - Under Styrelsen bjuder ordföranden eller en firmatecknare in hela styrelsen på en gång: en rad per person med uppdrag och e-post, och en ny styrelse får färdiga rader för de vanliga uppdragen. Varje person får en egen länk, och länkarna kan skickas i ett mejl till alla. Idag påminner om inbjudningar som ingen har svarat på efter tre dagar, och Skicka igen ger en ny länk.
 - Under Meny, Styrelsemöten bestämmer styrelsen nästa möte. Styrsam föreslår en dagordning med de vanliga punkterna och det som väntar just nu. Kallelsen skickas från ledamotens egen e-post eller skrivs ut, och Styrsam skickar ingenting. På mötesdagen blir dagordningen punkterna i protokollet. Idag säger när nästa möte är och påminner om kallelsen tio dagar före.
 - Under Meny, Underhållsplan står de större arbetena i huset år för år, med ungefärlig kostnad och en summa för de närmaste tio åren. Planen går att skriva ut.
-- Överst i menyn finns Sök i Styrsam, som söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, budgetar, offerter, det som står under Om något händer, frågor mellan möten och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.
+- Överst i menyn finns Sök i Styrsam, som söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, budgetar, offerter, det som står under Om något händer, frågor mellan möten och utbetalningar från banken. Det som står inne i uppladdade filer söks inte. Alla fakturor och avslutade ärenden söks, hur gamla de än är, och en träff leder till raden.
+- Betalar förvaltaren föreningens fakturor finns Listan till förvaltaren under Fakturor, Attesterade: belopp, bankgiro, OCR och vem som attesterade. Den skrivs ut, kopieras eller delas (`src/live/forvaltarlista.ts`). Styrsam skickar den inte. En attesterad faktura står då kvar i tre månader efter förfallodagen, eftersom Styrsam inte vet när den är betald.
 - Under Meny, Stäm av mot banken läser kassören in kontoutdraget som en fil från banken. Filen läses i webbläsaren, och bara utbetalningarna skickas vidare: dag, belopp och bankens text. Styrsam visar vad som stämmer med en attesterad faktura och vad som avviker, och styrelsen skriver en förklaring till det som saknar faktura. Styrsam loggar aldrig in på banken.
 - Under Meny, Beslut mellan möten ställer en ordinarie ledamot en fråga till styrelsen. Var och en svarar ja, nej eller jäv. Ett nej flyttar frågan till nästa möte. Blir det ett beslut föreslår Styrsam punkten Anmälan av beslut mellan möten i nästa dagordning och protokoll. I protokollet går det att anteckna en reservation vid ett beslut.
 - Under Meny, Besiktningar står OVK, hiss, brandskydd, energideklaration, radon och annat som återkommer, med senaste dag, nästa dag, intyg och anmärkningar som ska åtgärdas. Idag påminner 60 dagar i förväg.

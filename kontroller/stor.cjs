@@ -15,7 +15,7 @@ const gor = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 const leverantorer = gor(160, (i) => ({ id: 'l' + i, namn: `Firma ${String(i).padStart(3, '0')} AB`, orgnr: null, bankgiro: `${5000 + i}-${1000 + i}`, blockerad: null }));
 const fakturor = gor(2400, (i) => ({ id: 'f' + i, leverantor_id: 'l' + (i % 160), fakturanummer: 'NR' + i, belopp: 1000 + i, bankgiro: '5000-1000', forfaller: dag(20 - Math.floor(i * 0.76)),
-  status: i < 3 ? 'att_attestera' : i === 2000 ? 'avvisad' : 'attesterad', betald: null, underlag: i === 2399 ? 'f1/fakturor/gammal.pdf' : null, inkom: tid(-10 - i * 0.76), leverantorer: { namn: leverantorer[i % 160].namn }, attester: i < 3 ? [] : [{ person_id: 'p2' }] }));
+  status: i < 3 ? 'att_attestera' : i === 2000 ? 'avvisad' : 'attesterad', betald: null, underlag: i === 2399 ? 'f1/fakturor/gammal.pdf' : null, inkom: tid(-10 - i * 0.76), leverantorer: { namn: leverantorer[i % 160].namn }, attester: i < 3 ? [] : [{ person_id: 'p2', attesterad: tid(-9 - i * 0.76) }] }));
 const dokument = gor(1300, (i) => ({ id: 'd' + i, titel: i === 1299 ? 'Takritningen från 1931' : `Papper ${i}`, typ: ['protokoll', 'avtal', 'ovrigt'][i % 3], datum: dag(-i), filvag: `f1/dokument/${i}.pdf`, uppladdad: tid(-i), borttagen: null, for_boende: false }));
 const arende = (i, status) => ({ id: id(i + (status === 'klart' ? 100000 : 1)), rubrik: `Felanmälan ${status === 'klart' ? 'gammal' : 'ny'} ${i}`, kategori: 'felanmalan', meddelande: 'Kranen droppar.', status, skapad: tid(-i / 3), vantar_pa_svar: status !== 'klart' && i < 5,
   avsandare_namn: `Boende ${i}`, svar: 'Tack, den är lagad.', svar_via: 'epost', besvarad: tid(-i / 3), besvarad_av: 'p2', har_lank: true, kalla: 'formulär' });
@@ -80,6 +80,14 @@ const oppna = gor(40, (i) => arende(i, 'nytt')), klara = gor(1250, (i) => arende
     const iListan = Number((await main.getByRole('tab', { name: /Attesterade/ }).innerText()).replace(/\D/g, ''));
     ok(iListan === fakturor.filter((f) => f.status === 'attesterad' && f.forfaller >= dag(-90)).length && iListan < 160, t(`när förvaltaren betalar står en attesterad faktura kvar i tre månader, inte för alltid (${iListan})`));
     ok(await main.locator('[role=tabpanel] ul.ark > li').count() === 25, t('de attesterade visas 25 i taget'));
+    const till_f = main.locator('[data-test=till-forvaltaren]'), rakna = async () => Number((await till_f.getByRole('status').innerText()).match(/^\d+/)?.[0] ?? 0);
+    const manad = await rakna(); if (process.env.BILD) await till_f.screenshot({ path: require('./ut.cjs') + `stor-forvaltaren-${bredd}.png` });
+    await till_f.getByLabel('Vilka fakturor').selectOption('alla'); const alla = await rakna();
+    ok(await till_f.getByLabel('Vilka fakturor').inputValue() === 'alla' && alla === iListan && manad > 0 && manad < alla, t(`listan till förvaltaren börjar med de nya, och alla går att välja (${manad} av ${alla})`));
+    await p.evaluate(() => { const o = window.open; window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w }; });
+    const [papper] = await Promise.all([p.waitForEvent('popup'), till_f.getByRole('button', { name: 'Skriv ut listan' }).click()]); await papper.waitForFunction(() => !!document.querySelector('.sum') && document.fonts.status === 'loaded' && [...document.fonts].some((x) => /Jost/.test(x.family) && x.status === 'loaded'));
+    ok(await papper.locator('tbody tr').count() === alla + 1 && /Attesterad av Anna Prov/.test(await papper.locator('tbody tr').first().innerText()) && await papper.locator('.huvud').innerText().then((x) => /Brf Storgården/.test(x)), t('pappret har varje faktura, vem som attesterade och föreningens namn'));
+    if (process.env.BILD) require('node:fs').writeFileSync(require('./ut.cjs') + 'stor-forvaltaren.pdf', await papper.pdf({ preferCSSPageSize: true })); await papper.close();
 
     await till('kommande');
     ok(!/Dagen har passerat/.test(await text()) && /Förvaltaren betalar den\./.test(await text()), t('Kommande påstår inte att en faktura som förvaltaren betalar är försenad'));

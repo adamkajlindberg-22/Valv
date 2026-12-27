@@ -32,6 +32,8 @@ export type LiveFaktura = {
   sparrSkal: string | null
   bankgiroBekraftat: boolean
   attesterare: string[]
+  // När den sista attesten kom.
+  attesterad: string | null
   underlag: string | null
   inlagdAv: string | null
   // Det som ska stå på betalningen: OCR-numret eller ett meddelande.
@@ -170,7 +172,7 @@ async function helaListan<T>(sida: (fran: number, till: number) => PromiseLike<{
 
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
   const data = await helaListan((fran, till) => supabase.from('fakturor')
-    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, inkom, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, leverantorer(namn), attester(person_id)')
+    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, inkom, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, leverantorer(namn), attester(person_id, attesterad)')
     .eq('forening_id', foreningId)
     .in('status', ['sparrad', 'att_attestera', 'attesterad'])
     // Betalda fakturor visas i tre månader. Sedan finns de kvar i Sök och i attestlistan som går att ta ut.
@@ -188,6 +190,7 @@ export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> 
     sparrSkal: f.sparr_skal,
     bankgiroBekraftat: f.bankgiro_bekraftat_av != null,
     attesterare: ((f.attester as unknown as { person_id: string | null }[]) ?? []).map((a) => a.person_id).filter((x): x is string => !!x),
+    attesterad: ((f.attester as unknown as { attesterad?: string }[]) ?? []).map((a) => a.attesterad ?? '').sort().pop() || null,
     underlag: f.underlag ?? null,
     inlagdAv: f.inlagd_av ?? null,
     ocr: f.ocr ?? null,
