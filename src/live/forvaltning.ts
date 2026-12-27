@@ -1,5 +1,6 @@
 import type { Protokoll, Uttag } from './data'
 import { raknaKontroll, type Period } from './kontroll.ts'
+import { procent, summera } from './lan.ts'
 
 /* Underlag till förvaltningsberättelsen: det som Styrsam vet om året, sammanställt i text som styrelsen
    kan klistra in och skriva om. Allt räknas ur det som är sparat. Siffrorna i årsredovisningen kommer ur
@@ -96,6 +97,27 @@ export function raknaUnderlag(u: Uttag, protokoll: Protokoll[], period: Period, 
   const besRader = bes.map((b) => `${TYP[str(b.typ)] ?? 'Besiktning'}, ${str(b.namn)}: ${langDag(dagAv(b.utford))}, ${RESULTAT[str(b.resultat)] ?? ''}.`)
   if (oppna > 0 && u.besiktningar.length > 0) besRader.push(oppna === 1 ? 'En anmärkning från besiktningarna är inte åtgärdad i dag.' : `${oppna} anmärkningar från besiktningarna är inte åtgärdade i dag.`)
   avsnitt.push({ id: 'besiktningar', rubrik: 'Besiktningar', rader: besRader, tomt: 'Inga besiktningar är inlagda i Styrsam för perioden.' })
+
+  // Lånen som de är inskrivna i dag, och budgetarna som styrelsen antog i perioden. Skulden på räkenskapsårets sista dag står i bokföringen.
+  const lan = u.lan.map((r) => ({ id: str(r.id), namn: str(r.namn), kreditgivare: str(r.kreditgivare) || null, belopp: tal(r.belopp), ranta: r.ranta == null ? null : tal(r.ranta), bundenTill: str(r.bunden_till) || null, amortering: null, anteckning: null }))
+    .sort((a, b) => b.belopp - a.belopp)
+  const sam = str(u.forening?.typ) === 'samfallighet'
+  const pengar: string[] = []
+  if (lan.length > 0) {
+    const s = summera(lan, sam || u.forening?.boarea == null ? null : tal(u.forening.boarea))
+    pengar.push(`Lånen är ${lan.length === 1 ? '' : 'sammanlagt '}${kr(s.skuld)} enligt det som är inskrivet i Styrsam ${langDag(idag)}.${s.perKvm == null ? '' : ` Det är ${kr(s.perKvm)} per kvadratmeter upplåten med bostadsrätt.`}`)
+    for (const l of lan) pengar.push(`${[l.namn, l.kreditgivare].filter(Boolean).join(', ')}: ${kr(l.belopp)}, ${!l.bundenTill ? 'rörlig ränta' : l.ranta == null ? 'räntan' : 'ränta'}${l.ranta == null ? '' : ` ${procent(l.ranta)}`}${l.bundenTill ? `${l.ranta == null ? '' : ','} bunden till ${langDag(l.bundenTill)}` : ''}.`)
+  }
+  for (const b of [...u.budgetar].sort((x, y) => tal(x.ar) - tal(y.ar))) {
+    const d = dagAv(b.antagen), h = tal(b.hojning)
+    if (!inom(d, period)) continue
+    const vad = sam ? 'Medlemmarnas avgifter' : 'Årsavgiften'
+    pengar.push(`Budgeten för ${tal(b.ar)} antogs ${langDag(d)}. ${h === 0 ? `${vad} är ${sam ? 'oförändrade' : 'oförändrad'}.` : `${vad} ${h > 0 ? 'höjs' : 'sänks'} med ${Math.abs(h).toLocaleString('sv-SE')} procent.`}`)
+  }
+  avsnitt.push({
+    id: 'lan', rubrik: 'Lån och avgifter', inledning: 'Skulden på räkenskapsårets sista dag och årets ränta hämtar ni ur bokföringen.',
+    rader: pengar, tomt: 'Inga lån är inskrivna i Styrsam, och ingen budget antogs under perioden.',
+  })
 
   // Kontrollen av fakturorna, med samma räkning som kontrollrapporten.
   const k = raknaKontroll(u, period)

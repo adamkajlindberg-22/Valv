@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, hamtaProtokoll, lokalIdag, type Protokoll, type Uttag } from './data'
 import { langDag, raknaUnderlag, underlagPerioder, underlagText } from './forvaltning'
-import { felText } from './text'
+import { felText, ihopTal } from './text'
 
 /* Underlag till förvaltningsberättelsen. Styrsam sammanställer det som redan finns: styrelsen, mötena,
    besluten, underhållet, besiktningarna och kontrollen av fakturorna. Styrelsen väljer och skriver om. */
@@ -43,8 +43,8 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
         ingress={`Det som Styrsam vet om året i ${foreningNamn}, sammanställt så att ni kan klistra in det i årsredovisningen och skriva om det.`}
         forklaring={<>
           <p>Förvaltningsberättelsen är den del av årsredovisningen där styrelsen berättar om året: vilka som har suttit i styrelsen, vad som har hänt i huset och vilka beslut som har haft betydelse.</p>
-          <p>Styrsam hämtar uppgifterna ur protokollen, underhållsplanen, besiktningarna, fakturorna och avstämningarna mot banken. Det som inte är inlagt i Styrsam kommer inte med.</p>
-          <p>Det här är ett underlag och ingen färdig text. Antal lägenheter, avgifter, lån, nyckeltal och andra siffror hämtar ni ur bokföringen, som Styrsam inte ser. Den som upprättar årsredovisningen vet vad lagen kräver att berättelsen innehåller.</p>
+          <p>Styrsam hämtar uppgifterna ur protokollen, underhållsplanen, besiktningarna, lånen, budgeten, fakturorna och avstämningarna mot banken. Det som inte är inlagt i Styrsam kommer inte med.</p>
+          <p>Det här är ett underlag och ingen färdig text. Antal lägenheter, resultat, nyckeltal och andra siffror hämtar ni ur bokföringen, som Styrsam inte ser. Den som upprättar årsredovisningen vet vad lagen kräver att berättelsen innehåller.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
       {!data && !fel && <Skelett rader={5} />}
@@ -79,14 +79,14 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
                   {a.rader.length === 0 ? <p className="max-w-prose text-muted">{a.tomt}</p> : (
                     <>
                       {a.inledning && <p className="utskrift-dold max-w-prose text-muted">{a.inledning}</p>}
-                      <ul className="ark">{a.rader.map((r, i) => <li key={i}><p className="max-w-prose">{r}</p></li>)}</ul>
+                      <ul className="ark">{a.rader.map((r, i) => <li key={i}><p className="max-w-prose">{ihopTal(r)}</p></li>)}</ul>
                     </>
                   )}
                 </Avsnitt>
               ))}
               <section aria-labelledby="forv-saknas" className="mt-10">
                 <h2 id="forv-saknas" className="text-h3">Det här får ni lägga till själva</h2>
-                <p className="mt-2 max-w-prose">Uppgifter om fastigheten och lägenheterna, medlemmar och överlåtelser, avgifter, lån och räntor, väsentliga händelser som inte finns i protokollen, och flerårsöversikten med nyckeltal. De kommer ur bokföringen och lägenhetsförteckningen.</p>
+                <p className="mt-2 max-w-prose">Uppgifter om fastigheten och lägenheterna, medlemmar och överlåtelser, skulder och räntor under året, väsentliga händelser som inte finns i protokollen, och flerårsöversikten med nyckeltal. De kommer ur bokföringen och lägenhetsförteckningen.</p>
               </section>
             </>
           )}

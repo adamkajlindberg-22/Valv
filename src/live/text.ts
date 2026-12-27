@@ -34,6 +34,8 @@ export const dagOchTid = (iso: string) =>
 // Telefonnummer hålls ihop, så att de aldrig bryts mitt i mellan två rader.
 // Belopp som någon har skrivit själv, 12 000 kr, hålls också ihop.
 export const ihopBelopp = (text: string) => text.replace(/\d[\d \u00a0]*(kr|kronor)\b/g, (b) => b.replace(/ /g, '\u00a0'))
+// Dagen hålls ihop med månaden, och talet med ordet procent, i löpande text.
+export const ihopTal = (text: string) => ihopBelopp(text).replace(/(\d) (?=januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december|procent)/g, '$1\u00a0')
 export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (nr) => nr.replace(/ /g, '\u00a0'))
 
 // Liten begynnelsebokstav mitt i en mening. En förkortning, till exempel LED eller OVK, behåller sina stora bokstäver.

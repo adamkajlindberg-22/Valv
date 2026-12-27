@@ -6,7 +6,7 @@ import { raknaUnderlag, underlagText, underlagPerioder, langDag } from '../src/l
 const tom = () => ({
   hamtad: '2027-02-01T10:00:00Z', forening: { namn: 'Brf Provet' }, styrelsen: [], attestordning: [{ grans: 25000 }], leverantorer: [], kontroller: [], fakturor: [], attester: [],
   arenden: [], dokument: [], avtal: [], beslut: [], aret: [], stammor: [], motioner: [], rapporter: [], moten: [], underhall: [], avstamningar: [], bankrader: [], forslag: [],
-  forslagSvar: [], besiktningar: [], anmarkningar: [], behorigheter: [], jav: [], javsdeklarationer: [], rutin: [], logg: [], personer: { a: 'Birgitta Holm', b: 'Anna Ek', c: 'Gunnar Berglund', d: 'Lars Wik' },
+  forslagSvar: [], lan: [], budgetar: [], besiktningar: [], anmarkningar: [], behorigheter: [], jav: [], javsdeklarationer: [], rutin: [], logg: [], personer: { a: 'Birgitta Holm', b: 'Anna Ek', c: 'Gunnar Berglund', d: 'Lars Wik' },
 })
 const period = { fran: '2026-01-01', till: '2026-12-31' }
 const del = (u, id) => u.avsnitt.find((a) => a.id === id)
@@ -18,7 +18,7 @@ test('datum skrivs ut i ord', () => {
 
 test('ett tomt år ger tomma avsnitt med förklaring och ingen text att kopiera', () => {
   const u = raknaUnderlag(tom(), [], period, '2027-02-01')
-  assert.equal(u.avsnitt.length, 6)
+  assert.equal(u.avsnitt.length, 7)
   assert.ok(u.avsnitt.every((a) => a.rader.length === 0 && a.tomt.length > 10))
   assert.equal(underlagText(u, 'Brf Provet').split('\n').length, 2)
 })
@@ -101,4 +101,30 @@ test('underhåll, besiktningar och kontroll', () => {
 
 test('perioderna är förra året och det här året hittills', () => {
   assert.deepEqual(underlagPerioder('2027-02-01').map((p) => [p.id, p.period.fran, p.period.till]), [['2026', '2026-01-01', '2026-12-31'], ['2027', '2027-01-01', '2027-02-01']])
+})
+
+test('lån och avgifter: lånen med summa och yta, och bara budgetar som antogs i perioden', () => {
+  const d = tom()
+  d.forening = { namn: 'Brf Provet', typ: 'brf', boarea: '2000' }
+  d.lan = [
+    { id: '1', namn: 'Lån 2', kreditgivare: null, belopp: '4000000', ranta: null, bunden_till: null },
+    { id: '2', namn: 'Lån 1', kreditgivare: 'Exempelbanken', belopp: '6000000', ranta: '2.85', bunden_till: '2028-06-30' },
+  ]
+  d.budgetar = [
+    { ar: 2027, hojning: '4.5', antagen: '2026-12-03T18:00:00Z' }, { ar: 2026, hojning: '0', antagen: '2026-01-10T18:00:00Z' },
+    { ar: 2025, hojning: '2', antagen: '2025-12-01T18:00:00Z' }, { ar: 2028, hojning: '3', antagen: null },
+  ]
+  assert.deepEqual(del(raknaUnderlag(d, [], period, '2027-02-01'), 'lan').rader, [
+    'Lånen är sammanlagt 10 000 000 kr enligt det som är inskrivet i Styrsam 1 februari 2027. Det är 5 000 kr per kvadratmeter upplåten med bostadsrätt.',
+    'Lån 1, Exempelbanken: 6 000 000 kr, ränta 2,85 procent, bunden till 30 juni 2028.',
+    'Lån 2: 4 000 000 kr, rörlig ränta.',
+    'Budgeten för 2026 antogs 10 januari 2026. Årsavgiften är oförändrad.',
+    'Budgeten för 2027 antogs 3 december 2026. Årsavgiften höjs med 4,5 procent.',
+  ])
+  d.lan[0].bunden_till = '2027-03-01'
+  assert.equal(del(raknaUnderlag(d, [], period, '2027-02-01'), 'lan').rader[2], 'Lån 2: 4 000 000 kr, räntan bunden till 1 mars 2027.')
+  d.forening.typ = 'samfallighet'; d.lan = d.lan.slice(0, 1)
+  const s = del(raknaUnderlag(d, [], period, '2027-02-01'), 'lan').rader
+  assert.equal(s[0], 'Lånen är 4 000 000 kr enligt det som är inskrivet i Styrsam 1 februari 2027.')
+  assert.ok(s[2].endsWith('Medlemmarnas avgifter är oförändrade.'))
 })

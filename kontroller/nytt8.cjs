@@ -236,12 +236,13 @@ const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
     await p.goto(B + '#forvaltning'); await vanta(p, 2200); { const alla = p.getByRole('button', { name: 'Visa alla avsnitt' }); if (await alla.count()) { await alla.first().click(); await p.waitForTimeout(300); } }
     await p.locator('main').getByLabel(/^Period/).selectOption({ index: 1 }); await vanta(p, 500);
     m = await main();
-    ok(['Styrelse och revisor', 'Sammanträden och stämma', 'Styrelsens beslut', 'Underhåll', 'Besiktningar', 'Kontroll av fakturor och betalningar', 'Det här får ni lägga till själva'].every((r) => m.includes(r)), t('underlaget har alla avsnitt'));
+    ok(['Styrelse och revisor', 'Sammanträden och stämma', 'Styrelsens beslut', 'Underhåll', 'Besiktningar', 'Lån och avgifter', 'Kontroll av fakturor och betalningar', 'Det här får ni lägga till själva'].every((r) => m.includes(r)), t('underlaget har alla avsnitt'));
     // Exemplets händelser ligger några veckor bakåt. I januari hör de därför till förra årets underlag.
     await p.locator('main').getByLabel(/^Period/).selectOption({ index: 0 }); await vanta(p, 500); m += await main();
     ok(m.includes('Birgitta Holm, ordförande') && m.includes('Gunnar Berglund, revisor') && /Karin Wiklund, kassör, till \d+ \w+ \d{4}/.test(m), t('styrelsen står med dem som har lämnat under året'));
     ok(/mellan möten: Förlänga avtalet om snöröjning/.test(m) && m.includes('Reservation av Anna Ek.'), t('besluten mellan möten och reservationen kommer med'));
     ok(/utbetalningar från föreningens konto har jämförts/.test(m) && /Hiss, Hissen i trapphus A: /.test(m), t('avstämningen och besiktningen kommer med'));
+    ok(/Lånen är sammanlagt 16 500 000 kr enligt/.test(m.replace(/\u00a0/g, ' ')) && /Stamlånet, Exempelbanken: 8 400 000 kr, ränta 3,12 procent, bunden till/.test(m.replace(/\u00a0/g, ' ')), t('lånen kommer med i underlaget'));
     await p.locator('main').getByLabel(/^Period/).selectOption({ index: 1 }); await vanta(p, 500);
     ok(m.includes('Siffrorna i årsredovisningen kommer ur bokföringen'), t('sidan säger att siffrorna kommer ur bokföringen'));
     await matt('underlaget');
