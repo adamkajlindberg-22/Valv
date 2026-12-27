@@ -153,10 +153,11 @@ const hamtaVantar = (inbjudan?: string): Vantar | null => {
 const sekunderKvar = (v: Vantar | null) => (v ? Math.max(0, 60 - Math.floor((Date.now() - v.nar) / 1000)) : 0)
 // Når appen inte fram säger den det, och skyller inte på koden.
 const kodfel = (error: { name?: string; status?: number }) =>
-  error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine
+  // Inloggningen kallar också serverns egna fel för nätfel, så statuskoden läses först.
+  (error.status ?? 0) >= 500 ? 'Styrsam kan inte logga in någon just nu. Vänta en stund och försök igen. Koden gäller i en timme.'
+    : error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine
     ? 'Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen. Koden gäller fortfarande.'
     : error.status === 429 ? 'Det har blivit för många försök på kort tid. Vänta några minuter och försök igen.'
-    : (error.status ?? 0) >= 500 ? 'Styrsam kan inte logga in någon just nu. Vänta en stund och försök igen. Koden gäller i en timme.'
     : 'Koden stämmer inte, eller så är den för gammal. Be om en ny kod.'
 
 /* Utloggningen gäller den här enheten. Med alla=true loggas personen ut överallt, till exempel när en telefon är borta. */
@@ -417,13 +418,13 @@ function LoggaInMedKod({ lankfel = '', utloggad = false }: { lankfel?: string; u
       setFel('Du har bett om många koder på kort tid. Vänta en stund och försök igen.')
       return false
     }
-    if (error && (error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine)) {
-      setFel('Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen.')
-      return false
-    }
     // Går mejlet inte iväg ska ingen sitta och vänta på det.
     if (error && (error.status ?? 0) >= 500) {
       setFel('Styrsam kunde inte skicka koden just nu. Vänta en stund och försök igen.')
+      return false
+    }
+    if (error && (error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine)) {
+      setFel('Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen.')
       return false
     }
     setNyKodOm(60)

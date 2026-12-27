@@ -57,6 +57,11 @@ const telefon = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouc
   const konto = async () => {
     const p = await ny(telefon);
     await p.goto(B + '#logga-in'); await vanta(p, 900);
+    // Flödena körs samtidigt, så felen läggs på den här sidan och inte på alla.
+    const svarsfel = async (vag, status, kod) => { const f = (r) => r.request().method() === 'OPTIONS' ? r.fallback() : svara(r, status, { code: status, error_code: kod, msg: kod }); await p.route(vag, f); return () => p.unroute(vag, f); };
+    let hel = await svarsfel('**/auth/v1/otp**', 500, 'unexpected_failure'); await p.getByLabel('E-postadress').fill('karin@exempel.se'); await p.getByRole('button', { name: 'Skicka koden' }).click(); await vanta(p, 900);
+    ok(/kunde inte skicka koden/.test(await p.locator('body').innerText()) && !(await kodruta(p).count()), 'går mejlet inte iväg säger appen det, och påstår inte att en kod är på väg');
+    await hel();
     await p.getByLabel('E-postadress').fill('karin@exempel.se'); await p.getByRole('button', { name: 'Skicka koden' }).click(); await vanta(p, 500);
     ok(await kodruta(p).evaluate((e) => e === document.activeElement), 'markören står i kodrutan när koden är på väg');
     await p.reload(); await vanta(p, 900);
@@ -65,7 +70,11 @@ const telefon = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouc
     verifiera = 'nat'; await kodruta(p).fill('123456'); await p.getByRole('button', { name: 'Logga in', exact: true }).click(); await vanta(p, 900);
     let t = await p.locator('body').innerText();
     ok(/inte att nå Styrsam/.test(t) && !/Koden stämmer inte/.test(t), 'utan nät säger appen det, och skyller inte på koden');
-    verifiera = 'fel'; await p.getByRole('button', { name: 'Logga in', exact: true }).click(); await vanta(p, 900);
+    hel = await svarsfel('**/auth/v1/verify**', 429, 'over_request_rate_limit'); await p.getByRole('button', { name: 'Logga in', exact: true }).click(); await vanta(p, 900);
+    ok(/för många försök/.test(await p.locator('body').innerText()), 'för många försök säger att man ska vänta, inte att koden är fel');
+    await hel(); hel = await svarsfel('**/auth/v1/verify**', 500, 'unexpected_failure'); await p.getByRole('button', { name: 'Logga in', exact: true }).click(); await vanta(p, 900);
+    ok(/kan inte logga in någon just nu/.test(await p.locator('body').innerText()), 'fel hos Styrsam skylls inte på koden');
+    await hel(); verifiera = 'fel'; await p.getByRole('button', { name: 'Logga in', exact: true }).click(); await vanta(p, 900);
     ok(/Koden stämmer inte/.test(await p.locator('body').innerText()), 'fel kod säger att koden är fel');
     await p.getByRole('button', { name: 'Skriv en annan adress' }).click(); await vanta(p, 300); await p.reload(); await vanta(p, 900);
     ok(await p.getByLabel('E-postadress').isVisible() && !(await kodruta(p).count()), 'den som byter adress börjar om från adressen');

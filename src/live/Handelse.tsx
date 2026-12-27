@@ -120,11 +120,11 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
         <div className="mt-10 space-y-10">
           {del('ring', 'hand-ring', 'Vi ringer', farSkriva ? 'Lägg in hissfirman, elektrikern, låsfirman och försäkringsbolaget. Numren syns då också vid rätt händelse ovanför.' : 'Styrelsen har inte lagt in några nummer än.', 'Lägg till ett nummer')}
           {del('plats', 'hand-plats', 'Här sitter det', farSkriva ? 'Lägg in var huvudkranen för vattnet, elcentralen och brandsläckarna sitter.' : 'Styrelsen har inte lagt in några platser än.', 'Lägg till en plats')}
-          <div className="utskrift-dold"><Knapp ikon="dokument" onClick={() => {
+          {!sparad && <div className="utskrift-dold"><Knapp ikon="dokument" onClick={() => {
             // Alla händelser fälls ut på pappret, och fälls ihop igen efteråt.
             const d = [...document.querySelectorAll<HTMLDetailsElement>('.grupp-lage')].filter((x) => !x.open)
             d.forEach((x) => { x.open = true }); window.print(); d.forEach((x) => { x.open = false })
-          }}>Skriv ut och sätt upp</Knapp></div>
+          }}>Skriv ut och sätt upp</Knapp></div>}
         </div>
       )}
     </div>

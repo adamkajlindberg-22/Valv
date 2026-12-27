@@ -5262,4 +5262,21 @@ begin
 end $$;
 reset role;
 
+-- 73. Mejlens gemensamma brevhuvud
+do $$
+declare h text := public.brev_ram('Brf <Ek>', '<p>Hej</p>');
+begin
+  if h not like '%<html lang="sv">%' or h not like '%<title>Brf &lt;Ek&gt;</title>%' or h not like '%>Styrsam</p><p>Hej</p></body>%' then
+    raise exception 'FEL: brevhuvudet blev fel: %', h;
+  end if;
+  if public.brev_lank() not like '%background:#161B24%Öppna Styrsam</a>%' then raise exception 'FEL: knappen i mejlen blev fel'; end if;
+end $$;
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.nekas($q$select public.brev_ram('a', 'b')$q$, 'en användare körde mejlens ram');
+  raise notice 'ok 73: alla mejl har samma brevhuvud';
+end $$;
+reset role;
+
 rollback;

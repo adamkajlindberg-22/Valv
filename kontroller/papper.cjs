@@ -56,6 +56,15 @@ const blad = (pdf) => (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?
   ok(await stil('[data-test=lan-ar] .stapel', 'printColorAdjust') === 'exact', 'lånens staplar kommer med på papper')
   await sida('handelse')
   ok(await p.locator('.egen.grupp-lage').evaluateAll((l) => l.length > 3 && l.every((e) => getComputedStyle(e).breakInside === 'avoid')), 'allt om en vattenläcka står på ett blad')
+  ok(!(await p.getByText('Syns för de boende').first().isVisible()), 'appens märken följer inte med på lappen till väggen')
+  // Sidnumret finns bara i det färdiga pappret, så det läses ur pdf:en.
+  const fs = require('node:fs'), pdf = UT + 'papper-handelse.pdf'
+  fs.writeFileSync(pdf, await p.pdf({ format: 'A4', preferCSSPageSize: true }))
+  const las = require('node:child_process').spawnSync('pdftotext', [pdf, '-'], { encoding: 'utf8' })
+  if (las.error) console.log('Hoppar över sidnumren, pdftotext finns inte här')
+  else ok(/Sida 1 av [2-9]/.test(las.stdout) && /Sida 2 av/.test(las.stdout), 'varje blad har sidnummer')
+  await sida('kommande')
+  ok(await p.locator('main summary svg').evaluateAll((l) => l.every((e) => e.getClientRects().length === 0)), 'inga utfällningspilar på papper')
   await p.emulateMedia({ media: null })
   ok(konsol.length === 0, 'inga fel ' + konsol.join(' | '))
   console.log(`\n${n - fel} av ${n}`); await b.close(); process.exit(fel ? 1 : 0)
