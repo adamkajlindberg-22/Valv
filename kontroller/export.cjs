@@ -54,6 +54,9 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (p === '/rest/v1/dokument') return svara(route, 200, [{ id: 'd1', typ: 'stadgar', titel: 'Stadgar 2024', datum: '2024-05-20', filvag: 'f1/dokument/x.pdf', uppladdad: '2026-12-01T10:00:00Z', uppladdad_av: 'p1' }]);
     if (p === '/rest/v1/avtal') return svara(route, 200, []);
     if (p === '/rest/v1/lan') return svara(route, 200, [{ id: 'la1', namn: 'Taklånet', belopp: 6200000, ranta: 2.85, bunden_till: '2027-03-15' }]);
+    if (p === '/rest/v1/budgetar') return svara(route, 200, [{ id: 'bu1', ar: 2027, rader: [{ id: 'arsavgifter', slag: 'arsavgifter', namn: null, belopp: 1200000, anteckning: null }], hojning: 3, fran_manad: 1, utfall: {}, utfall_till: null, antagen: '2026-12-03', antagen_av: 'p1', skapad: '2026-12-01T10:00:00Z', andrad: '2026-12-03T10:00:00Z' }]);
+    if (p === '/rest/v1/offertforfragningar') return svara(route, 200, [{ id: 'of1', rubrik: 'Byta lås', underlag: '', sista_svarsdag: null, pris_per: 'totalt', underhall_id: null, vald_offert: null, vald_nar: null, vald_av: null, motivering: null, skapad: '2026-12-01T10:00:00Z' }]);
+    if (p === '/rest/v1/offerter') return svara(route, 200, [{ id: 'o1', forfragan_id: 'of1', anbudsgivare: 'Testlås AB', orgnr: null, pris: 12000, moms: 'inkl', prisform: 'fast', fskatt: true, forsakring: false, referenser: false, dokument_id: null, inkom: '2026-12-02T10:00:00Z' }]);
     if (p === '/rest/v1/handelseuppgifter') return svara(route, 200, [{ id: 'h1', slag: 'plats', typ: 'vatten', rubrik: 'Huvudkranen', text: 'I källaren', for_boende: false }]);
     if (['/rest/v1/moten', '/rest/v1/nyheter', '/rest/v1/arende_meddelanden', '/rest/v1/underhall', '/rest/v1/stammor', '/rest/v1/motioner', '/rest/v1/bedrageri_rapporter', '/rest/v1/varnade_bankgiron', '/rest/v1/behorigheter', '/rest/v1/jav', '/rest/v1/javsdeklarationer', '/rest/v1/rutin_lasningar', '/rest/v1/avstamningar', '/rest/v1/bankrader', '/rest/v1/forslag', '/rest/v1/forslag_svar', '/rest/v1/besiktningar', '/rest/v1/besiktningsanmarkningar', '/rest/v1/motessvar', '/rest/v1/moteshandlingar', '/rest/v1/arendehandelser', '/rest/v1/revisorsfragor'].includes(p)) return svara(route, 200, []);
     if (p === '/rest/v1/arshjul') return svara(route, 200, [{ id: 'ar1', handelse: 'Föreningsstämma', datum: '2027-05-31', upprepning: 'arligen', typ: 'mote', ansvarig_person_id: 'p2', senast_klar: null, klar_av: null, avslutad: false }]);
@@ -121,7 +124,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(await p.getByText(/en fil gick inte att hämta/).isVisible(), 'beskedet säger att en fil saknas');
   const allt = JSON.parse(execFileSync('unzip', ['-p', zipfil, 'styrsam-uppgifter.json']).toString());
   ok(allt.lan?.[0]?.namn === 'Taklånet' && allt.handelseuppgifter?.[0]?.rubrik === 'Huvudkranen', 'lånen och Om något händer följer med i uttaget');
-  ok(['roller', 'fakturor', 'attester', 'leverantorer', 'logg', 'arenden', 'attestordning', 'dokument', 'avtal', 'beslut', 'lan', 'handelseuppgifter'].every((t) => anrop.some((a) => a.startsWith('GET /rest/v1/' + t + '?') && a.includes('forening_id=eq.f1'))), 'varje fråga gäller bara föreningen');
+  ok(allt.budgetar?.[0]?.ar === 2027 && allt.arbeten?.[0]?.rubrik === 'Byta lås' && allt.offerter?.[0]?.anbudsgivare === 'Testlås AB', 'budgeten och offerterna följer med i uttaget');
+  ok(['roller', 'fakturor', 'attester', 'leverantorer', 'logg', 'arenden', 'attestordning', 'dokument', 'avtal', 'beslut', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter'].every((t) => anrop.some((a) => a.startsWith('GET /rest/v1/' + t + '?') && a.includes('forening_id=eq.f1'))), 'varje fråga gäller bara föreningen');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sidan får plats på mobilen');
   ok(fel.length === 0, 'inga fel i konsolen ' + fel.join(' | '));
   await b.close();
