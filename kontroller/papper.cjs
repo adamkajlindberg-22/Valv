@@ -39,6 +39,15 @@ const blad = (pdf) => (pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) ?
   ok(/^Brf Linden/.test(i.huvud) && await f.locator('.ihop > section + .signaturer').count() === 1, 'underskrifterna hålls ihop med protokollets sista paragraf')
   ok(blad(await f.pdf({ preferCSSPageSize: true })) === 1, 'ett vanligt protokoll får plats på ett blad'); await f.close()
 
+  // Listan till förvaltaren finns när föreningen har sagt att förvaltaren betalar.
+  await sida('foreningen'); await p.locator('main').getByRole('button', { name: /^Ändra/ }).first().click(); await p.waitForTimeout(300)
+  await p.locator('select').filter({ hasText: 'Förvaltaren betalar' }).selectOption('nej'); await p.getByRole('button', { name: /^Spara/ }).first().click(); await p.waitForTimeout(500)
+  await sida('ekonomi'); await p.getByRole('tab', { name: /Attesterade/ }).click(); await p.waitForTimeout(300)
+  const oppna = p.waitForEvent('popup'); await p.getByRole('button', { name: 'Skriv ut listan' }).click(); f = await oppna
+  await f.waitForFunction(() => document.fonts.status === 'loaded' && !!document.querySelector('.sum')); await f.waitForTimeout(400); i = await form(f)
+  ok(/^Brf Linden/.test(i.huvud) && /Jost/.test(i.laddat) && /Atkinson/.test(i.laddat) && blad(await f.pdf({ preferCSSPageSize: true })) === 1, 'listan till förvaltaren har samma form och får plats på ett blad')
+  ok(await f.locator('table').evaluate((e) => e.scrollWidth <= e.parentElement.clientWidth && e.querySelectorAll('tbody tr').length > 1), 'tabellen ryms i sidans bredd'); await f.close()
+
   // Rapporterna: ett avsnitt får delas mellan bladen, så att det första bladet inte blir halvtomt.
   await p.emulateMedia({ media: 'print' })
   for (const [s, mest] of [['besiktningar', 2], ['forvaltning', 3], ['handelse', 5], ['underhall', 2]]) {

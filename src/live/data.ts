@@ -206,9 +206,9 @@ export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> 
   }))
 }
 
-// Samma regel som i frågan ovan: står fakturan på sidan Fakturor?
-export const synsUnderFakturor = (f: { status: string; betald: string | null; forfaller: string }) =>
-  f.status !== 'avvisad' && (f.status !== 'attesterad' || (f.betald ? f.betald >= dagarFran(-BETALDA_DAGAR) : f.forfaller >= dagarFran(-OBETALDA_DAGAR)))
+// Samma regel som på sidan Fakturor: står fakturan där? Betalar förvaltaren står den kvar kortare tid.
+export const synsUnderFakturor = (f: { status: string; betald: string | null; forfaller: string }, sjalv: boolean | null) =>
+  f.status !== 'avvisad' && (f.status !== 'attesterad' || (f.betald ? f.betald >= dagarFran(-BETALDA_DAGAR) : f.forfaller >= dagarFran(sjalv === false ? -BETALDA_DAGAR : -OBETALDA_DAGAR)))
 // Alla fakturor som har lagts in, med det som behövs för att hitta dem i Sök.
 export type Fakturarad = { id: string; leverantor: string; fakturanummer: string; belopp: number; bankgiro: string; forfaller: string; status: string; betald: string | null; underlag: string | null }
 export async function hamtaAllaFakturor(foreningId: string): Promise<Fakturarad[]> {

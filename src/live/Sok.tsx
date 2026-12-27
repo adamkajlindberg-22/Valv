@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaAllaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
-  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaBudgetar, synsUnderFakturor,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaBudgetar, synsUnderFakturor, hamtaVemBetalar, lokalIdag,
 } from './data'
 import { SLAGNAMN } from './budget'
 import { TYPNAMN } from './handelse'
@@ -20,17 +20,18 @@ const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sp
 
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
-  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar] = await Promise.all([
+  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar, sjalv] = await Promise.all([
     tom(hamtaAllaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
-    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)),
+    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)), hamtaVemBetalar(f).catch(() => null),
   ])
   const ut: Traff[] = []
   for (const x of fakt) {
-    const syns = synsUnderFakturor(x)
-    ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: syns ? 'ekonomi' : '', titel: `${x.leverantor}, ${kr(x.belopp)}`, fil: syns ? null : x.underlag,
-      rad: `Faktura ${x.fakturanummer}. ${syns ? `Förfaller ${dag(x.forfaller)}` : `Förföll ${datumMedAr(x.forfaller)}`}. ${STATUS[x.status] ?? ''}.${x.betald ? ` Betald ${syns ? dag(x.betald) : datumMedAr(x.betald)}.` : ''}`,
+    // Är fakturan äldre än det som står under Fakturor visas den här, med årtal.
+    const syns = synsUnderFakturor(x, sjalv), nar = syns ? dag : datumMedAr
+    ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: syns ? 'ekonomi' : '', titel: `${x.leverantor}, ${kr(x.belopp)}`, hitta: x.id, fil: syns ? null : x.underlag,
+      rad: `Faktura ${x.fakturanummer}. ${x.forfaller < lokalIdag() ? 'Förföll' : 'Förfaller'} ${nar(x.forfaller)}. ${STATUS[x.status] ?? ''}.${x.betald ? ` Betald ${nar(x.betald)}.` : ''}`,
       text: `${x.leverantor} ${x.fakturanummer} ${x.belopp} ${x.bankgiro}` })
   }
   for (const x of [...ar, ...avsl]) ut.push({ id: 'a' + x.id, grupp: 'Ärenden', sida: 'arenden', titel: x.rubrik, hitta: arendeNr(x.id),

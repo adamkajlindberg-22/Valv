@@ -85,7 +85,7 @@ const oppna = gor(40, (i) => arende(i, 'nytt')), klara = gor(1250, (i) => arende
     await till_f.getByLabel('Vilka fakturor').selectOption('alla'); const alla = await rakna();
     ok(await till_f.getByLabel('Vilka fakturor').inputValue() === 'alla' && alla === iListan && manad > 0 && manad < alla, t(`listan till förvaltaren börjar med de nya, och alla går att välja (${manad} av ${alla})`));
     await p.evaluate(() => { const o = window.open; window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w }; });
-    const [papper] = await Promise.all([p.waitForEvent('popup'), till_f.getByRole('button', { name: 'Skriv ut listan' }).click()]); await papper.waitForFunction(() => !!document.querySelector('.sum') && document.fonts.status === 'loaded' && [...document.fonts].some((x) => /Jost/.test(x.family) && x.status === 'loaded'));
+    const [papper] = await Promise.all([p.waitForEvent('popup'), till_f.getByRole('button', { name: 'Skriv ut listan' }).click()]); await papper.waitForFunction(() => !!document.querySelector('.sum')); await papper.waitForTimeout(400);
     ok(await papper.locator('tbody tr').count() === alla + 1 && /Attesterad av Anna Prov/.test(await papper.locator('tbody tr').first().innerText()) && await papper.locator('.huvud').innerText().then((x) => /Brf Storgården/.test(x)), t('pappret har varje faktura, vem som attesterade och föreningens namn'));
     if (process.env.BILD) require('node:fs').writeFileSync(require('./ut.cjs') + 'stor-forvaltaren.pdf', await papper.pdf({ preferCSSPageSize: true })); await papper.close();
 
@@ -101,6 +101,10 @@ const oppna = gor(40, (i) => arende(i, 'nytt')), klara = gor(1250, (i) => arende
     await falt.fill('NR2399'); await p.waitForTimeout(400);
     ok(await aldre.count() === 1 && /Förföll \d+ \w+ \d{4}\. Attesterad\./.test(await aldre.innerText()) && await aldre.getByRole('button', { name: /Visa fakturan/ }).isVisible(), t('Sök hittar en fem år gammal faktura och kan visa den'));
     await falt.fill('NR2000'); await p.waitForTimeout(400); ok(/Avvisad\./.test(await aldre.first().innerText()), t('Sök hittar en avvisad faktura'));
+    await falt.fill('NR290'); await p.waitForTimeout(400); ok(await aldre.count() === 1, t('en faktura som inte längre står under Fakturor visas i Sök i stället för att leda dit'));
+    await falt.fill('NR100'); await p.waitForTimeout(400); await p.locator('[data-test=sok-grupp] button', { hasText: 'Faktura NR100.' }).click(); await p.waitForTimeout(1300);
+    ok(/#ekonomi$/.test(p.url()) && await main.getByRole('tab', { name: /Attesterade/ }).getAttribute('aria-selected') === 'true' && await main.locator('#faktura-f100').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }), t('träffen på en attesterad faktura öppnar rätt flik och visar fakturan, även långt ner i listan'));
+    await till('sok'); await p.waitForTimeout(600);
     await falt.fill('gammal 1249'); await p.waitForTimeout(400);
     await p.locator('[data-test=sok-grupp] button').first().click(); await p.waitForTimeout(1500);
     ok(/#arenden$/.test(p.url()) && /Felanmälan gammal 1249/.test(await text()) && !/Felanmälan gammal 1248/.test(await text()), t('träffen på ett avslutat ärende leder till just det ärendet'));

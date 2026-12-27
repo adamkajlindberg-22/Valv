@@ -186,8 +186,8 @@ export function Mer({ om, children }: { om?: string; children: ReactNode }) {
 
 // Långa listor visas en bit i taget, så att sidan öppnas direkt också när föreningen har tusentals rader.
 // På papper kommer allt med: en utskrift som slutar mitt i säger inte att den gör det.
-export function useFler(antal: number, steg = 25) {
-  const [visas, setVisas] = useState(steg)
+export function useFler(antal: number, steg = 25, minst = 0) {
+  const [visas, setVisas] = useState(() => Math.max(steg, Math.ceil(minst / steg) * steg))
   useEffect(() => {
     const allt = () => flushSync(() => setVisas(Infinity))
     addEventListener('beforeprint', allt)

@@ -10,6 +10,12 @@ export const FRAGA_FORSLAG = 'valv-fraga-forslag'
 // Sök lämnar över vad som ska stå i sökfältet på sidan man kommer till, så att raden man valde är den som syns.
 let hitta: { sida: string; ord: string } | null = null
 export const lamnaHitta = (sida: string, ord: string) => { hitta = { sida, ord } }
+// Hämtar det som lämnades till sidan, en gång.
+export function taHitta(sida: string): string | null {
+  const ord = hitta?.sida === sida ? hitta.ord : null
+  if (ord) hitta = null
+  return ord
+}
 // Ger ordet när sidan öppnas, och rullar fram till rätt rubrik när raderna har hämtats.
 export function useHitta(sida: string, rubrik: string, klar: boolean): string {
   const [ord] = useState(() => (hitta?.sida === sida ? hitta.ord : ''))

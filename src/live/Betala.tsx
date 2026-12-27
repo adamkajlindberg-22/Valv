@@ -74,14 +74,16 @@ function TillForvaltaren({ fakturor, namn, forening }: { fakturor: LiveFaktura[]
 }
 
 // Det som är attesterat och inte betalt. Styrsam flyttar aldrig pengar: den som har betalat i banken säger till här.
-export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, foreningNamn, farBetala, farSkriva, vantar, markera, ladda }: {
-  fakturor: LiveFaktura[]; betalda: LiveFaktura[]; sjalv: boolean | null; satSjalv: (s: boolean) => void
+export function AttBetala({ visa, fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, foreningNamn, farBetala, farSkriva, vantar, markera, ladda }: {
+  visa: string; fakturor: LiveFaktura[]; betalda: LiveFaktura[]; sjalv: boolean | null; satSjalv: (s: boolean) => void
   namn: Record<string, string>; mig: Mig; foreningId: string; foreningNamn: string; farBetala: boolean; farSkriva: boolean
   vantar: Record<string, string>; markera: (f: LiveFaktura) => void; ladda: () => void
 }) {
   const { ga, meddela, meddelaFel } = useApp()
-  const [visarBetalda, setVisarBetalda] = useState(false)
-  const lista = useFler(fakturor.length), klara = useFler(betalda.length)
+  // visa: fakturan man valde i Sök. Listan öppnas så långt att den är med.
+  const plats = (l: LiveFaktura[]) => l.findIndex((f) => f.id === visa) + 1
+  const [visarBetalda, setVisarBetalda] = useState(() => plats(betalda) > 0)
+  const lista = useFler(fakturor.length, 25, plats(fakturor)), klara = useFler(betalda.length, 25, plats(betalda))
   const fragaOm = (id: string) => { try { sessionStorage.setItem(FRAGA_OM, 'faktura:' + id) } catch { /* formuläret öppnas ändå */ } ga('revisorsfragor') }
   const [angrar, setAngrar] = useState('')
   const kopiera = async (text: string, vad: string) => {
@@ -115,7 +117,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
             {fakturor.slice(0, lista.visas).map((f) => {
               const sen = dagarTill(f.forfaller) < 0
               return (
-                <li key={f.id}>
+                <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <span className="font-bold">{f.leverantor}</span>
                     <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
@@ -165,7 +167,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
             : (
               <ul className="mt-4 ark">
                 {betalda.slice(0, klara.visas).map((f) => (
-                  <li key={f.id}>
+                  <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="font-bold">{f.leverantor}</span>
                       <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>

@@ -50,7 +50,7 @@ import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
 import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
-import { useHitta } from './nyhetforslag'
+import { taHitta, useHitta } from './nyhetforslag'
 import { hamtaIgen, useBorta } from './nat'
 import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
@@ -1161,6 +1161,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   const [avvisas, setAvvisas] = useState<{ id: string; orsak: string; fel: string; sparar: boolean } | null>(null)
   const [flik, setFlik] = useState<Flik>(() => oppnaFlik ?? 'attestera')
   useEffect(() => { oppnaFlik = null }, [])
+  const [sokt, setSokt] = useState('')
   const [fakturor, setFakturor] = useState<LiveFaktura[] | null>(null)
   const [grans, setGrans] = useState(25000)
   // Vem som betalar fakturorna: styrelsen själv, förvaltaren, eller inte besvarat.
@@ -1184,15 +1185,23 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   const [mittJav, setMittJav] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    if (!fakturor || !oppnaFaktura) return
-    const id = oppnaFaktura; oppnaFaktura = null
+    if (!fakturor) return
+    const id = oppnaFaktura ?? taHitta('ekonomi'), f = fakturor.find((x) => x.id === id)
+    oppnaFaktura = null
+    if (!f) return
+    if (f.status === 'attesterad') setFlik('betala')
+    setSokt(f.id)
+  }, [fakturor])
+  // Fakturan man valde på Idag eller i Sök visas när rätt flik har öppnats.
+  useEffect(() => {
+    if (!sokt) return
     requestAnimationFrame(() => {
-      const el = document.getElementById('faktura-' + id)
+      const el = document.getElementById('faktura-' + sokt)
       if (!el) return
       el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       el.focus({ preventScroll: true })
     })
-  }, [fakturor])
+  }, [sokt])
   // Läses om efter varje sparad attest, så att det som visas alltid är det som står i databasen.
   const [version, setVersion] = useState(0)
   const ladda = useCallback(() => setVersion((v) => v + 1), [])
@@ -1466,7 +1475,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
       )}
       {flik === 'attestera' && synas.length > 0 && <div className="mt-6"><Etikett>Jämför bankgirot här med det på fakturan. Stämmer det inte ska fakturan inte attesteras. Säg till {mig.roll === 'kassor' ? 'ordföranden' : 'kassören'} eller förvaltaren.</Etikett></div>}
       {flik === 'betala' && fakturor && (
-        <AttBetala fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId} foreningNamn={mig.forening?.namn ?? ''}
+        <AttBetala visa={sokt} fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId} foreningNamn={mig.forening?.namn ?? ''}
           farBetala={farBetala} farSkriva={farSkriva} vantar={vantar} ladda={ladda}
           markera={(f) => borja(f, 'betald', `Fakturan från ${f.leverantor} på ${kr(f.belopp)} markeras som betald om ${angraTid()}.`)} />
       )}
