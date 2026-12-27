@@ -20,7 +20,8 @@ function start() {
   const prickar = [...film.querySelectorAll<HTMLButtonElement>('.film-prickar button')]
   const kapitel = [...film.querySelectorAll<HTMLElement>('.film-steg > li')]
   const moment = kapitel.map((li) => [...li.querySelectorAll<HTMLElement>('.film-moment li')])
-  const namn = filmer.map((v) => (v.querySelector('source')?.getAttribute('src') ?? '').replace(/^.*\//, '').replace(/\.mp4$/, ''))
+  // Namnet står för sig: filen får ett tillägg i namnet när sidan byggs.
+  const namn = filmer.map((v) => v.dataset.namn ?? '')
   const rorlig = !lugn.matches
   let vald = 1
   let syns = false

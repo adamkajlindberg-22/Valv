@@ -27,6 +27,18 @@ let fel = 0; const ok = (v, t) => { console.log((v ? 'OK   ' : 'FEL  ') + t); if
     ok(spelar.join(',') === 'x----,-x---,--x--,---x-,----x', `${namn}: bara den valda filmen spelas (${spelar.join(',')})`);
     ok(await p.locator('.film-prickar button[aria-current="step"]').count() === 1, `${namn}: ett streck är markerat`);
     ok(svar.length >= 5 && svar.every((s) => s === 200 || s === 206), `${namn}: filmerna hämtas utan fel (${svar.length})`);
+    // Texten bredvid följer filmen: mitt i varje moment är rätt rad markerad.
+    // Testservern kan inte spola i en film, så tiden ställs på elementet och sidan får veta att den har ändrats.
+    const tider = require('../hemsida/filmer/tider.json'), fel2 = [];
+    for (let i = 1; i <= 5; i++) {
+      const vem = await p.evaluate((i) => document.querySelector(`#film video[data-film="${i}"]`).dataset.namn, i);
+      if (tider[vem]?.length !== 3) { fel2.push(`film ${i} (${vem}) saknar tider`); continue }
+      for (const [k, start] of tider[vem].entries()) {
+        const nu = await p.evaluate(([i, t]) => { const v = document.querySelector(`#film video[data-film="${i}"]`); v.pause(); Object.defineProperty(v, 'currentTime', { get: () => t, configurable: true }); v.dispatchEvent(new Event('seeked')); delete v.currentTime; return [...document.querySelectorAll(`.film-steg > li[data-steg="${i}"] .film-moment li`)].findIndex((l) => l.getAttribute('aria-current')) }, [i, start + 0.8]);
+        if (nu !== k) fel2.push(`${vem} ${start} s: rad ${nu + 1}`);
+      }
+    }
+    ok(!fel2.length, `${namn}: texten markerar momentet som filmen visar ${fel2.join(', ')}`);
     ok(await p.evaluate(() => [...document.querySelectorAll('#film video')].every((v) => !v.controls)), `${namn}: inga reglage när filmen följer scrollen`);
     const knapp = await p.locator('a', { hasText: 'Prova utan konto' }).first().getAttribute('href');
     ok(/app\/\?visning/.test(knapp || ''), `${namn}: Prova utan konto leder till visningsläget`);
