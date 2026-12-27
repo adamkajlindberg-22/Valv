@@ -412,7 +412,7 @@ function LoggaInMedKod({ lankfel = '', utloggad = false }: { lankfel?: string; u
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
         : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
       {utloggad && steg === 'epost' && !fel && (
-        <p role="status" data-test="utloggad" className="mb-6 rounded-card border border-line bg-bg px-4 py-3">Du har blivit utloggad. Logga in igen, så fortsätter du där du var. Text som du höll på att skriva finns kvar på den här enheten.</p>
+        <p role="status" data-test="utloggad" className="mb-6 rounded-card border border-line bg-bg px-4 py-3">Du har blivit utloggad. Logga in igen, så fortsätter du där du var.</p>
       )}
       {steg === 'epost' ? (
         <form onSubmit={skickaKod} className="space-y-5">

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Falt, inmatning, Knapp, useApp } from '../ui'
+import { Falt, inmatning, Knapp, useApp, UtkastRad } from '../ui'
+import { hamtaUtkast, useUtkast } from '../utkast'
 import { HANDELSETYPER, lokalIdag, loggaHandelse, nyttArende, type Dok, type Handelse, type LiveArende } from './data'
 import { oppnaFil, skydda } from './hjalp'
 import { datumIhop as datumMedAr, felText } from './text'
@@ -32,7 +33,9 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
   const idag = lokalIdag()
   const [datum, setDatum] = useState(idag)
   const [typ, setTyp] = useState('samtal')
-  const [text, setText] = useState('')
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>(`handelse:${a.id}`))
+  const [text, setText] = useState(forra?.text ?? '')
+  const slang = useUtkast(`handelse:${a.id}`, { text }, text.trim() !== '')
   const [dokId, setDokId] = useState('')
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
@@ -45,6 +48,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
     setFel(''); setSparar(true)
     try {
       await loggaHandelse(a.id, { datum, typ, text, dokumentId: dokId || null })
+      slang(); setForra(null)
       setSkriver(false); setText(''); setDokId(''); setDatum(idag)
       klar('Händelsen står i loggen. Den går inte att ändra i efterhand.')
     } catch (err) { setFel(`Händelsen sparades inte. ${felText(err)}`) }
@@ -83,6 +87,7 @@ export function Handelselogg({ a, nr, rader, dokument, namn, foreningNamn, farSk
             </Falt>
           </div>
           <div className="mt-4 space-y-4">
+            {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setForra(null) }} />}
             <Falt etikett="Vad som sades eller gjordes" hjalp="Till exempel vem du talade med, vad ni kom överens om och vad som ska hända sedan.">
               <textarea className={`${inmatning} min-h-28`} required minLength={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
             </Falt>
@@ -115,11 +120,14 @@ const KATEGORIER: [string, string][] = [['storning', 'Störning'], ['felanmalan'
 
 // Styrelsen lägger upp ett ärende själv, när någon har ringt eller sagt något i trappan.
 export function NyttArende({ foreningId, klar }: { foreningId: string; klar: (text?: string) => void }) {
-  const [rubrik, setRubrik] = useState('')
-  const [kategori, setKategori] = useState('storning')
-  const [text, setText] = useState('')
-  const [fran, setFran] = useState('')
-  const [kontakt, setKontakt] = useState('')
+  const nyckel = `nytt-arende:${foreningId}`
+  const [forra, setForra] = useState(() => hamtaUtkast<{ rubrik: string; kategori: string; text: string; fran: string; kontakt: string }>(nyckel))
+  const [rubrik, setRubrik] = useState(forra?.rubrik ?? '')
+  const [kategori, setKategori] = useState(forra?.kategori ?? 'storning')
+  const [text, setText] = useState(forra?.text ?? '')
+  const [fran, setFran] = useState(forra?.fran ?? '')
+  const [kontakt, setKontakt] = useState(forra?.kontakt ?? '')
+  const slang = useUtkast(nyckel, { rubrik, kategori, text, fran, kontakt }, [rubrik, text, fran, kontakt].some((x) => x.trim() !== ''))
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
@@ -128,6 +136,7 @@ export function NyttArende({ foreningId, klar }: { foreningId: string; klar: (te
     setFel(''); setSparar(true)
     try {
       await nyttArende(foreningId, { rubrik, kategori, text, fran, kontakt })
+      slang()
       klar(`Ärendet ”${rubrik.trim()}” är upplagt. Skriv i händelseloggen vad som händer sedan.`)
     } catch (err) { setFel(`Ärendet sparades inte. ${felText(err)}`); setSparar(false) }
   }
@@ -136,6 +145,7 @@ export function NyttArende({ foreningId, klar }: { foreningId: string; klar: (te
       <p className="font-bold">Lägg upp ett ärende själv</p>
       <p className="mt-1 text-help text-muted">När någon har ringt eller sagt något i trappan. Ärendet får en händelselogg, där styrelsen skriver vad som sägs och görs.</p>
       <div className="mt-4 space-y-4">
+        {forra && <UtkastRad borjaOm={() => { slang(); setRubrik(''); setKategori('storning'); setText(''); setFran(''); setKontakt(''); setForra(null) }} />}
         <Falt etikett="Vad ärendet gäller" hjalp="Till exempel Hög musik på nätterna i trapphus B."><input className={inmatning} required minLength={3} maxLength={120} value={rubrik} onChange={(e) => setRubrik(e.target.value)} /></Falt>
         <Falt etikett="Slag av ärende">
           <select className={inmatning} value={kategori} onChange={(e) => setKategori(e.target.value)}>{KATEGORIER.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
