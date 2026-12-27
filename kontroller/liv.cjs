@@ -13,7 +13,8 @@ async function tre(namn, viewport) {
   p.on('console', (m) => { if (m.type() === 'error') konsol.push(m.text()) }); p.on('pageerror', (e) => konsol.push(String(e)));
   await p.goto(B + '?hem&resa=3d');
   ok(await p.getByRole('heading', { level: 1 }).isVisible(), `${namn}: rubriken syns innan huset har laddats`);
-  const klart = await p.waitForFunction(() => document.documentElement.dataset.hus === 'klart', null, { timeout: 45000 }).then(() => true, () => false);
+  // Här prövas att alla rum kommer fram, inte farten. Utan grafikkort tar den stora bilden 45–53 sekunder på en långsam maskin.
+  const klart = await p.waitForFunction(() => document.documentElement.dataset.hus === 'klart', null, { timeout: 90000 }).then(() => true, () => false);
   ok(klart, `${namn}: huset och alla sju rum laddas`);
   ok(await p.locator('.resa-scen').getAttribute('aria-hidden') === 'true', `${namn}: bilden läses inte upp`);
   const bilder = new Set();
