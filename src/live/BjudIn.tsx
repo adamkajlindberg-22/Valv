@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Etikett, Ikon, inmatning, Knapp, useApp, DelaKnapp } from '../ui'
+import { Etikett, Ikon, inmatning, Knapp, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import { bjudIn } from './data'
 import { horAvDig } from './Kontakt'
 import { felText } from './text'
@@ -156,7 +156,7 @@ export function NyaLankar({ lankar, foreningNamn, minNamn, igen, fler }: { lanka
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={mejl(lankar.map((l) => encodeURIComponent(l.epost)).join(','), text)}
-          className="inline-flex min-h-12 items-center rounded-knapp bg-primary px-5 font-bold text-on-primary">
+          className={LANK_SOM_KNAPP}>
           {en ? 'Skicka med mejl' : 'Skicka ett mejl till alla'}
         </a>
         <DelaKnapp etikett={en ? 'Dela länken' : 'Dela alla länkar'} titel={amne} text={text} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skelett, useApp, LANK_SOM_KNAPP } from '../ui'
 import { harKontakt } from './Kontakt'
 import { utskriftPa } from './data'
 import {
@@ -264,7 +264,7 @@ function RegistreringKort({ r, klar }: { r: Registrering; klar: () => void }) {
           <p className="mt-2 max-w-prose">Skicka mejlet nedan till {godkand.epost}. Länken gäller i 14 dagar och fungerar bara med den adressen.</p>
           <textarea readOnly rows={10} className={`${inmatning} mt-4 font-sans`} value={godkand.mejl} aria-label="Mejlet till föreningen" />
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a className="knapp inline-flex min-h-[3.25rem] items-center justify-center rounded-knapp bg-primary px-7 font-serif text-[1.1875rem] font-semibold text-on-primary"
+            <a className={LANK_SOM_KNAPP}
               href={`mailto:${godkand.epost}?subject=${encodeURIComponent('Välkommen till Styrsam')}&body=${encodeURIComponent(godkand.mejl)}`}>Öppna i e-postprogrammet</a>
             <Knapp onClick={() => void kopiera(godkand.mejl)}>Kopiera mejlet</Knapp>
             <Knapp variant="lank" onClick={klar}>Klar</Knapp>
