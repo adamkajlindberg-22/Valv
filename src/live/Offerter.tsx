@@ -5,7 +5,7 @@ import {
   hamtaArbeten, hamtaBudgetgrund, hamtaDokument, hamtaJav, hamtaLeverantorer, hamtaNamn, hamtaUnderhall, laddaUpp, lokalIdag, sparaArbete, sparaDokument, sparaOffert, sparaUnderhall, taBortArbete, taBortFil, taBortOffert, valjOffert,
   type Dok, type Mig, type Underhall,
 } from './data'
-import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kontrollerat, medMoms, nejTackText, PRISFORM, prisText, type Arbete, type Jamford, type Kanner, type Koppling, type NyOffert, type NyttArbete, type Offert } from './offert'
+import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kontrollerat, medMoms, nejTackText, PRISFORM, prisText, rubrikFranPlan, type Arbete, type Jamford, type Kanner, type Koppling, type NyOffert, type NyttArbete, type Offert } from './offert'
 import { Filval, harVal, tomtVal, valFel, valTillFil } from './Filval'
 import { oppnaFil } from './hjalp'
 import { FRAGA_FORSLAG, OFFERT_FRAN } from './nyhetforslag'
@@ -130,7 +130,7 @@ function Ett({ a, allt, mig, foreningNamn, foreningId, far, valjer, gor, tillbak
   const noter = useMemo(() => new Map(a.offerter.map((o) => [o.id, anmarkningar(o, a.offerter, { idag: a.valdNar ?? idag, firmor: allt.firmor, jav: allt.jav, antalFakturor: (id) => allt.antal.get(id) ?? 0 })])), [a, allt, idag])
   const kopiera = async (t: string) => { try { await navigator.clipboard.writeText(t); meddela('Texten är kopierad. Klistra in den i ett mejl.') } catch { meddelaFel('Det gick inte att kopiera. Markera texten och kopiera den för hand.') } }
   const fraga = (o: Offert) => {
-    sparaUtkast(`forslag:${foreningId}`, { text: beslutstext(a, o), bakgrund: bakgrund(a, a.valdId === o.id ? o : null) })
+    sparaUtkast(`forslag-offert:${foreningId}`, { text: beslutstext(a, o), bakgrund: bakgrund(a, a.valdId === o.id ? o : null) })
     try { sessionStorage.setItem(FRAGA_FORSLAG, '1') } catch { /* utan lagring öppnas sidan utan formuläret */ }
     ga('forslag')
   }
@@ -287,7 +287,7 @@ function Vald({ a, vald, vem, plan, far, valjer, gor, foreningId, fraga, kopiera
 
 function Arbetsform({ foreningId, arbete, fran, underhall, klar }: { foreningId: string; arbete: Arbete | null; fran?: Underhall; underhall: Underhall[]; klar: (text?: string, id?: string) => void }) {
   const borjan: NyttArbete = arbete ? { rubrik: arbete.rubrik, underlag: arbete.underlag, svarSenast: arbete.svarSenast, prisPer: arbete.prisPer, underhallId: arbete.underhallId }
-    : { rubrik: fran ? `${fran.del}: ${gemen(fran.atgard)}`.slice(0, 200) : '', underlag: null, svarSenast: null, prisPer: 'totalt', underhallId: fran?.id ?? null }
+    : { rubrik: fran ? rubrikFranPlan(fran.del, fran.atgard) : '', underlag: null, svarSenast: null, prisPer: 'totalt', underhallId: fran?.id ?? null }
   const nyckel = `arbete:${foreningId}:${arbete?.id ?? fran?.id ?? 'nytt'}`
   const [utkast, setUtkast] = useState(() => hamtaUtkast<NyttArbete>(nyckel))
   const [d, setD] = useState<NyttArbete>(utkast ?? borjan)

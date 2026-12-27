@@ -65,7 +65,7 @@ const gemen = (t: string) => (/^\p{Lu}[\p{Lu}\d]/u.test(t) ? t : t.charAt(0).toL
 
 export function forfraganText(a: Pick<Arbete, 'rubrik' | 'underlag' | 'svarSenast' | 'prisPer'>, forening: string, avsandare: string): string {
   return [
-    'Hej,', `${forening} vill ha en offert på: ${gemen(a.rubrik)}.`, a.underlag?.trim() || null,
+    'Hej,', `${forening} vill ha en offert på det här arbetet:`, [a.rubrik.trim(), a.underlag?.trim()].filter(Boolean).join('\n'),
     `Skriv gärna i offerten:\n${[
       a.prisPer === 'ar' ? 'Pris per år, med moms' : 'Fast pris, med moms. Om ni inte kan lämna fast pris: ett takpris',
       'Vad som ingår, och vad som inte ingår', a.prisPer === 'ar' ? 'Avtalstid och uppsägningstid' : 'När ni kan börja och när det är klart',
@@ -76,12 +76,17 @@ export function forfraganText(a: Pick<Arbete, 'rubrik' | 'underlag' | 'svarSenas
   ].filter(Boolean).join('\n\n')
 }
 export const nejTackText = (a: Pick<Arbete, 'rubrik'>, forening: string, avsandare: string) =>
-  `Hej,\n\nTack för er offert på ${gemen(a.rubrik)}. Styrelsen har valt en annan firma den här gången.\n\nVi sparar era uppgifter och hör gärna av oss när det är dags för något nytt.\n\nMed vänlig hälsning\n${avsandare}\n${forening}`
+  `Hej,\n\nTack för er offert på ”${a.rubrik.trim()}”. Styrelsen har valt en annan firma den här gången.\n\nVi sparar era uppgifter och hör gärna av oss när det är dags för något nytt.\n\nMed vänlig hälsning\n${avsandare}\n${forening}`
+
+// Rubriken när arbetet kommer från underhållsplanen. Delen av huset skrivs bara ut om texten inte redan säger den:
+// Lägga om taket, men Trapphus: byta belysningen.
+export const rubrikFranPlan = (del: string, atgard: string) =>
+  (atgard.toLowerCase().includes(del.toLowerCase().slice(0, 4)) ? atgard.charAt(0).toUpperCase() + atgard.slice(1) : `${del}: ${gemen(atgard)}`).slice(0, 200)
 
 // Meningen styrelsen beslutar om, och jämförelsen som bakgrund. Går att skriva om innan frågan ställs.
 export const beslutstext = (a: Pick<Arbete, 'rubrik' | 'prisPer'>, o: Offert) => {
   const p = medMoms(o)
-  return `Anta offerten från ${o.firma.trim()} på ${gemen(a.rubrik)}${p == null ? '' : ` för ${kr(p).replace(/\u00a0/g, ' ')}${a.prisPer === 'ar' ? ' om året' : ''} med moms`}`.slice(0, 500)
+  return `Anta offerten från ${o.firma.trim()}: ${gemen(a.rubrik)}${p == null ? '' : `, ${kr(p).replace(/\u00a0/g, ' ')}${a.prisPer === 'ar' ? ' om året' : ''} med moms`}`.slice(0, 500)
 }
 export function bakgrund(a: Arbete, vald: Offert | null): string {
   const rader = jamfor(a.offerter).map((j) => `${j.offert.firma}: ${prisText(j.offert, a).replace(/\u00a0/g, ' ')} med moms, ${gemen(PRISFORM[j.offert.prisform])}${j.offert.kanBorja ? `, kan börja ${gemen(j.offert.kanBorja)}` : ''}.`.replace('Inget pris än med moms, ', 'inget pris än, '))

@@ -22,7 +22,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   const [epost, setEpost] = useState<string[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
-  const [ny, setNy] = useState(() => { try { return farSkriva && sessionStorage.getItem(FRAGA_FORSLAG) === '1' } catch { return false } })
+  const [fran, setFran] = useState(() => { try { return farSkriva && sessionStorage.getItem(FRAGA_FORSLAG) === '1' } catch { return false } })
+  const [ny, setNy] = useState(fran)
   useEffect(() => { try { sessionStorage.removeItem(FRAGA_FORSLAG) } catch { /* utan lagring finns inget att ta bort */ } }, [])
   const [arbetar, setArbetar] = useState('')
 
@@ -61,8 +62,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   }
 
   if (ny) {
-    return <NyttForslagForm foreningId={foreningId} styrelsen={styrelsen} antalOrdinarie={ordinarie.length}
-      klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+    return <NyttForslagForm foreningId={foreningId} styrelsen={styrelsen} antalOrdinarie={ordinarie.length} franOfferter={fran}
+      klar={(text) => { setNy(false); setFran(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
   }
 
   const bordet = (f: Forslag) => {
@@ -229,12 +230,14 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
   )
 }
 
-function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { foreningId: string; styrelsen: Ledamot[]; antalOrdinarie: number; klar: (text?: string) => void }) {
+function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, franOfferter, klar }: { franOfferter: boolean; foreningId: string; styrelsen: Ledamot[]; antalOrdinarie: number; klar: (text?: string) => void }) {
   const { meddelaFel } = useApp()
-  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string; bakgrund: string }>(`forslag:${foreningId}`))
+  // Frågan från Jämför offerter har ett eget utkast, så att en egen halvskriven fråga ligger kvar.
+  const nyckel = `${franOfferter ? 'forslag-offert' : 'forslag'}:${foreningId}`
+  const [forra, setForra] = useState(() => hamtaUtkast<{ text: string; bakgrund: string }>(nyckel))
   const [text, setText] = useState(forra?.text ?? '')
   const [bakgrund, setBakgrund] = useState(forra?.bakgrund ?? '')
-  const slang = useUtkast(`forslag:${foreningId}`, { text, bakgrund }, text.trim() !== '' || bakgrund.trim() !== '')
+  const slang = useUtkast(nyckel, { text, bakgrund }, text.trim() !== '' || bakgrund.trim() !== '')
   const [senast, setSenast] = useState(dagarFran(5))
   const [ansvarig, setAnsvarig] = useState('')
   const [uppfoljning, setUppfoljning] = useState('')
@@ -262,7 +265,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, klar }: { fore
         ingress={`Frågan går till de ${antalOrdinarie} ordinarie ledamöterna. Ditt eget svar räknas som ja.`} />
       <Kort>
         <div className="space-y-5">
-          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setBakgrund(''); setForra(null) }} />}
+          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setBakgrund(''); setForra(null) }}>{franOfferter ? 'Ifyllt från Jämför offerter. Läs igenom innan du ställer frågan.' : undefined}</UtkastRad>}
           <Falt etikett="Vad styrelsen ska besluta" hjalp="Skriv det som en mening som går att svara ja eller nej på. Till exempel: Anta offerten på 48 000 kronor för stamspolning.">
             <textarea rows={3} className={inmatning} maxLength={500} required minLength={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>

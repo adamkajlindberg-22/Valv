@@ -82,6 +82,11 @@ const tal = (t) => Number((t.match(/-?[\d ]+/g) || ['NaN']).map((x) => x.replace
     const fot = await p.locator('.budgetfot').boundingBox(), nav = bredd < 768 ? await p.locator('nav[aria-label=Huvudmeny]').last().boundingBox() : null;
     ok(!nav || fot.y + fot.height <= nav.y + 1, t('raden med Spara ligger ovanför menyn'));
     await knapp('Spara beloppen').click(); await p.locator('[data-test=svar]').waitFor(); await p.waitForTimeout(500);
+    if (bredd > 900) {
+      await p.evaluate(() => { const o = window.open; window.open = (...a) => { const w = o(...a); if (w) w.print = () => {}; return w } });
+      const [papper] = await Promise.all([p.waitForEvent('popup'), knapp('Skriv ut till mötet').click()]); await papper.waitForTimeout(500);
+      const pdf = await papper.pdf({ format: 'A4', preferCSSPageSize: true }); ok((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length === 1, t('budgeten till mötet ryms på ett blad')); await papper.close();
+    }
     // Styrelsen antar budgeten, och nyheten till de boende är skriven.
     await knapp('Styrelsen har antagit budgeten').click(); await p.locator('[data-test=anta] button[type=submit]').click(); await p.waitForTimeout(800);
     ok(!(await knapp('Ändra beloppen').count()) && (await text()).includes('Antagen'), t('en antagen budget går inte att ändra'));
@@ -122,6 +127,7 @@ const tal = (t) => Number((t.match(/-?[\d ]+/g) || ['NaN']).map((x) => x.replace
     await matt('valet');
     await knapp('Fråga styrelsen').click(); await p.locator('[data-test=forslag-form]').waitFor();
     ok(/231 000 kr/.test((await p.locator('[data-test=forslag-form] textarea').first().inputValue()).replace(/[\u00a0\u202f]/g, ' ')), t('frågan till styrelsen är färdigskriven'));
+    ok(/Ifyllt från Jämför offerter/.test(await text(p.locator('[data-test=utkast-rad]'))), t('frågan säger varifrån texten kommer'));
     await knapp('Avbryt').click(); await till('offerter'); await m.locator('[data-test=arbete]', { hasText: 'Städning' }).click();
     await p.locator('[data-test=vald] summary').click(); await knapp('Ångra valet').click(); await p.waitForTimeout(600);
     ok(await knapp('Lägg in en offert').count() === 1, t('valet går att ångra'));

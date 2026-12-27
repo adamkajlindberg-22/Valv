@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kandFirma, medMoms, nejTackText, prisText } from '../src/live/offert.ts'
+import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kandFirma, medMoms, nejTackText, prisText, rubrikFranPlan } from '../src/live/offert.ts'
 
 const o = (firma, pris, extra = {}) => ({ id: firma, firma, orgnr: null, pris, moms: 'inkl', prisform: 'fast', ingar: null, ingarInte: null, giltigTill: null, kanBorja: null, garanti: null, fskatt: false, forsakring: false, referenser: false, dokumentId: null, inkom: '', ...extra })
 const arbete = (offerter, extra = {}) => ({ id: 'w', rubrik: 'LED-belysning i trapphusen', underlag: null, svarSenast: null, prisPer: 'totalt', underhallId: null, valdId: null, valdNar: null, valdAv: null, motivering: null, skapad: '', offerter, ...extra })
@@ -37,10 +37,12 @@ test('det som är viktigt att veta sägs, allvarligast först', () => {
 test('texterna till firmorna och till styrelsen', () => {
   const vald = o('Lumen Elinstallation AB', 37000, { moms: 'exkl', kanBorja: 'I februari' })
   const w = arbete([vald, o('Elfirman', null)], { motivering: 'Lägst pris.', svarSenast: '2027-02-01', underlag: 'Fyra trapphus.' })
-  assert.equal(beslutstext(w, vald), 'Anta offerten från Lumen Elinstallation AB på LED-belysning i trapphusen för 46 250 kr med moms')
+  assert.equal(beslutstext(w, vald), 'Anta offerten från Lumen Elinstallation AB: LED-belysning i trapphusen, 46 250 kr med moms')
   assert.equal(bakgrund(w, vald), 'Styrelsen har fått 2 offerter:\nLumen Elinstallation AB: 46 250 kr med moms, fast pris, kan börja i februari.\nElfirman: inget pris än, fast pris.\nSkäl: Lägst pris.')
   const f = forfraganText(w, 'Brf Linden', 'Birgitta Holm')
-  assert.match(f, /offert på: LED-belysning i trapphusen\.\n\nFyra trapphus\./); assert.match(f, /senast 1 februari 2027/); assert.match(f, /takpris/); assert.doesNotMatch(f, /!/)
+  assert.match(f, /offert på det här arbetet:\n\nLED-belysning i trapphusen\nFyra trapphus\./); assert.match(f, /senast 1 februari 2027/); assert.match(f, /takpris/); assert.doesNotMatch(f, /!/)
   assert.match(forfraganText({ ...w, prisPer: 'ar', svarSenast: null }, 'Brf Linden', 'B'), /Pris per år/)
+  assert.equal(rubrikFranPlan('Tak', 'lägga om taket och byta plåtdetaljer'), 'Lägga om taket och byta plåtdetaljer')
+  assert.equal(rubrikFranPlan('Trapphus', 'Byta belysningen till LED'), 'Trapphus: byta belysningen till LED')
   assert.match(nejTackText(w, 'Brf Linden', 'Birgitta Holm'), /valt en annan firma/)
 })
