@@ -95,8 +95,10 @@ export function Logo() {
 /* ---------- Knappar: helt rundade, minst 48 px, högst en primär per skärm ---------- */
 // En länk som ser ut som den primära knappen, för en riktig adress som ska gå att öppna i ny flik eller spara.
 export const LANK_SOM_KNAPP = 'knapp knapp-primar inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-knapp bg-primary px-7 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-on-primary no-underline'
-type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean }
-export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled }: KnappProps) {
+type KnappProps = { children: ReactNode; onClick?: () => void; variant?: 'primar' | 'sekundar' | 'lank' | 'fara'; full?: boolean; ikon?: string; type?: 'button' | 'submit'; disabled?: boolean; upptagen?: boolean }
+// En upptagen knapp gör inget när man trycker, men behåller fokus. En avstängd knapp tappar det, och då börjar den som
+// går med tangentbordet om från sidans topp.
+export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, type = 'button', disabled, upptagen }: KnappProps) {
   const bas = 'knapp utskrift-dold inline-flex min-h-[3.25rem] py-2 items-center justify-center gap-2 rounded-knapp font-serif text-[1.1875rem] font-semibold tracking-[0.01em] transition-[background-color,border-color,box-shadow] duration-200 disabled:opacity-50'
   const stil = {
     primar: 'knapp-primar px-7 bg-primary text-on-primary',
@@ -105,7 +107,7 @@ export function Knapp({ children, onClick, variant = 'sekundar', full, ikon, typ
     fara: 'px-6 border border-err bg-card text-err hover:bg-err-soft',
   }[variant]
   return (
-    <motion.button type={type} disabled={disabled} whileTap={{ scale: 0.98 }} transition={t('snabb')} onClick={onClick} className={`${bas} ${stil} ${full ? 'w-full' : ''}`}>
+    <motion.button type={type} disabled={disabled} aria-disabled={upptagen || undefined} whileTap={{ scale: 0.98 }} transition={t('snabb')} onClick={upptagen ? undefined : onClick} className={`${bas} ${stil} ${full ? 'w-full' : ''}`}>
       {ikon && <Ikon namn={ikon} className="size-5" />}
       {children}
     </motion.button>

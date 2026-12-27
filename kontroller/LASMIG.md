@@ -1,6 +1,6 @@
 # Webbläsarkontrollerna
 
-Trettionio kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
+Fyrtioåtta kontroller som går igenom appen, hemsidan och prototypen i Chrome, på telefonens och datorns bredd, som en
 användare skulle göra. De kör mot egna byggen på den här datorn. Appen byggs med en adress som inte finns, och
 kontrollerna och visningsläget svarar själva på det appen frågar databasen om. Ingenting rör den riktiga databasen.
 
@@ -45,6 +45,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |
 | `foreningar` | Den som har uppdrag i flera föreningar: byte, rollen i varje förening och att inget från den förra följer med |
+| `liggande` | Telefonen på sidan: rubriken, ingressen och knapparna på startsidan, rummen, filmen och banden i appen får plats i en låg bild |
 | `tillganglighet` | Tillgängligheten med axe mot WCAG 2.2 nivå AA: appens sidor och hemsidan, på telefon och dator, i dagsläge och kvällsläge. Börjar med att visa att axe hittar fel som läggs in med flit. `TILLG_ALLT=1` går igenom alla sidor i alla fyra kombinationer |
 | `valkommen`, `nytt4`, `ram` | Första besöket, länkar mellan hemsidan och appen, inbäddning |
 

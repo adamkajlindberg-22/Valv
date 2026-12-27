@@ -113,7 +113,7 @@ html.resa3d .resa-in:hover { text-decoration: underline; text-decoration-color: 
 html.resa3d .resa.rullat .resa-in:not(:focus-visible) { opacity: 0; visibility: hidden; }
 html.resa3d .resa-in { transition: opacity .25s, visibility .25s; }
 @keyframes tand { 50% { background: #B98D46; box-shadow: none; } }
-@media (max-width: 899px) { html.resa3d .resa-in { left: 50%; top: calc(100svh - 4.25rem); transform: translateX(-50%); padding: 0 1.25rem; border-radius: 3px; background: rgb(11 16 32 / .86); white-space: nowrap; } }
+@media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) { html.resa3d .resa-in { left: 50%; top: calc(100svh - 4.25rem); transform: translateX(-50%); padding: 0 1.25rem; border-radius: 3px; background: rgb(11 16 32 / .86); white-space: nowrap; } }
 @media (max-height: 619px) { html.resa3d .resa-in { display: none; } }
 .kapitel-bild { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 2.25rem; border-radius: 3px; }
 /* Rummen som länkar, i samma ordning som i huset: vinden överst och porten längst ned. */
@@ -132,7 +132,7 @@ html.js .kapitel-topp .kapitel-text > :nth-child(2) { animation-delay: .14s; }
 html.js .kapitel-topp .kapitel-text > :nth-child(3) { animation-delay: .28s; }
 @keyframes in-topp { from { opacity: 0; transform: translateY(1.25rem); } }
 @media (prefers-reduced-motion: reduce) { html.js .kapitel-topp .kapitel-text > * { animation: none; } }
-@media (min-width: 900px) {
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) {
   .kapitel-text { padding-inline: 3rem; }
   .kapitel-text > * { max-width: 34rem; }
   .kapitel-topp { display: grid; align-items: center; padding-top: 4rem; }
@@ -143,7 +143,7 @@ html.js .kapitel-topp .kapitel-text > :nth-child(3) { animation-delay: .28s; }
   .kapitel-bild { margin: 0; }
 }
 /* På telefonen står texten överst i första bilden och under rummet i de andra. */
-@media (max-width: 899px) {
+@media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) {
   .resa-dis { background: linear-gradient(180deg, rgb(11 16 32 / .8), rgb(11 16 32 / .5) 42%, transparent 60%); }
 }
 
@@ -161,7 +161,7 @@ html.resa3d .kapitel-text { position: sticky; opacity: 0; transition: opacity .4
 html.resa3d .kapitel.har .kapitel-text, html.resa3d .kapitel-text:focus-within { opacity: 1; }
 html.resa3d .kapitel-topp .kapitel-text { padding-top: 7rem; top: 0; }
 html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
-@media (min-width: 900px) {
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) {
   /* Hela bredden används: texten har sin tredjedel och rummet resten. --h är textens höjd, uppmätt av resa.ts. */
   html.resa3d .kapitel-text { max-width: none; padding-inline: max(3rem, 4vw); top: calc(50svh - var(--h, 24rem) / 2); display: flex; flex-direction: column; align-items: flex-start; }
   html.resa3d .kapitel-topp .kapitel-text { top: 0; min-height: 100svh; justify-content: center; }
@@ -186,7 +186,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 .resa-plan rect { fill: #27325A; transition: fill .5s; }
 .resa-plan rect.varit { fill: #A67C3C; }
 .resa-plan rect.har { fill: #FFD892; }
-@media (max-width: 899px) {
+@media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) {
   html.resa3d .kapitel:not(.kapitel-topp) .kapitel-text { top: 55svh; min-height: 45svh; padding-bottom: 1.5rem; }
   html.resa3d .kapitel:not(.kapitel-topp) { min-height: 165svh; }
   html.resa3d .kapitel-oppet .kapitel-text { top: 50svh; }
@@ -217,6 +217,41 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
   /* Sista bilden: hela huset i morgonljuset, med två rader text under. */
   html.resa3d .kapitel.kapitel-slut .kapitel-text { top: 76svh; min-height: 24svh; }
   html.resa3d .resa-scen.nere[data-nr="9"] .resa-dis::before { background: linear-gradient(0deg, #0B1020 12%, rgb(11 16 32 / .88) 24%, transparent 40%); }
+}
+/* Låga skärmar på bredden: en telefon som hålls på sidan. Texten står bredvid huset som på datorn, men tätare, så att rubriken,
+   texten och knapparna får plats i en och samma bild. Brytpunkten står också i resa.ts. */
+@media (min-width: 900px) and (max-height: 660px) { .hs-rubrik { font-size: min(6.4vw, 8.6svh); } }
+@media (min-width: 560px) and (max-height: 499.98px) {
+  .hs-huvud:not(.fast) > div, html.resa3d .hs-huvud:not(.fast) > div { padding: .625rem max(1.5rem, 3vw); }
+  .kapitel-text, html.resa3d .kapitel-text { padding-inline: max(1.5rem, 3vw); }
+  .resa-dis { background: linear-gradient(90deg, rgb(11 16 32 / .94), rgb(11 16 32 / .88) 28%, rgb(11 16 32 / .66) 42%, rgb(11 16 32 / .22) 54%, transparent 64%); }
+  .resa-dis::before { background: linear-gradient(270deg, rgb(11 16 32 / .94), rgb(11 16 32 / .88) 28%, rgb(11 16 32 / .66) 38%, rgb(11 16 32 / .2) 46%, transparent 54%); }
+  .kapitel-topp { padding-top: 3.25rem; }
+  .kapitel-topp .kapitel-text > *, html.resa3d .kapitel-topp .kapitel-text > * { max-width: 25rem; width: 48vw; }
+  html.resa3d .kapitel-topp .kapitel-text { padding-top: 3.25rem; }
+  .hs-rubrik { font-size: min(5.2vw, 11.5svh); line-height: 1.04; }
+  .kapitel-topp .hs-ingress { margin-top: .75rem; font-size: 1.0625rem; line-height: 1.4; }
+  .kapitel-topp .hs-hero-val { margin-top: 1rem; gap: .25rem 1.25rem; }
+  .kapitel-topp .hs-knapp { min-height: 3rem; padding: 0 1.25rem; font-size: 1.125rem; }
+  html.resa3d .kapitel:not(.kapitel-topp) .kapitel-text { top: max(.5rem, calc(50svh - var(--h, 18rem) / 2)); }
+  html.resa3d .kapitel:not(.kapitel-topp) .kapitel-text > * { width: 33vw; }
+  html.resa3d .kapitel h2, .kapitel h2 { font-size: min(1.75rem, 8svh); }
+  html.resa3d .kapitel h2 + p, .kapitel h2 + p { margin-top: .375rem; font-size: 1rem; line-height: 1.3; }
+  html.resa3d .kapitel-lista, .kapitel-lista { margin-top: .5rem; font-size: 1rem; line-height: 1.25; }
+  html.resa3d .kapitel-lista li, .kapitel-lista li { padding: .3125rem 0; }
+  html.resa3d .kapitel-lank, .kapitel-lank { margin-top: 0; }
+  html.resa3d .kapitel-oppet .kapitel-text > * { width: 41vw !important; }
+  .kapitel-rum, html.resa3d .kapitel-rum { margin-top: .5rem; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; }
+  .kapitel-rum li:first-child { grid-column: 1 / -1; }
+  .kapitel-rum a { min-height: 2.75rem; gap: .625rem; font-size: 1.0625rem; line-height: 1.1; border-bottom: 0 !important; }
+  html:not(.resa3d) .kapitel:not(.kapitel-topp) { gap: 1.5rem; padding: 1.25rem max(1.5rem, 3vw); }
+  html.resa3d .resa-plan { display: none; }
+}
+@media (min-width: 560px) and (max-width: 759.98px) and (max-height: 499.98px) {
+  .kapitel-topp .kapitel-text > *, html.resa3d .kapitel-topp .kapitel-text > * { width: 54vw; }
+  .kapitel-topp .hs-hero-val { gap: .25rem .875rem; }
+  .kapitel-topp .hs-knapp { padding: 0 1rem; }
+  .kapitel-topp .hs-hero-val .hs-lank-ljus { font-size: 1rem; }
 }
 
 /* ---- Stora bilder ur huset, från kant till kant. De glider lite långsammare än sidan där webbläsaren kan det. */
@@ -257,7 +292,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 /* Skenet bakom telefonen är bredare än en mobilskärm och får inte göra sidan bredare. */
 .film { position: relative; overflow-x: clip; background: var(--himmel-lag); color: var(--c-pa-natt); }
 .film-scen { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem 5rem; max-width: 82rem; margin: 0 auto; padding: 5.5rem 1.375rem; }
-@media (min-width: 900px) { .film-scen { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: 8rem 3rem; } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { .film-scen { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: 8rem 3rem; } }
 .film-titel { font-family: var(--font-serif); font-weight: 300; font-size: clamp(2.125rem, 4.3vw, 3.75rem); line-height: 1.06; letter-spacing: -0.018em; }
 .film-steg { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; gap: 0; }
 .film-steg > li { padding: 1.5rem 0; border-top: 1px solid rgb(243 241 234 / .16); }
@@ -282,7 +317,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
   html.rorlig .film-bild { perspective: 1500px; }
   html.rorlig .telefon { transform: rotateY(-7deg) rotateX(2deg); }
   html.rorlig .film[data-steg="2"] .telefon, html.rorlig .film[data-steg="4"] .telefon { transform: rotateY(5deg) rotateX(1deg); }
-  @media (max-width: 899px) { html.rorlig .film:not([data-steg="0"]) .telefon { transform: none; } }
+  @media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) { html.rorlig .film:not([data-steg="0"]) .telefon { transform: none; } }
 }
 .skarm { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--tw) * .108); background: #F4F3EF; }
 .skarm::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(118deg, rgb(255 255 255 / .13), rgb(255 255 255 / 0) 32%); box-shadow: inset 0 0 0 1px rgb(10 13 25 / .35); }
@@ -295,7 +330,7 @@ html.resa3d .kapitel h2, html.resa3d .kapitel h1 { text-wrap: balance; }
 html.js .film-prickar { display: flex; justify-content: space-between; gap: .75rem; width: 100%; max-width: 24rem; margin-inline: auto; }
 .film-prickar .kort { display: none; }
 @media (max-width: 499px) { .film-prickar .lang { display: none; } .film-prickar .kort { display: inline; } }
-@media (min-width: 900px) { html.js .film-prickar { grid-column: 2; margin-top: -1rem; gap: 1.75rem; justify-content: center; max-width: none; } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { html.js .film-prickar { grid-column: 2; margin-top: -1rem; gap: 1.75rem; justify-content: center; max-width: none; } }
 .film-prickar button { display: grid; align-content: center; gap: .4rem; min-width: 2.75rem; min-height: 2.75rem; padding: .25rem 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--c-pa-natt-svag); cursor: pointer; }
 .film-prickar button b { font-weight: 400; }
 .film-prickar button[aria-current] { color: var(--c-pa-natt); }
@@ -312,14 +347,14 @@ html.js:not(.rorlig) .film:not([data-film="1"]) .film-steg > li[data-steg="1"], 
 /* Rörlig film: avsnittet är fem skärmar högt och scenen står still medan man scrollar. Varje skärm är en film. */
 html.rorlig .film { height: calc((var(--steg) + 1) * 100svh); }
 html.rorlig .film-scen { position: sticky; top: 0; height: 100svh; padding-top: 1.25rem; padding-bottom: 1rem; grid-template-rows: minmax(0, 1fr) auto auto; gap: 1rem; overflow: hidden; }
-@media (min-width: 900px) { html.rorlig .film-scen { grid-template-rows: minmax(0, 1fr) auto; gap: 1rem 5rem; padding-top: 2rem; padding-bottom: 1.5rem; } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { html.rorlig .film-scen { grid-template-rows: minmax(0, 1fr) auto; gap: 1rem 5rem; padding-top: 2rem; padding-bottom: 1.5rem; } }
 html.rorlig .film-text { position: relative; order: 2; min-height: 12.5rem; }
-@media (min-width: 900px) { html.rorlig .film-text { order: 0; min-height: 24rem; grid-row: 1 / 3; align-self: center; } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { html.rorlig .film-text { order: 0; min-height: 24rem; grid-row: 1 / 3; align-self: center; } }
 html.rorlig .film-bild { min-height: 0; }
 html.rorlig .film-prickar { order: 3; }
-@media (min-width: 900px) { html.rorlig .film-prickar { order: 0; grid-column: 2; margin-top: 0; } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { html.rorlig .film-prickar { order: 0; grid-column: 2; margin-top: 0; } }
 html.rorlig .telefon { --tw: min(17rem, 64vw, calc((100svh - 19.5rem) / 2)); transition: transform 1.3s var(--ease-mjuk), opacity .6s; }
-@media (min-width: 900px) { html.rorlig .telefon { --tw: min(26rem, calc((100svh - 8.5rem) / 2)); } }
+@media (min-width: 900px), (min-width: 560px) and (max-height: 499.98px) { html.rorlig .telefon { --tw: min(26rem, calc((100svh - 8.5rem) / 2)); } }
 html.rorlig .film[data-steg="0"] .telefon { transform: rotateY(-34deg) rotateX(9deg) translateZ(-60px); opacity: .7; }
 html.rorlig .film-titel { font-size: clamp(2.5rem, 5.4vw, 4.75rem); max-width: 9em; transition: opacity .5s, transform .7s var(--ease-mjuk); }
 html.rorlig .film-titel::after { content: "Scrolla vidare"; display: block; margin-top: 1.5rem; font-family: var(--font-sans); font-size: 1.125rem; font-weight: 400; letter-spacing: 0; color: var(--c-pa-natt-svag); }
@@ -335,15 +370,29 @@ html.rorlig .film-moment li.forbi { color: var(--c-pa-natt-svag); }
 html.rorlig .film-moment li.forbi::after { transform: scaleY(1); opacity: .45; }
 html.rorlig .film-moment li[aria-current] { color: var(--c-pa-natt); }
 /* På en telefon får texten under filmen plats med ett moment i taget. */
-@media (max-width: 899px) {
+@media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) {
   html.rorlig .film-moment { display: grid; margin-top: 1rem; }
   html.rorlig .film-moment li { grid-area: 1 / 1; opacity: 0; transform: translateY(.5rem); }
   html.rorlig .film-moment li[aria-current] { opacity: 1; transform: none; }
 }
 html.rorlig .film-not { position: absolute; bottom: 0; left: 0; margin: 0; opacity: 0; transition: opacity .5s; }
 html.rorlig .film.e1 .film-not { opacity: 1; }
-@media (max-width: 899px) { html.rorlig .film-not { display: none; } html.rorlig .film-titel::after { margin-top: .75rem; } }
+@media (max-width: 899px) and (min-height: 500px), (max-width: 559.98px) { html.rorlig .film-not { display: none; } html.rorlig .film-titel::after { margin-top: .75rem; } }
 /* Filmerna tonar över i varandra. */
+/* En telefon på sidan: texten till vänster och telefonen i hela skärmens höjd till höger. */
+@media (min-width: 560px) and (max-height: 499.98px) {
+  html.rorlig .film-scen { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .25rem 2rem; padding: .75rem max(1.5rem, 3vw) .5rem; }
+  html.rorlig .film-text { min-height: 15rem; }
+  html.rorlig .film-titel { font-size: 2.25rem; }
+  html.rorlig .film-steg h3 { font-size: 1.75rem; }
+  html.rorlig .film-moment { margin-top: .75rem; gap: .5rem; }
+  html.rorlig .film-moment li { font-size: 1.0625rem; line-height: 1.35; }
+  html.rorlig .film-not { display: none; }
+  html.rorlig .film-text { grid-row: 1; align-self: start; padding-top: 1rem; min-height: 12rem; }
+  html.rorlig .film-bild { grid-area: 1 / 2 / 3 / 3; }
+  html.rorlig .telefon { --tw: calc(50svh - .75rem); }
+  html.rorlig .film-prickar { grid-area: 2 / 1; justify-content: flex-start; gap: 1rem; }
+}
 html.rorlig .film-video { display: block; opacity: 0; transition: opacity .6s; }
 html.rorlig .film[data-film="1"] .film-video[data-film="1"], html.rorlig .film[data-film="2"] .film-video[data-film="2"], html.rorlig .film[data-film="3"] .film-video[data-film="3"], html.rorlig .film[data-film="4"] .film-video[data-film="4"], html.rorlig .film[data-film="5"] .film-video[data-film="5"] { opacity: 1; }
 

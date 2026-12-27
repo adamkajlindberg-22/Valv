@@ -451,8 +451,8 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
       <h2 id="ta-ut" className="text-h3">Ta ut föreningens uppgifter</h2>
       <p className="mt-2 max-w-prose">Uppgifterna tillhör föreningen. Ni kan ta ut dem när som helst, utan kostnad, till exempel för revisorn eller om ni byter system.</p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <Knapp disabled={hamtar !== ''} onClick={lista}>{hamtar === 'lista' ? 'Hämtar attestlistan' : 'Ladda ner attestlistan'}</Knapp>
-        <Knapp disabled={hamtar !== ''} onClick={allt}>{hamtar === 'allt' ? 'Hämtar allt' : 'Ladda ner allt om föreningen'}</Knapp>
+        <Knapp upptagen={hamtar !== ''} onClick={lista}>{hamtar === 'lista' ? 'Hämtar attestlistan' : 'Ladda ner attestlistan'}</Knapp>
+        <Knapp upptagen={hamtar !== ''} onClick={allt}>{hamtar === 'allt' ? 'Hämtar allt' : 'Ladda ner allt om föreningen'}</Knapp>
       </div>
       {steg && <p role="status" className="mt-3 font-bold">{steg}</p>}
       <p className="mt-3 text-help text-muted">Attestlistan visar varje faktura med vem som attesterade och när. Allt om föreningen blir en zip-fil med alla dokument och fakturor, och en fil med styrelsen, leverantörerna, ärendena, avtalen, besluten och loggen som ett annat system kan läsa in. Har föreningen många dokument tar det en stund.</p>

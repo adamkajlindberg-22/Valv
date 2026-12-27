@@ -15,7 +15,7 @@ const olika = (p, a, b) => p.evaluate(async ([a, b]) => {
 }, [a, b]);
 
 async function prova(b, w, h) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 700, hasTouch: w < 700, bypassCSP: true }), p = await c.newPage(), konsol = [];
+  const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: Math.min(w, h) < 700 && w < 900, hasTouch: Math.min(w, h) < 700 && w < 900, bypassCSP: true }), p = await c.newPage(), konsol = [];
   // Ljusstakarna i fönstren tänds i advent, men inte på stillbilden. Datumet sätts till oktober så att provet blir lika året runt.
   await p.addInitScript(() => { const D = Date, nu = new D(2026, 9, 15, 20).getTime(); globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [nu])) } } });
   p.on('pageerror', (e) => konsol.push(e.message));
@@ -36,6 +36,6 @@ async function prova(b, w, h) {
 }
 (async () => {
   // Två webbläsare åt gången, så att provet blir klart på ungefär en minut.
-  await Promise.all([[[1440, 700], [390, 844], [820, 1100]], [[1920, 940], [390, 664], [1024, 768]]].map(async (fonster) => { const b = await chromium.launch({ args: ARG }); for (const [w, h] of fonster) await prova(b, w, h); await b.close() }));
+  await Promise.all([[[1440, 700], [390, 844], [820, 1100]], [[1920, 940], [390, 664], [1024, 768], [844, 340]]].map(async (fonster) => { const b = await chromium.launch({ args: ARG }); for (const [w, h] of fonster) await prova(b, w, h); await b.close() }));
   process.exit(fel ? 1 : 0);
 })();

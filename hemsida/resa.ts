@@ -48,8 +48,10 @@ async function start() {
   // Scenen är lika hög som skärmen utan webbläsarens fält, så att inget glapp syns när fälten åker undan. Allt räknas
   // ändå på höjden när fälten syns (100svh), som mätstickan ger.
   const sticka = scen.appendChild(document.createElement('div')); sticka.style.cssText = 'position:absolute;top:0;width:0;height:100svh;visibility:hidden'
+  // Texten står bredvid huset på datorn och på en telefon som hålls på sidan, annars under. Samma gräns som i hemsida.css.
+  const bred = () => matchMedia('(min-width: 900px), (min-width: 560px) and (max-height: 499.98px)').matches
   const mata = () => {
-    hojd = sticka.offsetHeight; html.classList.toggle('kort', scen.clientWidth < 900 && hojd < 760); hus?.mata(scen.clientWidth, scen.clientHeight, hojd); rort = performance.now()
+    hojd = sticka.offsetHeight; html.classList.toggle('kort', !bred() && hojd < 760); hus?.mata(scen.clientWidth, scen.clientHeight, hojd); rort = performance.now()
     for (const e of kapitel) { const t = e.querySelector<HTMLElement>('.kapitel-text')!, a = t.firstElementChild!.getBoundingClientRect(), b = t.lastElementChild!.getBoundingClientRect(); t.style.setProperty('--h', Math.round(b.bottom - a.top) + 'px') }
   }
 
@@ -57,7 +59,7 @@ async function start() {
     const mitt = hojd / 2
     let k = 0
     for (let i = 0; i < kapitel.length; i++) if (kapitel[i].getBoundingClientRect().top <= mitt) k = i
-    const r = kapitel[k].getBoundingClientRect(), q = Math.min(1, Math.max(0, (mitt - r.top) / r.height)), brett = scen.clientWidth >= 900
+    const r = kapitel[k].getBoundingClientRect(), q = Math.min(1, Math.max(0, (mitt - r.top) / r.height)), brett = bred()
     // Texten står stilla mellan IN och UT. Utanför flyttar sig kameran, och då är texten borta.
     const inn = (i: number) => i === kapitel.length - 1 ? 0.24 : brett ? 0.2 : 0.1, ut = (i: number) => i === 0 ? 0.74 : i === 1 ? (brett ? 0.74 : 0.66) : brett ? 0.8 : 0.71
     const IN = k === 0 ? 0.37 : inn(k), UT = ut(k)
