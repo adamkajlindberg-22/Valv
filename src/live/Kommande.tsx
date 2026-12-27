@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import {
-  hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStamma, lokalIdag, senasteBesiktningar,
+  hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStamma, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
   type Mig,
 } from './data'
 import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
@@ -39,14 +39,21 @@ function Rad({ h, mig }: { h: Handelse; mig: Mig }) {
   )
 }
 
+// En lång grupp visar de första raderna. Det som har passerat visas med det senaste först.
+function Ark({ rader, mig }: { rader: Handelse[]; mig: Mig }) {
+  const { visas, knapp } = useFler(rader.length, 20)
+  return <><ul className="ark mt-3">{rader.slice(0, visas).map((h) => <Rad key={h.slag + h.id} h={h} mig={mig} />)}</ul>{knapp}</>
+}
+
 export async function hamtaKallor(f: string): Promise<{ k: Kallor; saknas: boolean }> {
   let saknas = false
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => { saknas = true; return [] as T[] })
-  const [fakt, b, av, ar, mo, st, bes, fs, lan, of] = await Promise.all([
+  const [fakt, b, av, ar, mo, st, bes, fs, lan, of, sjalv] = await Promise.all([
     tom(hamtaFakturor(f)), tom(hamtaBeslut(f)), tom(hamtaAvtal(f)), tom(hamtaAret(f)), tom(hamtaMoten(f)), hamtaStamma(f).catch(() => { saknas = true; return null }),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), tom(hamtaLan(f)), tom(hamtaArbeten(f)),
+    hamtaVemBetalar(f).catch(() => null),
   ])
-  return { k: { f: fakt, b, av, ar, mo, st, bes: senasteBesiktningar(bes), fs, lan, of }, saknas }
+  return { k: { f: fakt, b, av, ar, mo, st, bes: senasteBesiktningar(bes), fs, lan, of, sjalv }, saknas }
 }
 
 // Allt som har ett datum, på ett ställe. Sidan läser bara: raden ändras på sin egen sida.
@@ -71,7 +78,7 @@ export function KommandeSida({ mig, foreningId, foreningNamn, farSkriva }: { mig
       {grupper(rader, idag).map((g) => (
         <section key={g.namn} aria-label={g.namn} data-test="kommande-grupp">
           <h2 className={`text-h3 ${g.sen ? 'text-err' : ''}`}>{g.namn}</h2>
-          <ul className="ark mt-3">{g.rader.map((h) => <Rad key={h.slag + h.id} h={h} mig={mig} />)}</ul>
+          <Ark rader={g.sen ? [...g.rader].reverse() : g.rader} mig={mig} />
         </section>
       ))}
     </div>

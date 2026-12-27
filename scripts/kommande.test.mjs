@@ -56,3 +56,12 @@ test('belopp och ränta läses som man skriver dem', () => {
   assert.ok(Number.isNaN(tal('1.200.000'))); assert.ok(Number.isNaN(tal('-5'))); assert.ok(Number.isNaN(tal('mycket')))
   assert.equal(procent(3), '3,00 procent')
 })
+test('en attesterad faktura är försenad bara när styrelsen betalar själv', () => {
+  const f = [faktura({ id: 'sen', status: 'attesterad', forfaller: '2026-11-30' }), faktura({ id: 'snart', status: 'attesterad' }), faktura({ id: 'glomd', forfaller: '2026-11-30' })]
+  assert.deepEqual(kommande({ ...tomt, f, sjalv: true }, IDAG).map((x) => x.id).sort(), ['glomd', 'sen', 'snart'])
+  const forvaltaren = kommande({ ...tomt, f, sjalv: false }, IDAG)
+  assert.deepEqual(forvaltaren.map((x) => x.id), ['glomd', 'snart'])
+  assert.equal(forvaltaren[1].text, 'Fakturan är attesterad. Förvaltaren betalar den.')
+  // Har ingen svarat på vem som betalar säger Styrsam inte att något är sent.
+  assert.deepEqual(kommande({ ...tomt, f, sjalv: null }, IDAG).map((x) => x.id), ['glomd', 'snart'])
+})

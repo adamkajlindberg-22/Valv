@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useFler } from '../ui'
+import { useHitta } from './nyhetforslag'
 import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
 import { skrivUtBestridande } from './Bedrageri'
 import { dagIhop as dag, felText, kr } from './text'
@@ -14,6 +15,8 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
   const [ny, setNy] = useState(false)
+  // Kom man hit från Sök står namnet redan i sökfältet.
+  const [sok, setSok] = useState(useHitta('leverantorer', 'kanda', lista !== null))
   const [jamfor, setJamfor] = useState('')
   const [arbetar, setArbetar] = useState('')
   const [version, setVersion] = useState(0)
@@ -69,7 +72,10 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   }
 
   const vantar = lista?.filter((l) => l.foreslagetBankgiro && !l.blockerad) ?? []
-  const kanda = lista?.filter((l) => l.bankgiro && !l.blockerad) ?? []
+  const allaKanda = lista?.filter((l) => l.bankgiro && !l.blockerad) ?? []
+  const q = sok.trim().toLowerCase()
+  const kanda = allaKanda.filter((l) => !q || `${l.namn} ${l.orgnr ?? ''} ${l.bankgiro ?? ''} ${(l.bankgiro ?? '').replace('-', '')}`.toLowerCase().includes(q))
+  const visade = useFler(kanda.length)
   const utan = lista?.filter((l) => !l.bankgiro && !l.foreslagetBankgiro && !l.blockerad) ?? []
   const sparrade = lista?.filter((l) => l.blockerad) ?? []
   const vem = (id: string | null) => (id === mig.personId ? 'Du' : id ? namn[id] ?? 'En ledamot' : 'En ledamot')
@@ -166,11 +172,18 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
       {lista && (
         <section aria-labelledby="kanda">
           <h2 id="kanda" className="text-h3">Kända bankgiron</h2>
-          {kanda.length === 0
+          {(allaKanda.length > 10 || q !== '') && (
+            <label className="mt-3 block max-w-md">
+              <span className="mb-2 block font-bold">Sök leverantör</span>
+              <input type="search" value={sok} onChange={(e) => { setSok(e.target.value); visade.fran() }} placeholder="Namn eller bankgiro" autoComplete="off" className={inmatning} data-test="leverantor-sok" />
+            </label>
+          )}
+          {q !== '' && allaKanda.length > 0 && kanda.length === 0 && <p className="mt-4 text-muted">Ingen leverantör med bekräftat bankgiro stämmer med sökningen.</p>}
+          {allaKanda.length > 0 && kanda.length === 0 ? null : kanda.length === 0
             ? <p className="mt-2 text-muted">Inga än. Då spärras den första fakturan från varje leverantör. Spärren släpper när någon har ringt och kontrollerat bankgirot. Lägg in leverantören här i förväg, så slipper ni det.</p>
             : (
               <ul className="mt-4 ark">
-                {kanda.map((l) => (
+                {kanda.slice(0, visade.visas).map((l) => (
                   <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <span className="min-w-0">
                       <span className="block font-bold">{l.namn}</span>
@@ -182,6 +195,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                 ))}
               </ul>
             )}
+          {visade.knapp}
           {kanda.length > 0 && <p className="mt-4 max-w-prose text-help text-muted">Ett känt bankgiro ändras aldrig här. Byter leverantören bankgiro spärras nästa faktura. En ledamot ringer leverantören på numret i avtalet, och en annan godkänner det nya innan det gäller.</p>}
         </section>
       )}

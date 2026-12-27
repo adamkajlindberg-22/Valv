@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, Vaxel, UtkastRad } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, useFler, Vaxel, UtkastRad } from '../ui'
+import { useHitta } from './nyhetforslag'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   visaForBoende,
@@ -485,7 +486,9 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const [avtal, setAvtal] = useState<LiveAvtal[]>([])
   const [ledamoter, setLedamoter] = useState<Ledamot[]>([])
   const [fel, setFel] = useState('')
-  const [sok, setSok] = useState('')
+  // Kom man hit från Sök står dokumentets namn redan i sökfältet.
+  const [sok, setSok] = useState(useHitta('dokument', 'dok-rubrik', dok !== null))
+  const [sort, setSort] = useState('')
   const [baraGallra, setBaraGallra] = useState(false)
   // Utskrifter och förslag från möten vars protokoll är justerat.
   const [franMoten, setFranMoten] = useState<Set<string>>(new Set())
@@ -567,7 +570,10 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
   const kanTasBort = (d: Dok) => franMoten.has(d.id) && !d.borttagen
   const motesdok = aktiva.filter((d) => kanTasBort(d) && !borta.has(d.id))
   const s = sok.trim().toLowerCase()
-  const synliga = aktiva.filter((d) => !borta.has(d.id) && (!baraGallra || kanGallras(d)) && (!s || `${d.titel} ${typnamn(d.typ)}`.toLowerCase().includes(s)))
+  const synliga = aktiva.filter((d) => !borta.has(d.id) && (!baraGallra || kanGallras(d)) && (baraGallra || !sort || d.typ === sort)
+    && (!s || `${d.titel} ${typnamn(d.typ)} ${d.datum ? `${dag(d.datum)} ${d.datum.slice(0, 4)}` : ''}`.toLowerCase().includes(s)))
+  const sorter = [...new Set(aktiva.map((d) => d.typ))].map((x) => ({ typ: x, namn: typnamn(x), antal: aktiva.filter((d) => d.typ === x).length })).sort((a, b) => a.namn.localeCompare(b.namn, 'sv'))
+  const lista = useFler(synliga.length)
   const attSaga = avtal.filter((a) => !borta.has(a.id))
   const beslutFran = (d: Dok) => { try { sessionStorage.setItem(BESLUT_FRAN, d.id) } catch { /* formuläret öppnas ändå */ } ga('beslut') }
 
@@ -634,16 +640,28 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         <section aria-labelledby="dok-rubrik">
           <h2 id="dok-rubrik" className="text-h3">{baraGallra ? 'Ansökningar som kan gallras' : 'Alla dokument'}</h2>
           {!baraGallra && (
-            <label className="mt-3 block max-w-md">
-              <span className="mb-2 block font-bold">Sök bland dokumenten</span>
-              <input type="search" value={sok} onChange={(e) => setSok(e.target.value)} className={inmatning} />
-            </label>
+            <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-4">
+              <label className="block w-full max-w-md sm:w-96">
+                <span className="mb-2 block font-bold">Sök bland dokumenten</span>
+                <input type="search" value={sok} onChange={(e) => { setSok(e.target.value); lista.fran() }} className={inmatning} />
+              </label>
+              {/* Valet behövs först när dokumenten är så många att man måste leta. */}
+              {aktiva.length > 12 && sorter.length > 1 && (
+                <label className="block w-full max-w-md sm:w-64">
+                  <span className="mb-2 block font-bold">Sort</span>
+                  <select value={sort} onChange={(e) => { setSort(e.target.value); lista.fran() }} className={inmatning} data-test="dokument-sort">
+                    <option value="">Alla sorter ({aktiva.length})</option>
+                    {sorter.map((x) => <option key={x.typ} value={x.typ}>{x.namn} ({x.antal})</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
           )}
           {synliga.length === 0
-            ? <p className="mt-4 text-muted">{baraGallra ? 'Inget kvar att gallra.' : 'Inget dokument heter så. Pröva ett annat ord.'}</p>
+            ? <p className="mt-4 text-muted">{baraGallra ? 'Inget kvar att gallra.' : 'Inget dokument stämmer med sökningen. Pröva ett kortare ord.'}</p>
             : (
               <ul className="mt-4 ark">
-                {synliga.map((d) => {
+                {synliga.slice(0, lista.visas).map((d) => {
                   const g = galler.get(d.id)
                   return (
                     <li key={d.id} className="flex flex-wrap items-center gap-3">
@@ -677,6 +695,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                 })}
               </ul>
             )}
+          {lista.knapp}
         </section>
       )}
       {dok && aktiva.length === 0 && attSaga.length === 0 && (

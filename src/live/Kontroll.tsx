@@ -82,7 +82,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
   const [val, setVal] = useState('tolv')
   useEffect(() => {
     let borta = false
-    hamtaAllt(foreningId).then((x) => { if (!borta) setU(x) }, (e) => { if (!borta) setFel(felText(e)) })
+    hamtaAllt(foreningId, { tillRapport: true }).then((x) => { if (!borta) setU(x) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 

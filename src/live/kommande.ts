@@ -3,7 +3,9 @@ import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveF
 
 // Allt i Styrsam som har ett datum, samlat i en lista. Inget nytt sparas: varje rad kommer från sin egen sida,
 // och ändras den där ändras den här. Kalenderfilen följer RFC 5545 och öppnas i telefonens eller datorns kalender.
-export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[] }
+export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]
+  // Betalar styrelsen själv? Null betyder att ingen har svarat.
+  sjalv?: boolean | null }
 export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert'
 export type Handelse = {
   id: string; slag: Slag; sida: string; datum: string
@@ -18,8 +20,10 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   const ut: Handelse[] = []
   for (const x of k.f) {
     if (x.betald || x.status === 'avvisad') continue
+    // Betalar förvaltaren markeras fakturan aldrig som betald här. Då vet Styrsam inte om den är sen, och säger det inte.
+    if (x.status === 'attesterad' && k.sjalv !== true && x.forfaller < idag) continue
     ut.push({ id: x.id, slag: 'faktura', sida: 'ekonomi', datum: x.forfaller, titel: `${x.leverantor}, ${kronor(x.belopp)}`,
-      text: x.status === 'attesterad' ? 'Fakturan är attesterad och ska vara betald.' : x.status === 'sparrad' ? 'Fakturan förfaller men är spärrad.' : 'Fakturan förfaller och väntar på attest.' })
+      text: x.status === 'attesterad' ? (k.sjalv === false ? 'Fakturan är attesterad. Förvaltaren betalar den.' : 'Fakturan är attesterad och ska vara betald.') : x.status === 'sparrad' ? 'Fakturan förfaller men är spärrad.' : 'Fakturan förfaller och väntar på attest.' })
   }
   for (const x of k.b) if (x.uppfoljning) ut.push({ id: x.id, slag: 'beslut', sida: 'beslut', datum: x.uppfoljning, titel: x.text, text: 'Beslutet ska följas upp.', ansvarigId: x.ansvarigId })
   // En dag för uppsägning som har passerat går inte att göra något åt längre, så den visas inte som försenad.

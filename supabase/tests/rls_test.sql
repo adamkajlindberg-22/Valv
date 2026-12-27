@@ -54,6 +54,8 @@ create temp table tabeller (namn text);
 insert into tabeller values ('medlemmar'), ('moten'), ('protokoll'), ('beslut'), ('arenden'), ('dokument'),
   ('avtal'), ('leverantorer'), ('arshjul'), ('underhall'), ('utskick'), ('roller'), ('logg');
 grant select on tabeller to authenticated;
+-- Adressen går inte att läsa med en inloggning, så testerna frågar som ägare.
+create function pg_temp.epost(u uuid) returns text language sql security definer as $$ select epost from public.personer where auth_user_id = u $$;
 
 -- ---------------------------------------------------------------- 1. Birgitta i A ser bara A
 set local role authenticated;
@@ -1237,7 +1239,7 @@ begin
   end;
   f := public.tacka_ja(k, '  Eva Ek ');
   if f <> '20000000-0000-0000-0000-00000000000a' then raise exception 'FEL: tacka ja gav fel förening'; end if;
-  if (select namn || ' ' || epost from public.personer where auth_user_id = auth.uid()) <> 'Eva Ek eva.ek@exempel.se' then
+  if (select namn from public.personer where auth_user_id = auth.uid()) <> 'Eva Ek' or pg_temp.epost(auth.uid()) <> 'eva.ek@exempel.se' then
     raise exception 'FEL: profilen fick fel namn eller adress';
   end if;
   if not exists (select 1 from public.roller where person_id = public.min_person_id() and roll = 'suppleant') then
@@ -5316,6 +5318,37 @@ begin
   begin perform 1 from public.budgetar; raise exception 'FEL: budgeten går att läsa utan inloggning'; exception when insufficient_privilege then null; end;
   begin perform 1 from public.offerter; raise exception 'FEL: offerterna går att läsa utan inloggning'; exception when insufficient_privilege then null; end;
   raise notice 'ok 74: en antagen budget ligger fast, och den som har jäv väljer inte offert';
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------- 75. Den som har lämnat styrelsen står kvar med namn
+insert into auth.users (id) values ('00000000-0000-0000-0000-000000000751'), ('00000000-0000-0000-0000-000000000752');
+insert into public.personer (id, auth_user_id, namn) values ('10000000-0000-0000-0000-000000000751', '00000000-0000-0000-0000-000000000751', 'Ines Revisor'),
+  ('10000000-0000-0000-0000-000000000752', '00000000-0000-0000-0000-000000000752', 'Olle Avgått');
+insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000751', 'revisor', current_date - 5, current_date + 100),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000752', 'ledamot', current_date - 400, current_date - 1);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare t text;
+begin
+  if not exists (select 1 from public.personer where namn = 'Olle Avgått') then raise exception 'FEL: ordföranden ser inte namnet på den som avgick i går'; end if;
+  if not exists (select 1 from public.roller r join public.personer p on p.id = r.person_id where p.namn = 'Olle Avgått' and r.mandat_till < current_date) then raise exception 'FEL: det avslutade uppdraget saknar namn'; end if;
+  foreach t in array array['epost', 'telefon', 'inloggningssatt', 'personnummer_hash'] loop
+    begin execute format('select %I from public.personer limit 1', t); raise exception 'FEL: % går att läsa', t; exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000751"}', true) \g /dev/null
+do $$ begin if not exists (select 1 from public.personer where namn = 'Olle Avgått') then raise exception 'FEL: revisorn ser inte vem som avgick'; end if; end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$ begin if exists (select 1 from public.personer where namn = 'Olle Avgått') then raise exception 'FEL: en annan förening ser den som avgick i A'; end if; end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000752"}', true) \g /dev/null
+do $$
+begin
+  if (select count(*) from public.personer) <> 1 then raise exception 'FEL: den som har avgått ser andra än sig själv'; end if;
+  if exists (select 1 from public.foreningar) or exists (select 1 from public.roller) then raise exception 'FEL: den som har avgått ser föreningen'; end if;
+  raise notice 'ok 75: den som har lämnat styrelsen står kvar med namn, men ser själv ingenting';
 end $$;
 reset role;
 

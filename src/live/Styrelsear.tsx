@@ -32,7 +32,7 @@ export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreni
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaAllt(foreningId), hamtaProtokoll(foreningId)])
+    Promise.all([hamtaAllt(foreningId, { tillRapport: true }), hamtaProtokoll(foreningId)])
       .then(([u, p]) => { if (!borta) { setData({ u, p }); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])

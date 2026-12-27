@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ikon, Knapp, Kort, Stampel, useApp } from '../ui'
+import { Ikon, Knapp, Kort, Stampel, useApp, useFler } from '../ui'
 import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
 import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
@@ -44,6 +44,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
 }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [visarBetalda, setVisarBetalda] = useState(false)
+  const lista = useFler(fakturor.length), klara = useFler(betalda.length)
   const fragaOm = (id: string) => { try { sessionStorage.setItem(FRAGA_OM, 'faktura:' + id) } catch { /* formuläret öppnas ändå */ } ga('revisorsfragor') }
   const [angrar, setAngrar] = useState('')
   const kopiera = async (text: string, vad: string) => {
@@ -69,11 +70,11 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
       )}
       {fakturor.length > 0 && (
         <section aria-label={sjalv === false ? 'Attesterade' : 'Att betala'}>
-          {sjalv === false && <p className="text-muted">Förvaltaren betalar dem. Attestlistan till förvaltaren tar ni ut under Meny, Föreningen.</p>}
+          {sjalv === false && <p className="text-muted">Förvaltaren betalar dem. De står kvar här i tre månader efter förfallodagen. Attestlistan till förvaltaren tar ni ut under Meny, Föreningen.</p>}
           {sjalv === true && <p className="text-muted">Betala i banken och markera fakturan här, så ser alla att det är gjort.</p>}
           {sjalv === null && farSkriva && arOrdinarie(mig.roll) && <VemBetalar foreningId={foreningId} klar={satSjalv} />}
           <ul className="mt-4 ark">
-            {fakturor.map((f) => {
+            {fakturor.slice(0, lista.visas).map((f) => {
               const sen = dagarTill(f.forfaller) < 0
               return (
                 <li key={f.id}>
@@ -114,17 +115,18 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
               )
             })}
           </ul>
+          {lista.knapp}
         </section>
       )}
       {betalda.length > 0 && (
         <section aria-labelledby="betalda" className="mt-12">
           <h2 id="betalda" className="text-h3">Betalda</h2>
-          <p className="mt-1 text-muted">Fakturor som någon i styrelsen har markerat som betalda de senaste tre månaderna. Äldre står i attestlistan under Meny, Föreningen.</p>
+          <p className="mt-1 text-muted">Fakturor som någon i styrelsen har markerat som betalda de senaste tre månaderna. Äldre hittar du med Sök, och de står i attestlistan under Meny, Föreningen.</p>
           {!visarBetalda
             ? <div className="mt-2"><Knapp variant="lank" onClick={() => setVisarBetalda(true)}>{betalda.length === 1 ? 'Visa den betalda fakturan' : `Visa ${betalda.length} betalda fakturor`}</Knapp></div>
             : (
               <ul className="mt-4 ark">
-                {betalda.map((f) => (
+                {betalda.slice(0, klara.visas).map((f) => (
                   <li key={f.id}>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="font-bold">{f.leverantor}</span>
@@ -137,6 +139,7 @@ export function AttBetala({ fakturor, betalda, sjalv, satSjalv, namn, mig, foren
                 ))}
               </ul>
             )}
+          {visarBetalda && klara.knapp}
         </section>
       )}
       <section aria-labelledby="stam-av" className="mt-12" data-test="betala-stam-av">

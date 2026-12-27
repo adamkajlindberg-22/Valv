@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { horAvDig } from './Kontakt'
-import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Punktlista, Sidhuvud, Skelett, useApp } from '../ui'
 import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from '../pris'
 import {
   arLasLage, bestall, iRespit, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
@@ -309,46 +309,34 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
             <h2 id="o-vantar" className="text-h3">Det som väntar</h2>
             <p className="mt-2">{vantar.length === 0 ? 'Inga fakturor väntar på attest.' : `${vantar.length === 1 ? 'En faktura är' : `${vantar.length} fakturor är`} inte attesterad${vantar.length === 1 ? '' : 'e'} än${sparrade ? `, och ${sparrade === vantar.length ? (sparrade === 1 ? 'den är spärrad' : 'alla är spärrade') : sparrade === 1 ? 'en av dem är spärrad' : `${sparrade} av dem är spärrade`}` : ''}:`}</p>
             {vantar.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 pl-6">
-                {vantar.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad' : ''}</li>)}
-              </ul>
+              <Punktlista rader={vantar} resten="Fakturor" rad={(f) => <>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.status === 'sparrad' ? '. Spärrad' : ''}</>} />
             )}
             {obetalda.length > 0 && (
               <>
                 <p className="mt-4">{obetalda.length === 1 ? 'En attesterad faktura är inte markerad som betald:' : `${obetalda.length} attesterade fakturor är inte markerade som betalda:`}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {obetalda.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}</li>)}
-                </ul>
+                <Punktlista rader={obetalda} resten="Fakturor, Att betala" rad={(f) => <>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}</>} />
               </>
             )}
             <p className="mt-4">{obesvarade.length === 0 ? 'Inga medlemmar väntar på svar.' : `${obesvarade.length === 1 ? 'Ett ärende' : `${obesvarade.length} ärenden`} från medlemmarna väntar på svar:`}</p>
             {obesvarade.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 pl-6">
-                {obesvarade.map((a) => <li key={a.id}>{a.rubrik}, kom in {dag(a.skapad)}</li>)}
-              </ul>
+              <Punktlista rader={obesvarade} resten="Ärenden" rad={(a) => <>{a.rubrik}, kom in {dag(a.skapad)}</>} />
             )}
             {besvarade.length > 0 && (
               <>
                 <p className="mt-4">{besvarade.length === 1 ? 'Ett ärende är besvarat men inte avslutat:' : `${besvarade.length} ärenden är besvarade men inte avslutade:`}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {besvarade.map((a) => <li key={a.id}>{a.rubrik}{a.besvarad ? `, besvarat ${dag(a.besvarad)}` : ''}</li>)}
-                </ul>
+                <Punktlista rader={besvarade} resten="Ärenden" rad={(a) => <>{a.rubrik}{a.besvarad ? `, besvarat ${dag(a.besvarad)}` : ''}</>} />
               </>
             )}
             {d.beslut.length > 0 && (
               <>
                 <p className="mt-4">{d.beslut.length === 1 ? 'Ett beslut ska följas upp:' : `${d.beslut.length} beslut ska följas upp:`}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {d.beslut.map((b) => <li key={b.id}>{b.text}{b.uppfoljning ? `, följs upp ${dag(b.uppfoljning)}` : ''}</li>)}
-                </ul>
+                <Punktlista rader={d.beslut} resten="Beslut att följa upp" rad={(b) => <>{b.text}{b.uppfoljning ? `, följs upp ${dag(b.uppfoljning)}` : ''}</>} />
               </>
             )}
             {avtal.length > 0 && (
               <>
                 <p className="mt-4">{avtal.length === 1 ? 'Ett avtal ska sägas upp eller förlängas inom ett år:' : `${avtal.length} avtal ska sägas upp eller förlängas inom ett år:`}</p>
-                <ul className="mt-2 list-disc space-y-1 pl-6">
-                  {avtal.map((a) => <li key={a.id}>{a.motpart}, säg upp senast {dag(a.sagUppSenast!)}</li>)}
-                </ul>
+                <Punktlista rader={avtal} resten="Dokument och avtal" rad={(a) => <>{a.motpart}, säg upp senast {dag(a.sagUppSenast!)}</>} />
               </>
             )}
           </section>

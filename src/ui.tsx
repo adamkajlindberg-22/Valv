@@ -1,6 +1,7 @@
 import { startaFormularhjalp } from './formularhjalp'
 import { fokusTillRubrik, startaFokushjalp } from './fokus.ts'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { t, tempo, ease } from './motion'
 import { dela, kanDela, type Delning } from './dela'
@@ -182,6 +183,33 @@ export function Mer({ om, children }: { om?: string; children: ReactNode }) {
     </details>
   )
 }
+
+// Långa listor visas en bit i taget, så att sidan öppnas direkt också när föreningen har tusentals rader.
+// På papper kommer allt med: en utskrift som slutar mitt i säger inte att den gör det.
+export function useFler(antal: number, steg = 25) {
+  const [visas, setVisas] = useState(steg)
+  useEffect(() => {
+    const allt = () => flushSync(() => setVisas(Infinity))
+    addEventListener('beforeprint', allt)
+    return () => removeEventListener('beforeprint', allt)
+  }, [])
+  const knapp = antal > visas && (
+    <div className="utskrift-dold mt-6" data-test="visa-fler">
+      <Knapp onClick={() => setVisas((n) => n + steg)}>Visa {Math.min(steg, antal - visas)} till</Knapp>
+      <p className="mt-2 text-help text-muted">Visar {visas} av {antal.toLocaleString('sv-SE')}.</p>
+    </div>
+  )
+  return { visas, knapp, fran: () => setVisas(steg) }
+}
+
+// Listor i underlag som ska gå att läsa på papper. Blir de långa står de första, och var resten finns.
+const LANGST = 20
+export const Punktlista = <T,>({ rader, rad, resten, className = 'mt-2' }: { rader: T[]; rad: (x: T) => ReactNode; resten: string; className?: string }) => (
+  <>
+    <ul className={`list-disc space-y-1 pl-6 ${className}`}>{rader.slice(0, LANGST).map((x, i) => <li key={i}>{rad(x)}</li>)}</ul>
+    {rader.length > LANGST && <p className="mt-2 text-muted">Och {rader.length - LANGST} till. Alla står i Styrsam, under {resten}.</p>}
+  </>
+)
 
 // Ett helt kort som leder vidare till en annan sida.
 export function Lankkort({ ikon, titel, text, onClick, className = '' }: { ikon: string; titel: string; text: ReactNode; onClick: () => void; className?: string }) {

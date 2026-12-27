@@ -40,3 +40,6 @@ export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (n
 
 // Liten begynnelsebokstav mitt i en mening. En förkortning, till exempel LED eller OVK, behåller sina stora bokstäver.
 export const gemen = (text: string) => (/^\p{Lu}[\p{Lu}\d]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1))
+
+// De sex tecken medlemmen ser i sitt kvitto och styrelsen i listan.
+export const arendeNr = (id: string) => id.replace(/-/g, '').slice(0, 6).toUpperCase()

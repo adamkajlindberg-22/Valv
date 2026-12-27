@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { inmatning, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
-  hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
-  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaBudgetar,
+  hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaAllaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaBudgetar, synsUnderFakturor,
 } from './data'
 import { SLAGNAMN } from './budget'
 import { TYPNAMN } from './handelse'
-import { dag, datumMedAr, kr } from './text'
+import { oppnaFil } from './hjalp'
+import { lamnaHitta } from './nyhetforslag'
+import { arendeNr, dag, datumMedAr, kr } from './text'
 
 // Sök i allt som står i Styrsam. Allt hämtas en gång och söks i webbläsaren, så att inget extra skickas medan man skriver.
-type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string }
+// hitta: det som ska stå i sökfältet på sidan träffen leder till. En träff utan sida är en äldre faktura, som bara finns här.
+type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string; hitta?: string; fil?: string | null }
 const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Budget', 'Föreningens lån', 'Offerter', 'Om något händer', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
 const FLEST = 6
 const platt = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -18,25 +21,29 @@ const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sp
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
   const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar] = await Promise.all([
-    tom(hamtaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
+    tom(hamtaAllaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
     tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)),
   ])
   const ut: Traff[] = []
-  for (const x of fakt) ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: 'ekonomi', titel: `${x.leverantor}, ${kr(x.belopp)}`,
-    rad: `Faktura ${x.fakturanummer}. Förfaller ${dag(x.forfaller)}. ${STATUS[x.status] ?? ''}.`, text: `${x.leverantor} ${x.fakturanummer} ${x.belopp} ${x.bankgiro}` })
-  for (const x of [...ar, ...avsl]) ut.push({ id: 'a' + x.id, grupp: 'Ärenden', sida: 'arenden', titel: x.rubrik,
-    rad: `Kom in ${dag(x.skapad)}${x.avsandare ? `, från ${x.avsandare}` : ''}.${x.besvarad ? ` Besvarat ${dag(x.besvarad)}.` : ''}`, text: `${x.rubrik} ${x.meddelande ?? ''} ${x.avsandare ?? ''} ${x.svar ?? ''}` })
+  for (const x of fakt) {
+    const syns = synsUnderFakturor(x)
+    ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: syns ? 'ekonomi' : '', titel: `${x.leverantor}, ${kr(x.belopp)}`, fil: syns ? null : x.underlag,
+      rad: `Faktura ${x.fakturanummer}. ${syns ? `Förfaller ${dag(x.forfaller)}` : `Förföll ${datumMedAr(x.forfaller)}`}. ${STATUS[x.status] ?? ''}.${x.betald ? ` Betald ${syns ? dag(x.betald) : datumMedAr(x.betald)}.` : ''}`,
+      text: `${x.leverantor} ${x.fakturanummer} ${x.belopp} ${x.bankgiro}` })
+  }
+  for (const x of [...ar, ...avsl]) ut.push({ id: 'a' + x.id, grupp: 'Ärenden', sida: 'arenden', titel: x.rubrik, hitta: arendeNr(x.id),
+    rad: `Kom in ${dag(x.skapad)}${x.avsandare ? `, från ${x.avsandare}` : ''}.${x.besvarad ? ` Besvarat ${dag(x.besvarad)}.` : ''}`, text: `${x.rubrik} ${arendeNr(x.id)} ${x.meddelande ?? ''} ${x.avsandare ?? ''} ${x.svar ?? ''}` })
   for (const x of [...bes, ...gjorda]) ut.push({ id: 'b' + x.id, grupp: 'Beslut', sida: 'beslut', titel: x.text,
     rad: `${x.paragraf ? `${x.paragraf}. ` : ''}${x.status === 'genomfort' ? 'Genomfört.' : x.status === 'avbrutet' ? 'Avbrutet.' : x.uppfoljning ? `Följs upp ${dag(x.uppfoljning)}.` : 'Inte avslutat.'}`, text: x.text })
   for (const x of prot) ut.push({ id: 'p' + x.id, grupp: 'Protokoll', sida: 'protokoll', titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
     rad: x.status === 'utkast' ? 'Utkast.' : `${x.innehall.punkter.length === 1 ? 'En punkt' : `${x.innehall.punkter.length} punkter`}.`, text: x.innehall.punkter.map((p) => `${p.rubrik} ${p.text} ${p.beslut.map((b) => b.text).join(' ')}`).join(' ') })
   for (const x of moten.filter((m) => m.planerat)) ut.push({ id: 'm' + x.id, grupp: 'Styrelsemöten', sida: 'moten', titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
     rad: `${x.plats ? `${x.plats}. ` : ''}${x.dagordning.length === 1 ? 'En punkt' : `${x.dagordning.length} punkter`} på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
-  for (const x of dok.filter((d) => !d.borttagen)) ut.push({ id: 'd' + x.id, grupp: 'Dokument', sida: 'dokument', titel: x.titel, rad: x.datum ? `${datumMedAr(x.datum)}.` : 'Utan datum.', text: `${x.titel} ${x.typ}` })
+  for (const x of dok.filter((d) => !d.borttagen)) ut.push({ id: 'd' + x.id, grupp: 'Dokument', sida: 'dokument', titel: x.titel, hitta: x.titel, rad: x.datum ? `${datumMedAr(x.datum)}.` : 'Utan datum.', text: `${x.titel} ${x.typ}` })
   for (const x of avtal) ut.push({ id: 'v' + x.id, grupp: 'Avtal', sida: 'dokument', titel: `Avtalet med ${x.motpart}`, rad: x.sagUppSenast ? `Säg upp senast ${dag(x.sagUppSenast)}.` : 'Ingen dag för uppsägning.', text: x.motpart })
-  for (const x of lev) ut.push({ id: 'l' + x.id, grupp: 'Leverantörer', sida: 'leverantorer', titel: x.namn,
+  for (const x of lev) ut.push({ id: 'l' + x.id, grupp: 'Leverantörer', sida: 'leverantorer', titel: x.namn, hitta: x.bankgiro && !x.blockerad ? x.namn : undefined,
     rad: `${x.bankgiro ? `Bankgiro ${x.bankgiro}.` : 'Inget bankgiro.'}${x.blockerad ? ' Spärrad.' : ''}`, text: `${x.namn} ${x.orgnr ?? ''} ${x.bankgiro ?? ''} ${x.telefon ?? ''}` })
   for (const x of aret) ut.push({ id: 'u' + x.id, grupp: 'Årets uppgifter', sida: 'aret', titel: x.text, rad: `Ska vara klart ${dag(x.datum)}.`, text: x.text })
   for (const x of uh) ut.push({ id: 'h' + x.id, grupp: 'Underhållsplan', sida: 'underhall', titel: `${x.del}. ${x.atgard}`,
@@ -63,7 +70,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
 }
 
 export function SokSida({ foreningId }: { foreningId: string }) {
-  const { ga } = useApp()
+  const { ga, meddela } = useApp()
   const [allt, setAllt] = useState<Traff[] | null>(null)
   const [ord, setOrd] = useState(() => { try { return sessionStorage.getItem('valv-sok') ?? '' } catch { return '' } })
   const [visaAlla, setVisaAlla] = useState<string | null>(null)
@@ -102,12 +109,20 @@ export function SokSida({ foreningId }: { foreningId: string }) {
               <h2 id={`sok-${g}`} className="flex items-baseline gap-3 text-h3">{g}<span className="font-serif text-h4 font-semibold text-muted">{l.length}</span></h2>
               <ul className="ark mt-3">
                 {visa.map((t) => (
+                  t.sida === '' ? (
+                  <li key={t.id} data-test="sok-aldre">
+                    <span className="block max-w-prose font-bold">{t.titel}</span>
+                    <span className="block text-muted">{t.rad}</span>
+                    {t.fil && <Knapp variant="lank" onClick={() => oppnaFil(t.fil!, meddela)}>Visa fakturan<span className="sr-only"> från {t.titel}</span></Knapp>}
+                  </li>
+                  ) : (
                   <li key={t.id} className="!p-0">
-                    <button onClick={() => ga(t.sida)} className="block w-full px-4 py-4 text-left hover:bg-bg/60 sm:px-6">
+                    <button onClick={() => { if (t.hitta) lamnaHitta(t.sida, t.hitta); ga(t.sida) }} className="block w-full px-4 py-4 text-left hover:bg-bg/60 sm:px-6">
                       <span className="block max-w-prose font-bold">{t.titel}</span>
                       <span className="block text-muted">{t.rad}</span>
                     </button>
                   </li>
+                  )
                 ))}
               </ul>
               {l.length > FLEST && visaAlla !== g && (

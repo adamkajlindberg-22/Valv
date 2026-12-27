@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Knapp, Kort, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
+import { Knapp, Kort, Punktlista, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
 import {
   hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
   type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
@@ -83,17 +83,13 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               {attAttestera.length > 0 && (
                 <li>
                   <p className="font-bold">{attAttestera.length === 1 ? 'En faktura väntar på attest' : `${attAttestera.length} fakturor väntar på attest`}, {summa(attAttestera)}</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-6 text-muted">
-                    {attAttestera.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.belopp > d.grans ? '. Över attestgränsen, kräver två ledamöter' : ''}</li>)}
-                  </ul>
+                  <Punktlista className="mt-1 text-muted" rader={attAttestera} resten="Fakturor" rad={(f) => <>{f.leverantor}, {kr(f.belopp)}, förfaller {dag(f.forfaller)}{f.belopp > d.grans ? '. Över attestgränsen, kräver två ledamöter' : ''}</>} />
                 </li>
               )}
               {attBetala.length > 0 && (
                 <li>
                   <p className="font-bold">{attBetala.length === 1 ? 'En attesterad faktura är inte markerad som betald' : `${attBetala.length} attesterade fakturor är inte markerade som betalda`}, {summa(attBetala)}</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-6 text-muted">
-                    {attBetala.map((f) => <li key={f.id}>{f.leverantor}, {kr(f.belopp)}, {dagarTill(f.forfaller) < 0 ? 'förföll' : 'förfaller'} {dag(f.forfaller)}</li>)}
-                  </ul>
+                  <Punktlista className="mt-1 text-muted" rader={attBetala} resten="Fakturor, Att betala" rad={(f) => <>{f.leverantor}, {kr(f.belopp)}, {dagarTill(f.forfaller) < 0 ? 'förföll' : 'förfaller'} {dag(f.forfaller)}</>} />
                 </li>
               )}
             </Punkt>

@@ -3,10 +3,10 @@ import { startKlar } from '../start'
 import { hamtaResten, lat } from './lat'
 import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useOsparat, DelaKnapp, UtkastRad, sparaVantande } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useFler, useOsparat, DelaKnapp, UtkastRad, sparaVantande } from '../ui'
 import { hamtaUtkast, rensaUtkast, sattUtkastagare, useUtkast } from '../utkast'
 import { t } from '../motion'
 import { arVisning, supabase } from './klient'
@@ -41,7 +41,7 @@ import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
 import {
   arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
-  hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
+  BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
   hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
@@ -49,7 +49,8 @@ import {
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
-import { dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
+import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
+import { useHitta } from './nyhetforslag'
 import { hamtaIgen, useBorta } from './nat'
 import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
@@ -118,7 +119,12 @@ const ROLL: Record<string, string> = {
 }
 const rollnamn = (r: string) => ROLL[r] ?? 'Ledamot'
 // Ärendenumret som medlemmen fick i formuläret: de sex första tecknen i ärendets id.
-export const arendeNr = (id: string) => id.replace(/-/g, '').slice(0, 6).toUpperCase()
+// Tråden med medlemmen. Databasen tar högst 500 ärenden per fråga.
+const hamtaTradar = async (l: LiveArende[]) => {
+  const ids = l.filter((x) => x.harLank).map((x) => x.id), delar: string[][] = []
+  for (let i = 0; i < ids.length; i += 500) delar.push(ids.slice(i, i + 500))
+  return (await Promise.all(delar.map((d) => hamtaArendemeddelanden(d).catch(() => [] as Arendemeddelande[])))).flat()
+}
 const traffar = (a: LiveArende, sok: string) => {
   const q = sok.trim().toLowerCase().replace(/^#/, '')
   if (!q) return true
@@ -1076,7 +1082,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
               <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
             </section>
           )}
-          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of }} />
+          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of, sjalv: data.sjalv }} />
           <section aria-labelledby="idag-handelse" className="ark-ruta">
             <h2 id="idag-handelse" className="text-h4">Om något händer</h2>
             <p className="mt-1 text-muted">Vattenläcka, brand eller hisstopp: vem man ringer och vad man gör först.</p>
@@ -1258,10 +1264,11 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   }
 
   // Varningstecknen räknas på alla fakturor som syns, så att uppdelade fakturor och dubbletter hittas.
-  const tecken = new Map<string, Tecken[]>((fakturor ?? []).map((f) => [f.id, varningstecken(f, fakturor ?? [], grans)]))
+  const tecken = useMemo(() => new Map<string, Tecken[]>((fakturor ?? []).filter((f) => f.status !== 'attesterad').map((f) => [f.id, varningstecken(f, fakturor ?? [], grans)])), [fakturor, grans])
   const tvaKravs = (f: LiveFaktura) => f.belopp > grans || f.bankgiroBekraftat || !!tecken.get(f.id)?.some((t) => t.id === 'uppdelad')
   const synas = fakturor?.filter((f) => f.status !== 'attesterad' || vantar[f.id] === 'attest') ?? []
-  const attBetala = fakturor?.filter((f) => f.status === 'attesterad' && !f.betald && vantar[f.id] !== 'attest') ?? []
+  // Betalar förvaltaren markeras ingen faktura som betald här. Då står den kvar i tre månader efter förfallodagen.
+  const attBetala = fakturor?.filter((f) => f.status === 'attesterad' && !f.betald && vantar[f.id] !== 'attest' && (sjalv !== false || dagarTill(f.forfaller) >= -BETALDA_DAGAR)) ?? []
   const betalda = (fakturor?.filter((f) => !!f.betald) ?? []).sort((a, b) => b.betald!.localeCompare(a.betald!))
   // Vad som händer med fakturan efter attesten. Styrsam säger bara det den vet.
   const sedan = sjalv === true ? ' Sedan står den under Att betala.' : sjalv === false ? ' Sedan kan förvaltaren betala den.' : ''
@@ -1272,6 +1279,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         forklaring={<>
           <p>Upp till {kr(grans)} räcker en attest. Över det, och första gången till ett nytt bankgiro, krävs två olika ledamöter.</p>
           <p>Den som har lagt in en faktura kan inte attestera den själv. Styrsam flyttar aldrig pengar: betalningen görs i banken.</p>
+          <p>En äldre faktura hittar du alltid med Sök, också när den är betald.</p>
           <Ordlista ord={['attest', 'bankgiro', 'ocr']} />
         </>} />
       {farSkriva && fakturor && (ny
@@ -1628,7 +1636,12 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const [nyckel, setNyckel] = useState<string | null>(null)
   const [fel, setFel] = useState('')
   const [klara, setKlara] = useState<Set<string>>(new Set())
-  const [sok, setSok] = useState('')
+  // Kom man hit från Sök står ärendets nummer redan i sökfältet.
+  const [avslutade, setAvslutade] = useState<LiveArende[] | null>(null)
+  const oppet = (ord: string) => !!arenden?.some((a) => traffar(a, ord))
+  const [rubrik, setRubrik] = useState('')
+  const franSok = useHitta('arenden', rubrik, rubrik !== '')
+  const [sok, setSok] = useState(franSok)
   const [handelser, setHandelser] = useState<Handelse[]>([])
   const [dokument, setDokument] = useState<Dok[]>([])
   const [lagger, setLagger] = useState(false)
@@ -1648,11 +1661,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
     let borta = false
     Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId), hamtaHandelser(foreningId).catch(() => [] as Handelse[]), hamtaDokument(foreningId).catch(() => [] as Dok[])])
       .then(async ([a, k, h, d]) => {
-        // Tråden med medlemmen, för de ärenden där medlemmen har en egen länk. Högst 500 ärenden per anrop.
-        const medLank = a.filter((x) => x.harLank).map((x) => x.id)
-        const delar: string[][] = []
-        for (let i = 0; i < medLank.length; i += 500) delar.push(medLank.slice(i, i + 500))
-        const t = (await Promise.all(delar.map((ids) => hamtaArendemeddelanden(ids).catch(() => [] as Arendemeddelande[])))).flat()
+        const t = await hamtaTradar(a)
         const n = await hamtaNamn([...new Set([...a.map((x) => x.besvaradAv), ...h.map((x) => x.av), ...t.map((x) => x.personId)].filter((x): x is string => !!x))]).catch(() => ({}))
         if (!borta) { setArenden(a); setNyckel(k); setHandelser(h); setDokument(d); setTrad(t); setNamn((m) => ({ ...m, ...n })); setFel('') }
       })
@@ -1694,7 +1703,6 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
     try { setNyLank({ id: a.id, lank: arendeLank(await nyMedlemslank(a.id)) }); setTappat(null); setVersion((v) => v + 1) }
     catch (e) { meddelaFel(`Länken skapades inte. ${felText(e)}`) }
   }
-  const [avslutade, setAvslutade] = useState<LiveArende[] | null>(null)
   const [visarAvslutade, setVisarAvslutade] = useState(false)
   const vantarAntal = arenden?.filter((a) => a.vantar).length ?? 0
   const kategorier = [...new Set((arenden ?? []).map((a) => a.kategori))]
@@ -1708,11 +1716,21 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const visaAvslutade = () => {
     setVisarAvslutade(true)
     hamtaAvslutadeArenden(foreningId).then(async (a) => {
-      const t = await hamtaArendemeddelanden(a.filter((x) => x.harLank).map((x) => x.id)).catch(() => [] as Arendemeddelande[])
+      const t = await hamtaTradar(a)
       const n = await hamtaNamn([...new Set([...a.map((x) => x.besvaradAv), ...t.map((x) => x.personId)].filter((x): x is string => !!x))]).catch(() => ({}))
       setNamn((m) => ({ ...m, ...n })); setTrad((g) => [...g.filter((x) => !t.some((y) => y.id === x.id)), ...t]); setAvslutade(a)
     }, (e) => { setVisarAvslutade(false); meddelaFel(`De avslutade ärendena kunde inte visas. ${felText(e)}`) })
   }
+
+  // Är ärendet man sökte avslutat öppnas de avslutade direkt.
+  useEffect(() => {
+    if (!franSok || !arenden || rubrik) return
+    if (oppet(franSok)) setRubrik('arende-lista')
+    else if (avslutade) setRubrik('avslutade')
+    else if (finnsAvslutade && !visarAvslutade) visaAvslutade()
+  }, [arenden, avslutade, finnsAvslutade]) // eslint-disable-line react-hooks/exhaustive-deps
+  const klaraSyns = (avslutade ?? []).filter((a) => traffar(a, sok))
+  const klaraLista = useFler(klaraSyns.length)
 
   return (
     <div>
@@ -1736,7 +1754,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           <Falt etikett="Sök ärende" hjalp="Ärendenummer, lägenhet eller namn. Numret står i medlemmens kvitto.">
             <input type="search" value={sok} onChange={(e) => setSok(e.target.value)} autoComplete="off" maxLength={60} className={inmatning} />
           </Falt>
-          {sok.trim() && arenden.filter((a) => traffar(a, sok)).length === 0 && <p className="mt-2 text-muted">Inget öppet ärende stämmer med sökningen.{visarAvslutade ? '' : ' Det kan finnas bland de avslutade.'}</p>}
+          {sok.trim() && arenden.filter((a) => traffar(a, sok)).length === 0 && <p className="mt-2 text-muted">Inget öppet ärende stämmer med sökningen.{klaraSyns.length > 0 && visarAvslutade ? ' Det finns bland de avslutade, längre ned.' : visarAvslutade ? '' : ' Det kan finnas bland de avslutade.'}</p>}
         </div>
       )}
       {arenden && arenden.length > 10 && (
@@ -1764,7 +1782,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
       )}
       {arenden && arenden.length >= ARENDEN_TAK && <p className="mb-4 text-muted">Här visas de {ARENDEN_TAK} äldsta öppna ärendena. Avsluta det som är klart, eller sök efter ett ärendenummer.</p>}
       {arenden && arenden.length > 0 && (
-        <ul className="ark">
+        <ul className="ark" id="arende-lista">
           {synliga.slice(0, antal).map((a) => {
             const traden = trad.filter((m) => m.arendeId === a.id)
             const senastFranMedlem = [...traden].reverse().find((m) => m.fran === 'medlem')
@@ -1844,7 +1862,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           : (
             <><p className="mt-2 text-muted">Avslutade ärenden raderas två år efter avslut.</p>
             <ul className="mt-3 ark">
-              {avslutade.filter((a) => traffar(a, sok)).map((a) => (
+              {klaraSyns.slice(0, klaraLista.visas).map((a) => (
                 <li key={a.id}>
                   <p className="font-bold">{a.rubrik}</p>
                   <p className="text-help text-muted">Ärende {arendeNr(a.id)}. Kom in {dag(a.skapad)}{a.avsandare ? `, från ${a.avsandare}` : ''}</p>
@@ -1863,7 +1881,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                     farSkriva={false} klar={() => {}} />
                 </li>
               ))}
-            </ul></>
+            </ul>{klaraLista.knapp}{klaraSyns.length === 0 && <p className="text-muted">Inget avslutat ärende stämmer med sökningen.</p>}</>
           )}
       </section>}
       {nyckel && (
