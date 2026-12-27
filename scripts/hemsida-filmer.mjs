@@ -1,7 +1,7 @@
 // Spelar in hemsidans fem filmer ur appens visningsläge. Varje film är ett riktigt flöde i appen, med en påhittad förening.
 // Bildrutorna tas med Chromes skärminspelning och sätts ihop med ffmpeg, som måste finnas installerat.
 //   1. Bygg appen och starta den, till exempel: npx vite preview --outDir dist-live --port 4180
-//   2. node scripts/hemsida-filmer.mjs http://localhost:4180 [attest|bluff|mote|protokoll|revisor]
+//   2. node scripts/hemsida-filmer.mjs http://localhost:4180 [attest|bluff|mote|protokoll|budget]
 // Utan namn spelas alla fem in. Filmerna, deras stillbilder och tider.json (när varje moment börjar) läggs i hemsida/filmer/.
 // Spela in dem igen när appens utseende ändras. Rutorna sparas som png och skalas inte, så att texten i appen blir skarp.
 import { createRequire } from 'node:module'
@@ -90,14 +90,20 @@ const FILMER = {
     if (await beslut.count()) await rulla(beslut, 300, 1800)
     await vila(3600)
   },
-  // Revisorn Gunnar läser årets kontrollrapport.
-  revisor: async ({ p, som, tryck, rulla, vila, markera }) => {
-    await som('Gunnar Berglund, revisor', 'kontroll'); markera()
-    await vila(2200)
+  // Kassören Anna räknar på nästa års avgift. Budgeten påbörjas innan filmen börjar.
+  budget: async ({ p, som, tryck, rulla, vila, markera }) => {
+    await p.getByLabel('Du ser appen som').selectOption({ label: 'Anna Ek, kassör' }); await vila(900)
+    await p.evaluate(() => { location.hash = '#budget' }); await vila(1200)
+    await p.getByRole('button', { name: /^Börja på budgeten för/ }).click(); await p.locator('[data-test=racker]').waitFor(); await vila(6500)
+    await som('Anna Ek, kassör', 'budget', p.locator('[data-test=gar-ihop]')); markera()
+    await vila(2600)
     markera()
-    await rulla(p.getByText('Inga avvikelser mot attestreglerna'), 110, 1200); await vila(2800)
+    // Avgiften höjs ett halvt procent i taget tills pengarna räcker. Svaret följer med överst.
+    const mer = p.getByRole('button', { name: 'Årsavgiften, högre' })
+    await rulla(mer, 470, 1100); await vila(500)
+    for (let i = 0; i < 5; i++) { await tryck(mer); await vila(i < 4 ? 260 : 2200) }
     markera()
-    await rulla(p.getByRole('heading', { name: 'Attestreglerna', exact: true }), 130, 1700); await vila(3600)
+    await rulla(p.locator('[data-test=kvitto]'), 120, 1700); await vila(3800)
   },
 }
 

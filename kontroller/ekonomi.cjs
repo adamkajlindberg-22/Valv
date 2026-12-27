@@ -62,6 +62,10 @@ const tal = (t) => Number((t.match(/-?[\d ]+/g) || ['NaN']).map((x) => x.replace
       ok(r && r.y >= -1 && r.y < 300 && (await text(p.locator('.svarrad'))) === (await svar()), t('svaret syns medan man drar i reglaget'));
     }
     await m.getByRole('button', { name: 'Årsavgiften, högre' }).click();
+    // Knappen ligger kvar under fingret fast texten ovanför byter längd.
+    const flytt = async (namn, dit, antal) => { const k = m.getByRole('button', { name: `${namn}, ${dit}` }); await k.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); const y0 = (await k.boundingBox()).y; let mest = 0; for (let i = 0; i < antal; i++) { await k.click(); await p.waitForTimeout(60); mest = Math.max(mest, Math.abs((await k.boundingBox()).y - y0)) } return mest };
+    const hopp = [await flytt('Årsavgiften', 'lägre', 8), await flytt('Årsavgiften', 'högre', 8), await flytt('Räntan på lånen', 'högre', 4), await flytt('Räntan på lånen', 'lägre', 4)];
+    ok(Math.max(...hopp) < 3, t(`reglagens knappar ligger still när man trycker (${hopp.map(Math.round)})`));
     const utanRanta = await svar();
     await m.getByRole('button', { name: 'Räntan på lånen, högre' }).click(); await p.waitForTimeout(200);
     ok((await svar()) !== utanRanta && /är den högre räntan/.test(await text(p.locator('[data-test=gar-ihop]'))), t('en högre ränta syns i svaret'));

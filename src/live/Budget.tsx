@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { Avsnitt, Falt, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp } from '../ui'
 import {
   antaBudget, hamtaBudgetar, hamtaBudgetgrund, hamtaLan, hamtaMoten, hamtaNamn, hamtaUnderhall, laggTillHandling, lokalIdag, nyBudget, sparaBudget, sparaRakenskapsar, taBortBudget,
@@ -163,6 +163,16 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
   const [franManad, setFranManad] = useState(b.franManad)
   const [ranta, setRanta] = useState(0)
   const [ruta, setRuta] = useState<'anta' | 'bort' | null>(null)
+  // Texten ovanför reglagen byter längd när man provar. Sidan rullas lika mycket, så att knappen ligger kvar under fingret.
+  const kort = useRef<HTMLElement>(null), fast = useRef<{ id: string; y: number } | null>(null)
+  const lage = (id: string) => kort.current?.querySelector(`[data-test=spak-${id}]`)?.getBoundingClientRect().top
+  const ror = (id: string, satt: (n: number) => void) => (n: number) => { const y = lage(id); fast.current = y == null ? null : { id, y }; satt(n) }
+  useLayoutEffect(() => {
+    if (!fast.current) return
+    const { id, y } = fast.current, nu = lage(id)
+    fast.current = null
+    if (nu != null && Math.abs(nu - y) >= 1) window.scrollBy({ top: nu - y, behavior: 'instant' })
+  }, [hojning, ranta])
   const p = period(b.ar, start), namn = arsnamn(b.ar, start)
   const utkast = !b.antagen, provar = hojning !== b.hojning || franManad !== b.franManad
   const r = rakna(b.rader, hojning, franManad)
@@ -201,7 +211,7 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
           </Kort>
         ) : (
           <Kort>
-            <section aria-labelledby="gar-ihop" data-test="gar-ihop">
+            <section ref={kort} aria-labelledby="gar-ihop" data-test="gar-ihop" style={{ overflowAnchor: 'none' }}>
               <h2 id="gar-ihop" className="text-muted">{provar || ranta > 0 ? `Så här blir ${namn} om du ändrar` : `Går ${namn} ihop?`}</h2>
               <div aria-live="polite" aria-atomic="true">
                 <p className="mt-1 font-serif text-[2.25rem] font-light leading-tight tabular-nums md:text-[3rem]" data-test="svar">{svar(over, r.in)}</p>
@@ -213,7 +223,7 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
                 {(provar || ranta > 0) && <p className="svarrad" aria-hidden="true">{svar(over, r.in)}</p>}
                 {utkast && r.avgifter > 0 && (
                   <Spak id="avgift" namn={sam ? 'Medlemmarnas avgifter' : 'Årsavgiften'} varde={hojning} text={hojning === 0 ? 'Oförändrad' : `${medTecken(hojning)}\u00a0%`} uttalat={hojning === 0 ? 'oförändrad' : `${pct(hojning)} ${hojning > 0 ? 'högre' : 'lägre'}`}
-                    min={-10} max={20} steg={0.5} satt={setHojning}>
+                    min={-10} max={20} steg={0.5} satt={ror('avgift', setHojning)}>
                     <label className="flex flex-wrap items-center gap-x-3 gap-y-1">Gäller från
                       <select className={`${inmatning} !w-auto min-w-40`} value={franManad} onChange={(e) => setFranManad(Number(e.target.value))}>
                         {Array.from({ length: 12 }, (_, i) => { const m = manadFor({ ar: b.ar, franManad: i + 1 }, start); return <option key={i} value={i + 1}>{m.namn} {m.ar}</option> })}
@@ -223,7 +233,7 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
                 )}
                 {allt.lan.length > 0 && (
                   <Spak id="ranta" namn="Räntan på lånen" varde={ranta} text={ranta === 0 ? 'Som i dag' : `${medTecken(ranta)}\u00a0%-enhet${ranta > 1 ? 'er' : ''}`} uttalat={ranta === 0 ? 'som i dag' : `${ranta.toLocaleString('sv-SE')} procentenheter högre`}
-                    min={0} max={3} steg={0.25} satt={setRanta}>
+                    min={0} max={3} steg={0.25} satt={ror('ranta', setRanta)}>
                     <p className="text-muted">{extra.berorda.length === 0 ? `Alla lån har bunden ränta hela ${namn}, så en högre ränta märks inte det året.`
                       : `Påverkar ${extra.berorda.map((l) => l.namn).join(', ').replace(/, ([^,]*)$/, ' och $1')}, som är ${extra.berorda.length === 1 ? 'rörligt' : 'rörliga'} eller ska bindas om. Resten är bundet. Det här är bara ett prov och sparas inte.`}</p>
                   </Spak>
