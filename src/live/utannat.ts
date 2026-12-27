@@ -20,6 +20,9 @@ export function hamtaKopia(): Kopia | null {
 }
 export const slangKopia = () => { try { localStorage.removeItem(NYCKEL) } catch { /* inget att städa */ } }
 
+// Webbläsaren minns annars bara de första 250 hämtningarna, och då kan någon av appens filer missas när den sparas.
+try { performance.setResourceTimingBufferSize(2000) } catch { /* då räcker det förvalda */ }
+
 /* Sant först när både appen och uppgifterna finns på enheten, så att appen aldrig lovar mer än den kan hålla. */
 export const lasbarUtanNat = () => {
   try { return !!localStorage.getItem(SPARAD) && !!navigator.serviceWorker?.controller && !!hamtaKopia() } catch { return false }
