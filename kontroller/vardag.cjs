@@ -64,7 +64,7 @@ const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', 
     }
 
     // Det sista på sidan går att trycka på, även med menyn längst ner på telefonen.
-    for (const id of ['installningar', 'dokument', 'lan', 'handelse', 'foreningen']) {
+    for (const id of ['installningar', 'dokument', 'lan', 'budget', 'offerter', 'handelse', 'foreningen']) {
       await till(id); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await vanta(p, 300);
       const fri = await p.evaluate(() => {
         const e = [...document.querySelectorAll('main button, main a, main summary')].filter((x) => x.offsetParent !== null).pop(), r = e.getBoundingClientRect();

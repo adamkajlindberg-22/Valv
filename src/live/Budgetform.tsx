@@ -83,7 +83,7 @@ export function Radform({ foreningId, budget: b, grund, sam, klar }: { foreningI
         ))}
       </div>
       <div className="budgetfot">
-        <p aria-live="polite" className="tabular-nums"><span className="text-muted">In</span> <strong>{kr(s.in)}</strong> <span className="ml-3 text-muted">Ut</span> <strong>{kr(s.ut)}</strong><span className="block">{s.over === 0 ? 'Det går jämnt ut.' : s.over > 0 ? `${kr(s.over)} över.` : `Det saknas ${kr(-s.over)}.`}</span></p>
+        <p aria-live="polite" className="tabular-nums"><span className="text-muted">In</span> <strong>{kr(s.in)}</strong> <span className="ml-3 text-muted">Ut</span> <strong>{kr(s.ut)}</strong><span className="block">{s.in === 0 && s.ut === 0 ? 'Skriv in beloppen.' : s.over === 0 ? 'Det går jämnt ut.' : s.over > 0 ? `${kr(s.over)} över.` : `Det saknas ${kr(-s.over)}.`}</span></p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2"><Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara beloppen'}</Knapp><Knapp variant="lank" onClick={() => { slang(); klar() }}>Avbryt</Knapp></div>
         <FelRad text={fel} />
       </div>

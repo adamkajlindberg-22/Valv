@@ -58,7 +58,7 @@ export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   ] },
   { id: 'm-pengar', rubrik: OMRADEN.pengar.namn, rader: [
     { till: 'budget', ikon: 'budget', titel: 'Budget och årsavgift', text: 'Räcker avgiften? Prova en annan, och följ hur året går.', roller: ['ordforande', 'kassor', 'revisor'] },
-    { till: 'lan', ikon: 'ekonomi', titel: 'Föreningens lån', text: 'Vad ni är skyldiga, räntan och när den ska bindas om.', roller: ['ordforande', 'kassor', 'revisor'] },
+    { till: 'lan', ikon: 'lan', titel: 'Föreningens lån', text: 'Vad ni är skyldiga, räntan och när den ska bindas om.', roller: ['ordforande', 'kassor', 'revisor'] },
     { till: 'offerter', ikon: 'offerter', titel: 'Jämför offerter', text: 'Från förfrågan till valet, med priserna sida vid sida.', roller: ['ordforande', 'kassor', 'ledamot', 'revisor'] },
     { till: 'leverantorer', ikon: 'telefon', titel: 'Leverantörer', text: 'De styrelsen litar på, och deras bankgiron.', roller: ['ordforande', 'kassor', 'ledamot', 'revisor'] },
   ] },

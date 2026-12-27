@@ -187,7 +187,7 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
       <form onSubmit={skicka} noValidate className="max-w-xl space-y-5" data-test="skriv-nyhet">
         <h2 className="text-h3">Skriv en nyhet</h2>
         {forra && <UtkastRad borjaOm={() => { slang(); setRubrik(''); setText(''); setVisasTill(''); setForra(null) }} />}
-        {forslag && text === forslag.text && <p className="text-muted">Ett förslag ur Styrelsens år. Läs igenom och ändra så att det låter som ni.</p>}
+        {forslag && text === forslag.text && <p className="text-muted">Ett förslag från Styrsam. Läs igenom och ändra så att det låter som ni.</p>}
         <Falt etikett="Rubrik">
           <input className={inmatning} required minLength={2} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} />
         </Falt>

@@ -23,7 +23,7 @@ const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockhol
     // Menyn: sök överst och fyra grupper.
     await p.goto(B + '#meny'); await vanta(p, 1500);
     let m = await main();
-    ok(['Möten och beslut', 'Huset och pappren', 'Kontroll', 'Föreningen och du'].every((r) => m.includes(r)), t('menyn har fyra grupper'));
+    ok(['Möten och beslut', 'Ekonomi', 'Huset och pappren', 'Kontroll', 'Föreningen och du'].every((r) => m.includes(r)), t('menyn har fem grupper'));
     ok(m.includes('Styrelsemöten') && m.includes('Underhållsplan') && !m.includes('Underlag till nästa möte'), t('menyn har Styrelsemöten och Underhållsplan'));
     ok(await p.locator('[data-test=meny-sok]').count() === 1, t('sök står överst i menyn'));
     ok(!(await bredare()), t('menyn sticker inte ut åt sidan'));

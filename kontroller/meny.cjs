@@ -5,8 +5,8 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
-const ROLLER = [['Birgitta Holm, ordförande', 23], ['Erik Sandberg, sekreterare', 14], ['Anna Ek, kassör', 21], ['Johan Nilsson, ledamot', 16], ['Per Åström, suppleant', 12], ['Gunnar Berglund, revisor', 16]];
-const ALLA = 27;
+const ROLLER = [['Birgitta Holm, ordförande', 25], ['Erik Sandberg, sekreterare', 14], ['Anna Ek, kassör', 23], ['Johan Nilsson, ledamot', 17], ['Per Åström, suppleant', 12], ['Gunnar Berglund, revisor', 18]];
+const ALLA = 29;
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {
@@ -46,14 +46,14 @@ const ALLA = 27;
     await p.reload(); await vanta(p, 1500); await som('Gunnar Berglund, revisor'); await sida('meny');
     ok(await rader() === ALLA, t('Valet att se hela menyn sparas på enheten'));
     await p.getByRole('button', { name: 'Visa bara det jag brukar behöva' }).click(); await vanta(p, 400);
-    ok(await rader() === 16, t('Visa bara det jag brukar behöva: tillbaka till urvalet'));
+    ok(await rader() === 18, t('Visa bara det jag brukar behöva: tillbaka till urvalet'));
     // En sida som inte står i urvalet går ändå att nå.
     await sida('moten');
     ok(/Styrelsemöten/.test(await p.locator('main h1').innerText()), t('Revisorn: en sida utanför urvalet går att öppna med sin adress'));
 
     // Områdesraden.
     await som('Birgitta Holm, ordförande');
-    for (const [s, omrade] of [['kontroll', 'Kontroll'], ['moten', 'Möten och beslut'], ['dokument', 'Huset och pappren'], ['styrelsen', 'Föreningen och du']]) {
+    for (const [s, omrade] of [['kontroll', 'Kontroll'], ['moten', 'Möten och beslut'], ['budget', 'Ekonomi'], ['dokument', 'Huset och pappren'], ['styrelsen', 'Föreningen och du']]) {
       await sida(s);
       const o = p.locator('main [data-test=omrade]');
       // Skylten hjälper på platta. På telefon skulle den täcka bilden av rummet, och på dator säger sidomenyn var man är.
@@ -142,7 +142,7 @@ const ALLA = 27;
   {
     const p = await (await b.newContext({ viewport: { width: 1280, height: 680 }, reducedMotion: 'reduce' })).newPage(); await p.goto(B + '#idag'); await p.waitForSelector('.rals'); await vanta(p);
     const missar = [];
-    for (const [s, namn] of [['behorigheter', 'Behörigheter'], ['installningar', 'Inställningar'], ['abonnemang', 'Föreningen'], ['underlag', 'Styrelsemöten'], ['lan', 'Föreningens lån'], ['idag', 'Idag']]) {
+    for (const [s, namn] of [['behorigheter', 'Behörigheter'], ['installningar', 'Inställningar'], ['abonnemang', 'Föreningen'], ['underlag', 'Styrelsemöten'], ['lan', 'Föreningens lån'], ['budget', 'Budget och årsavgift'], ['offerter', 'Jämför offerter'], ['idag', 'Idag']]) {
       await p.evaluate((x) => { location.hash = x }, s); await vanta(p, 400);
       const v = await p.evaluate(() => { const m = document.querySelector('.rals'), e = m.querySelector('[aria-current]'), a = m.getBoundingClientRect(), r = e?.getBoundingClientRect(); return r && r.top >= a.top && r.bottom <= a.bottom && scrollY === 0 ? e.textContent.trim() : 'syns inte' });
       if (v !== namn) missar.push(`${s}: ${v}`);

@@ -33,8 +33,8 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 
   // Menyn i två grupper
   await flik('Meny');
-  ok(await p.getByRole('heading', { name: 'Möten och beslut' }).isVisible() && await p.getByRole('heading', { name: 'Huset och pappren' }).isVisible() && await p.getByRole('heading', { name: 'Kontroll', exact: true }).isVisible() && await p.getByRole('heading', { name: 'Föreningen och du' }).isVisible(), 'Meny: fyra grupper med rubrik');
-  ok((await p.locator('main ul.ark').evaluateAll((l) => l.map((u) => u.children.length))).join() === '5,8,7,7', 'Meny: fem, åtta, sju och sju rader i grupperna');
+  ok(await p.getByRole('heading', { name: 'Möten och beslut' }).isVisible() && await p.getByRole('heading', { name: 'Ekonomi', exact: true }).isVisible() && await p.getByRole('heading', { name: 'Huset och pappren' }).isVisible() && await p.getByRole('heading', { name: 'Kontroll', exact: true }).isVisible() && await p.getByRole('heading', { name: 'Föreningen och du' }).isVisible(), 'Meny: fem grupper med rubrik');
+  ok((await p.locator('main ul.ark').evaluateAll((l) => l.map((u) => u.children.length))).join() === '5,4,6,7,7', 'Meny: fem, fyra, sex, sju och sju rader i grupperna');
   const laga = await p.locator('main ul.ark button').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().height < 48).length);
   ok(laga === 0, 'Meny: varje rad är minst 48 punkter hög');
   for (const t of ['Dokument och avtal', 'Beslut att följa upp', 'Styrelsemöten', 'Underhållsplan', 'Årets uppgifter', 'Leverantörer', 'Styrelsen', 'Föreningen']) {

@@ -175,13 +175,13 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
                   {upprepning(u.upprepning)}. {namn(u.ansvarigId) ? `${namn(u.ansvarigId)}${u.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig.` : 'Ingen är ansvarig.'}
                   {u.senastKlar ? ` Senast klart ${datumMedAr(u.senastKlar)}.` : ''}
                 </p>
+                {!pagar[u.id] && vart(u.text) && <Knapp variant="lank" onClick={() => ga(vart(u.text)!.sida)}>{vart(u.text)!.knapp}<span className="sr-only">: {u.text}</span></Knapp>}
                 <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                  {!pagar[u.id] && vart(u.text) && <Knapp onClick={() => ga(vart(u.text)!.sida)}>{vart(u.text)!.knapp}<span className="sr-only">: {u.text}</span></Knapp>}
                   {pagar[u.id] === 'klar' ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
                     : pagar[u.id] === 'bort' ? <Markning>Tas bort</Markning>
                     : farSkriva ? (
                       <>
-                        <Knapp variant={vart(u.text) ? 'lank' : 'sekundar'} onClick={() => klart(u)}>Det är klart<span className="sr-only">: {u.text}</span></Knapp>
+                        <Knapp onClick={() => klart(u)}>Det är klart<span className="sr-only">: {u.text}</span></Knapp>
                         <Mer om={u.text}>
                           <Knapp variant="lank" onClick={() => setForm(u.id)}>Ändra<span className="sr-only"> {u.text}</span></Knapp>
                           <Knapp variant="lank" onClick={() => taBort(u)}>Ta bort<span className="sr-only"> {u.text}</span></Knapp>

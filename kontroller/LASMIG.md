@@ -42,6 +42,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `folj` | Medlemmen följer sitt ärende med en egen länk: formuläret med Störning, kvittot med länken, medlemmens sida, styrelsen skriver tillbaka, en trasig länk, och en stor förening med 60 öppna ärenden, filter och sidor |
 | `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |
 | `stamma`, `stamma2`, `moten`, `protokoll` | Stämman, styrelsemöten och protokoll |
+| `ekonomi` | Budget och årsavgift från ett tomt år till antagen budget och nyhet till de boende, och Jämför offerter från förfrågan till ett val med skäl, som ordförande, ledamot med jäv och revisor |
 | `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |

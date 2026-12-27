@@ -71,6 +71,7 @@ export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: {
   }
   const gor = async (vad: () => Promise<void>, text: string, felet = 'Det sparades inte.') => {
     setArbetar(true)
+    if (b) setValt(b.ar)   // samma år visas efteråt, också när utkastet har blivit en antagen budget
     try { await vad(); meddela(text); igen(); return true } catch (e) { meddelaFel(`${felet} ${felText(e)}`); return false } finally { setArbetar(false) }
   }
 
@@ -100,7 +101,7 @@ export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: {
           )}
           <div id="budgetpanel" role={allt.budgetar.length > 1 ? 'tabpanel' : undefined} aria-label={allt.budgetar.length > 1 ? `Budget ${arsnamn(b.ar, start)}` : undefined}>
             <Ett key={`${b.id}-${b.andrad}`} b={b} forra={forra} allt={allt} start={start} sam={sam} idag={idag} foreningNamn={foreningNamn}
-              far={farSkriva} ordinarie={ordinarie} arbetar={arbetar} gor={gor} andra={setVy} />
+              far={farSkriva} ordinarie={ordinarie} arbetar={arbetar} gor={gor} andra={(v) => { setValt(b.ar); setVy(v) }} />
           </div>
         </>
       )}
@@ -240,7 +241,7 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
         )}
       </div>
 
-      {!tom && lapp.length > 2 && <Kvitto lapp={lapp} namn={namn} skrivUt={() => skrivUt(kvittopapper(b, start, sam, foreningNamn))} />}
+      {!tom && lapp.length > 2 && <Kvitto lapp={lapp} namn={namn} antagen={!utkast} skrivUt={() => skrivUt(kvittopapper(b, start, sam, foreningNamn))} />}
 
       <section aria-labelledby="bu-rader">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
@@ -349,12 +350,12 @@ function Exempel({ hojning, man, perKvm, sam }: { hojning: number; man: { namn: 
 }
 
 /* Kvittot: vad en hundralapp av det som föreningen betalar ut går till. Hela kronor som alltid blir hundra. */
-function Kvitto({ lapp, namn, skrivUt }: { lapp: ReturnType<typeof hundralapp>; namn: string; skrivUt: () => void }) {
+function Kvitto({ lapp, namn, antagen, skrivUt }: { lapp: ReturnType<typeof hundralapp>; namn: string; antagen: boolean; skrivUt: () => void }) {
   return (
     <section aria-labelledby="kvitto" className="kvittorad">
       <div>
         <h2 id="kvitto" className="text-h3">Så används 100 kronor</h2>
-        <p className="mt-2 max-w-prose text-muted">Vad en hundralapp av det föreningen betalar ut {namn} går till. Häng kvittot i trapphuset, så slipper ni svara på vart avgiften tar vägen.</p>
+        <p className="mt-2 max-w-prose text-muted">Vad en hundralapp av det föreningen betalar ut {namn} går till. {antagen ? 'Häng kvittot' : 'När budgeten är antagen kan ni hänga kvittot'} i trapphuset, så slipper ni svara på vart avgiften tar vägen.</p>
         <div className="utskrift-dold mt-4"><Knapp onClick={skrivUt}>Skriv ut kvittot</Knapp></div>
       </div>
       <div className="kvitto" data-test="kvitto">
@@ -454,7 +455,7 @@ export function nyhetstext(b: Budget, start: number, sam: boolean): { rubrik: st
       `Så används 100 kronor av det föreningen betalar ut:\n${lapp.map((d) => `${d.namn}: ${d.kronor} kr`).join('\n')}`, 'Hör av er till styrelsen om ni undrar över något.'].join('\n\n')),
   }
 }
-const PAPPER = 'table{width:100%;border-collapse:collapse;margin:0 0 6mm}td,th{padding:1.5mm 0;border-bottom:.5pt solid #DDDCD5;text-align:right;font-variant-numeric:tabular-nums;vertical-align:baseline}td:first-child,th:first-child{text-align:left}th{font-weight:400;color:#444;font-size:10pt}tr{break-inside:avoid}.sum td{font-weight:620;border-bottom:1pt solid #161B24}td small{display:block;color:#444;font-size:9.5pt}'
+const PAPPER = 'table{width:100%;border-collapse:collapse;margin:0 0 4mm}td,th{padding:1.05mm 0;border-bottom:.5pt solid #DDDCD5;text-align:right;font-variant-numeric:tabular-nums;vertical-align:baseline}td:first-child,th:first-child{text-align:left}th{font-weight:400;color:#444;font-size:10pt}tr{break-inside:avoid}.sum td{font-weight:620;border-bottom:1pt solid #161B24}td small{display:block;color:#444;font-size:9.5pt}'
 export function budgetpapper(b: Budget, forra: Budget | null, start: number, sam: boolean, forening: string): string {
   const r = rakna(b.rader, b.hojning, b.franManad), n = (x: number) => Math.round(x).toLocaleString('sv-SE'), namn = arsnamn(b.ar, start)
   const f = (id: string) => forra?.rader.find((x) => x.id === id)?.belopp, harUtfall = forra?.utfallTill === period(b.ar - 1, start).till
@@ -465,7 +466,7 @@ export function budgetpapper(b: Budget, forra: Budget | null, start: number, sam
   return pappersark({ titel: `Budget ${namn}`, forening, hoger: b.antagen ? `Antagen ${datumMedAr(b.antagen)}` : 'Förslag till styrelsen', extra: PAPPER, kropp: `<h1>Budget ${namn}</h1><p><strong>${skydda(andring(b, start, sam))}</strong> ${jamnt(r.over, r.in) ? 'Året går ihop.' : r.over > 0 ? `${hela(r.over)} blir över.` : `Det saknas ${hela(-r.over)}.`}</p>
 <h2>Pengar in</h2><table>${huvud}${l(IN)}${r.hojningKr !== 0 ? `<tr><td>${b.hojning > 0 ? 'Höjningen' : 'Sänkningen'} med ${pct(b.hojning)}</td>${tomma}<td>${n(r.hojningKr)}</td></tr>` : ''}<tr class="sum"><td>Tillsammans</td>${tomma}<td>${n(r.in)}</td></tr></table>
 <h2>Pengar ut</h2><table>${huvud}${l(UT)}<tr class="sum"><td>Tillsammans</td>${tomma}<td>${n(r.ut)}</td></tr></table>
-<p class="liten">Budgeten räknas i pengar in och pengar ut, i kronor. Avskrivningar är inte med. Sparande till underhåll är genomsnittet av tio år i underhållsplanen om inget annat står.</p>` })
+<p class="liten">Budgeten räknas i pengar in och pengar ut, i kronor. Avskrivningar är inte med.</p>` })
 }
 export function kvittopapper(b: Budget, start: number, sam: boolean, forening: string): string {
   const lapp = hundralapp(b.rader, 2, sam), namn = arsnamn(b.ar, start)
