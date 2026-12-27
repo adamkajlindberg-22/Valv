@@ -50,6 +50,11 @@ export function hamtaUtkast<T>(nyckel: string): T | null {
   return null
 }
 
+/* Ett färdigt utkast från en annan sida, till exempel frågan till styrelsen från jämförelsen av offerter. */
+export function sparaUtkast(nyckel: string, varde: unknown) {
+  skriv(namn(nyckel), JSON.stringify({ nar: Date.now(), varde }))
+}
+
 /* Sparar värdet medan man skriver. Svaret är en funktion som tar bort utkastet, när texten är sparad på riktigt
    eller när man väljer att inte behålla den. */
 export function useUtkast<T>(nyckel: string, varde: T, skrivet: boolean): () => void {

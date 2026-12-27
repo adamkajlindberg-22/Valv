@@ -4,7 +4,7 @@ import { kommande, grupper, kalenderfil } from '../src/live/kommande.ts'
 import { omsattning, procent, summera, tal } from '../src/live/lan.ts'
 
 const IDAG = '2026-12-22'
-const tomt = { f: [], b: [], av: [], ar: [], mo: [], st: null, bes: [], fs: [], lan: [] }
+const tomt = { f: [], b: [], av: [], ar: [], mo: [], st: null, bes: [], fs: [], lan: [], of: [] }
 const faktura = (d) => ({ id: 'f1', leverantor: 'Exempel AB', belopp: 1250.5, forfaller: '2026-12-30', status: 'att_attestera', betald: null, ...d })
 
 test('betalda och avvisade fakturor och passerade uppsägningar är inte med', () => {

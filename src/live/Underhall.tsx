@@ -3,6 +3,7 @@ import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } fr
 import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKlart, type Underhall } from './data'
 import { felText, kr, gemen } from './text'
 import { TioArsplan } from './Bilder'
+import { OFFERT_FRAN } from './nyhetforslag'
 
 // Underhållsplanen: större arbeten i huset, år för år, med ungefärlig kostnad. Styrsam räknar inte ut avgifter
 // eller avsättningar. Sidan visar bara det styrelsen har skrivit in och summan per år.
@@ -72,6 +73,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
         <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
           <Knapp disabled={arbetar === u.id} onClick={() => klar(u, true)}>Det är gjort<span className="sr-only">: {u.del}, {u.atgard}</span></Knapp>
           <Mer om={`${u.del}, ${u.atgard}`}>
+          <Knapp variant="lank" onClick={() => { try { sessionStorage.setItem(OFFERT_FRAN, u.id) } catch { /* utan lagring väljer man arbetet på sidan */ } ga('offerter') }}>Ta in offerter<span className="sr-only"> på {gemen(u.atgard)}</span></Knapp>
           <Knapp variant="lank" onClick={() => setRedigerar(u)}>Ändra<span className="sr-only"> {u.del}, {u.atgard}</span></Knapp>
           <Knapp variant="lank" onClick={() => setTarBort(u.id)}>Ta bort<span className="sr-only"> {u.del}, {u.atgard}</span></Knapp>
           </Mer>
@@ -106,7 +108,8 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
             <p className="max-w-prose" data-test="underhall-summa">
               De närmaste tio åren: {tioAr.length === 1 ? 'ett arbete' : `${tioAr.length} arbeten`}, ungefär <span className="font-serif text-h4 font-semibold tabular-nums">{kr(summa(tioAr))}</span>.
               {utanKostnad > 0 && ` ${utanKostnad === 1 ? 'Ett arbete' : `${utanKostnad} arbeten`} har ingen kostnad angiven och är inte med i summan.`}
-              {tioAr.length > 1 && summa(tioAr) > 0 && ` Utslaget på tio år blir det ungefär ${kr(Math.round(summa(tioAr) / 10000) * 1000)} om året.`}
+              {tioAr.length > 1 && summa(tioAr) > 0 && ` Utslaget på tio år blir det ungefär ${kr(Math.round(summa(tioAr) / 10000) * 1000)} om året. `}
+              {tioAr.length > 1 && summa(tioAr) > 0 && <Knapp variant="lank" onClick={() => ga('budget')}>Se om budgeten räcker</Knapp>}
             </p>
           )}
           <TioArsplan arbeten={kvar} arNu={arNu} />

@@ -97,4 +97,7 @@ test('uppföljningen jämför med en jämn takt', () => {
   assert.equal(f.rader.find((r) => r.rad.id === 'arsavgifter').lage, 'takt')
   assert.equal(f.inn, 500000); assert.equal(f.ut, 80000)
   assert.equal(folj(budget(), 1), null)
+  // Försäkringen betalas på en gång. Den är inte för dyr i mars, men den är det om den kostar mer än hela årets budget.
+  const f2 = (utfall, till) => folj(budget({ rader: [rad('arsavgifter', 1000000), rad('forsakring', 100000)], utfall: { forsakring: utfall }, utfallTill: till }), 1).rader[0].lage
+  assert.equal(f2(100000, '2026-03-31'), 'takt'); assert.equal(f2(0, '2026-09-30'), 'takt'); assert.equal(f2(140000, '2026-03-31'), 'mer'); assert.equal(f2(50000, '2026-12-31'), 'mindre')
 })

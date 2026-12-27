@@ -1,9 +1,10 @@
+import type { Arbete } from './offert'
 import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveFaktura, Mote, Stamma } from './data'
 
 // Allt i Styrsam som har ett datum, samlat i en lista. Inget nytt sparas: varje rad kommer från sin egen sida,
 // och ändras den där ändras den här. Kalenderfilen följer RFC 5545 och öppnas i telefonens eller datorns kalender.
-export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[] }
-export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan'
+export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[] }
+export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert'
 export type Handelse = {
   id: string; slag: Slag; sida: string; datum: string
   tid?: string; plats?: string
@@ -33,6 +34,11 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   for (const x of k.bes) if (x.nasta) ut.push({ id: x.id, slag: 'besiktning', sida: 'besiktningar', datum: x.nasta, titel: x.namn, text: 'Nästa besiktning senast den här dagen.' })
   for (const x of k.fs) if (x.status === 'oppet') ut.push({ id: x.id, slag: 'forslag', sida: 'forslag', datum: x.svaraSenast, titel: x.text, text: 'Sista dagen att svara på frågan.' })
   for (const x of k.lan) if (x.bundenTill) ut.push({ id: x.id, slag: 'lan', sida: 'lan', datum: x.bundenTill, titel: `${x.namn}, ${kronor(x.belopp)}`, text: 'Räntan är bunden till den här dagen.' })
+  // Så länge styrelsen inte har valt: sista svarsdagen, och dagen då en offert slutar gälla.
+  for (const x of k.of) if (!x.valdId) {
+    if (x.svarSenast && x.svarSenast >= idag) ut.push({ id: x.id, slag: 'offert', sida: 'offerter', datum: x.svarSenast, titel: x.rubrik, text: 'Sista dagen för firmorna att lämna offert.' })
+    for (const o of x.offerter) if (o.giltigTill && o.giltigTill >= idag) ut.push({ id: o.id, slag: 'offert', sida: 'offerter', datum: o.giltigTill, titel: `Offerten från ${o.firma}`, text: `${x.rubrik}. Offerten gäller till den här dagen.` })
+  }
   return ut.sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '').localeCompare(b.tid ?? '') || a.titel.localeCompare(b.titel, 'sv'))
 }
 

@@ -2,25 +2,26 @@ import { useEffect, useMemo, useState } from 'react'
 import { inmatning, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
-  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaBudgetar,
 } from './data'
+import { SLAGNAMN } from './budget'
 import { TYPNAMN } from './handelse'
 import { dag, datumMedAr, kr } from './text'
 
 // Sök i allt som står i Styrsam. Allt hämtas en gång och söks i webbläsaren, så att inget extra skickas medan man skriver.
 type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string }
-const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Föreningens lån', 'Om något händer', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
+const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Budget', 'Föreningens lån', 'Offerter', 'Om något händer', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
 const FLEST = 6
 const platt = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
 
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
-  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand] = await Promise.all([
+  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar] = await Promise.all([
     tom(hamtaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
-    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)),
+    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)),
   ])
   const ut: Traff[] = []
   for (const x of fakt) ut.push({ id: 'f' + x.id, grupp: 'Fakturor', sida: 'ekonomi', titel: `${x.leverantor}, ${kr(x.belopp)}`,
@@ -45,6 +46,12 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
     rad: `Besiktad ${datumMedAr(x.utford)}. ${UTFALL[x.resultat]}.${x.nasta ? ` Nästa besiktning senast ${datumMedAr(x.nasta)}.` : ''}`, text: `${x.namn} ${x.utfordAv ?? ''} ${x.anteckning ?? ''} ${x.anmarkningar.map((a) => `${a.text} ${a.atgard ?? ''}`).join(' ')}` })
   for (const x of lan) ut.push({ id: 'n' + x.id, grupp: 'Föreningens lån', sida: 'lan', titel: `${x.namn}, ${kr(x.belopp)}`,
     rad: x.bundenTill ? `Räntan är bunden till ${datumMedAr(x.bundenTill)}.` : 'Rörlig ränta.', text: `${x.namn} ${x.kreditgivare ?? ''} lån ränta ${x.anteckning ?? ''}` })
+  for (const x of offerter) {
+    const vald = x.offerter.find((o) => o.id === x.valdId)
+    ut.push({ id: 'o' + x.id, grupp: 'Offerter', sida: 'offerter', titel: x.rubrik, rad: vald ? `${vald.firma} är vald.` : x.offerter.length === 0 ? 'Inga offerter än.' : `${x.offerter.length === 1 ? 'En offert' : `${x.offerter.length} offerter`} att välja mellan.`,
+      text: `${x.rubrik} ${x.underlag ?? ''} offert ${x.offerter.map((o) => `${o.firma} ${o.pris ?? ''}`).join(' ')}` })
+  }
+  for (const x of budgetar) ut.push({ id: 't' + x.id, grupp: 'Budget', sida: 'budget', titel: `Budgeten för ${x.ar}`, rad: x.antagen ? `Antagen ${datumMedAr(x.antagen)}.` : 'Ett utkast.', text: `budget ${x.ar} årsavgift avgift ${x.rader.map((r) => r.namn ?? SLAGNAMN[r.slag]).join(' ')}` })
   for (const x of hand) ut.push({ id: 'e' + x.id, grupp: 'Om något händer', sida: 'handelse', titel: x.rubrik, rad: x.telefon ? `Ring ${x.telefon}.` : x.text ?? '', text: `${x.rubrik} ${TYPNAMN[x.typ]} ${x.text ?? ''}` })
   const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Tagen tillbaka.' }
   for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })

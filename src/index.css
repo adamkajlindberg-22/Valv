@@ -515,6 +515,70 @@ fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
 @media (max-width: 359px) { .bordet { width: calc(100% + 2rem); margin-inline: -1rem; } }
 @media print { .bordet { display: none; } }
 
+/* Budgeten: pengar in och pengar ut på samma skala. Det som saknas är en streckad ruta, så att gapet syns utan färg. */
+.balken { margin-top: 1.5rem; }
+.balken p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.balken p b { font-family: var(--font-serif); font-size: 1.1875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bana { position: relative; display: flex; gap: 2px; height: 1.375rem; margin: .25rem 0 .875rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bana i { display: block; min-width: 0; border-radius: 2px; transition: width .45s var(--ease-mjuk); }
+.bana i.in, .bana i.ut { background: var(--c-brass); }
+.bana i.in { background: var(--c-ink); }
+.bana i.ny { background: repeating-linear-gradient(-45deg, var(--c-ink) 0 3px, color-mix(in srgb, var(--c-ink) 35%, transparent) 3px 6px); }
+.bana i.mer { background: repeating-linear-gradient(-45deg, var(--c-brass) 0 3px, color-mix(in srgb, var(--c-brass) 35%, transparent) 3px 6px); }
+.bana i.saknas { border: 1.5px dashed var(--c-err); background: var(--c-err-soft); min-width: .625rem; }
+.bana i.daligt { background: var(--c-err); }
+/* Uppföljningen: linjen bakom är hela årets budget, och strecket är var raden borde ligga i dag. */
+.foljrad .bana { height: .75rem; margin: .5rem 0 .375rem; background: var(--c-line); border-radius: 2px; }
+.foljrad .bana b { position: absolute; top: -.3125rem; bottom: -.3125rem; width: 3px; margin-left: -1.5px; background: var(--c-ink); box-shadow: 0 0 0 2px var(--c-card); border-radius: 1px; }
+
+/* Rattarna man provar med: stora knappar på var sin sida om värdet, och ett reglage under. */
+.spakar { display: grid; gap: 1.75rem; margin-top: 1.75rem; border-top: 1px solid var(--c-line); padding-top: 1.5rem; }
+@media (min-width: 900px) { .spakar { grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 3rem; } }
+/* På telefon ryms inte svaret och rattarna samtidigt. Då följer svaret med högst upp medan man drar. */
+.svarrad { position: sticky; top: 0; z-index: 4; margin: 0 -1.25rem -.75rem; padding: .625rem 1.25rem; background: var(--c-card); border-bottom: 1px solid var(--c-line); font-family: var(--font-serif); font-size: 1.5rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) { .svarrad { display: none; } }
+.ratt { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem; align-items: center; gap: .5rem; margin-top: .5rem; }
+.ratt output { text-align: center; font-family: var(--font-serif); font-size: 1.75rem; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.ratt button { width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 1.5px solid var(--c-kontroll); background: var(--c-card); font-family: var(--font-serif); font-size: 1.75rem; line-height: 1; touch-action: manipulation; transition: border-color .15s, background-color .15s, transform .15s; }
+.ratt button:hover:not(:disabled) { border-color: var(--c-ink); }
+.ratt button:active:not(:disabled) { transform: scale(.95); }
+.ratt button:disabled { opacity: .4; }
+.spak input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: 0; background: none; cursor: pointer; }
+.spak input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--c-line); }
+.spak input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--c-line); }
+.spak input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; margin-top: calc(2px - .875rem); border-radius: 50%; background: var(--c-brass); border: 4px solid var(--c-card); box-shadow: 0 0 0 1.5px var(--c-kontroll); }
+.spak input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--c-brass); border: 4px solid var(--c-card); box-shadow: 0 0 0 1.5px var(--c-kontroll); }
+
+/* Kvittot på hundralappen: ett smalt papper med riven kant, som ur en kassa. */
+.kvittorad { display: grid; gap: 1.75rem; }
+.kvitto { width: min(100%, 26rem); filter: drop-shadow(0 1px 0 var(--c-line)) drop-shadow(0 10px 18px rgb(15 22 38 / .10)); }
+.kvitto dl { --tand: .5rem; padding: 1.75rem 1.5rem 2.25rem; background: var(--c-card); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--tand) + 1px) no-repeat, conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom / calc(2 * var(--tand)) var(--tand) repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--tand) + 1px) no-repeat, conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom / calc(2 * var(--tand)) var(--tand) repeat-x; }
+.kvitto dl > div { display: flex; align-items: baseline; gap: .625rem; padding: .3125rem 0; }
+.kvitto dt { min-width: 0; }
+.kvitto dl > div::before { content: ""; order: 1; flex: 1 1 1rem; border-bottom: 2px dotted var(--c-kontroll); opacity: .55; transform: translateY(-.25rem); }
+.kvitto dd { order: 2; margin: 0; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kvitto .summa { margin-top: .625rem; padding-top: .75rem; border-top: 1.5px solid var(--c-ink); font-weight: 700; }
+.kvitto .summa::before { visibility: hidden; }
+@media (min-width: 900px) { .kvittorad { grid-template-columns: minmax(0, 1fr) 26rem; align-items: start; gap: 3rem; } }
+
+/* Offerterna sida vid sida. På dator ligger varje rad i samma höjd på alla kort, så att ögat kan gå rakt över. */
+.offerter { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
+.offert { display: grid; gap: 1.25rem; align-content: start; min-width: 0; padding: 1.5rem 1.25rem; background: var(--c-card); border: 1px solid var(--c-line); border-radius: var(--radius-card); }
+.offert.vald { border: 2px solid var(--c-ink); }
+.offert .bana { height: .75rem; margin: .625rem 0; }
+.offert dl { display: grid; gap: .75rem; padding-top: 1.25rem; border-top: 1px solid var(--c-line); }
+.offert dt { color: var(--c-muted); }
+.offert dd { margin: 0; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .offerter { grid-auto-flow: column; grid-auto-columns: minmax(18.5rem, 1fr); grid-template-rows: repeat(calc(var(--rader) + 4), auto); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .25rem; }
+  .offert { grid-row: span calc(var(--rader) + 4); grid-template-rows: subgrid; padding: 1.75rem 1.5rem; scroll-snap-align: start; }
+  .offert dl { grid-row: span var(--rader); grid-template-rows: subgrid; row-gap: .75rem; }
+}
+
+/* Summan följer med nederst medan man fyller i budgeten. */
+.budgetfot { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; margin: 2rem -1rem 0; padding: 1rem; background: color-mix(in srgb, var(--c-bg) 94%, transparent); border-top: 1px solid var(--c-line); }
+@media (max-width: 767px) { .budgetfot { bottom: calc(5rem + env(safe-area-inset-bottom)); } }
+
 /* Tio år framåt: en stapel per år med arbeten. */
 .staplar { display: flex; margin-top: .75rem; }
 .staplar > div { flex: 1 1 0; min-width: 0; text-align: center; color: var(--c-muted); }

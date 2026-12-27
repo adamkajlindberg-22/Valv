@@ -376,12 +376,13 @@ export async function hamtaAvtal(foreningId: string): Promise<LiveAvtal[]> {
 }
 
 // Dokumentet och dess avtal sparas i ett steg i databasen, så att det aldrig blir ett utan det andra.
-export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: { motpart: string; slut: string; uppsagningstid: number } }) {
-  const { error } = await supabase.rpc('spara_dokument', {
+export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: { motpart: string; slut: string; uppsagningstid: number } }): Promise<string> {
+  const { data, error } = await supabase.rpc('spara_dokument', {
     p_forening: foreningId, p_filvag: d.filvag, p_typ: d.typ, p_titel: d.titel.trim(), p_datum: d.datum || null,
     p_motpart: d.avtal ? d.avtal.motpart.trim() : null, p_slut: d.avtal?.slut ?? null, p_uppsagningstid: d.avtal?.uppsagningstid ?? null,
   })
   kasta(error)
+  return data as string
 }
 
 // Ett dokument raderas aldrig direkt. Det läggs i papperskorgen och kan läggas tillbaka.
@@ -1879,6 +1880,16 @@ export async function hamtaBudgetar(foreningId: string): Promise<Budget[]> {
 }
 // Det budgeten räknas på: när räkenskapsåret börjar, föreningens yta, leverantörerna och fakturorna de senaste femton månaderna.
 export type Budgetgrund = { start: number; boarea: number | null; samfallighet: boolean; firmor: Firma[]; kostnader: Kostnad[] }
+/* Bara åren och om de är antagna, till påminnelsen på Idag. */
+export async function hamtaBudgetlage(foreningId: string): Promise<{ start: number; ar: { ar: number; antagen: boolean }[] }> {
+  const [f, b] = await Promise.all([
+    supabase.from('foreningar').select('rakenskapsar_startmanad').eq('id', foreningId).single(),
+    supabase.from('budgetar').select('ar, antagen').eq('forening_id', foreningId),
+  ])
+  kasta(f.error); kasta(b.error)
+  return { start: f.data?.rakenskapsar_startmanad ?? 1, ar: (b.data ?? []).map((x) => ({ ar: x.ar, antagen: !!x.antagen })) }
+}
+
 export async function hamtaBudgetgrund(foreningId: string): Promise<Budgetgrund> {
   const [f, l] = await Promise.all([
     supabase.from('foreningar').select('rakenskapsar_startmanad, boarea, typ').eq('id', foreningId).maybeSingle(),
@@ -1951,7 +1962,9 @@ export async function sparaArbete(foreningId: string, id: string | null, d: Nytt
   return (data as { id: string }).id
 }
 export async function taBortArbete(id: string) {
-  kasta((await supabase.from('offertforfragningar').delete().eq('id', id)).error)
+  const { data, error } = await supabase.from('offertforfragningar').delete().eq('id', id).select('id')
+  kasta(error)
+  if (!data?.length) throw new Fel('Styrelsen har valt en offert. Ångra valet först, om arbetet ska tas bort.')
 }
 export async function sparaOffert(foreningId: string, arbeteId: string, id: string | null, d: NyOffert) {
   const rad = {

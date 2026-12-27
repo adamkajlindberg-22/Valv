@@ -1086,8 +1086,12 @@ begin
   perform pg_temp.nekas(format('update public.offerter set pris = 1 where id = %L', o1), 'en offert ändrades efter valet');
   perform pg_temp.nekas(format('delete from public.offerter where id = %L', o1), 'en offert togs bort efter valet');
   perform pg_temp.nekas(format('insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (%L, %L, %L, 1)', f, w, 'Kompisen'), 'en offert lades in efter valet');
+  delete from public.offertforfragningar where id = w;
+  if not exists (select 1 from public.offertforfragningar where id = w) then raise exception 'FEL: ett arbete med en vald offert gick att ta bort'; end if;
   update public.offertforfragningar set vald_offert = null where id = w;
   if exists (select 1 from public.offertforfragningar where id = w and (vald_nar is not null or motivering is not null)) then raise exception 'FEL: det ångrade valet ligger kvar'; end if;
+  delete from public.offertforfragningar where id = w2;
+  if exists (select 1 from public.offerter where forfragan_id = w2) then raise exception 'FEL: offerterna låg kvar när arbetet togs bort'; end if;
   delete from public.offerter where id = o1;
   if not exists (select 1 from public.logg where tabell = 'offerter' and rad_id = o1 and handling = 'delete') then raise exception 'FEL: loggen saknar offerten'; end if;
 end $$;

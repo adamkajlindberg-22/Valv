@@ -26,6 +26,8 @@ export const UT: Slag[] = ['varme', 'el', 'vatten', 'sopor', 'skotsel', 'tradgar
 // Det en leverantörs fakturor kan höra till. Räntor och amortering dras av banken och kommer inte som fakturor.
 export const FAKTURASLAG = UT.filter((s) => s !== 'rantor' && s !== 'amortering')
 export const arIn = (s: Slag) => IN.includes(s)
+// Betalas ofta vid ett eller ett par tillfällen om året. De går inte att jämföra med en jämn takt förrän året är slut.
+const KLUMP: Slag[] = ['forsakring', 'revision', 'arvoden', 'fastighetsavgift', 'underhall', 'reparationer', 'ovrigt', 'ovrigt_in']
 export const radnamn = (r: { slag: Slag; namn: string | null }, sam = false) => r.namn?.trim() || (sam && r.slag === 'arsavgifter' ? 'Medlemmarnas avgifter' : SLAGNAMN[r.slag])
 
 /* ---------------------------------------------------------------- räkenskapsåret */
@@ -165,10 +167,12 @@ export function tips(slag: Slag, ar: number, g: Grund): Tips[] {
     } else {
       const budget = rader.reduce((s, r) => s + r.belopp, 0), utfall = rader.reduce((s, r) => s + (f.utfall[r.id] ?? 0), 0)
       const andel = f.utfallTill ? andelAvAret(f.utfallTill, period(f.ar, g.start)) : 0
-      if (utfall > 0 && andel >= 0.45) {
+      if (utfall > 0 && andel >= 0.999) ut.push({ belopp: tusental(utfall), text: `Under ${namn} blev det ${kr(utfall)}. Budgeten var ${kr(budget)}.` })
+      else if (utfall > 0 && andel >= 0.45 && !KLUMP.includes(slag)) {
         const takt = tusental(utfall / andel)
-        ut.push({ belopp: takt, text: andel >= 0.999 ? `Under ${namn} blev det ${kr(utfall)}. Budgeten var ${kr(budget)}.` : `Budgeten för ${namn} är ${kr(budget)}. I samma takt som hittills blir det ${kr(takt)}.` })
-      } else ut.push({ belopp: budget, text: `Budgeten för ${namn} är ${kr(budget)}.` })
+        ut.push({ belopp: takt, text: Math.abs(takt - budget) <= budget * 0.01 ? `Budgeten för ${namn} är ${kr(budget)}, och så ser det ut att bli.` : `Budgeten för ${namn} är ${kr(budget)}. I samma takt som hittills blir det ${kr(takt)}.` })
+      } else if (utfall > budget) ut.push({ belopp: tusental(utfall), text: `Hittills under ${namn} har det blivit ${kr(utfall)}. Budgeten är ${kr(budget)}.` })
+      else ut.push({ belopp: budget, text: `Budgeten för ${namn} är ${kr(budget)}.` })
     }
   }
   if (ut.length === 0 && !arIn(slag)) {
@@ -197,14 +201,17 @@ export function forslag(ar: number, g: Grund): Budgetrad[] {
 /* ---------------------------------------------------------------- uppföljningen */
 export type Lage = 'takt' | 'mer' | 'mindre'
 export type Uppfoljning = { rad: Budgetrad; budget: number; utfall: number; andel: number; vantat: number; skillnad: number; lage: Lage }
-// Jämför med en jämn takt över året. En liten skillnad räknas som i takt: under tio procent av raden eller 5 000 kronor.
+// Jämför med en jämn takt över året, utom det som betalas i klump: det sticker ut först när hela årets belopp är passerat.
+// En liten skillnad räknas som i takt: under tio procent av raden eller 5 000 kronor.
 export function folj(b: Budget, start: number): { andel: number; rader: Uppfoljning[]; inn: number; ut: number } | null {
   if (!b.utfallTill || Object.keys(b.utfall).length === 0) return null
   const andel = andelAvAret(b.utfallTill, period(b.ar, start))
   const r = rakna(b.rader, b.hojning, b.franManad)
   const rader = b.rader.filter((x) => b.utfall[x.id] != null).map((rad) => {
     const budget = rad.slag === 'arsavgifter' && r.avgifter > 0 ? Math.round(rad.belopp + r.hojningKr * rad.belopp / r.avgifter) : rad.belopp
-    const utfall = b.utfall[rad.id], vantat = Math.round(budget * andel), skillnad = utfall - vantat
+    const utfall = b.utfall[rad.id], jamnt = Math.round(budget * andel)
+    const vantat = KLUMP.includes(rad.slag) && andel < 0.999 ? Math.min(budget, utfall) : jamnt
+    const skillnad = utfall - vantat
     return { rad, budget, utfall, andel: budget > 0 ? utfall / budget : 0, vantat, skillnad, lage: (Math.abs(skillnad) <= Math.max(5000, budget * 0.1) ? 'takt' : skillnad > 0 ? 'mer' : 'mindre') as Lage }
   })
   return { andel, rader, inn: rader.filter((x) => arIn(x.rad.slag)).reduce((s, x) => s + x.utfall, 0), ut: rader.filter((x) => !arIn(x.rad.slag)).reduce((s, x) => s + x.utfall, 0) }

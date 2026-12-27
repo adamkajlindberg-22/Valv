@@ -153,7 +153,8 @@ create policy "styrelsen lägger in" on public.offerter for insert to authentica
 create policy "styrelsen ändrar" on public.offerter for update to authenticated
   using (forening_id in (select public.mina_styrelser())) with check (forening_id in (select public.mina_styrelser()));
 create policy "styrelsen tar bort" on public.offerter for delete to authenticated using (forening_id in (select public.mina_styrelser()));
-create policy "styrelsen tar bort" on public.offertforfragningar for delete to authenticated using (forening_id in (select public.mina_styrelser()));
+create policy "styrelsen tar bort innan valet" on public.offertforfragningar for delete to authenticated
+  using (vald_offert is null and forening_id in (select public.mina_styrelser()));
 
 grant delete on public.offerter, public.offertforfragningar to authenticated;
 grant insert (forening_id, rubrik, underlag, sista_svarsdag, pris_per, underhall_id) on public.offertforfragningar to authenticated;

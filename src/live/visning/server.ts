@@ -106,7 +106,7 @@ export function borjaOm() {
     { id: 'l4', forening_id: F, namn: 'Lumen Elinstallation AB', orgnr: '556600-0404', bankgiro: '377-2210', bankgiro_historik: [] },
     { id: 'l5', forening_id: F, namn: 'Björkens Trädgård och Snöröjning', orgnr: null, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: '733-1182', foreslaget_av: 'p3', foreslaget_nar: tid(-1) },
     { id: 'l6', forening_id: F, namn: 'Exempelregistret AB', orgnr: null, bankgiro: null, bankgiro_historik: [] },
-  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, telefon: null, telefon_av: null, telefon_nar: null, ...l }))
+  ].map((l) => ({ foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null, telefon: null, telefon_av: null, telefon_nar: null, kostnadsslag: null, ...l }))
   // Numren från avtalen. Påhittade, som allt annat i visningsläget.
   for (const [id, nr] of [['l1', '08-465 004 31'], ['l2', '08-465 004 32'], ['l3', '08-465 004 33']] as const)
     Object.assign(db.leverantorer.find((l) => l.id === id)!, { telefon: nr, telefon_av: 'p3', telefon_nar: tid(-60) })
@@ -353,6 +353,44 @@ export function borjaOm() {
     { id: 'ln2', forening_id: F, namn: 'Stamlånet', kreditgivare: 'Exempelbanken', belopp: 8400000, ranta: 3.12, bunden_till: dag(900), amortering: 84000, anteckning: null, skapad: tid(-280) },
     { id: 'ln3', forening_id: F, namn: 'Fönsterlånet', kreditgivare: 'Exempelbanken', belopp: 1900000, ranta: 3.4, bunden_till: null, amortering: 40000, anteckning: 'Rörligt, så att det kan lösas när som helst.', skapad: tid(-120) },
   ]
+  // Budgeten: fjolårets är avslutad, årets är antagen med utfallet till och med det senaste hela kvartalet, och nästa års är inte påbörjad.
+  // Siffrorna är valda så att nästa år saknar pengar som en höjning med 3 procent från april täcker, som i handlingen till mötet.
+  const BUDGET: [string, number, number, number][] = [ // slag, budget i fjol, budget i år, i årstakt i år
+    ['arsavgifter', 2520000, 2646000, 2646000], ['hyror', 94000, 96000, 96000], ['parkering', 84000, 84000, 84000], ['ovrigt_in', 12000, 12000, 12000],
+    ['varme', 585000, 610000, 620000], ['el', 92000, 95000, 115000], ['vatten', 158000, 165000, 168000], ['sopor', 79000, 82000, 84000], ['skotsel', 218000, 225000, 225000],
+    ['tradgard', 58000, 60000, 48000], ['hiss', 37000, 38000, 38000], ['reparationer', 130000, 130000, 130000], ['forsakring', 112000, 118000, 118000], ['bredband', 92000, 92000, 92000],
+    ['forvaltning', 106000, 110000, 112000], ['revision', 27000, 28000, 28000], ['arvoden', 116000, 120000, 120000], ['fastighetsavgift', 62000, 64000, 64000],
+    ['rantor', 548000, 510000, 503000], ['amortering', 186000, 186000, 186000], ['underhall', 200000, 200000, 200000],
+  ]
+  const budgetrader = (k: 1 | 2) => BUDGET.map((b) => ({ id: b[0], slag: b[0], belopp: b[k] }))
+  const slutar = [`${AR}-03-31`, `${AR}-06-30`, `${AR}-09-30`].filter((d) => d < dag(0)).pop() ?? null
+  const andel = slutar ? (Date.parse(slutar) - Date.parse(`${AR}-01-01`) + 864e5) / (Date.parse(`${AR + 1}-01-01`) - Date.parse(`${AR}-01-01`)) : 0
+  // Försäkringen betalas i januari och revisionen på våren. Resten kommer jämnt över året.
+  const klump = (s: string, b: number) => (s === 'forsakring' ? b : s === 'revision' ? (andel > 0.4 ? b : 0) : Math.round(b * andel / 100) * 100)
+  db.budgetar = [
+    { id: 'bu0', forening_id: F, ar: AR - 1, rader: budgetrader(1), hojning: 5, fran_manad: 1, utfall_till: `${AR - 1}-12-31`,
+      utfall: Object.fromEntries(BUDGET.map(([s, b], i) => [s, s === 'arsavgifter' ? 2646000 : Math.round(b * (1 + ((i * 7) % 9 - 4) / 100) / 100) * 100])),
+      antagen: `${AR - 2}-11-18`, antagen_av: 'p1', skapad: tid(-700), andrad: tid(-300), andrad_av: 'p3' },
+    { id: 'bu1', forening_id: F, ar: AR, rader: budgetrader(2), hojning: 0, fran_manad: 1, utfall_till: slutar, utfall: slutar ? Object.fromEntries(BUDGET.map((b) => [b[0], klump(b[0], b[3])])) : {},
+      antagen: `${AR - 1}-11-24`, antagen_av: 'p1', skapad: tid(-400), andrad: tid(-20), andrad_av: 'p3' },
+  ]
+  // Offerterna: belysningen är vald och hör ihop med beslutet och fakturan, städavtalet jämförs just nu.
+  const offert = (id: string, arbete: string, firma: string, pris: number | null, om: number, extra: Rad = {}) => ({
+    id, forening_id: F, forfragan_id: arbete, anbudsgivare: firma, orgnr: null, pris, moms: 'inkl', prisform: 'fast', villkor: null, ingar_inte: null, giltig_till: null, kan_borja: null, garanti: null,
+    fskatt: false, forsakring: false, referenser: false, dokument_id: null, inkom: tid(om), inlagd_av: 'p3', ...extra,
+  })
+  db.offertforfragningar = [
+    { id: 'of1', forening_id: F, rubrik: 'Städning och fastighetsskötsel', pris_per: 'ar', underhall_id: null, vald_offert: null, vald_nar: null, vald_av: null, motivering: null, skapad: tid(-12), skapad_av: 'p3', sista_svarsdag: dag(6),
+      underlag: 'Fyra trapphus med fyra våningar. Trappstädning varje vecka, tvättstugan och miljörummet två gånger i månaden, gräsklippning på sommaren och byte av lampor. Avtal på ett år i taget.' },
+    { id: 'of2', forening_id: F, rubrik: 'LED-belysning i trapphusen', pris_per: 'totalt', underhall_id: 'uh1', vald_offert: 'ofb1', vald_nar: tid(-24), vald_av: 'p4', skapad: tid(-60), skapad_av: 'p4', sista_svarsdag: dag(-32),
+      underlag: 'Byta 38 armaturer i fyra trapphus till LED med närvarostyrning.', motivering: 'Lägst pris för samma armaturer, och båda referenserna var nöjda.' },
+  ]
+  db.offerter = [
+    offert('ofa1', 'of1', 'Lindgrens Fastighetsservice', 231000, -7, { orgnr: '556600-0101', villkor: 'Allt i underlaget. Samma städare som i dag.', giltig_till: dag(23), kan_borja: 'Löper vidare utan uppehåll', fskatt: true, forsakring: true, referenser: true }),
+    offert('ofa2', 'of1', 'Exempelstäd AB', 166400, -4, { moms: 'exkl', villkor: 'Trappstädning varje vecka, tvättstugan och miljörummet varannan vecka.', ingar_inte: 'Gräsklippning och byte av lampor', giltig_till: dag(12), kan_borja: 'En månad efter beställning', fskatt: true, forsakring: true }),
+    offert('ofb1', 'of2', 'Lumen Elinstallation AB', 37000, -40, { orgnr: '556600-0404', moms: 'exkl', villkor: 'Material, montering och bortforsling av de gamla armaturerna.', giltig_till: dag(-5), kan_borja: 'Två veckor efter beställning', garanti: 'Fem år på armaturerna', fskatt: true, forsakring: true, referenser: true }),
+    offert('ofb2', 'of2', 'Exempel El AB', 52400, -36, { villkor: 'Material och montering.', ingar_inte: 'Bortforsling', giltig_till: dag(-2), kan_borja: 'En månad efter beställning', garanti: 'Tre år', fskatt: true, forsakring: true }),
+  ]
   db.handelseuppgifter = ([
     ['ring', 'hiss', 'Lyftkraft Hiss AB, jouren', '08-465 004 30', 'Svarar dygnet runt. Uppge trapphus A.', true],
     ['ring', 'las', 'Exempellås AB', '08-465 004 40', null, false],
@@ -568,7 +606,7 @@ function rensaProtokoll(p: unknown): Rad | string {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'lan', 'handelseuppgifter'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -763,6 +801,30 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       db[namn].push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
       continue
     }
+    if (namn === 'budgetar') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      if (db.budgetar.some((b) => Number(b.ar) === Number(in_.ar))) return fel('duplicate key value violates unique constraint', '23505')
+      const rad: Rad = { id: nyttId(), hojning: 0, fran_manad: 1, utfall: {}, utfall_till: null, antagen: null, antagen_av: null, skapad: nu(), rader: [], ...in_, forening_id: FORENING, andrad: nu(), andrad_av: pid }
+      const brist = budgetFel(null, rad, pid)
+      if (brist) return brist
+      db.budgetar.push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
+      continue
+    }
+    if (namn === 'offertforfragningar' || namn === 'offerter') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      const grund: Rad = namn === 'offerter'
+        ? { orgnr: null, pris: null, moms: 'inkl', prisform: 'fast', villkor: null, ingar_inte: null, giltig_till: null, kan_borja: null, garanti: null, fskatt: false, forsakring: false, referenser: false, dokument_id: null, inkom: nu(), inlagd_av: pid }
+        : { underlag: null, sista_svarsdag: null, pris_per: 'totalt', underhall_id: null, vald_offert: null, vald_nar: null, vald_av: null, motivering: null, skapad: nu(), skapad_av: pid }
+      const rad: Rad = { id: nyttId(), ...grund, ...in_, forening_id: FORENING }
+      if (namn === 'offerter') {
+        const w = db.offertforfragningar.find((x) => x.id === rad.forfragan_id)
+        if (!w || !String(rad.anbudsgivare ?? '').trim()) return fel('new row for relation "offerter" violates check constraint', '23514')
+        if (w.vald_offert) return fel(OFFERT_VALD, '42501')
+        if (db.offerter.filter((x) => x.forfragan_id === w.id).length >= 20) return fel('Det finns redan 20 offerter på arbetet', '54000')
+      } else if (!String(rad.rubrik ?? '').trim()) return fel('new row for relation "offertforfragningar" violates check constraint', '23514')
+      db[namn].push(rad); sparade.push(rad); logga(namn, rad.id as string, 'INSERT', pid)
+      continue
+    }
     if (namn === 'underhall') {
       if (!farSkriva(pid)) return ingenRatt(namn)
       const brist = underhallFel(in_)
@@ -823,7 +885,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
   if (namn === 'foreningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter ändrar jour, förvaltare och vem som betalar', '42501')
-    for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv', 'boarea']) if (k in kropp) r[k] = kropp[k]
+    for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv', 'boarea', 'rakenskapsar_startmanad']) if (k in kropp) r[k] = kropp[k]
     return ok(undefined, 204)
   }
   if (namn === 'arshjul') {
@@ -842,6 +904,41 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
       Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid)
     }
     return ok(undefined, 204)
+  }
+  if (namn === 'leverantorer') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    if (Object.keys(kropp).some((k) => k !== 'kostnadsslag')) return fel('permission denied for table leverantorer', '42501')
+    for (const r of rader) { Object.assign(r, kropp); logga(namn, r.id as string, 'UPDATE', pid) }
+    return ok(undefined, 204)
+  }
+  if (namn === 'budgetar') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    for (const r of rader) {
+      const ny = { ...r, ...kropp }, brist = budgetFel(r, ny, pid)
+      if (brist) return brist
+      if (ny.antagen !== r.antagen) ny.antagen_av = ny.antagen ? pid : null
+      // Två ändringar inom samma tusendels sekund får ändå var sin tid, som i databasen.
+      Object.assign(r, ny, { andrad: new Date(Math.max(Date.now(), Date.parse(String(r.andrad)) + 1)).toISOString(), andrad_av: pid })
+      logga(namn, r.id as string, 'UPDATE', pid)
+    }
+    return ok(rader.map((r) => ({ id: r.id })))
+  }
+  if (namn === 'offertforfragningar' || namn === 'offerter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    for (const r of rader) {
+      if (namn === 'offerter' && db.offertforfragningar.find((x) => x.id === r.forfragan_id)?.vald_offert) return fel(OFFERT_VALD, '42501')
+      if (namn === 'offertforfragningar' && 'vald_offert' in kropp && kropp.vald_offert !== r.vald_offert) {
+        if (!arOrdinarieI(pid)) return fel('Bara en ordinarie ledamot väljer offert', '42501')
+        const o = db.offerter.find((x) => x.id === kropp.vald_offert && x.forfragan_id === r.id)
+        if (kropp.vald_offert && !o) return fel('Offerten hör inte till det här arbetet', '22023')
+        const lika = (a: unknown, b: unknown) => !!a && String(a).trim().toLowerCase() === String(b ?? '').trim().toLowerCase()
+        if (o && db.jav.some((j) => j.person_id === pid && !j.upphort && db.leverantorer.some((l) => l.id === j.leverantor_id && (lika(l.namn, o.anbudsgivare) || lika(l.orgnr, o.orgnr)))))
+          return fel('Du har uppgett en koppling till firman. En annan i styrelsen behöver välja', '42501')
+        Object.assign(r, kropp, o ? { vald_nar: nu(), vald_av: pid } : { vald_nar: null, vald_av: null, motivering: null })
+      } else Object.assign(r, kropp)
+      logga(namn, r.id as string, 'UPDATE', pid)
+    }
+    return ok(rader.map((r) => ({ id: r.id })))
   }
   if (namn === 'underhall') {
     if (!farSkriva(pid)) return ingenRatt(namn)
@@ -882,10 +979,21 @@ function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
     for (const id of bort) logga(namn, id as string, 'DELETE', pid)
     return ok(undefined, 204)
   }
+  if (namn === 'budgetar' || namn === 'offertforfragningar' || namn === 'offerter') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    const valda = filtrera(db[namn], q).filter((r) => (namn === 'budgetar' ? !r.antagen : !r.vald_offert))
+    if (namn === 'offerter' && valda.some((r) => db.offertforfragningar.find((x) => x.id === r.forfragan_id)?.vald_offert)) return fel(OFFERT_VALD, '42501')
+    const bort = new Set(valda.map((r) => r.id))
+    db[namn] = db[namn].filter((r) => !bort.has(r.id))
+    if (namn === 'offertforfragningar') db.offerter = db.offerter.filter((o) => !bort.has(o.forfragan_id))
+    for (const id of bort) logga(namn, id as string, 'DELETE', pid)
+    return ok([...bort].map((id) => ({ id })))
+  }
   if (namn === 'underhall') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.underhall, q).map((r) => r.id))
     db.underhall = db.underhall.filter((r) => !bort.has(r.id))
+    for (const w of db.offertforfragningar) if (bort.has(w.underhall_id)) w.underhall_id = null
     return ok(undefined, 204)
   }
   return ingenRatt(namn)
@@ -900,6 +1008,26 @@ function handelseFel(r: Rad): Svar | null {
   const rubrik = String(r.rubrik ?? '').trim()
   const fint = !!rubrik && rubrik.length <= 80 && (r.slag === 'ring' ? /^[0-9 +()-]{3,20}$/.test(String(r.telefon ?? '')) : r.slag === 'plats' && !!String(r.text ?? '').trim()) && !(r.for_boende && r.typ === 'nycklar')
   return fint ? null : fel('new row for relation "handelseuppgifter" violates check constraint', '23514')
+}
+
+const OFFERT_VALD = 'Offerten är vald. Ångra valet först om något ska ändras'
+// Samma regler som budget_regler i databasen.
+function budgetFel(forra: Rad | null, r: Rad, pid: string | null): Svar | null {
+  const lika = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  if (forra?.antagen && r.antagen && !(lika(forra.rader, r.rader) && Number(forra.hojning) === Number(r.hojning) && forra.fran_manad === r.fran_manad)) return fel('Budgeten är antagen. Öppna den igen om den ska ändras', '42501')
+  const l = Array.isArray(r.rader) ? r.rader as Rad[] : [], ids = new Set(l.map((x) => x.id)), summa = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1e10
+  if (l.length > 60) return fel('Budgeten får ha högst 60 rader', '22023')
+  if (ids.size !== l.length || !l.every((x) => /^[a-z0-9_-]{1,40}$/.test(String(x.id)) && summa(x.belopp) && String(x.namn ?? '').length <= 80 && String(x.anteckning ?? '').length <= 300)) return fel('En rad i budgeten är inte rätt ifylld', '22023')
+  const u = Object.entries((r.utfall ?? {}) as Rad)
+  if (!u.every(([k, v]) => ids.has(k) && summa(v))) return fel('Utfallet är inte rätt ifyllt', '22023')
+  if (u.length > 0 && !r.utfall_till) return fel('Välj till och med vilken dag utfallet gäller', '22023')
+  if (!(Number(r.hojning) >= -50 && Number(r.hojning) <= 100)) return fel('new row for relation "budgetar" violates check constraint', '23514')
+  if (forra && r.antagen !== forra.antagen) {
+    if (!arOrdinarieI(pid)) return fel('Bara en ordinarie ledamot antar en budget eller öppnar den igen', '42501')
+    if (r.antagen && String(r.antagen) > idag()) return fel('Dagen då budgeten antogs kan inte ligga framåt i tiden', '22023')
+    if (r.antagen && l.length === 0) return fel('Budgeten är tom', '22023')
+  }
+  return null
 }
 
 // Samma gränser som databasens regler för underhållsplanen.

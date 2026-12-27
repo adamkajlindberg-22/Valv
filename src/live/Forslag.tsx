@@ -7,6 +7,7 @@ import {
 } from './data'
 import { datumMedAr, felText } from './text'
 import { Bordet } from './Bilder'
+import { FRAGA_FORSLAG } from './nyhetforslag'
 
 // Beslut mellan möten. En fråga som inte kan vänta ställs till de ordinarie ledamöterna. Den är avgjord först när
 // alla har svarat och ingen har sagt nej. Den som har jäv deltar inte. Ett enda nej flyttar frågan till nästa möte, där styrelsen kan prata om den.
@@ -21,7 +22,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   const [epost, setEpost] = useState<string[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
-  const [ny, setNy] = useState(false)
+  const [ny, setNy] = useState(() => { try { return farSkriva && sessionStorage.getItem(FRAGA_FORSLAG) === '1' } catch { return false } })
+  useEffect(() => { try { sessionStorage.removeItem(FRAGA_FORSLAG) } catch { /* utan lagring finns inget att ta bort */ } }, [])
   const [arbetar, setArbetar] = useState('')
 
   useEffect(() => {

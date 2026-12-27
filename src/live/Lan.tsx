@@ -112,7 +112,7 @@ export function LanSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { fo
                   </li>
                 ))}
               </ul>
-              <div className="utskrift-dold mt-6"><Knapp variant="lank" onClick={() => window.print()}>Skriv ut</Knapp></div>
+              <div className="utskrift-dold mt-6 flex flex-wrap items-center gap-x-6 gap-y-2"><Knapp onClick={() => ga('budget')}>Prova en högre ränta i budgeten</Knapp><Knapp variant="lank" onClick={() => window.print()}>Skriv ut</Knapp></div>
             </section>
           )}
         </div>

@@ -24,7 +24,7 @@ const RUM = {
 } satisfies Record<string, Rum>
 
 const SIDANS_RUM: Record<string, keyof typeof RUM> = {
-  ekonomi: 'kassor', lan: 'kassor', leverantorer: 'sparren', rutin: 'sparren',
+  ekonomi: 'kassor', budget: 'kassor', lan: 'kassor', offerter: 'styrelserum', leverantorer: 'sparren', rutin: 'sparren',
   moten: 'styrelserum', protokoll: 'styrelserum', beslut: 'styrelserum', forslag: 'styrelserum', stamma: 'styrelserum', underlag: 'styrelserum',
   dokument: 'arkiv', underhall: 'arkiv', besiktningar: 'arkiv', sok: 'arkiv',
   aret: 'vind', kommande: 'vind',
