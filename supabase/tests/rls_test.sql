@@ -1055,52 +1055,49 @@ begin
   raise notice 'ok 29: en faktura till ett nytt bankgiro spärras tills någon ringt leverantören, och första betalningen kräver två attester';
 end $$;
 
--- ---------------------------------------------------------------- 30. Offerter öppnas samtidigt efter sista svarsdagen
-do $$
-declare f uuid := '20000000-0000-0000-0000-00000000000a'; oppen uuid; stangd uuid;
+create function pg_temp.nekas(q text, vad text) returns text language plpgsql as $f$
 begin
-  insert into public.offertforfragningar (forening_id, rubrik, skickad, sista_svarsdag)
-    values (f, 'Snöröjning', current_date - 20, current_date + 1) returning id into oppen;
-  insert into public.offertforfragningar (forening_id, rubrik, skickad, sista_svarsdag)
-    values (f, 'Fönsterrenovering', current_date - 5, current_date + 10) returning id into stangd;
-  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values
-    (f, oppen, 'Snöab', 41000), (f, oppen, 'Vinterservice', 38500), (f, stangd, 'Fönsterfirman', 1800000);
-  update public.offertforfragningar set sista_svarsdag = current_date - 1 where id = oppen;
-  begin
-    insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, oppen, 'Sent ute', 1000);
-    raise exception 'FEL: en offert togs emot efter sista svarsdagen';
-  exception when insufficient_privilege then null;
-  end;
-end $$;
+  execute q;
+  raise exception 'FEL: %', vad;
+exception when others then
+  if sqlerrm like 'FEL: %' then raise; end if;
+  if sqlstate not in ('42501', '23503', '22023') then
+    raise exception 'FEL: "%" nekades av fel skäl: % (%)', vad, sqlerrm, sqlstate;
+  end if;
+  return sqlstate;
+end $f$;
+
+-- ---------------------------------------------------------------- 30. Offerterna läggs in av styrelsen och ligger fast när en är vald
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
 do $$
-declare f uuid := '20000000-0000-0000-0000-00000000000a'; n int;
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; w uuid; w2 uuid; o1 uuid; o2 uuid; o3 uuid; r record;
 begin
-  select count(*) into n from public.offerter;
-  if n <> 2 or exists (select 1 from public.offerter where anbudsgivare = 'Fönsterfirman') then
-    raise exception 'FEL: styrelsen såg % offerter, eller en offert före sista svarsdagen', n;
-  end if;
-  begin
-    update public.offertforfragningar set sista_svarsdag = current_date - 1 where rubrik = 'Fönsterrenovering';
-    raise exception 'FEL: sista svarsdagen gick att flytta så att offerterna öppnades i förtid';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris)
-      select f, id, 'Kompisen', 1 from public.offertforfragningar where rubrik = 'Fönsterrenovering';
-    raise exception 'FEL: en ledamot kunde lägga in en offert';
-  exception when insufficient_privilege then null;
-  end;
-  insert into public.offertforfragningar (forening_id, rubrik, sista_svarsdag) values (f, 'Trapphusmålning', current_date + 14);
+  insert into public.offertforfragningar (forening_id, rubrik, underlag) values (f, 'Snöröjning', 'Gården och trottoaren') returning id into w;
+  insert into public.offertforfragningar (forening_id, rubrik, sista_svarsdag) values (f, 'Trapphusmålning', current_date + 14) returning id into w2;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris, moms) values (f, w, 'Snöab', 41000, 'exkl') returning id into o1;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, w, 'Vinterservice', 48500) returning id into o2;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, w2, 'Målarna', 90000) returning id into o3;
+  update public.offerter set pris = 48000 where id = o2;
+  perform pg_temp.nekas(format('update public.offertforfragningar set vald_offert = %L where id = %L', o3, w), 'en offert på ett annat arbete gick att välja');
+  update public.offertforfragningar set vald_offert = o2, motivering = 'Lägst pris med moms' where id = w;
+  select * into r from public.offertforfragningar where id = w;
+  if r.vald_nar is null or r.vald_av is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som valde'; end if;
+  perform pg_temp.nekas(format('update public.offerter set pris = 1 where id = %L', o1), 'en offert ändrades efter valet');
+  perform pg_temp.nekas(format('delete from public.offerter where id = %L', o1), 'en offert togs bort efter valet');
+  perform pg_temp.nekas(format('insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (%L, %L, %L, 1)', f, w, 'Kompisen'), 'en offert lades in efter valet');
+  update public.offertforfragningar set vald_offert = null where id = w;
+  if exists (select 1 from public.offertforfragningar where id = w and (vald_nar is not null or motivering is not null)) then raise exception 'FEL: det ångrade valet ligger kvar'; end if;
+  delete from public.offerter where id = o1;
+  if not exists (select 1 from public.logg where tabell = 'offerter' and rad_id = o1 and handling = 'delete') then raise exception 'FEL: loggen saknar offerten'; end if;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
 do $$
 begin
-  if exists (select 1 from public.offerter) or exists (select 1 from public.offertforfragningar) then
+  if exists (select 1 from public.offerter where forening_id = '20000000-0000-0000-0000-00000000000a') or exists (select 1 from public.offertforfragningar where forening_id = '20000000-0000-0000-0000-00000000000a') then
     raise exception 'FEL: Bengt i Brf Aspen ser offerter i Brf Linden';
   end if;
-  raise notice 'ok 30: offerterna syns först efter sista svarsdagen, för alla samtidigt, och sena offerter tas inte emot';
+  raise notice 'ok 30: styrelsen lägger in offerterna, valet sparas med vem och varför, och jämförelsen ligger sedan fast';
 end $$;
 reset role;
 
@@ -1114,7 +1111,7 @@ begin
     end if;
   end loop;
   foreach f in array array['logga()', 'skydda_sista_ordforande()', 'las_justerat()', 'las_medlemsbeslut()',
-                           'las_attesterad_faktura()', 'ta_emot_offert()', 'granska_ny_faktura()', 'prova_attest()', 'rakna_attester()'] loop
+                           'las_attesterad_faktura()', 'budget_regler()', 'offert_regler()', 'forfragan_regler()', 'granska_ny_faktura()', 'prova_attest()', 'rakna_attester()'] loop
     if has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('anon', 'public.' || f, 'execute') then
       raise exception 'FEL: triggerfunktionen % kan anropas utifrån', f;
     end if;
@@ -4280,17 +4277,7 @@ begin
   end loop;
 end $$;
 -- Kör en sats som ska nekas och svarar med felkoden. Går satsen igenom stoppas testet.
-create function pg_temp.nekas(q text, vad text) returns text language plpgsql as $f$
-begin
-  execute q;
-  raise exception 'FEL: %', vad;
-exception when others then
-  if sqlerrm like 'FEL: %' then raise; end if;
-  if sqlstate not in ('42501', '23503', '22023') then
-    raise exception 'FEL: "%" nekades av fel skäl: % (%)', vad, sqlerrm, sqlstate;
-  end if;
-  return sqlstate;
-end $f$;
+
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d7"}', true) \g /dev/null
@@ -5276,6 +5263,55 @@ do $$
 begin
   perform pg_temp.nekas($q$select public.brev_ram('a', 'b')$q$, 'en användare körde mejlens ram');
   raise notice 'ok 73: alla mejl har samma brevhuvud';
+end $$;
+reset role;
+
+-- 74. Budgeten: den som är antagen ligger fast, bara en ordinarie ledamot antar, och den som har jäv väljer inte offert
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare a uuid := '20000000-0000-0000-0000-00000000000a'; b uuid; l uuid; w uuid; o uuid; o2 uuid; r record;
+begin
+  insert into public.budgetar (forening_id, ar, rader, hojning) values (a, 2031, '[{"id":"in","slag":"arsavgifter","belopp":1000000},{"id":"el","slag":"el","belopp":90000}]', 3) returning id into b;
+  perform pg_temp.nekas(format('insert into public.budgetar (forening_id, ar, rader) values (%L, 2032, %L)', a, '[{"id":"x","slag":"hittepå","belopp":1}]'), 'ett okänt slag sparades');
+  perform pg_temp.nekas(format('insert into public.budgetar (forening_id, ar, rader) values (%L, 2032, %L)', a, '[{"id":"x","slag":"el","belopp":-1}]'), 'ett negativt belopp sparades');
+  perform pg_temp.nekas(format('insert into public.budgetar (forening_id, ar, rader) values (%L, 2032, %L)', a, '[{"id":"x","slag":"el","belopp":1},{"id":"x","slag":"el","belopp":1}]'), 'två rader med samma id sparades');
+  perform pg_temp.nekas(format('update public.budgetar set utfall = %L where id = %L', '{"el":100}', b), 'utfall utan dag sparades');
+  perform pg_temp.nekas(format('update public.budgetar set antagen = current_date + 5 where id = %L', b), 'budgeten antogs i framtiden');
+  update public.budgetar set antagen = current_date - 1 where id = b;
+  select * into r from public.budgetar where id = b;
+  if r.antagen_av is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som antog'; end if;
+  perform pg_temp.nekas(format('update public.budgetar set hojning = 9 where id = %L', b), 'en antagen budget ändrades');
+  update public.budgetar set utfall = '{"el":70000}', utfall_till = current_date where id = b;
+  delete from public.budgetar where id = b;
+  if not exists (select 1 from public.budgetar where id = b) then raise exception 'FEL: en antagen budget togs bort'; end if;
+  update public.budgetar set antagen = null where id = b;
+  update public.budgetar set hojning = 4 where id = b;
+  if not exists (select 1 from public.logg where tabell = 'budgetar' and rad_id = b and 'hojning' = any (andrade_falt)) then raise exception 'FEL: ändringen loggades inte'; end if;
+
+  insert into public.leverantorer (forening_id, namn) values (a, 'Svågerns Bygg') returning id into l;
+  update public.leverantorer set kostnadsslag = 'reparationer' where id = l;
+  begin update public.leverantorer set kostnadsslag = 'annat' where id = l; raise exception 'FEL: okänt kostnadsslag'; exception when check_violation then null; end;
+  insert into public.offertforfragningar (forening_id, rubrik) values (a, 'Balkonger') returning id into w;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (a, w, 'svågerns bygg', 100) returning id into o;
+  insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (a, w, 'Balkongfirman', 200) returning id into o2;
+  perform public.lamna_javsdeklaration(a, jsonb_build_array(jsonb_build_object('leverantor', l, 'beskrivning', 'Min svåger äger firman')));
+  perform pg_temp.nekas(format('update public.offertforfragningar set vald_offert = %L where id = %L', o, w), 'den som har jäv valde firman');
+  update public.offertforfragningar set vald_offert = o2 where id = w;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.budgetar where forening_id = '20000000-0000-0000-0000-00000000000a') then raise exception 'FEL: B ser budgeten i A'; end if;
+  perform pg_temp.nekas($q$insert into public.budgetar (forening_id, ar) values ('20000000-0000-0000-0000-00000000000a', 2040)$q$, 'B skrev en budget i A');
+end $$;
+reset role;
+set local role anon;
+do $$
+begin
+  begin perform 1 from public.budgetar; raise exception 'FEL: budgeten går att läsa utan inloggning'; exception when insufficient_privilege then null; end;
+  begin perform 1 from public.offerter; raise exception 'FEL: offerterna går att läsa utan inloggning'; exception when insufficient_privilege then null; end;
+  raise notice 'ok 74: en antagen budget ligger fast, och den som har jäv väljer inte offert';
 end $$;
 reset role;
 

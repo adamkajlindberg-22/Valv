@@ -74,6 +74,10 @@ jobs:
         run: npm run test:kommande
       - name: Gissningen av sort och datum ur filnamn
         run: npm run test:gissning
+      - name: Budgeten och årsavgiften
+        run: npm run test:budget
+      - name: Jämförelsen av offerter
+        run: npm run test:offert
       - name: Språkvakten
         run: |
           npm i --no-save playwright
