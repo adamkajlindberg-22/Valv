@@ -225,13 +225,14 @@ input::-webkit-datetime-edit { padding: 0; }
 /* Utskrift: bara innehållet, svart på vitt. Protokoll, profilen och årsredovisningen ska gå att sätta upp på anslagstavlan. */
 .bara-utskrift { display: none; }
 @media print {
-  @page { margin: 18mm 16mm; }
+  @page { margin: 18mm 16mm; @bottom-right { content: "Sida " counter(page) " av " counter(pages); font: 9pt "Jost Variable", Jost, sans-serif; color: #555; } }
   .bara-utskrift { display: flex !important; }
   .brevhuvud { align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 4mm; margin-bottom: 9mm; border-bottom: 1.5pt solid var(--c-brass); font-size: 10.5pt; color: #333; }
   :root { --c-bg: #fff; --c-card: #fff; --c-ink: #000; --c-muted: #333; --c-line: #bbb; }
   nav, .utskrift-dold, [data-utskrift="dold"] { display: none !important; }
   main { max-width: none !important; padding: 0 !important; }
   body { font-size: 12pt; }
+  .text-help { font-size: 10.5pt; }   /* förklaringen är aldrig större än texten den hör till */
   /* Rader och kort hålls ihop, men ett helt avsnitt får delas. Annars flyttas det till nästa blad och lämnar halva sidan tom. */
   li:not(:has(li)), tr, .kort, figure, dl > div { break-inside: avoid; }
   dt { break-after: avoid; }
@@ -293,6 +294,7 @@ input::-webkit-datetime-edit { padding: 0; }
   .bandinne.bandinne { max-width: none; min-height: 0; padding: 0; }
   .grupp-lage::details-content, .papper-oppen::details-content { content-visibility: visible; block-size: auto; }
   .grupp-lage summary svg:last-child, .papper-oppen summary svg { display: none; }
+  details > summary::after { display: none !important; }
   .papper-oppen summary { text-decoration: none; } .papper-oppen summary::after { display: none !important; }
 }
 

@@ -3,7 +3,8 @@ import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp
 import { hamtaForeningsuppgifter, hamtaHandelseuppgifter, sparaHandelseuppgift, taBortHandelseuppgift, type Handelseuppgift, type NyHandelseuppgift } from './data'
 import { LAGEN, TYPNAMN, type Handelsetyp } from './handelse'
 import { FelRad } from './Sidor'
-import { felText, ihop } from './text'
+import { dagOchTid, felText, ihop } from './text'
+import { hamtaKopia, lasbarUtanNat, sparaKopia, type Kopia } from './utannat'
 
 const tel = (nr: string) => `tel:${nr.replace(/[^\d+]/g, '')}`
 export const Ring = ({ nr, namn }: { nr: string; namn: string }) => (
@@ -12,19 +13,23 @@ export const Ring = ({ nr, namn }: { nr: string; namn: string }) => (
   </a>
 )
 
-export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
+// Med kopia visas det som är sparat på enheten, utan att något hämtas.
+export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, tillbaka }: { foreningId: string; foreningNamn: string; farSkriva: boolean; kopia?: Kopia; tillbaka?: () => void }) {
   const { ga, meddela, meddelaFel } = useApp()
-  const [lista, setLista] = useState<Handelseuppgift[] | null>(null)
-  const [jour, setJour] = useState<string | null | undefined>(undefined)   // undefined: hämtas, null: gick inte att hämta
+  const [sparad, setSparad] = useState<Kopia | null>(kopia ?? null)
+  const farSkriva = far && !sparad
+  const [lista, setLista] = useState<Handelseuppgift[] | null>(kopia?.lista ?? null)
+  const [jour, setJour] = useState<string | null | undefined>(kopia?.jour)   // undefined: hämtas, null: gick inte att hämta
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
   const [redigerar, setRedigerar] = useState<{ rad: Handelseuppgift | null; slag: 'ring' | 'plats' } | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   useEffect(() => {
+    if (kopia) return
     let borta = false; setFel('')
-    Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon ?? '', () => null)]).then(([l, j]) => { if (!borta) { setLista(l); setJour(j) } }, (e) => { if (!borta) { setFel(felText(e)); setJour((j) => j ?? null) } })
+    Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon ?? '', () => null)]).then(([l, j]) => { if (borta) return; setSparad(null); setLista(l); setJour(j); if (j !== null) sparaKopia({ foreningId, foreningNamn, jour: j, lista: l }) }, (e) => { const k = hamtaKopia(); if (!borta && k?.foreningId === foreningId) { setSparad(k); setLista(k.lista); setJour(k.jour) } else if (!borta) { setFel(felText(e)); setJour((j) => j ?? null) } })
     return () => { borta = true }
-  }, [foreningId, version])
+  }, [foreningId, foreningNamn, version, kopia])
   if (redigerar) return <UppgiftForm foreningId={foreningId} rad={redigerar.rad} slag={redigerar.slag} klar={(t) => { setRedigerar(null); if (t) { meddela(t); setVersion((v) => v + 1) } }} />
   const bort = async (h: Handelseuppgift) => {
     try { await taBortHandelseuppgift(foreningId, h.id); meddela(`${h.rubrik} är borttaget.`); setTarBort(null); setVersion((v) => v + 1) }
@@ -36,7 +41,7 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { forening
       <p className="text-muted">{TYPNAMN[h.typ]}</p>
       {h.telefon && <Ring nr={h.telefon} namn={h.rubrik} />}
       {h.text && <p className="mt-1 max-w-prose whitespace-pre-line">{h.text}</p>}
-      {h.forBoende && <p className="mt-2"><Markning>Syns för de boende</Markning></p>}
+      {h.forBoende && <p className="utskrift-dold mt-2"><Markning>Syns för de boende</Markning></p>}
       {farSkriva && (tarBort === h.id ? (
         <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-2"><span className="font-bold">Ta bort uppgiften?</span><Knapp onClick={() => bort(h)}>Ja, ta bort</Knapp><Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp></div>
       ) : (
@@ -59,12 +64,15 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva }: { forening
   }
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('meny')} titel="Om något händer" ingress={`Vem man ringer i ${foreningNamn}, vad man gör först och var saker sitter i huset.`}
+      <Sidhuvud tillbaka={tillbaka ?? (() => ga('meny'))} titel="Om något händer" ingress={`Vem man ringer i ${foreningNamn}, vad man gör först och var saker sitter i huset.`}
         forklaring={<>
           <p>Fyll i sidan en lugn dag, och skriv ut den. Sätt ett exemplar där jouren och styrelsen hittar det, för när strömmen är borta är det kanske pappret som fungerar.</p>
+          <p>När du har öppnat Styrsam på din telefon sparas numren och platserna där, så att de går att läsa utan täckning, till exempel i källaren. De tas bort när du loggar ut. Var nycklarna finns sparas inte.</p>
           <p>Du väljer för varje uppgift om de boende också ska se den på sidan Från styrelsen. Var nycklarna finns visas aldrig där.</p>
           <p>Skriv aldrig portkoder, koder till nyckelskåp eller larmkoder här. Skriv i stället vem som har dem.</p>
         </>} />
+      {sparad ? <p className="utskrift-dold mb-6 max-w-prose" role="status" data-test="handelse-sparad"><span className="font-bold">Du läser det som är sparat på enheten.</span> Det hämtades {dagOchTid(sparad.nar)}. Något kan ha ändrats sedan dess, och var nycklarna finns sparas inte.</p>
+        : lista && lasbarUtanNat() && <p className="utskrift-dold mb-6 flex max-w-prose items-start gap-3 text-muted" data-test="handelse-utan-nat"><Ikon namn="klar" className="mt-0.5 size-5 shrink-0 text-ok" />Sidan är sparad på enheten och går att läsa också utan täckning.</p>}
       <section aria-label="Ring först" className="mb-10 grid gap-4 sm:grid-cols-2">
         <div className="rounded-card border border-err/40 bg-card p-5">
           <p className="font-bold">Är någon i fara</p>

@@ -37,6 +37,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `drift` | Styrsams drift i det riktiga läget med Supabase simulerat: bara administratören ser sidan, det som saknas, att godkänna och avslå en registrering, felen och synpunkterna, och att felrapporterna är tvättade innan de lämnar webbläsaren |
 | `vardag` | Rummen överst på sidorna, sidomenyn på datorn, Kommande med kalenderfilen, föreningens lån och Om något händer, på telefon, surfplatta och dator |
 | `nat` | Beskedet när nätet är borta, Hämta igen, att alla sidor går att öppna utan nät, och den största texten på en liten telefon |
+| `utannat` | Att appen går att öppna utan täckning, att Om något händer går att läsa då, att nycklarna aldrig sparas, att en ny version alltid visas när nätet är uppe, och att utloggning tömmer det sparade |
 | `oppning` | Öppningen på hemsidan och i appen: visas en gång per besök, ett tryck eller en tangent hoppar över, inte med minskade rörelser, inte för länkar som ska öppna något direkt, och appen är färdig bakom |
 | `folj` | Medlemmen följer sitt ärende med en egen länk: formuläret med Störning, kvittot med länken, medlemmens sida, styrelsen skriver tillbaka, en trasig länk, och en stor förening med 60 öppna ärenden, filter och sidor |
 | `export`, `dokument`, `abonnemang`, `inbjudan` | Uttag av uppgifter, dokument, abonnemang och inbjudan av styrelsen |

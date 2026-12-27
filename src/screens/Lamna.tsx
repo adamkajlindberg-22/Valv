@@ -185,7 +185,7 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                   <label htmlFor="kontakt" className="mb-2 block font-bold">Telefon eller e-post <span className="font-normal text-muted">(om du vill)</span></label>
                   <input id="kontakt" autoComplete="email" value={kontakt} onChange={(e) => setKontakt(e.target.value)}
                     aria-invalid={!!fel.kontakt || undefined} aria-describedby={['kontakt-hjalp', felId('kontakt')].filter(Boolean).join(' ')} className={inmatning} />
-                  <p id="kontakt-hjalp" className="mt-2 text-help text-muted">{tillDatabasen ? 'Efter att du skickat får du en egen länk där du ser svaret. Med e-post kan du också få ett mejl när styrelsen skriver.' : 'Annars får du svar med brev i brevlådan.'}</p>
+                  <p id="kontakt-hjalp" className="mt-2 text-help text-muted">{tillDatabasen ? 'Efter att du skickat får du en egen länk där du ser svaret. Med e‑post kan du också få ett mejl när styrelsen skriver.' : 'Annars får du svar med brev i brevlådan.'}</p>
                   {felrad('kontakt')}
                   {tillDatabasen && arEpost && (
                     <label className="mt-3 flex min-h-12 cursor-pointer items-start gap-3">

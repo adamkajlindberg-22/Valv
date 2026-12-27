@@ -75,7 +75,7 @@ export function MittArende({ nyckel }: { nyckel: string }) {
 
       <div className="mt-10 border-t border-line pt-6 text-help text-muted">
         <p>Är något akut, som en vattenläcka, ring jouren dygnet runt{a.jour
-          ? <> på <a href={`tel:${jourTel}`} className="font-bold text-ink underline underline-offset-4">{a.jour}</a>.</>
+          ? <> på <a href={`tel:${jourTel}`} className="whitespace-nowrap font-bold text-ink underline underline-offset-4">{a.jour}</a>.</>
           : a.samfallighet ? '. Numret finns hos styrelsen.' : '. Numret sitter på anslagstavlan.'}</p>
         <p className="mt-3">Sidan visar bara ditt ärende. Den som har länken kan läsa den, så dela den inte. Styrelsen och Styrsam ber aldrig om koder, lösenord eller betalningar.</p>
         <p className="mt-3">Föreningen sparar ärendet medan det pågår och två år efter att det avslutats.</p>

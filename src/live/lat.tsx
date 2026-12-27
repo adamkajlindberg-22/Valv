@@ -18,11 +18,11 @@ export function lat<P extends object>(hamta: () => Promise<ComponentType<P>>): C
 }
 
 let startad = false
-/** Hämtar alla sidor en i taget. Går någon inte att hämta försöker den igen när man öppnar sidan. */
-export function hamtaResten() {
+/** Hämtar alla sidor en i taget, och säger sedan till. Går någon inte att hämta försöker den igen när man öppnar sidan. */
+export function hamtaResten(sedan?: () => void) {
   if (startad) return
   startad = true
-  window.setTimeout(async () => { for (const f of kvar) await f().catch(() => {}) }, 1200)
+  window.setTimeout(async () => { for (const f of kvar) await f().catch(() => {}); sedan?.() }, 1200)
 }
 
 // Har Styrsam publicerats på nytt medan sidan stod öppen finns inte de gamla filerna kvar. Då läses sidan om, högst en

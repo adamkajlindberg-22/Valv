@@ -40,13 +40,14 @@ import {
   hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaLan, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
 import { dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
 import { hamtaIgen, useBorta } from './nat'
+import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
 import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
 import { AttBetala } from './Betala'
@@ -154,6 +155,8 @@ const sekunderKvar = (v: Vantar | null) => (v ? Math.max(0, 60 - Math.floor((Dat
 const kodfel = (error: { name?: string; status?: number }) =>
   error.name === 'AuthRetryableFetchError' || error.status === 0 || !navigator.onLine
     ? 'Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen. Koden gäller fortfarande.'
+    : error.status === 429 ? 'Det har blivit för många försök på kort tid. Vänta några minuter och försök igen.'
+    : (error.status ?? 0) >= 500 ? 'Styrsam kan inte logga in någon just nu. Vänta en stund och försök igen. Koden gäller i en timme.'
     : 'Koden stämmer inte, eller så är den för gammal. Be om en ny kod.'
 
 /* Utloggningen gäller den här enheten. Med alla=true loggas personen ut överallt, till exempel när en telefon är borta. */
@@ -162,7 +165,7 @@ async function loggaUtHar(alla = false): Promise<boolean> {
   loggarUtSjalv = true
   const { error } = await supabase.auth.signOut({ scope: alla ? 'global' : 'local' })
   if (alla && error) { loggarUtSjalv = false; return false }
-  rensaUtkast()
+  rensaUtkast(); slangKopia()
   return true
 }
 
@@ -210,10 +213,38 @@ function RiktigApp() {
   return <Styrelsen />
 }
 
+/* Utan täckning, eller när svaret dröjer, finns det viktigaste ändå: Om något händer, som sparades på enheten senast
+   appen var öppen. Hela sidan får inte hänga på att inloggningen hinner fram. */
+function useNodlage(vantar: boolean) {
+  const borta = useBorta()
+  const [lange, setLange] = useState(false)
+  useEffect(() => {
+    if (!vantar) { setLange(false); return }
+    const id = window.setTimeout(() => setLange(true), 5000)
+    return () => clearTimeout(id)
+  }, [vantar])
+  return borta || lange
+}
+function NodRad({ vantar = false, visa }: { vantar?: boolean; visa: () => void }) {
+  const nod = useNodlage(vantar)
+  const [kopia] = useState(hamtaKopia)
+  if (!nod || !kopia) return null
+  return (
+    <div className="mx-auto mb-6 max-w-[65rem]" data-test="nod-rad">
+      <Lankkort ikon="telefon" titel="Om något händer" text={`Jouren, vem man ringer och var saker sitter i ${kopia.foreningNamn}. Sparat på enheten, så det går att läsa utan täckning.`} onClick={visa} />
+    </div>
+  )
+}
+
 export function Styrelsen() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [lankfel, setLankfel] = useState('')
   const [utloggad, setUtloggad] = useState(false)
+  const [nodsida, setNodsida] = useState(false)
+  const droja = useNodlage(session === undefined)
+  const kopia = nodsida || (session === undefined && droja) ? hamtaKopia() : null
+  const nodKlar = !!kopia
+  useEffect(() => { if (nodKlar) startKlar() }, [nodKlar])
   useEffect(() => {
     let borta = false
     lasLankFranMejl().then(async (f) => {
@@ -223,7 +254,7 @@ export function Styrelsen() {
     const { data } = supabase.auth.onAuthStateChange((h, s) => {
       if (borta) return
       // Har inloggningen gått ut av sig själv ska det stå varför man plötsligt ser inloggningen.
-      if (h === 'SIGNED_OUT' && !loggarUtSjalv) setUtloggad(true)
+      if (h === 'SIGNED_OUT' && !loggarUtSjalv) { setUtloggad(true); slangKopia() }
       if (s) { loggarUtSjalv = false; setUtloggad(false) }
       setSession(s)
     })
@@ -233,10 +264,14 @@ export function Styrelsen() {
     if (session !== undefined) startKlar()
     if (session) { slangVantar(); try { localStorage.setItem('valv-har-loggat-in', '1') } catch { /* utan lagring visas starten nästa gång */ } }
   }, [session])
-  if (session === undefined) return <Ram><Skelett rader={3} /></Ram>
-  if (!session) return <Ram><LoggaInMedKod lankfel={lankfel} utloggad={utloggad} /></Ram>
+  const visaNod = () => { setNodsida(true); scrollTo(0, 0) }
+  if (nodsida && kopia) {
+    return <Ram><Suspense fallback={<Skelett rader={3} />}><HandelseSida foreningId={kopia.foreningId} foreningNamn={kopia.foreningNamn} farSkriva={false} kopia={kopia} tillbaka={() => setNodsida(false)} /></Suspense></Ram>
+  }
+  if (session === undefined) return <Ram ovanfor={<NodRad vantar visa={visaNod} />}><Skelett rader={3} /></Ram>
+  if (!session) return <Ram ovanfor={<NodRad visa={visaNod} />}><LoggaInMedKod lankfel={lankfel} utloggad={utloggad} /></Ram>
   sattUtkastagare(session.user.id)
-  return <Inloggad userId={session.user.id} />
+  return <Inloggad userId={session.user.id} visaNod={visaNod} />
 }
 
 // Kontakten är borta. Beskedet kommer direkt på alla sidor, så att en tom lista inte läses som att inget väntar.
@@ -386,6 +421,11 @@ function LoggaInMedKod({ lankfel = '', utloggad = false }: { lankfel?: string; u
       setFel('Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen.')
       return false
     }
+    // Går mejlet inte iväg ska ingen sitta och vänta på det.
+    if (error && (error.status ?? 0) >= 500) {
+      setFel('Styrsam kunde inte skicka koden just nu. Vänta en stund och försök igen.')
+      return false
+    }
     setNyKodOm(60)
     sparaVantar(epost.trim())
     return true
@@ -489,12 +529,13 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 
 /* ---------------------------------------------------------------- inloggad */
 
-function Inloggad({ userId }: { userId: string }) {
+function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void }) {
   const { sida, ga, meddela, meddelaFel, tystna } = useApp()
   useEffect(() => flikFranRubrik(sida), [sida])
   useEffect(() => () => { document.title = 'Styrsam' }, [])
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
-  useEffect(() => { if (mig) hamtaResten() }, [mig])
+  // När allt är hämtat sparas appen på enheten, så att den går att öppna utan täckning.
+  useEffect(() => { if (mig) hamtaResten(() => { const bild = rumFor('handelse')?.bild; if (mig.forening) void sparaAppen(bild ? [bild] : []) }) }, [mig])
   // Den som driver Styrsam ser sidan Styrsams drift. Databasen släpper bara fram administratörer.
   const [admin, setAdmin] = useState(false)
   useEffect(() => { let borta = false; arStyrsamAdmin().then((a) => { if (!borta) setAdmin(a) }); return () => { borta = true } }, [userId])
@@ -524,6 +565,18 @@ function Inloggad({ userId }: { userId: string }) {
     return () => { borta = true }
   }, [foreningId, abVersion])
   useEffect(() => { if (foreningId) registreraBesok(foreningId) }, [foreningId])
+  // Uppgifterna som behövs när något händer sparas på enheten varje gång appen öppnas.
+  const foreningNamn = mig?.forening?.namn
+  useEffect(() => {
+    if (arVisning || mig === undefined) return
+    if (!foreningId || !foreningNamn) { slangKopia(); return }
+    let borta = false
+    const id = window.setTimeout(() => {
+      Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId)])
+        .then(([lista, u]) => { if (!borta) sparaKopia({ foreningId, foreningNamn, jour: u.jourTelefon, lista }) }, () => {})
+    }, 3000)
+    return () => { borta = true; clearTimeout(id) }
+  }, [mig, foreningId, foreningNamn])
   // Den som har uppdrag i flera föreningar byter här. Allt som hör till den förra föreningen töms, så att
   // inget från den visas eller går att trycka på medan den nya läses in.
   const bytForening = (id: string) => {
@@ -559,7 +612,7 @@ function Inloggad({ userId }: { userId: string }) {
 
   if (fel) {
     return (
-      <Ram hoger={loggaUt}>
+      <Ram hoger={loggaUt} ovanfor={visaNod && <NodRad vantar visa={visaNod} />}>
         <Kort ton="varning">
           <p className="font-bold">{fel}</p>
           <div className="mt-4"><Knapp onClick={() => setForsok((n) => n + 1)}>Försök igen</Knapp></div>
@@ -567,7 +620,7 @@ function Inloggad({ userId }: { userId: string }) {
       </Ram>
     )
   }
-  if (mig === undefined) return <Ram hoger={loggaUt}><Skelett rader={3} /></Ram>
+  if (mig === undefined) return <Ram hoger={loggaUt} ovanfor={visaNod && <NodRad vantar visa={visaNod} />}><Skelett rader={3} /></Ram>
   if (!mig || !mig.forening) {
     return (
       <Ram hoger={loggaUt}>
