@@ -369,10 +369,12 @@ input::-webkit-datetime-edit { padding: 0; }
 
 /* Idag: hälsningen i mörkret till vänster, huset till höger. */
 .idagsband { position: relative; overflow: hidden; margin-bottom: 2rem; background: #2A3152; isolation: isolate; }
-.idagsband .kvallshus { position: absolute; z-index: -1; right: -9%; top: -14%; width: 74%; min-width: 17rem; }
+/* Huset står på bandets nederkant, också när texten tar två rader. Blir bandet ännu högre tonar himlen ut upptill. */
+.idagsband .kvallshus { position: absolute; z-index: -1; right: -9%; bottom: -3%; height: clamp(200px, 112%, 240px); aspect-ratio: 1560 / 1080; }
+@media (max-width: 767.98px) { .idagsband .kvallshus-ton { -webkit-mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 58%), linear-gradient(transparent, #000 12%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 6%, rgb(0 0 0 / .35) 34%, #000 58%), linear-gradient(transparent, #000 12%); mask-composite: intersect; } }
 .idagstext { padding-block: 1.5rem 1.625rem; text-shadow: 0 1px 12px rgb(12 16 34 / .7); }
 @media (min-width: 768px) {
-  .idagsband .kvallshus { right: 0; top: 50%; width: min(33rem, 56%); translate: 0 -46%; }
+  .idagsband .kvallshus { right: 0; top: 50%; bottom: auto; height: auto; width: min(33rem, 56%); translate: 0 -46%; }
   .idagstext { padding-block: 2.25rem 2.25rem; }
 }
 /* På dator får rummen och huset ta plats. Området står i sidomenyn, så skylten behövs inte över bilden. */

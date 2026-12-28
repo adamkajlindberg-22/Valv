@@ -676,15 +676,15 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
                           {typnamn(d.typ)}{d.datum ? `, ${dag(d.datum)} ${d.datum.slice(0, 4)}` : ''}.
                           {skyddadTyp(d.typ) && !farKastas(d) ? ' Sparas för gott.' : ''}
                         </span>
-                        {(g !== undefined || kanGallras(d) || kanTasBort(d)) && (
+                        {(g !== undefined || kanGallras(d) || kanTasBort(d) || d.forBoende) && (
                           <span className="mt-1 flex flex-wrap gap-2">
                             {kanTasBort(d) && <Markning ton="varning">Protokollet är justerat</Markning>}
                             {g === true && <Markning ton="klar">Gäller</Markning>}
                             {g === false && <Markning>Ersatt av en nyare</Markning>}
                             {kanGallras(d) && <Markning ton="varning">Kan gallras</Markning>}
+                            {d.forBoende && <Markning ton="mässing">Syns för de boende</Markning>}
                           </span>
                         )}
-                        {d.forBoende && <span className="mt-1 flex"><Markning ton="mässing">Syns för de boende</Markning></span>}
                       </span>
                       <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna</Knapp>
                       {farSkriva && d.typ === 'protokoll' && <Knapp onClick={() => beslutFran(d)}>Skriv in besluten</Knapp>}
