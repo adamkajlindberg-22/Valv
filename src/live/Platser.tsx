@@ -81,7 +81,7 @@ export function PlatserSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
       {allt && !nu && <Tomt far={farSkriva} valj={(slag) => setVy({ typ: 'nya', slag })} />}
       {allt && nu && (
         <div className="space-y-10">
-          {vantar.length > 0 && <VantarLista rader={vantar} far={farSkriva} idag={idag} oppna={(p) => { setValt(p.slag); setVy({ typ: 'plats', id: p.id }) }} />}
+          {vantar.length > 0 && <VantarLista rader={vantar} far={farSkriva} oppna={(p) => { setValt(p.slag); setVy({ typ: 'plats', id: p.id }) }} />}
           <div>
             {slagen.length > 1 && (
               <div role="tablist" aria-label="Sorts plats" className="flikar mb-6" onKeyDown={(e) => {
@@ -124,7 +124,7 @@ function Tomt({ far, valj }: { far: boolean; valj: (s: Slag) => void }) {
 }
 
 /* ---------------------------------------------------------------- det som väntar på styrelsen */
-function VantarLista({ rader, far, idag, oppna }: { rader: Vantar[]; far: boolean; idag: string; oppna: (p: Plats) => void }) {
+function VantarLista({ rader, far, oppna }: { rader: Vantar[]; far: boolean; oppna: (p: Plats) => void }) {
   const fler = useFler(rader.length, 5)
   return (
     <section aria-labelledby="pl-vantar" data-test="platser-vantar">
@@ -132,7 +132,7 @@ function VantarLista({ rader, far, idag, oppna }: { rader: Vantar[]; far: boolea
       <ul className="ark mt-3">
         {rader.slice(0, fler.visas).map(({ typ, plats, ko }) => (
           <li key={plats.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <p className="min-w-0 flex-1 basis-64"><strong>{platsnamn(plats)}.</strong> {typ === 'ja' ? `${ko.namn} har tackat ja och väntar på platsen.` : typ === 'sent' ? `${ko.namn} skulle ha svarat ${dagIhop(ko.svaraSenast!)}.` : `Ingen har platsen${ko.kodatum < idag ? '' : ' i dag'}. ${ko.namn} står på tur.`}</p>
+            <p className="min-w-0 flex-1 basis-64"><strong>{platsnamn(plats)}.</strong> {typ === 'ja' ? `${ko.namn} har tackat ja och väntar på platsen.` : typ === 'sent' ? `${ko.namn} skulle ha svarat ${dagIhop(ko.svaraSenast!)}.` : `Ingen har platsen. ${ko.namn} står på tur.`}</p>
             <Knapp onClick={() => oppna(plats)}>{!far ? 'Öppna' : typ === 'ja' ? 'Lämna över platsen' : typ === 'sent' ? 'Följ upp' : 'Erbjud platsen'}<span className="sr-only">, {gemen(platsnamn(plats))}</span></Knapp>
           </li>
         ))}

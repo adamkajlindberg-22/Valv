@@ -5,8 +5,8 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
-const ROLLER = [['Birgitta Holm, ordförande', 26], ['Erik Sandberg, sekreterare', 15], ['Anna Ek, kassör', 23], ['Johan Nilsson, ledamot', 18], ['Per Åström, suppleant', 13], ['Gunnar Berglund, revisor', 18]];
-const ALLA = 30;
+const ROLLER = [['Birgitta Holm, ordförande', 27], ['Erik Sandberg, sekreterare', 16], ['Anna Ek, kassör', 24], ['Johan Nilsson, ledamot', 19], ['Per Åström, suppleant', 14], ['Gunnar Berglund, revisor', 18]];
+const ALLA = 31;
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {
@@ -142,7 +142,7 @@ const ALLA = 30;
   {
     const p = await (await b.newContext({ viewport: { width: 1280, height: 680 }, reducedMotion: 'reduce' })).newPage(); await p.goto(B + '#idag'); await p.waitForSelector('.rals'); await vanta(p);
     const missar = [];
-    for (const [s, namn] of [['ansokningar', 'Ansökningar'], ['behorigheter', 'Behörigheter'], ['installningar', 'Inställningar'], ['abonnemang', 'Föreningen'], ['underlag', 'Styrelsemöten'], ['lan', 'Föreningens lån'], ['budget', 'Budget och årsavgift'], ['offerter', 'Jämför offerter'], ['idag', 'Idag']]) {
+    for (const [s, namn] of [['ansokningar', 'Ansökningar'], ['platser', 'Platser och kö'], ['behorigheter', 'Behörigheter'], ['installningar', 'Inställningar'], ['abonnemang', 'Föreningen'], ['underlag', 'Styrelsemöten'], ['lan', 'Föreningens lån'], ['budget', 'Budget och årsavgift'], ['offerter', 'Jämför offerter'], ['idag', 'Idag']]) {
       await p.evaluate((x) => { location.hash = x }, s); await vanta(p, 400);
       const v = await p.evaluate(() => { const m = document.querySelector('.rals'), e = m.querySelector('[aria-current]'), a = m.getBoundingClientRect(), r = e?.getBoundingClientRect(); return r && r.top >= a.top && r.bottom <= a.bottom && scrollY === 0 ? e.textContent.trim() : 'syns inte' });
       if (v !== namn) missar.push(`${s}: ${v}`);

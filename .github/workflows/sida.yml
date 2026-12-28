@@ -80,6 +80,8 @@ jobs:
         run: npm run test:offert
       - name: Ansökningarnas räkning och besked
         run: npm run test:ansokan
+      - name: Platserna och kön
+        run: npm run test:platser
       - name: Listan till förvaltaren
         run: npm run test:forvaltarlista
       - name: Språkvakten

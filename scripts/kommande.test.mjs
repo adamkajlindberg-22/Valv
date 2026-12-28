@@ -65,3 +65,12 @@ test('en attesterad faktura är försenad bara när styrelsen betalar själv', (
   // Har ingen svarat på vem som betalar säger Styrsam inte att något är sent.
   assert.deepEqual(kommande({ ...tomt, f, sjalv: null }, IDAG).map((x) => x.id), ['glomd', 'snart'])
 })
+test('platser: sista dagen att svara och dagen platsen lämnas, utan namn', () => {
+  const pl = { platser: [{ id: 'g5', slag: 'garage', beteckning: 'G5' }, { id: 'p7', slag: 'pplats', beteckning: '7' }], regler: {},
+    innehav: [{ id: 'i1', platsId: 'p7', namn: 'Nils Ek', lagenhet: '1101', till: '2027-01-31' }, { id: 'i2', platsId: 'g5', namn: 'Sara Winter', lagenhet: '1401', till: null }, { id: 'i3', platsId: 'p7', namn: 'Lena Forsberg', lagenhet: '1301', till: '2026-01-31' }],
+    ko: [{ id: 'k1', slag: 'garage', status: 'erbjuden', platsId: 'g5', svaraSenast: '2026-12-29', namn: 'Mats Hedin' }, { id: 'k2', slag: 'garage', status: 'star', platsId: null, svaraSenast: null, namn: 'Olle Grip' }] }
+  const l = kommande({ ...tomt, pl }, IDAG)
+  assert.deepEqual(l.map((x) => [x.id, x.datum, x.titel, x.sida]), [['k1', '2026-12-29', 'Garageplats G5', 'platser'], ['i1', '2027-01-31', 'P-plats 7', 'platser']])
+  assert.ok(!/Nils|Mats/.test(JSON.stringify(l)))
+  assert.deepEqual(kommande({ ...tomt, pl: null }, IDAG), [])
+})

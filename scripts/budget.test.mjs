@@ -101,3 +101,10 @@ test('uppföljningen jämför med en jämn takt', () => {
   const f2 = (utfall, till) => folj(budget({ rader: [rad('arsavgifter', 1000000), rad('forsakring', 100000)], utfall: { forsakring: utfall }, utfallTill: till }), 1).rader[0].lage
   assert.equal(f2(100000, '2026-03-31'), 'takt'); assert.equal(f2(0, '2026-09-30'), 'takt'); assert.equal(f2(140000, '2026-03-31'), 'mer'); assert.equal(f2(50000, '2026-12-31'), 'mindre')
 })
+
+test('avgifterna för p-platser och garage blir en hjälp, inte ett tal från fakturorna', () => {
+  const platser = { platser: [{ id: 'a', slag: 'pplats', avgift: 450, avgiftPer: 'manad' }, { id: 'b', slag: 'garage', avgift: 650, avgiftPer: 'manad' }], innehav: [{ id: 'i', platsId: 'a', lagenhet: '1101', namn: 'Nils Ek', fran: '2020-01-01', till: null }] }
+  const t = tips('parkering', 2027, grund({ platser }))
+  assert.equal(t.at(-1).belopp, 5400); assert.match(t.at(-1).text, /Platser och kö/)
+  assert.equal(tips('parkering', 2027, grund({})).some((x) => /Platser och kö/.test(x.text)), false)
+})

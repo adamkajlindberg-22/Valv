@@ -141,3 +141,10 @@ test('ansökningar: bara det som avgjordes i perioden, utan namn, och inget avsn
   d.forening.typ = 'samfallighet'
   assert.equal(del(raknaUnderlag(d, [], period, '2027-02-01'), 'ansokningar'), undefined)
 })
+
+test('platser: hur många av varje sort, och inget avsnitt utan platser', () => {
+  const d = tom(); d.platser = [{ slag: 'pplats' }, { slag: 'pplats' }, { slag: 'garage' }]
+  const a = del(raknaUnderlag(d, [], period, '2027-02-01'), 'platser')
+  assert.match(a.rader[0], /2 p-platser/); assert.match(a.rader[0], /garageplats/)
+  assert.equal(del(raknaUnderlag(tom(), [], period, '2027-02-01'), 'platser'), undefined)
+})
