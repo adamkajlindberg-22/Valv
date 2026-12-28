@@ -1,4 +1,5 @@
 import type { Protokoll, Uttag } from './data'
+import { aretsAnsokningar, type Ansokan } from './ansokan.ts'
 import { raknaKontroll, type Period } from './kontroll.ts'
 import { procent, summera } from './lan.ts'
 
@@ -97,6 +98,18 @@ export function raknaUnderlag(u: Uttag, protokoll: Protokoll[], period: Period, 
   const besRader = bes.map((b) => `${TYP[str(b.typ)] ?? 'Besiktning'}, ${str(b.namn)}: ${langDag(dagAv(b.utford))}, ${RESULTAT[str(b.resultat)] ?? ''}.`)
   if (oppna > 0 && u.besiktningar.length > 0) besRader.push(oppna === 1 ? 'En anmärkning från besiktningarna är inte åtgärdad i dag.' : `${oppna} anmärkningar från besiktningarna är inte åtgärdade i dag.`)
   avsnitt.push({ id: 'besiktningar', rubrik: 'Besiktningar', rader: besRader, tomt: 'Inga besiktningar är inlagda i Styrsam för perioden.' })
+
+  // Andrahand, ombyggnader och nya medlemmar som styrelsen har avgjort i perioden. Bara antal, inga namn.
+  if (str(u.forening?.typ) !== 'samfallighet') {
+    const l = (u.ansokningar ?? []).map((r) => ({ slag: str(r.slag), status: str(r.status), beslutDatum: dagAv(r.beslut_datum) || null, fran: dagAv(r.fran), till: dagAv(r.till), avslutad: dagAv(r.avslutad) || null }) as unknown as Ansokan)
+    const s = aretsAnsokningar(l, period.fran, period.till), rader: string[] = []
+    if (s.medlemmar > 0) rader.push(`Styrelsen har beviljat medlemskap ${s.medlemmar === 1 ? 'vid en överlåtelse' : `vid ${s.medlemmar} överlåtelser`}.`)
+    if (s.andrahand > 0) rader.push(`Styrelsen har beviljat ${antal(s.andrahand, 'en ansökan', 'ansökningar')} om uthyrning i andra hand.`)
+    if (s.uthyrdaVidSlutet > 0) rader.push(`${period.till < idag ? 'Vid periodens slut var' : `Den ${langDag(period.till)} är`} ${antal(s.uthyrdaVidSlutet, 'en lägenhet uthyrd', 'lägenheter uthyrda')} i andra hand med styrelsens tillstånd.`)
+    if (s.ombyggnad > 0) rader.push(`Styrelsen har beviljat ${antal(s.ombyggnad, 'en ombyggnad i en lägenhet', 'ombyggnader i lägenheter')}.`)
+    if (s.nej > 0) rader.push(`${s.nej === 1 ? 'En ansökan har' : `${s.nej} ansökningar har`} fått nej.`)
+    avsnitt.push({ id: 'ansokningar', rubrik: 'Medlemmar och lägenheter', inledning: 'Räknat på de ansökningar som ligger i Styrsam. Är någon överlåtelse eller uthyrning skött på annat sätt lägger ni till den.', rader, tomt: 'Inga ansökningar är avgjorda i Styrsam under perioden.' })
+  }
 
   // Lånen som de är inskrivna i dag, och budgetarna som styrelsen antog i perioden. Skulden på räkenskapsårets sista dag står i bokföringen.
   const lan = u.lan.map((r) => ({ id: str(r.id), namn: str(r.namn), kreditgivare: str(r.kreditgivare) || null, belopp: tal(r.belopp), ranta: r.ranta == null ? null : tal(r.ranta), bundenTill: str(r.bunden_till) || null, amortering: null, anteckning: null }))

@@ -336,8 +336,8 @@ begin
       end if;
     end if;
     v_rader := array['Berör: ' || case when cardinality(v_delar) = 0 then 'inget av det som formuläret frågar om' else (
-        select string_agg(case x when 'barande' then 'bärande väggar' when 'vatten' then 'vatten, avlopp eller värme' when 'el' then 'el'
-          when 'ventilation' then 'ventilation' when 'planlosning' then 'väggar och planlösning' when 'brand' then 'brandskydd'
+        select string_agg(case x when 'barande' then 'en vägg ska bort' when 'vatten' then 'badrum, kök eller vatten' when 'el' then 'el'
+          when 'ventilation' then 'ventilation' when 'planlosning' then 'ny rumsindelning' when 'brand' then 'lägenhetsdörr eller eldstad'
           else 'golv' end, ', ') from unnest(v_delar) x) end || '.',
       'Arbetet börjar ' || public.svensk_dag(v_fran) || case when v_till is null then '.' else ' och ska vara klart ' || public.svensk_dag(v_till) || '.' end,
       case when v_motpart is null then 'Det är inte klart än vem som gör arbetet.' else 'Gör arbetet: ' || v_motpart || '.' end];

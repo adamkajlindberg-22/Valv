@@ -15,6 +15,9 @@ import { FRAGA_FORSLAG } from './nyhetforslag'
 
 const SVAR: Record<ForslagSvar['svar'], string> = { ja: 'Ja', nej: 'Nej', jav: 'Jäv, deltar inte' }
 
+// En fråga som redan är ifylld, från Jämför offerter eller Ansökningar.
+type Ifyllt = 'offert' | 'ansokan' | null
+
 export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Forslag[] | null>(null)
@@ -22,8 +25,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   const [epost, setEpost] = useState<string[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
-  const [fran, setFran] = useState(() => { try { return farSkriva && sessionStorage.getItem(FRAGA_FORSLAG) === '1' } catch { return false } })
-  const [ny, setNy] = useState(fran)
+  const [fran, setFran] = useState<Ifyllt>(() => { try { const v = farSkriva ? sessionStorage.getItem(FRAGA_FORSLAG) : null; return v === 'offert' || v === 'ansokan' ? v : null } catch { return null } })
+  const [ny, setNy] = useState(!!fran)
   useEffect(() => { try { sessionStorage.removeItem(FRAGA_FORSLAG) } catch { /* utan lagring finns inget att ta bort */ } }, [])
   const [arbetar, setArbetar] = useState('')
 
@@ -62,8 +65,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   }
 
   if (ny) {
-    return <NyttForslagForm foreningId={foreningId} styrelsen={styrelsen} antalOrdinarie={ordinarie.length} franOfferter={fran}
-      klar={(text) => { setNy(false); setFran(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+    return <NyttForslagForm foreningId={foreningId} styrelsen={styrelsen} antalOrdinarie={ordinarie.length} fran={fran}
+      klar={(text) => { setNy(false); setFran(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
   }
 
   const bordet = (f: Forslag) => {
@@ -230,10 +233,10 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
   )
 }
 
-function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, franOfferter, klar }: { franOfferter: boolean; foreningId: string; styrelsen: Ledamot[]; antalOrdinarie: number; klar: (text?: string) => void }) {
+function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, fran, klar }: { fran: Ifyllt; foreningId: string; styrelsen: Ledamot[]; antalOrdinarie: number; klar: (text?: string) => void }) {
   const { meddelaFel } = useApp()
   // Frågan från Jämför offerter har ett eget utkast, så att en egen halvskriven fråga ligger kvar.
-  const nyckel = `${franOfferter ? 'forslag-offert' : 'forslag'}:${foreningId}`
+  const nyckel = `forslag${fran ? `-${fran}` : ''}:${foreningId}`
   const [forra, setForra] = useState(() => hamtaUtkast<{ text: string; bakgrund: string }>(nyckel))
   const [text, setText] = useState(forra?.text ?? '')
   const [bakgrund, setBakgrund] = useState(forra?.bakgrund ?? '')
@@ -265,7 +268,7 @@ function NyttForslagForm({ foreningId, styrelsen, antalOrdinarie, franOfferter, 
         ingress={`Frågan går till de ${antalOrdinarie} ordinarie ledamöterna. Ditt eget svar räknas som ja.`} />
       <Kort>
         <div className="space-y-5">
-          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setBakgrund(''); setForra(null) }}>{franOfferter ? 'Ifyllt från Jämför offerter. Läs igenom innan du ställer frågan.' : undefined}</UtkastRad>}
+          {forra && <UtkastRad borjaOm={() => { slang(); setText(''); setBakgrund(''); setForra(null) }}>{fran ? `Ifyllt från ${fran === 'offert' ? 'Jämför offerter' : 'Ansökningar'}. Läs igenom innan du ställer frågan.` : undefined}</UtkastRad>}
           <Falt etikett="Vad styrelsen ska besluta" hjalp="Skriv det som en mening som går att svara ja eller nej på. Till exempel: Anta offerten på 48 000 kronor för stamspolning.">
             <textarea rows={3} className={inmatning} maxLength={500} required minLength={3} value={text} onChange={(e) => setText(e.target.value)} />
           </Falt>

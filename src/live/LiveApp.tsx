@@ -15,6 +15,7 @@ const JavSida = lat(() => import('./Skydd').then((m) => m.JavSida))
 const RutinSida = lat(() => import('./Skydd').then((m) => m.RutinSida))
 const ProtokollSida = lat(() => import('./Protokoll').then((m) => m.ProtokollSida))
 const BudgetSida = lat(() => import('./Budget').then((m) => m.BudgetSida))
+const AnsokningarSida = lat(() => import('./Ansokningar').then((m) => m.AnsokningarSida))
 const OfferterSida = lat(() => import('./Offerter').then((m) => m.OfferterSida))
 const LanSida = lat(() => import('./Lan').then((m) => m.LanSida))
 const HandelseSida = lat(() => import('./Handelse').then((m) => m.HandelseSida))
@@ -36,6 +37,7 @@ import { Lamna } from '../screens/Lamna'
 import { HUSETS_FONSTER, Kvallshus } from './Kvallshus'
 import { arNu as budgetar, arsnamn, period } from './budget'
 import type { Arbete } from './offert'
+import { pagar as pagarNu, SLAG, statusText, utanBesked, vantar as vantarPaBeslut, type Ansokan } from './ansokan'
 import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
@@ -44,13 +46,13 @@ import {
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
-import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, kr, datumMedAr } from './text'
-import { taHitta, useHitta } from './nyhetforslag'
+import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, datumMedAr } from './text'
+import { taHitta, useHitta, visaAnsokan } from './nyhetforslag'
 import { hamtaIgen, useBorta } from './nat'
 import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
@@ -131,7 +133,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'styrelsear', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse', 'budget', 'offerter']
+const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'styrelsear', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse', 'budget', 'offerter', 'ansokningar']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -382,7 +384,7 @@ export function LiveFormular({ nyckel, oppnaArende }: { nyckel: string; oppnaAre
       oppnaArende={oppnaArende ? (lank) => oppnaArende(new URL(lank).searchParams.get('arende') ?? '') : undefined}
       jour={info.jour ? { visas: info.jour, tel: info.jour.replace(/[^\d+]/g, '') } : null} skicka={async (d) => {
       try {
-        const k = await lamnaArende(nyckel, d)
+        const k = d.ansokan ? await skickaAnsokan(nyckel, { ...d, ansokan: d.ansokan }) : await lamnaArende(nyckel, d)
         return { ...k, lank: k.lank ? `${location.origin}${location.pathname}?arende=${k.lank}` : null }
       } catch (e) { throw new Error(felText(e)) }
     }} />
@@ -595,7 +597,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
     if (!mig || !ny || ny.id === mig.forening?.id) return
     sparaValdForening(ny.id)
     setAb(null); setAbOkant(false); setFarHantera(false); setSuppleanterAttesterar(false)
-    setMig({ ...mig, forening: { id: ny.id, namn: ny.namn }, roll: ny.roll })
+    setMig({ ...mig, forening: { id: ny.id, namn: ny.namn, samfallighet: ny.samfallighet }, roll: ny.roll })
     ga('idag')
     meddela(`Nu visas ${ny.namn}.`)
   }
@@ -673,7 +675,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
       <Suspense fallback={<Skelett rader={4} />}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
-        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} />
+        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} samfallighet={forening.samfallighet} />
         : sida === 'drift' && admin ? <DriftSida />
         : sida === 'installningar' ? <Installningssida loggaUt={gaUt} loggaUtOverallt={gaUtOverallt} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
@@ -694,6 +696,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
         : sida === 'lan' ? <LanSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'budget' ? <BudgetSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'offerter' ? <OfferterSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
+        : sida === 'ansokningar' ? <AnsokningarSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'handelse' ? <HandelseSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'sok' ? <SokSida foreningId={forening.id} />
         : sida === 'avstamning' ? <AvstamningSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
@@ -726,7 +729,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
-    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
+    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; ans: Ansokan[]; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -740,8 +743,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[]),
       // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
       hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[]),
-      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null)])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -750,8 +753,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     const sparrade = data.f.filter((f) => f.status === 'sparrad')
     const mittJav = new Set((data.jav?.jav ?? []).filter((j) => !j.upphort && j.personId === mig.personId).map((j) => j.leverantorId))
     const attVanta = data.f.filter((f) => f.status === 'att_attestera' && !f.attesterare.includes(mig.personId) && f.inlagdAv !== mig.personId && !mittJav.has(f.leverantorId))
-    const obesvarade = data.a.filter((a) => a.vantar)
-    const besvarade = data.a.filter((a) => !a.vantar)
+    // Ett ärende som prövas som ansökan står en gång, som ansökan, och inte också bland ärendena.
+    const provas = new Map(data.ans.filter((x) => x.arendeId && (vantarPaBeslut(x) || utanBesked(x))).map((x) => [x.arendeId!, x]))
+    const obesvarade = data.a.filter((a) => a.vantar && !provas.has(a.id))
+    const besvarade = data.a.filter((a) => !a.vantar && !provas.has(a.id))
+    // Ansökningar som styrelsen kan göra något åt: nya, och de där medlemmen har svarat på frågorna.
+    const ansokningar = data.ans.filter((x) => x.status === 'ny' || (x.status === 'kompletteras' && data.a.some((a) => a.id === x.arendeId && a.vantar)))
     const beslut = data.b.filter((b) => (b.ansvarigId === mig.personId || !b.ansvarigId) && b.uppfoljning && dagarTill(b.uppfoljning) <= 14)
     const avtal = data.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= 90 && dagarTill(a.sagUppSenast) >= -30)
     if (sparrade.length > 0) uppgifter.push({
@@ -873,6 +880,29 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       titel: besvarade.length === 1 ? 'Ett besvarat ärende är inte avslutat' : `${besvarade.length} besvarade ärenden är inte avslutade`,
       text: 'Markera ärendet som klart när det är löst.',
     })
+    if (farSkriva) {
+      const utan = data.ans.filter(utanBesked), sena = ansokningar.filter((x) => x.svarSenast && dagarTill(x.svarSenast) <= 7)
+      if (utan.length > 0) uppgifter.push({
+        id: 'besked', sida: 'ansokningar', ansokan: utan.length === 1 ? utan[0].id : undefined, knapp: utan.length === 1 ? 'Lämna beskedet' : 'Gå till ansökningarna',
+        titel: utan.length === 1 ? `${utan[0].sokande} har inte fått besked` : `${utan.length} som har ansökt har inte fått besked`,
+        text: `Styrelsens beslut är inskrivet${utan.length === 1 ? ` ${dag(utan[0].beslutDatum!)}` : ''}, och texten är klar att läsa igenom och skicka.`,
+      })
+      if (ansokningar.length > 0) uppgifter.push({
+        id: 'ansokan', sida: 'ansokningar', ansokan: ansokningar.length === 1 ? ansokningar[0].id : undefined, knapp: ansokningar.length === 1 ? 'Öppna ansökan' : 'Gå till ansökningarna', varning: sena.some((x) => dagarTill(x.svarSenast!) < 0),
+        titel: ansokningar.length === 1 ? `${SLAG[ansokningar[0].slag].namn}, lägenhet ${ansokningar[0].lagenhet}: ansökan väntar på er` : `${ansokningar.length} ansökningar väntar på styrelsen`,
+        text: sena.length > 0 ? `Svar ska ges ${dagarTill(sena[0].svarSenast!) < 0 ? `och skulle ha getts ${dag(sena[0].svarSenast!)}` : `senast ${dag(sena[0].svarSenast!)}`}.`
+          : ansokningar.length === 1 ? `${ansokningar[0].sokande} ansökte ${dag(ansokningar[0].skapad)}. Styrsam visar vad som brukar behöva kollas innan ni beslutar.` : `Den äldsta kom in ${dag(ansokningar.map((x) => x.skapad).sort()[0])}.`,
+      })
+      // En uthyrning som snart tar slut eller redan har gjort det, och ett bygge som skulle vara klart.
+      const slut = data.ans.filter((x) => pagarNu(x) && x.till && dagarTill(x.till) <= (x.slag === 'andrahand' ? 21 : -1)).sort((x, y) => x.till!.localeCompare(y.till!))
+      if (slut.length > 0) uppgifter.push({
+        id: 'ansokan-slut', sida: 'ansokningar', ansokan: slut.length === 1 ? slut[0].id : undefined, knapp: slut.length === 1 ? 'Följ upp' : 'Gå till ansökningarna',
+        titel: slut.length > 1 ? `${slut.length} tillstånd att följa upp` : slut[0].slag === 'andrahand' ? `Uthyrningen av lägenhet ${slut[0].lagenhet} ${dagarTill(slut[0].till!) < 0 ? 'har tagit slut' : 'tar slut'}` : `Ombyggnaden i lägenhet ${slut[0].lagenhet} skulle vara klar`,
+        text: slut.length > 1 ? 'Tiden har gått ut, eller gör det snart. Kolla om medlemmen har flyttat hem och om intygen är lämnade.'
+          : slut[0].slag === 'andrahand' ? `Tillståndet ${dagarTill(slut[0].till!) < 0 ? 'gällde' : 'gäller'} till och med ${dag(slut[0].till!)}. ${dagarTill(slut[0].till!) < 0 ? 'Kolla att medlemmen har flyttat hem.' : 'Vill medlemmen hyra ut längre behövs en ny ansökan.'}`
+          : `Den skulle vara klar ${dag(slut[0].till!)}. Be om intygen och spara dem här.`,
+      })
+    }
     // Ett bankgiro som en ledamot har lagt in gäller först när en annan har godkänt det.
     const attGodkanna = farSkriva && farAttestera ? data.lev.filter((l) => l.foreslagetBankgiro && l.foreslagetAv !== mig.personId) : []
     if (attGodkanna.length > 0) uppgifter.push({
@@ -981,7 +1011,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // Revisorns frågor: en ordinarie ledamot svarar, och revisorn får veta när svaret har kommit.
     // Frågan står efter fakturorna och medlemmarna, och svaret står överst hos revisorn, efter varningarna.
     const efterVarningar = () => { let i = 0; while (i < uppgifter.length && (uppgifter[i].varning || uppgifter[i].id === 'mote-idag')) i++; return i }
-    const efterDetDagliga = () => Math.max(efterVarningar(), ...['attest', 'betala', 'arenden'].map((id) => uppgifter.findIndex((u) => u.id === id) + 1))
+    const efterDetDagliga = () => Math.max(efterVarningar(), ...['attest', 'betala', 'arenden', 'besked', 'ansokan'].map((id) => uppgifter.findIndex((u) => u.id === id) + 1))
     const obesvaradeFragor = data.rf.filter((q) => !q.svar)
     if (farSkriva && arOrdinarie(mig.roll) && obesvaradeFragor.length > 0) uppgifter.splice(efterDetDagliga(), 0, {
       id: 'revisor', sida: 'revisorsfragor', knapp: obesvaradeFragor.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara',
@@ -1055,6 +1085,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                     <p className="mt-1 text-muted">{u.text}</p>
                     <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
                       if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
+                      if (u.ansokan) visaAnsokan(u.ansokan)
                       // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
                       if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
                       else ga(u.sida)
@@ -1082,7 +1113,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
               <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
             </section>
           )}
-          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of, sjalv: data.sjalv }} />
+          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of, ans: data.ans, sjalv: data.sjalv }} />
           <section aria-labelledby="idag-handelse" className="ark-ruta">
             <h2 id="idag-handelse" className="text-h4">Om något händer</h2>
             <p className="mt-1 text-muted">Vattenläcka, brand eller hisstopp: vem man ringer och vad man gör först.</p>
@@ -1653,6 +1684,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const [sok, setSok] = useState(franSok)
   const [handelser, setHandelser] = useState<Handelse[]>([])
   const [dokument, setDokument] = useState<Dok[]>([])
+  const [ansokningar, setAnsokningar] = useState<Ansokan[]>([])
   const [lagger, setLagger] = useState(false)
   const [trad, setTrad] = useState<Arendemeddelande[]>([])
   const [skriver, setSkriver] = useState<string | null>(null)
@@ -1668,11 +1700,11 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId), hamtaHandelser(foreningId).catch(() => [] as Handelse[]), hamtaDokument(foreningId).catch(() => [] as Dok[])])
-      .then(async ([a, k, h, d]) => {
+    Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId), hamtaHandelser(foreningId).catch(() => [] as Handelse[]), hamtaDokument(foreningId).catch(() => [] as Dok[]), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
+      .then(async ([a, k, h, d, ans]) => {
         const t = await hamtaTradar(a)
         const n = await hamtaNamn([...new Set([...a.map((x) => x.besvaradAv), ...h.map((x) => x.av), ...t.map((x) => x.personId)].filter((x): x is string => !!x))]).catch(() => ({}))
-        if (!borta) { setArenden(a); setNyckel(k); setHandelser(h); setDokument(d); setTrad(t); setNamn((m) => ({ ...m, ...n })); setFel('') }
+        if (!borta) { setArenden(a); setNyckel(k); setHandelser(h); setDokument(d); setAnsokningar(ans); setTrad(t); setNamn((m) => ({ ...m, ...n })); setFel('') }
       })
       .catch((e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
@@ -1795,11 +1827,16 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
           {synliga.slice(0, antal).map((a) => {
             const traden = trad.filter((m) => m.arendeId === a.id)
             const senastFranMedlem = [...traden].reverse().find((m) => m.fran === 'medlem')
+            // Ett ärende om andrahand, ombyggnad eller överlåtelse kan prövas som ansökan. Medan den prövas avslutas ärendet med beskedet.
+            const ansokan = ansokningar.find((x) => x.arendeId === a.id), provasNu = !!ansokan && (vantarPaBeslut(ansokan) || utanBesked(ansokan))
+            const kanSokas = !ansokan && !mig.forening?.samfallighet, brukarSokas = ['andrahand', 'renovering', 'overlatelse'].includes(a.kategori)
+            const oppnaAnsokan = () => { visaAnsokan(ansokan?.id ?? a.id); ga('ansokningar') }
             return (
             <li key={a.id}>
               <p className="font-bold">{a.rubrik}</p>
-              <p className="text-help text-muted">Ärende {arendeNr(a.id)}. {a.rubrik.startsWith(KATEGORI[a.kategori] ?? '-') ? '' : `${KATEGORI[a.kategori] ?? 'Meddelande'}. `}{!a.besvarad ? vantat(a.skapad) : `Kom in ${dag(a.skapad)}`}</p>
+              <p className="text-help text-muted">Ärende {arendeNr(a.id)}. {a.rubrik.toLowerCase().includes((KATEGORI[a.kategori] ?? '-').toLowerCase()) ? '' : `${KATEGORI[a.kategori] ?? 'Meddelande'}. `}{!a.besvarad ? vantat(a.skapad) : `Kom in ${dag(a.skapad)}`}</p>
               {a.vantar && a.besvarad && <p className="mt-1 font-bold">Medlemmen har skrivit igen{senastFranMedlem ? ` ${dag(senastFranMedlem.skapad)}` : ''} och väntar på svar</p>}
+              {ansokan && <p className="mt-1 font-bold">{provasNu && !utanBesked(ansokan) ? 'Prövas som ansökan' : utanBesked(ansokan) ? `${statusText(ansokan)}, men beskedet är inte lämnat` : `Ansökan är ${gemen(statusText(ansokan))}`}</p>}
               {a.meddelande && <Meddelande text={a.meddelande} />}
               {(a.avsandare || a.kontakt) && (
                 <p className="mt-2 text-help text-muted">
@@ -1837,10 +1874,12 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                       ? <Markning ton="klar"><Ikon namn="klar" className="size-4" />Klart</Markning>
                       : las || !farSkriva ? null
                       : <>
+                          {(ansokan || (kanSokas && brukarSokas)) && <Knapp onClick={oppnaAnsokan}>{ansokan ? 'Öppna ansökan' : 'Pröva som ansökan'}</Knapp>}
                           {a.harLank && <Knapp onClick={() => { setSkriver(a.id); setSvarar(null) }}>Skriv till medlemmen</Knapp>}
                           {!a.svar && !a.harLank && <Knapp onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara medlemmen</Knapp>}
-                          <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>
-                          {/* Finns inget kvar att välja visas inte Mer. */ (!a.svar || !a.harLank || !handelser.some((h) => h.arendeId === a.id)) && <Mer om={`ärende ${arendeNr(a.id)}`}>
+                          {!provasNu && <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>}
+                          {/* Finns inget kvar att välja visas inte Mer. */ (!a.svar || !a.harLank || !handelser.some((h) => h.arendeId === a.id) || (kanSokas && !brukarSokas)) && <Mer om={`ärende ${arendeNr(a.id)}`}>
+                            {kanSokas && !brukarSokas && <Knapp variant="lank" onClick={oppnaAnsokan}>Pröva som ansökan</Knapp>}
                             {!a.svar && a.harLank && <Knapp variant="lank" onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara på annat sätt</Knapp>}
                             {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
                             {!handelser.some((h) => h.arendeId === a.id) && <Knapp variant="lank" onClick={() => setLoggar(a.id)}>Skriv i händelseloggen<span className="sr-only"> för ärende {arendeNr(a.id)}</span></Knapp>}

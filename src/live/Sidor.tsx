@@ -48,7 +48,7 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
 // sparas på enheten. Ingenting blir oåtkomligt: vad var och en får läsa och ändra bestäms i databasen.
 const HELA_MENYN = 'valv-hela-menyn'
 const ALLA = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant', 'revisor']
-type Rad = { till: string; ikon: string; titel: string; text: string; roller: string[] }
+type Rad = { till: string; ikon: string; titel: string; text: string; roller: string[]; baraBrf?: boolean }
 export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-moten', rubrik: OMRADEN.moten.namn, rader: [
     { till: 'moten', ikon: 'moten', titel: 'Styrelsemöten', text: 'Nästa möte, kallelsen, underlaget och inspelningen.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
@@ -82,6 +82,7 @@ export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   ] },
   { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
     { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
+    { till: 'ansokningar', ikon: 'dorr', titel: 'Ansökningar', text: 'Andrahand, ombyggnad och nya medlemmar, från ansökan till besked.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'], baraBrf: true },
     { till: 'nyheter', ikon: 'anslag', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
     { till: 'styrelsear', ikon: 'sigill', titel: 'Styrelsens år', text: 'Det ni har fått gjort, till stämman och de boende.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },
@@ -90,13 +91,16 @@ export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
     { till: 'tycktill', ikon: 'prat', titel: 'Tyck till om Styrsam', text: 'Skriv vad som är krångligt eller saknas.', roller: ALLA },
   ] },
 ]
+// En samfällighet har fastigheter, inte lägenheter, så det som bara rör bostadsrätter visas inte där.
+export const menyFor = (samfallighet: boolean) => (samfallighet ? MENY.map((g) => ({ ...g, rader: g.rader.filter((r) => !r.baraBrf) })) : MENY)
 
-export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false }: { namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void; admin?: boolean }) {
+export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false, samfallighet = false }: { samfallighet?: boolean; namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void; admin?: boolean }) {
   const { ga } = useApp()
   const [hela, setHela] = useState(() => { try { return localStorage.getItem(HELA_MENYN) === '1' } catch { return false } })
   const kand = !!roll && ALLA.includes(roll)
+  const meny = menyFor(samfallighet)
   const syns = (r: Rad) => hela || !kand || r.roller.includes(roll!)
-  const dolda = kand ? MENY.reduce((n, g) => n + g.rader.filter((r) => !r.roller.includes(roll!)).length, 0) : 0
+  const dolda = kand ? meny.reduce((n, g) => n + g.rader.filter((r) => !r.roller.includes(roll!)).length, 0) : 0
   const vaxla = () => { const ny = !hela; setHela(ny); try { localStorage.setItem(HELA_MENYN, ny ? '1' : '0') } catch { /* valet gäller då bara nu */ } }
   return (
     <div>
@@ -132,7 +136,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false
         </section>
       )}
       <div className="space-y-8">
-        {MENY.map((g) => {
+        {meny.map((g) => {
           const rader = g.rader.filter(syns)
           if (!rader.length) return null
           return (

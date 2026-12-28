@@ -18,7 +18,7 @@ test('datum skrivs ut i ord', () => {
 
 test('ett tomt år ger tomma avsnitt med förklaring och ingen text att kopiera', () => {
   const u = raknaUnderlag(tom(), [], period, '2027-02-01')
-  assert.equal(u.avsnitt.length, 7)
+  assert.equal(u.avsnitt.length, 8)
   assert.ok(u.avsnitt.every((a) => a.rader.length === 0 && a.tomt.length > 10))
   assert.equal(underlagText(u, 'Brf Provet').split('\n').length, 2)
 })
@@ -127,4 +127,17 @@ test('lån och avgifter: lånen med summa och yta, och bara budgetar som antogs 
   const s = del(raknaUnderlag(d, [], period, '2027-02-01'), 'lan').rader
   assert.equal(s[0], 'Lånen är 4 000 000 kr enligt det som är inskrivet i Styrsam 1 februari 2027.')
   assert.ok(s[2].endsWith('Medlemmarnas avgifter är oförändrade.'))
+})
+
+test('ansökningar: bara det som avgjordes i perioden, utan namn, och inget avsnitt för en samfällighet', () => {
+  const d = tom()
+  const rad = (x) => ({ slag: 'andrahand', status: 'beviljad', sokande: 'Karin Berg', beslut_datum: '2026-03-01', fran: '2026-04-01', till: '2027-03-31', avslutad: null, ...x })
+  d.ansokningar = [rad({}), rad({ till: '2026-10-01' }), rad({ avslutad: '2026-08-01' }), rad({ beslut_datum: '2025-03-01', fran: '2025-04-01', till: '2026-12-31' }), rad({ status: 'ny', beslut_datum: null }),
+    rad({ slag: 'ombyggnad', till: '2026-06-01' }), rad({ slag: 'medlem', till: null }), rad({ status: 'nekad', slag: 'ombyggnad' })]
+  const a = del(raknaUnderlag(d, [], period, '2027-02-01'), 'ansokningar')
+  assert.deepEqual(a.rader, ['Styrelsen har beviljat medlemskap vid en överlåtelse.', 'Styrelsen har beviljat 3 ansökningar om uthyrning i andra hand.',
+    'Vid periodens slut var 2 lägenheter uthyrda i andra hand med styrelsens tillstånd.', 'Styrelsen har beviljat en ombyggnad i en lägenhet.', 'En ansökan har fått nej.'])
+  assert.ok(!JSON.stringify(a).includes('Karin'))
+  d.forening.typ = 'samfallighet'
+  assert.equal(del(raknaUnderlag(d, [], period, '2027-02-01'), 'ansokningar'), undefined)
 })

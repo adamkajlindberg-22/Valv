@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import {
-  hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
+  hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
   attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaStyrelsen, type Dok, type Handling, type InforMotet, type Ledamot,
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
-import { dag, dagarText, dagarTill, felText, klockan } from './text'
+import { SLAG, vantar as vantarPaBeslut, type Ansokan } from './ansokan'
+import { dag, dagarText, dagarTill, felText, gemen, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 import { MotetsInspelning } from './Inspelning'
 
@@ -13,7 +14,7 @@ import { MotetsInspelning } from './Inspelning'
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
 
 export const OPPNA_PROTOKOLL = 'valv-oppna-protokoll'
-type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; fs?: Forslag[] }
+type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; fs?: Forslag[]; ans?: Ansokan[] }
 
 const uppraknat = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l[l.length - 1]}`)
 const veckodag = (datum: string, ar = false) => new Date(datum + 'T12:00:00')
@@ -38,7 +39,10 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
     ut.splice(4, 0, ...fore); tillagt.push(...fore)
   }
   const efterEkonomi = tillagt.filter((t) => !t.startsWith('Anmälan av beslut') && !t.startsWith('Fråga från tiden'))
-  ut.push(...efterEkonomi, 'Ärenden från medlemmarna')
+  const vantande = (v?.ans ?? []).filter(vantarPaBeslut)
+  const ansokningar = vantande.length > 5 ? [`Ansökningar, ${vantande.length} stycken`] : vantande.map((a) => `Ansökan om ${a.slag === 'medlem' ? 'medlemskap' : gemen(SLAG[a.slag].namn)}, lägenhet ${a.lagenhet}`)
+  tillagt.push(...ansokningar)
+  ut.push(...efterEkonomi, ...ansokningar, 'Ärenden från medlemmarna')
   if (v) {
     const fler: string[] = []
     if (v.b.length) fler.push('Uppföljning av tidigare beslut')
@@ -84,8 +88,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
     let borta = false
     hamtaMoten(foreningId).then((m) => { if (!borta) { setMoten(m); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
     // Det som väntar blir förslag på punkter. Går det inte att hämta blir dagordningen bara de vanliga punkterna.
-    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[])])
-      .then(([f, a, b, av, ar, fs]) => { if (!borta) setVantar({ f, a, b, av, ar, fs }) }, () => {})
+    Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
+      .then(([f, a, b, av, ar, fs, ans]) => { if (!borta) setVantar({ f, a, b, av, ar, fs, ans }) }, () => {})
     if (farSkriva) hamtaStyrelsensEpost(foreningId).then((l) => { if (!borta) setEpost(l.map((x) => x.epost)) }, () => {})
     // Svar, handlingar och anteckningar. Går de inte att hämta visas mötet ändå, med bara dagordningen.
     Promise.all([hamtaInforMotet(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [] as Dok[])])

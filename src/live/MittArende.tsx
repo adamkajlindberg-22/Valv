@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning } from '../ui'
+import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, Stampel } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { BOENDERUBRIK, Boendeband } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
@@ -9,9 +9,9 @@ import { dagOchTid } from './text'
 // Visar bara det här ärendet: hur långt det har kommit och det medlemmen och styrelsen har skrivit.
 // Vem i styrelsen som skrev visas aldrig, och inte heller styrelsens interna anteckningar.
 
-const KATEGORI: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande' }
+const KATEGORI: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande', andrahand: 'Andrahand', renovering: 'Ombyggnad', overlatelse: 'Överlåtelse' }
 const tid = dagOchTid
-const dag = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
+const dag = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
 const felText = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 
 export function MittArende({ nyckel }: { nyckel: string }) {
@@ -43,12 +43,12 @@ export function MittArende({ nyckel }: { nyckel: string }) {
 
   return (
     <Sida forening={a.forening} under={`Ärende ${a.kod}. ${KATEGORI[a.kategori] ?? 'Meddelande'}`} titel={a.namn ? `Hej ${a.namn.trim().split(' ')[0]}` : 'Ditt ärende'}>
-      <p>{steg === 3
+      {a.ansokan && a.ansokan.status !== 'aterkallad' ? <Ansokningslage a={a} s={a.ansokan} /> : <><p>{steg === 3
         ? `Styrelsen har markerat ärendet som klart${a.avslutad ? ` ${dag(a.avslutad)}` : ''}.`
         : steg === 2 ? 'Styrelsen arbetar med ditt ärende.'
         : 'Styrelsen har fått ditt ärende men inte svarat än. Styrelsen är ideell och svarar så snart någon har tittat på det.'}</p>
 
-      <Steg steg={steg} skapad={a.skapad} />
+      <Steg steg={steg} skapad={a.skapad} /></>}
 
       <section aria-labelledby="skrivet" className="mt-10">
         <h2 id="skrivet" className="text-h3">Det som har skrivits</h2>
@@ -95,11 +95,39 @@ function Sida({ forening, titel, under, children }: { forening: string; titel?: 
   )
 }
 
-// Tre steg i ordning: skickat, styrelsen arbetar med det, klart.
-function Steg({ steg, skapad }: { steg: number; skapad: string }) {
+
+// En ansökan har sitt eget läge: den prövas, styrelsen behöver veta mer, eller så är den avgjord och beskedet lämnat.
+function Ansokningslage({ a, s }: { a: Arende; s: NonNullable<Arende['ansokan']> }) {
+  const klar = s.status === 'beviljad' || s.status === 'nekad'
+  const vad = s.slag === 'andrahand' ? 'hyra ut i andra hand' : s.slag === 'ombyggnad' ? 'bygga om' : 'bli medlem'
+  return (
+    <div data-test="ansokningslage">
+      {klar ? (
+        <div className="kort rounded-card border border-line bg-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <h2 className="font-serif text-[1.75rem] font-light leading-tight">{s.status === 'beviljad' ? 'Styrelsen har sagt ja' : 'Styrelsen har sagt nej'}</h2>
+            <Stampel ton={s.status === 'beviljad' ? undefined : 'varning'}>{s.status === 'beviljad' ? 'Beviljad' : 'Nekad'}</Stampel>
+          </div>
+          <p className="mt-3">{s.status === 'beviljad'
+            ? s.slag === 'andrahand' && s.fran && s.till ? <>Du får hyra ut från {dag(s.fran)} till och med {dag(s.till)}.</> : s.slag === 'ombyggnad' ? 'Du får bygga om enligt beskedet nedan.' : 'Ansökan om medlemskap är beviljad.'
+            : 'Skälet står i beskedet nedan.'}{s.beslutad && ` Beslutet togs ${dag(s.beslutad)}.`}</p>
+          {s.status === 'beviljad' && s.slag !== 'medlem' && <p className="mt-2 text-muted">Läs villkoren i beskedet innan du börjar.</p>}
+        </div>
+      ) : (
+        <>
+          <p>{s.status === 'kompletteras' ? 'Styrelsen behöver veta lite mer innan den kan bestämma. Frågorna står längre ned, och du svarar här på sidan.'
+            : `Styrelsen prövar din ansökan. Vänta med att ${vad === 'bli medlem' ? 'flytta in' : vad} tills du har fått beskedet.`}</p>
+          <Steg steg={2} skapad={a.skapad} mitten={s.status === 'kompletteras' ? 'Väntar på ditt svar' : 'Styrelsen prövar den'} sist="Besked" />
+        </>
+      )}
+    </div>
+  )
+}
+
+function Steg({ steg, skapad, mitten = 'Styrelsen arbetar med det', sist = 'Klart' }: { steg: number; skapad: string; mitten?: string; sist?: string }) {
   const d = new Date(skapad), iAr = d.getFullYear() === new Date().getFullYear()   // året behövs bara när det är ett annat
   const nar = d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', ...(iAr ? {} : { year: 'numeric' }) }).replace('.', '').replace(' ', '\u00a0')
-  const namn = [`Skickat ${nar}`, 'Styrelsen arbetar med det', 'Klart']
+  const namn = [`Skickat ${nar}`, mitten, sist]
   return (
     <ol className="mt-8 grid grid-cols-3 gap-2" aria-label="Hur långt ärendet har kommit">
       {namn.map((n, i) => {

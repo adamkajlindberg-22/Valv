@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ikon, Logo, useApp } from '../ui'
-import { MENY } from './Sidor'
+import { MENY, menyFor } from './Sidor'
 import type { Mig } from './data'
 
 const FRAGA = '(min-width: 1024px)'
@@ -57,7 +57,7 @@ export function Sidomeny({ sida, aktiv, val, mig, admin, loggaUt }: { sida: stri
       </nav>
       <nav aria-label="Alla sidor" className="mt-4 shrink-0 border-t border-white/10 py-4">
         <a {...lank('sok')} className="rals-val"><Ikon namn="sok" className="size-6 shrink-0 text-ljus" />Sök</a>
-        {MENY.map((g) => (
+        {menyFor(!!mig.forening?.samfallighet).map((g) => (
           <details key={g.id} className="egen" open={oppen === g.id}>
             <summary className="rals-val cursor-pointer list-none" onClick={(e) => { e.preventDefault(); setOppen(oppen === g.id ? null : g.id) }}>
               <Ikon namn="pil" className={`size-5 shrink-0 transition-transform duration-200 ${oppen === g.id ? 'rotate-90' : ''}`} />{g.rubrik}

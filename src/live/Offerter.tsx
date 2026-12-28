@@ -131,7 +131,7 @@ function Ett({ a, allt, mig, foreningNamn, foreningId, far, valjer, gor, tillbak
   const kopiera = async (t: string) => { try { await navigator.clipboard.writeText(t); meddela('Texten är kopierad. Klistra in den i ett mejl.') } catch { meddelaFel('Det gick inte att kopiera. Markera texten och kopiera den för hand.') } }
   const fraga = (o: Offert) => {
     sparaUtkast(`forslag-offert:${foreningId}`, { text: beslutstext(a, o), bakgrund: bakgrund(a, a.valdId === o.id ? o : null) })
-    try { sessionStorage.setItem(FRAGA_FORSLAG, '1') } catch { /* utan lagring öppnas sidan utan formuläret */ }
+    try { sessionStorage.setItem(FRAGA_FORSLAG, 'offert') } catch { /* utan lagring öppnas sidan utan formuläret */ }
     ga('forslag')
   }
   const text = forfraganText(a, foreningNamn, mig.namn)

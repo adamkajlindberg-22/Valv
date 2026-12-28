@@ -78,6 +78,8 @@ jobs:
         run: npm run test:budget
       - name: Jämförelsen av offerter
         run: npm run test:offert
+      - name: Ansökningarnas räkning och besked
+        run: npm run test:ansokan
       - name: Listan till förvaltaren
         run: npm run test:forvaltarlista
       - name: Språkvakten

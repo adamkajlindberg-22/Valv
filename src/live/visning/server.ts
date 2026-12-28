@@ -1,4 +1,5 @@
 import { prisniva } from '../../pris'
+import { DELAR, SKAL, type Formularsansokan } from '../ansokan'
 // Visningsläget: en påhittad databas som bara finns i webbläsaren. Den riktiga appen pratar med den
 // precis som med Supabase, så det som syns är samma sidor, knappar och regler. Inget lämnar webbläsaren,
 // och allt börjar om när sidan laddas om. Reglerna här följer databasens egna funktioner i supabase/migrations.
@@ -33,6 +34,11 @@ const idag = () => dag(0)
 const nu = () => new Date().toISOString()
 const nyttId = () => crypto.randomUUID()
 const plusManader = (d: string, m: number) => { const x = new Date(d + 'T12:00:00'); x.setMonth(x.getMonth() + m); return dagStr(x) }
+
+// Karins uthyrning: ett år från den första i en månad som ligger minst fyra veckor bort.
+const ANDRAHAND = (() => { const f = `${plusManader(dag(28), 1).slice(0, 7)}-01`; return [f, dagStr(new Date(Date.parse(`${plusManader(f, 12)}T12:00:00Z`) - 864e5))] })()
+const gemen = (s: string) => (/^\p{Lu}[\p{Lu}\d]/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
+const dagOrdAr = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
 
 const STYRELSE = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
 // Dokument som bara styrelsen läser: utskriften av ett inspelat möte och förslaget till protokoll.
@@ -182,7 +188,7 @@ export function borjaOm() {
     vantar_pa_svar: true, har_lank: true, avisera_epost: kontakt?.includes('@') ? kontakt : null, ...extra,
   })
   db.arenden = [
-    arende('a1', 'andrahand', 'Andrahand från lägenhet 1203', 'Jag ska arbeta i Umeå i ett år och vill hyra ut lägenheten i andra hand från 1 februari.', 'Karin Andersson', 'karin.andersson@exempel.se', 6),
+    arende('a1', 'andrahand', 'Ansökan om andrahand från lägenhet 1203', `Skäl: arbete på annan ort.\nTid: ${dagOrdAr(ANDRAHAND[0])} till ${dagOrdAr(ANDRAHAND[1])}.\nSka hyra: Nils Ek.\n\nJag har fått ett projekt i Umeå på ett år och flyttar hem igen efteråt. Nils är en kollega.`, 'Karin Andersson', 'karin.andersson@exempel.se', 6),
     arende('a2', 'renovering', 'Ombyggnad från lägenhet 1305', 'Vi vill byta golv och kakel i badrummet under mars. Behöver vi ansöka?', 'Eva Carlsson', 'eva.carlsson@exempel.se', 4),
     arende('a3', 'fraga', 'Fråga från lägenhet 1402', 'När ska taket läggas om, och vad kommer det att kosta oss?', 'Margareta Dahl', '070-174 06 12', 2,
       { status: 'pagar', svar: TAKET_SVAR, svar_via: 'styrsam', besvarad: tid(-1, 18), besvarad_av: 'p1' }),
@@ -373,6 +379,25 @@ export function borjaOm() {
       antagen: `${AR - 2}-11-18`, antagen_av: 'p1', skapad: tid(-700), andrad: tid(-300), andrad_av: 'p3' },
     { id: 'bu1', forening_id: F, ar: AR, rader: budgetrader(2), hojning: 0, fran_manad: 1, utfall_till: slutar, utfall: slutar ? Object.fromEntries(BUDGET.map((b) => [b[0], klump(b[0], b[3])])) : {},
       antagen: `${AR - 1}-11-24`, antagen_av: 'p1', skapad: tid(-400), andrad: tid(-20), andrad_av: 'p3' },
+  ]
+  // Ansökningarna: Karins väntar på beslut, en lägenhet är uthyrd, ett badrum byggs om och tre är avgjorda.
+  const ansokan = (id: string, slag: string, lagenhet: string, sokande: string, om: number, extra: Rad = {}) => ({
+    id, forening_id: F, slag, arende_id: null, lagenhet, sokande, kontakt: null, motpart: null, skal: null, delar: [], fran: null, till: null, beskrivning: null, underlag_dokument_id: null, svar_senast: null, kollat: [],
+    status: 'ny', villkor: null, avgift: null, skal_nej: null, beslut_datum: null, beslutsform: null, beslut_av: null, besked: null, besked_lamnat: null, besked_via: null, besked_av: null, avslutad: null, avslutad_av: null,
+    intyg_dokument_id: null, skapad: tid(om), skapad_av: null, andrad: tid(om), ...extra,
+  })
+  const beslutad = (om: number, status = 'beviljad'): Rad => ({ status, beslut_datum: dag(om), beslutsform: 'mote', beslut_av: 'p1', besked_lamnat: tid(om + 1), besked_via: 'styrsam', besked_av: 'p2', besked: `Hej.\n\nStyrelsen har ${dagOrdAr(dag(om))} ${status === 'beviljad' ? 'beviljat' : 'sagt nej till'} din ansökan.\n\nHälsningar\nStyrelsen i Brf Linden` })
+  db.ansokningar = [
+    ansokan('an1', 'andrahand', '1203', 'Karin Andersson', -6, { arende_id: 'a1', kontakt: 'karin.andersson@exempel.se', motpart: 'Nils Ek', skal: 'arbete', fran: ANDRAHAND[0], till: ANDRAHAND[1],
+      beskrivning: 'Jag har fått ett projekt i Umeå på ett år och flyttar hem igen efteråt. Nils är en kollega.' }),
+    ansokan('an2', 'andrahand', '1104', 'Johan Lund', -330, { motpart: 'Mira Holm', skal: 'studier', fran: dag(-300), till: dag(64), ...beslutad(-318), avgift: 5900,
+      villkor: 'Tillståndet gäller bara den här tiden och den som står i ansökan.\nVill du hyra ut längre söker du på nytt i god tid.' }),
+    ansokan('an3', 'ombyggnad', '1302', 'Petra Nyman', -58, { kontakt: 'petra.nyman@exempel.se', motpart: 'Exempel Badrum AB', delar: ['vatten', 'el'], fran: dag(-16), till: dag(19), ...beslutad(-44),
+      beskrivning: 'Badrummet görs om helt. Tätskikt, golvbrunn, kakel och ny el till en tvättmaskin.', villkor: 'Våtrummet görs av en firma med behörighet, och intyget lämnas till styrelsen.\nElen görs av ett registrerat elinstallationsföretag.' }),
+    ansokan('an4', 'medlem', '1401', 'Sara Winter', -96, { motpart: 'Gunnar Dahl', fran: dag(-61), ...beslutad(-88) }),
+    ansokan('an5', 'andrahand', '1203', 'Karin Andersson', -640, { motpart: 'Elsa Frisk', skal: 'studier', fran: dag(-620), till: dag(-440), ...beslutad(-628), avslutad: dag(-440), avslutad_av: 'p2' }),
+    ansokan('an6', 'ombyggnad', '1205', 'Tomas Berglund', -210, { delar: ['barande', 'planlosning'], fran: dag(-150), beskrivning: 'Ta bort väggen mellan köket och vardagsrummet.', ...beslutad(-190, 'nekad'),
+      skal_nej: 'Konstruktören bedömer att väggen bär bjälklaget, och ritningar på en avväxling saknas.' }),
   ]
   // Offerterna: belysningen är vald och hör ihop med beslutet och fakturan, städavtalet jämförs just nu.
   const offert = (id: string, arbete: string, firma: string, pris: number | null, om: number, extra: Rad = {}) => ({
@@ -604,9 +629,43 @@ function rensaProtokoll(p: unknown): Rad | string {
   return ut
 }
 
+// Samma regler som databasen har för ansökningar: vem som beslutar, vad ett beslut behöver och när det ligger fast.
+const nyAnsokan = (d: Rad): Rad => ({
+  id: nyttId(), arende_id: null, kontakt: null, motpart: null, skal: null, delar: [], fran: null, till: null, beskrivning: null, underlag_dokument_id: null, svar_senast: null, kollat: [], status: 'ny', villkor: null, avgift: null,
+  skal_nej: null, beslut_datum: null, beslutsform: null, beslut_av: null, besked: null, besked_lamnat: null, besked_via: null, besked_av: null, avslutad: null, avslutad_av: null, intyg_dokument_id: null, skapad: nu(), skapad_av: null, andrad: nu(),
+  ...d, forening_id: FORENING,
+})
+function ansokanFel(gammal: Rad, ny: Rad, pid: string | null): Svar | null {
+  const avgjord = (s: unknown) => s === 'beviljad' || s === 'nekad'
+  const andrat = Object.keys(ny).some((k) => !['avslutad', 'avslutad_av', 'intyg_dokument_id', 'andrad'].includes(k) && JSON.stringify(ny[k] ?? null) !== JSON.stringify(gammal[k] ?? null))
+  if (gammal.besked_lamnat && andrat) return fel('Beskedet är lämnat, så beslutet ligger fast. Lägg in en ny ansökan om något ska prövas igen', '42501')
+  if (!gammal.besked_lamnat && avgjord(gammal.status) && ny.status === gammal.status && andrat) return fel('Beslutet är inskrivet. Öppna ansökan igen om något ska ändras', '42501')
+  if (ny.fran && ny.till && String(ny.till) < String(ny.fran)) return fel('new row for relation "ansokningar" violates check constraint', '23514')
+  if (ny.status !== gammal.status) {
+    if (avgjord(ny.status)) {
+      if (avgjord(gammal.status) || gammal.status === 'aterkallad') return fel('Ansökan väntar inte på beslut', '22023')
+      if (!arOrdinarieI(pid)) return fel('Bara en ordinarie ledamot skriver in beslutet', '42501')
+      if (String(db.personer.find((p) => p.id === pid)?.namn ?? '').trim().toLowerCase() === String(ny.sokande).trim().toLowerCase()) return fel('Ansökan är din egen. En annan i styrelsen skriver in beslutet', '42501')
+      if (!ny.beslut_datum || String(ny.beslut_datum) > idag()) return fel('Skriv vilken dag styrelsen beslutade. Den kan inte ligga framåt i tiden', '22023')
+      if (ny.status === 'nekad' && !String(ny.skal_nej ?? '').trim()) return fel('Skriv varför styrelsen säger nej', '22023')
+      if (ny.status === 'beviljad' && ny.slag === 'andrahand' && (!ny.fran || !ny.till)) return fel('Skriv från och till vilken dag tillståndet gäller', '22023')
+      Object.assign(ny, { beslut_av: pid }, ny.status === 'beviljad' ? { skal_nej: null } : { villkor: null, avgift: null })
+    } else if (avgjord(gammal.status)) {
+      if (!arOrdinarieI(pid)) return fel('Bara en ordinarie ledamot öppnar ett beslut igen', '42501')
+      Object.assign(ny, { beslut_datum: null, beslutsform: null, beslut_av: null, skal_nej: null, avslutad: null })
+    }
+  }
+  if ((ny.avslutad ?? null) !== (gammal.avslutad ?? null)) {
+    if (ny.avslutad && ny.status !== 'beviljad') return fel('Bara en beviljad ansökan kan markeras som avslutad', '22023')
+    if (ny.avslutad && String(ny.avslutad) > idag()) return fel('Dagen kan inte ligga framåt i tiden', '22023')
+    ny.avslutad_av = ny.avslutad ? pid : null
+  }
+  return null
+}
+
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'arende_meddelanden', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'arende_meddelanden', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter', 'ansokningar'])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -813,6 +872,14 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       db.budgetar.push(rad); sparade.push(rad); logga(namn, rad.id as string, 'insert', pid)
       continue
     }
+    if (namn === 'ansokningar') {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      if (in_.arende_id && db.ansokningar.some((x) => x.arende_id === in_.arende_id)) return fel('duplicate key value violates unique constraint', '23505')
+      const rad = nyAnsokan({ ...in_, skapad_av: pid })
+      if (!String(rad.lagenhet ?? '').trim() || !String(rad.sokande ?? '').trim()) return fel('new row for relation "ansokningar" violates check constraint', '23514')
+      db.ansokningar.push(rad); sparade.push(rad); logga(namn, rad.id as string, 'insert', pid)
+      continue
+    }
     if (namn === 'offertforfragningar' || namn === 'offerter') {
       if (!farSkriva(pid)) return ingenRatt(namn)
       const grund: Rad = namn === 'offerter'
@@ -926,6 +993,16 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
     }
     return ok(rader.map((r) => ({ id: r.id })))
   }
+  if (namn === 'ansokningar') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    for (const r of rader) {
+      const ny = { ...r, ...kropp }
+      const brist = ansokanFel(r, ny, pid)
+      if (brist) return brist
+      Object.assign(r, ny, { andrad: nu() }); logga(namn, r.id as string, 'update', pid)
+    }
+    return ok(rader.map((r) => ({ id: r.id })))
+  }
   if (namn === 'offertforfragningar' || namn === 'offerter') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     for (const r of rader) {
@@ -956,6 +1033,13 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
 }
 
 function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
+  if (namn === 'ansokningar') {
+    if (!farSkriva(pid)) return ingenRatt(namn)
+    const bort = new Set(filtrera(db.ansokningar, q).filter((r) => !['beviljad', 'nekad'].includes(String(r.status))).map((r) => r.id))
+    db.ansokningar = db.ansokningar.filter((r) => !bort.has(r.id))
+    for (const id of bort) logga(namn, id as string, 'delete', pid)
+    return ok([...bort].map((id) => ({ id })))
+  }
   if (namn === 'nyheter') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.nyheter, q).map((r) => r.id))
@@ -1081,7 +1165,7 @@ const arendeForLank = (nyckel: unknown) => {
   const l = db.arende_lankar.find((x) => x.nyckel === nyckel)
   return l ? db.arenden.find((x) => x.id === l.arende_id) ?? null : null
 }
-const KATEGORINAMN: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande' }
+const KATEGORINAMN: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande', andrahand: 'Ansökan om andrahand', renovering: 'Ansökan om ombyggnad' }
 const SKYDDADE = ['protokoll', 'stadgar', 'arsredovisning']
 
 function funktion(namn: string, a: Rad, pid: string | null): Svar {
@@ -1992,7 +2076,52 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       return ok({ kod: String(r.id).replace(/-/g, '').slice(0, 6).toUpperCase(), forening: f.namn, samfallighet: f.typ === 'samfallighet', jour: f.jour_telefon ?? null,
         formular: f.formular_nyckel, kategori: r.kategori, rubrik: r.rubrik, skapad: r.skapad, status: r.status, avslutad: r.avslutad ?? null,
         namn: r.avsandare_namn, meddelande: r.meddelande, epost: r.avisera_epost ?? null, tidigt_svar: tidigt,
+        ansokan: (() => {
+          const s = db.ansokningar.find((x) => x.arende_id === r.id)
+          return s ? { slag: s.slag, status: s.besked_lamnat || s.status === 'kompletteras' || s.status === 'aterkallad' ? s.status : 'provas', fran: s.fran, till: s.till, beslutad: s.besked_lamnat ? s.beslut_datum : null } : null
+        })(),
         meddelanden: m.map((x) => ({ fran: x.fran, text: x.text, skapad: x.skapad })) })
+    }
+    case 'skicka_ansokan': {
+      const f = db.foreningar.find((x) => x.formular_nyckel === a.p_nyckel)
+      if (!f || f.typ !== 'brf') return fel('Formuläret hittades inte', '22023')
+      const u = (a.p_uppgifter ?? {}) as Formularsansokan, text = t(u.beskrivning), vem = t(u.motpart), delar = u.delar ?? []
+      if (!u.fran) return fel('Skriv från vilken dag', '22023')
+      if (u.till && u.till < u.fran) return fel('Slutet kan inte ligga före början', '22023')
+      const rader: string[] = []
+      if (a.p_slag === 'andrahand') {
+        if (!u.till) return fel('Skriv till vilken dag', '22023')
+        if (!u.skal) return fel('Välj varför du vill hyra ut', '22023')
+        if (u.skal === 'annat' && !text) return fel('Skriv varför du vill hyra ut', '22023')
+        rader.push(`Skäl: ${u.skal === 'annat' ? 'annat, se nedan' : gemen(SKAL[u.skal])}.`, `Tid: ${dagOrdAr(u.fran)} till ${dagOrdAr(u.till)}.`, vem ? `Ska hyra: ${vem}.` : 'Det är inte klart än vem som ska hyra.')
+      } else {
+        if (!text) return fel('Beskriv vad du vill göra', '22023')
+        rader.push(`Berör: ${delar.length ? delar.map((d) => gemen(DELAR[d].namn)).join(', ') : 'inget av det som formuläret frågar om'}.`, `Arbetet börjar ${dagOrdAr(u.fran)}${u.till ? ` och ska vara klart ${dagOrdAr(u.till)}` : ''}.`,
+          vem ? `Gör arbetet: ${vem}.` : 'Det är inte klart än vem som gör arbetet.')
+      }
+      const svar = funktion('skicka_arende', { p_nyckel: a.p_nyckel, p_lagenhet: a.p_lagenhet, p_namn: a.p_namn, p_kategori: a.p_slag === 'andrahand' ? 'andrahand' : 'renovering', p_meddelande: `${rader.join('\n')}${text ? `\n\n${text}` : ''}`, p_kontakt: a.p_kontakt, p_avisera: a.p_avisera }, pid)
+      if (svar.status >= 400) return svar
+      const ar = db.arenden[db.arenden.length - 1]
+      db.ansokningar.push(nyAnsokan({ slag: a.p_slag, arende_id: ar.id, lagenhet: t(a.p_lagenhet), sokande: t(a.p_namn), kontakt: ar.avsandare_kontakt, motpart: vem || null, skal: a.p_slag === 'andrahand' ? u.skal : null, delar: a.p_slag === 'andrahand' ? [] : delar,
+        fran: u.fran, till: u.till || null, beskrivning: text || null }))
+      return svar
+    }
+    case 'lamna_besked': {
+      const s = db.ansokningar.find((x) => x.id === a.p_ansokan)
+      if (!s || !farSkriva(pid)) return fel('Ansökan finns inte', '42501')
+      if (!['beviljad', 'nekad'].includes(String(s.status))) return fel('Skriv in styrelsens beslut först', '22023')
+      if (s.besked_lamnat) return fel('Beskedet är redan lämnat', '23505')
+      const text = t(a.p_text), r = db.arenden.find((x) => x.id === s.arende_id)
+      if (text.length < 10 || text.length > 4000) return fel('Skriv beskedet, högst 4 000 tecken', '22023')
+      if (a.p_via === 'styrsam' && !r?.har_lank) return fel('Den som sökte har ingen länk till ärendet. Lämna beskedet med e-post eller brev', '22023')
+      if (a.p_via === 'styrsam' && r!.status === 'klart') return fel('Ärendet är avslutat. Lämna beskedet med e-post eller brev', '22023')
+      Object.assign(s, { besked: text, besked_lamnat: nu(), besked_via: a.p_via, besked_av: pid }); logga('ansokningar', s.id as string, 'update', pid)
+      if (!r || r.status === 'klart') return ok(undefined, 204)
+      const klar = a.p_avsluta !== false
+      Object.assign(r, { vantar_pa_svar: false, svar: r.svar ?? text, svar_via: r.svar_via ?? a.p_via, besvarad: r.besvarad ?? nu(), besvarad_av: r.besvarad_av ?? pid, status: klar ? 'klart' : r.status === 'nytt' ? 'pagar' : r.status, avslutad: klar ? nu() : r.avslutad ?? null })
+      if (a.p_via === 'styrsam') db.arende_meddelanden.push({ id: nyttId(), forening_id: r.forening_id, arende_id: r.id, fran: 'styrelsen', person_id: pid, text, skapad: nu() })
+      logga('arenden', r.id as string, 'update', pid)
+      return ok(undefined, 204)
     }
     case 'skriv_till_styrelsen': {
       const r = arendeForLank(a.p_nyckel)

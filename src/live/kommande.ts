@@ -1,12 +1,13 @@
+import type { Ansokan } from './ansokan'
 import type { Arbete } from './offert'
 import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveFaktura, Mote, Stamma } from './data'
 
 // Allt i Styrsam som har ett datum, samlat i en lista. Inget nytt sparas: varje rad kommer från sin egen sida,
 // och ändras den där ändras den här. Kalenderfilen följer RFC 5545 och öppnas i telefonens eller datorns kalender.
-export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]
+export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]; ans?: Ansokan[]
   // Betalar styrelsen själv? Null betyder att ingen har svarat.
   sjalv?: boolean | null }
-export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert'
+export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert' | 'ansokan'
 export type Handelse = {
   id: string; slag: Slag; sida: string; datum: string
   tid?: string; plats?: string
@@ -42,6 +43,13 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   for (const x of k.of) if (!x.valdId) {
     if (x.svarSenast && x.svarSenast >= idag) ut.push({ id: x.id, slag: 'offert', sida: 'offerter', datum: x.svarSenast, titel: x.rubrik, text: 'Sista dagen för firmorna att lämna offert.' })
     for (const o of x.offerter) if (o.giltigTill && o.giltigTill >= idag) ut.push({ id: o.id, slag: 'offert', sida: 'offerter', datum: o.giltigTill, titel: `Offerten från ${o.firma}`, text: `${x.rubrik}. Offerten gäller till den här dagen.` })
+  }
+  // Ansökningar: sista dagen att svara, dagen en uthyrning tar slut och dagen ett bygge ska vara klart. Kalendern delas ibland, så inga namn.
+  for (const x of k.ans ?? []) {
+    const rad = { id: x.id, slag: 'ansokan' as const, sida: 'ansokningar' }
+    if ((x.status === 'ny' || x.status === 'kompletteras') && x.svarSenast) ut.push({ ...rad, datum: x.svarSenast, titel: `Svara på ansökan från lägenhet ${x.lagenhet}`, text: 'Sista dagen att svara på ansökan.' })
+    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'andrahand') ut.push({ ...rad, datum: x.till, titel: `Uthyrningen av lägenhet ${x.lagenhet} tar slut`, text: 'Tillståndet gäller till och med den här dagen.' })
+    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'ombyggnad') ut.push({ ...rad, datum: x.till, titel: `Ombyggnaden i lägenhet ${x.lagenhet} ska vara klar`, text: 'Be om intygen när arbetet är färdigt.' })
   }
   return ut.sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '').localeCompare(b.tid ?? '') || a.titel.localeCompare(b.titel, 'sv'))
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Knapp, Kort, Punktlista, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
 import {
-  hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
+  hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
   type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
 } from './data'
-import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
+import { kolla, underlagsrad, vantar, type Ansokan } from './ansokan'
+import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, gemen, kr } from './text'
 import { uppsagningText } from './hjalp'
 
 // Hur långt fram underlaget ser: det som ska vara gjort före mötet efter nästa.
@@ -12,7 +13,7 @@ const FRAMAT_DAGAR = 60
 
 type Data = {
   f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]
-  lev: Leverantor[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
+  lev: Leverantor[]; ans: Ansokan[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
 }
 
 function Punkt({ rubrik, antal, children }: { rubrik: string; antal: number; children: ReactNode }) {
@@ -36,8 +37,8 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     let borta = false
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId),
       hamtaLeverantorer(foreningId).catch(() => []), hamtaDokument(foreningId).catch(() => []), hamtaStyrelsen(foreningId).catch(() => []),
-      hamtaAttestgrans(foreningId), hamtaVemBetalar(foreningId).catch(() => null)])
-      .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv]) => { if (!borta) setD({ f, a, b, av, ar, lev, d: dok, styrelsen, grans, sjalv }) },
+      hamtaAttestgrans(foreningId), hamtaVemBetalar(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
+      .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv, ans]) => { if (!borta) setD({ f, a, b, av, ar, lev, ans: ans.filter(vantar), d: dok, styrelsen, grans, sjalv }) },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
@@ -48,7 +49,9 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const attBetala = d?.sjalv === true ? d.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
   const fakturor = [...sparrade, ...attAttestera, ...attBetala]
   const summa = (l: LiveFaktura[]) => kr(l.reduce((s, f) => s + f.belopp, 0))
-  const arenden = [...(d?.a ?? [])].sort((x, y) => x.skapad.localeCompare(y.skapad))
+  const ansokningar = d?.ans ?? []
+  // En ansökan står en gång, under Ansökningar, och inte också som ärende.
+  const arenden = (d?.a ?? []).filter((a) => !ansokningar.some((x) => x.arendeId === a.id)).sort((x, y) => x.skapad.localeCompare(y.skapad))
   const beslut = d?.b ?? []
   const avtal = d?.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= FRAMAT_DAGAR + 30) ?? []
   const aret = d?.ar.filter((u) => dagarTill(u.datum) <= FRAMAT_DAGAR) ?? []
@@ -57,7 +60,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const ovrigt = bankgiron.length + radering.length
   // Det som inget har, i en mening i stället för en rubrik med en nolla var.
   const tomma = [
-    fakturor.length === 0 && 'fakturor', arenden.length === 0 && 'ärenden från medlemmarna', beslut.length === 0 && 'beslut att följa upp',
+    fakturor.length === 0 && 'fakturor', ansokningar.length === 0 && 'ansökningar', arenden.length === 0 && 'ärenden från medlemmarna', beslut.length === 0 && 'beslut att följa upp',
     avtal.length === 0 && 'avtal att säga upp', aret.length === 0 && 'årets uppgifter',
   ].filter((x): x is string => !!x)
   const lista = (l: string[]) => l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} eller ${l[l.length - 1]}`
@@ -66,7 +69,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     <div>
       <Sidhuvud tillbaka={() => ga('moten')} titel="Underlag till nästa möte"
         ingress={`${foreningNamn}, ${datumMedAr(lokalIdag())}. Det som väntar på styrelsen just nu.`}
-        forklaring={<p>Sidan samlar det som står i Styrsam i dag: fakturor, ärenden, beslut, avtal och årets uppgifter. Den föreslår inga beslut. Skriv ut den eller visa den på mötet, och skriv in besluten under Beslut att följa upp efteråt.</p>} />
+        forklaring={<p>Sidan samlar det som står i Styrsam i dag: fakturor, ansökningar, ärenden, beslut, avtal och årets uppgifter. Den föreslår inga beslut. Skriv ut den eller visa den på mötet, och skriv in besluten under Beslut att följa upp efteråt.</p>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {!d && !fel && <Skelett rader={4} />}
       {d && (
@@ -92,6 +95,20 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                   <Punktlista className="mt-1 text-muted" rader={attBetala} resten="Fakturor, Att betala" rad={(f) => <>{f.leverantor}, {kr(f.belopp)}, {dagarTill(f.forfaller) < 0 ? 'förföll' : 'förfaller'} {dag(f.forfaller)}</>} />
                 </li>
               )}
+            </Punkt>
+
+            <Punkt rubrik="Ansökningar att besluta om" antal={ansokningar.length}>
+              {ansokningar.map((a) => {
+                const kvar = kolla(a).filter((p) => !a.kollat.includes(p.id))
+                return (
+                  <li key={a.id} data-test="underlag-ansokan">
+                    <p className="font-bold">{underlagsrad(a)}</p>
+                    {a.beskrivning && <p className="max-w-prose whitespace-pre-line">{a.beskrivning}</p>}
+                    <p className="text-muted">Kom in {dag(a.skapad)}{a.svarSenast ? `. Ska besvaras senast ${dag(a.svarSenast)}` : ''}.{a.status === 'kompletteras' ? ' Medlemmen har blivit ombedd att komplettera.' : ''}</p>
+                    <p className="text-muted">{kvar.length === 0 ? 'Allt är avbockat.' : `Inte avbockat än: ${kvar.map((p) => gemen(p.text)).join(', ')}.`}</p>
+                  </li>
+                )
+              })}
             </Punkt>
 
             <Punkt rubrik="Ärenden från medlemmarna" antal={arenden.length}>

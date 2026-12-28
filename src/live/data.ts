@@ -4,6 +4,7 @@ import type { Grund } from './bedrageri'
 import type { Forklaringstyp, Utbetalning } from './bank'
 import type { Budget, Budgetrad, Firma, Kostnad, Slag } from './budget'
 import type { Arbete, NyttArbete, NyOffert, Offert } from './offert'
+import type { Ansokan, Formularsansokan, NyAnsokan } from './ansokan'
 
 // Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
 export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
@@ -15,8 +16,8 @@ export const BETALDA_DAGAR = 90
 export const OBETALDA_DAGAR = 365
 
 // En person kan ha uppdrag i flera föreningar, till exempel en revisor. Appen visar en förening i taget.
-export type MinForening = { id: string; namn: string; roll: string }
-export type Mig = { personId: string; namn: string; forening: { id: string; namn: string } | null; roll: string | null; foreningar: MinForening[] }
+export type MinForening = { id: string; namn: string; roll: string; samfallighet: boolean }
+export type Mig = { personId: string; namn: string; forening: { id: string; namn: string; samfallighet: boolean } | null; roll: string | null; foreningar: MinForening[] }
 // Föreningen som visades senast på den här enheten. Finns den inte kvar bland uppdragen visas den första.
 const VALD_FORENING = 'valv-forening'
 export function sparaValdForening(id: string) { try { localStorage.setItem(VALD_FORENING, id) } catch { /* valet gäller då bara tills sidan laddas om */ } }
@@ -86,7 +87,7 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   if (!p) return null
   const idag = lokalIdag()
   const { data: r, error: e2 } = await supabase.from('roller')
-    .select('roll, mandat_fran, mandat_till, foreningar(id, namn)')
+    .select('roll, mandat_fran, mandat_till, foreningar(id, namn, typ)')
     .eq('person_id', p.id)
   kasta(e2)
   const aktiva = (r ?? [])
@@ -95,13 +96,13 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   // En förening per rad, med personens främsta roll där.
   const foreningar: MinForening[] = []
   for (const x of aktiva) {
-    const f = x.foreningar as unknown as { id: string; namn: string } | null | undefined
-    if (f && !foreningar.some((y) => y.id === f.id)) foreningar.push({ id: f.id, namn: f.namn, roll: x.roll })
+    const f = x.foreningar as unknown as { id: string; namn: string; typ?: string } | null | undefined
+    if (f && !foreningar.some((y) => y.id === f.id)) foreningar.push({ id: f.id, namn: f.namn, roll: x.roll, samfallighet: f.typ === 'samfallighet' })
   }
   let vald: string | null = null
   try { vald = localStorage.getItem(VALD_FORENING) } catch { /* utan lagring visas den första */ }
   const nu = foreningar.find((x) => x.id === vald) ?? foreningar[0]
-  return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, foreningar }
+  return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn, samfallighet: nu.samfallighet } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, foreningar }
 }
 
 // Det som väntar i en annan förening där personen har uppdrag: fakturor som inte är attesterade och ärenden
@@ -589,6 +590,8 @@ export type MittArende = {
   namn: string | null; meddelande: string | null; epost: string | null
   tidigtSvar: { via: 'epost' | 'brev' | 'telefon'; text?: string; nar: string | null } | null
   meddelanden: { fran: 'medlem' | 'styrelsen'; text: string; skapad: string }[]
+  // Finns när ärendet är en ansökan. Beslutet syns först när styrelsen har lämnat beskedet.
+  ansokan?: { slag: Ansokan['slag']; status: 'provas' | 'kompletteras' | 'aterkallad' | 'beviljad' | 'nekad'; fran: string | null; till: string | null; beslutad: string | null } | null
 }
 
 // Medlemmens sida. Bara nyckeln i länken behövs, ingen inloggning.
@@ -1009,6 +1012,18 @@ export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string
   return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
 }
 
+// En ansökan om andrahand eller ombyggnad. Medlemmen får samma kvitto och länk som för ett ärende.
+export async function skickaAnsokan(nyckel: string, d: { lgh: string; namn: string; kontakt: string; mejla: boolean; ansokan: Formularsansokan }): Promise<Skickat> {
+  const { slag, ...uppgifter } = d.ansokan
+  const { data, error } = await supabase.rpc('skicka_ansokan', {
+    p_nyckel: nyckel, p_lagenhet: d.lgh.trim(), p_namn: d.namn.trim(), p_slag: slag, p_uppgifter: uppgifter, p_kontakt: d.kontakt.trim() || null, p_avisera: d.mejla,
+  })
+  kasta(error)
+  const r = (data as { kod: string; lank: string; mejlad: boolean }[] | null)?.[0]
+  if (!r) throw new Error('Ansökan kom inte fram. Försök igen')
+  return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
+}
+
 /* ---------------------------------------------------------------- styrelsen och inbjudningar */
 
 export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatFran: string; mandatTill: string | null }
@@ -1112,6 +1127,8 @@ export type Uttag = {
   budgetar: Rad[]
   arbeten: Rad[]
   offerter: Rad[]
+  // Ansökningarna om andrahand, ombyggnad och medlemskap, med beslut, villkor och besked.
+  ansokningar: Rad[]
   hamtad: string
   forening: Rad | null
   styrelsen: Rad[]
@@ -1164,7 +1181,7 @@ export type Uttag = {
 // är de det mesta av allt som hämtas, så rapporten säger till att den klarar sig utan.
 export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}): Promise<Uttag> {
   const inget = Promise.resolve([] as Rad[])
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv, boarea').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, suppleanter_attesterar, beslutad', foreningId, 'grans'),
@@ -1204,6 +1221,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('budgetar', 'id, ar, rader, hojning, fran_manad, utfall, utfall_till, antagen, antagen_av, skapad, andrad', foreningId, 'ar'),
     allaRader('offertforfragningar', 'id, rubrik, underlag, sista_svarsdag, pris_per, underhall_id, vald_offert, vald_nar, vald_av, motivering, skapad', foreningId, 'skapad'),
     allaRader('offerter', 'id, forfragan_id, anbudsgivare, orgnr, pris, moms, prisform, villkor, ingar_inte, giltig_till, kan_borja, garanti, fskatt, forsakring, referenser, dokument_id, inkom', foreningId, 'inkom'),
+    allaRader('ansokningar', 'id, slag, arende_id, lagenhet, sokande, kontakt, motpart, skal, delar, fran, till, beskrivning, underlag_dokument_id, svar_senast, kollat, status, villkor, avgift, skal_nej, beslut_datum, beslutsform, beslut_av, besked, besked_lamnat, besked_via, besked_av, avslutad, avslutad_av, intyg_dokument_id, skapad, skapad_av', foreningId, 'skapad'),
   ])
   kasta(f.error)
   const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
@@ -1215,6 +1233,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     ...motessvar, ...moteshandlingar.map((x) => ({ person_id: x.skapad_av })), ...arendehandelser.map((x) => ({ person_id: x.skapad_av })),
     ...revisorsfragor.flatMap((x) => [{ person_id: x.stalld_av }, { person_id: x.svarad_av }]),
     ...nyheter.map((x) => ({ person_id: x.av })), ...arendemeddelanden, ...budgetar.map((x) => ({ person_id: x.antagen_av })), ...arbeten.map((x) => ({ person_id: x.vald_av })),
+    ...ansokningar.flatMap((x) => [{ person_id: x.beslut_av }, { person_id: x.besked_av }, { person_id: x.avslutad_av }, { person_id: x.skapad_av }]),
     ...leverantorer.map((x) => ({ person_id: x.foreslaget_av })), ...aret.flatMap((x) => [{ person_id: x.ansvarig_person_id }, { person_id: x.klar_av }]),
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
@@ -1222,7 +1241,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
@@ -1958,6 +1977,67 @@ export async function sattKostnadsslag(leverantorId: string, slag: Slag | null) 
 }
 export async function sparaRakenskapsar(foreningId: string, manad: number) {
   kasta((await supabase.from('foreningar').update({ rakenskapsar_startmanad: manad }).eq('id', foreningId)).error)
+}
+
+/* ---------------------------------------------------------------- ansökningar */
+type AnsokanRad = {
+  id: string; slag: Ansokan['slag']; arende_id: string | null; lagenhet: string; sokande: string; kontakt: string | null; motpart: string | null; skal: Ansokan['skal']; delar: Ansokan['delar'] | null
+  fran: string | null; till: string | null; beskrivning: string | null; underlag_dokument_id: string | null; svar_senast: string | null; kollat: string[] | null; status: Ansokan['status']
+  villkor: string | null; avgift: number | string | null; skal_nej: string | null; beslut_datum: string | null; beslutsform: Ansokan['beslutsform']; beslut_av: string | null
+  besked: string | null; besked_lamnat: string | null; besked_via: Ansokan['beskedVia']; avslutad: string | null; intyg_dokument_id: string | null; skapad: string
+}
+export async function hamtaAnsokningar(foreningId: string): Promise<Ansokan[]> {
+  const data = await helaListan((fran, till) => supabase.from('ansokningar')
+    .select('id, slag, arende_id, lagenhet, sokande, kontakt, motpart, skal, delar, fran, till, beskrivning, underlag_dokument_id, svar_senast, kollat, status, villkor, avgift, skal_nej, beslut_datum, beslutsform, beslut_av, besked, besked_lamnat, besked_via, avslutad, intyg_dokument_id, skapad')
+    .eq('forening_id', foreningId).order('skapad').order('id').range(fran, till))
+  return (data as AnsokanRad[]).map((r) => ({
+    id: r.id, slag: r.slag, arendeId: r.arende_id ?? null, lagenhet: r.lagenhet, sokande: r.sokande, kontakt: r.kontakt ?? null, motpart: r.motpart ?? null, skal: r.skal ?? null, delar: r.delar ?? [],
+    fran: r.fran ?? null, till: r.till ?? null, beskrivning: r.beskrivning ?? null, underlagId: r.underlag_dokument_id ?? null, svarSenast: r.svar_senast ?? null, kollat: r.kollat ?? [], status: r.status,
+    villkor: r.villkor ?? null, avgift: r.avgift == null ? null : Number(r.avgift), skalNej: r.skal_nej ?? null, beslutDatum: r.beslut_datum ?? null, beslutsform: r.beslutsform ?? null, beslutAv: r.beslut_av ?? null,
+    besked: r.besked ?? null, beskedLamnat: r.besked_lamnat ?? null, beskedVia: r.besked_via ?? null, avslutad: r.avslutad ?? null, intygId: r.intyg_dokument_id ?? null, skapad: r.skapad,
+  }))
+}
+// Ärendena bakom ansökningarna: om medlemmen har en länk, och om ärendet är öppet.
+export type Ansokansarende = { id: string; harLank: boolean; oppet: boolean; vantar: boolean }
+export async function hamtaAnsokansarenden(ids: string[]): Promise<Ansokansarende[]> {
+  if (!ids.length) return []
+  const { data, error } = await supabase.from('arenden').select('id, har_lank, status, vantar_pa_svar').in('id', ids.slice(0, 200))
+  kasta(error)
+  return (data ?? []).map((r) => ({ id: r.id as string, harLank: !!r.har_lank, oppet: r.status !== 'klart', vantar: !!r.vantar_pa_svar }))
+}
+// Slaget väljs när ansökan läggs in och ändras inte sedan.
+const ansokanRad = (d: NyAnsokan) => ({
+  lagenhet: d.lagenhet.trim(), sokande: d.sokande.trim(), kontakt: d.kontakt?.trim() || null, motpart: d.motpart?.trim() || null, skal: d.slag === 'andrahand' ? d.skal : null,
+  delar: d.slag === 'ombyggnad' ? d.delar : [], fran: d.fran || null, till: d.slag === 'medlem' ? null : d.till || null, beskrivning: d.beskrivning?.trim() || null, svar_senast: d.svarSenast || null,
+})
+export async function sparaAnsokan(foreningId: string, id: string | null, d: NyAnsokan, extra: { arendeId?: string | null; underlagId?: string | null } = {}): Promise<string> {
+  const rad = { ...ansokanRad(d), ...(extra.underlagId !== undefined ? { underlag_dokument_id: extra.underlagId } : {}) }
+  const { data, error } = id
+    ? await supabase.from('ansokningar').update(rad).eq('id', id).select('id').single()
+    : await supabase.from('ansokningar').insert({ ...rad, slag: d.slag, forening_id: foreningId, arende_id: extra.arendeId ?? null }).select('id').single()
+  if (error?.code === '23505') throw new Fel('Ärendet prövas redan som en ansökan.')
+  kasta(error)
+  return (data as { id: string }).id
+}
+export async function andraAnsokan(id: string, d: { status?: Ansokan['status']; kollat?: string[]; beslut_datum?: string; beslutsform?: Ansokan['beslutsform']; fran?: string | null; till?: string | null; villkor?: string | null; avgift?: number | null; skal_nej?: string; avslutad?: string | null; intyg_dokument_id?: string | null }) {
+  const { data, error } = await supabase.from('ansokningar').update(d).eq('id', id).select('id')
+  kasta(error)
+  if (!data?.length) throw new Fel('Ansökan finns inte kvar. Ladda om sidan.')
+}
+export const sattKollat = (id: string, kollat: string[]) => andraAnsokan(id, { kollat })
+export const bevilja = (id: string, d: { datum: string; form: Ansokan['beslutsform']; fran: string | null; till: string | null; villkor: string; avgift: number | null }) =>
+  andraAnsokan(id, { status: 'beviljad', beslut_datum: d.datum, beslutsform: d.form, fran: d.fran || null, till: d.till || null, villkor: d.villkor.trim() || null, avgift: d.avgift })
+export const nekaAnsokan = (id: string, d: { datum: string; form: Ansokan['beslutsform']; skal: string }) =>
+  andraAnsokan(id, { status: 'nekad', beslut_datum: d.datum, beslutsform: d.form, skal_nej: d.skal.trim() })
+export const oppnaAnsokan = (id: string) => andraAnsokan(id, { status: 'ny' })
+export const avslutaAnsokan = (id: string, dag: string | null) => andraAnsokan(id, { avslutad: dag })
+export async function taBortAnsokan(id: string) {
+  const { data, error } = await supabase.from('ansokningar').delete().eq('id', id).select('id')
+  kasta(error)
+  if (!data?.length) throw new Fel('En ansökan som är avgjord går inte att ta bort. Öppna beslutet igen först.')
+}
+export async function lamnaBesked(id: string, text: string, via: 'styrsam' | 'epost' | 'brev', avsluta: boolean) {
+  kasta((await supabase.rpc('lamna_besked', { p_ansokan: id, p_text: text.trim(), p_via: via, p_avsluta: avsluta })).error)
 }
 
 /* ---------------------------------------------------------------- jämför offerter */

@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import {
-  hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStamma, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
+  hamtaAnsokningar, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStamma, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
   type Mig,
 } from './data'
 import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
 import { dagarText, dagarTill, ihopBelopp, klockan } from './text'
 
-const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi', offert: 'offerter' }
-const SLAG: Record<Slag, string> = { faktura: 'Fakturor', beslut: 'Beslut', avtal: 'Avtal', aret: 'Årets uppgifter', mote: 'Möten', stamma: 'Möten', besiktning: 'Besiktningar', forslag: 'Beslut', lan: 'Lån', offert: 'Offerter' }
+const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi', offert: 'offerter', ansokan: 'dorr' }
+const SLAG: Record<Slag, string> = { faktura: 'Fakturor', beslut: 'Beslut', avtal: 'Avtal', aret: 'Årets uppgifter', mote: 'Möten', stamma: 'Möten', besiktning: 'Besiktningar', forslag: 'Beslut', lan: 'Lån', offert: 'Offerter', ansokan: 'Ansökningar' }
 const nar = (d: string) => { const n = dagarTill(d); return n === 0 ? 'I dag' : n === 1 ? 'I morgon' : n > 0 ? `Om ${dagarText(n)}` : `För ${dagarText(-n)} sedan` }
 
 export function Kalenderblad({ datum }: { datum: string }) {
@@ -48,12 +48,12 @@ function Ark({ rader, mig }: { rader: Handelse[]; mig: Mig }) {
 export async function hamtaKallor(f: string): Promise<{ k: Kallor; saknas: boolean }> {
   let saknas = false
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => { saknas = true; return [] as T[] })
-  const [fakt, b, av, ar, mo, st, bes, fs, lan, of, sjalv] = await Promise.all([
+  const [fakt, b, av, ar, mo, st, bes, fs, lan, of, ans, sjalv] = await Promise.all([
     tom(hamtaFakturor(f)), tom(hamtaBeslut(f)), tom(hamtaAvtal(f)), tom(hamtaAret(f)), tom(hamtaMoten(f)), hamtaStamma(f).catch(() => { saknas = true; return null }),
-    tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), tom(hamtaLan(f)), tom(hamtaArbeten(f)),
+    tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), tom(hamtaLan(f)), tom(hamtaArbeten(f)), tom(hamtaAnsokningar(f)),
     hamtaVemBetalar(f).catch(() => null),
   ])
-  return { k: { f: fakt, b, av, ar, mo, st, bes: senasteBesiktningar(bes), fs, lan, of, sjalv }, saknas }
+  return { k: { f: fakt, b, av, ar, mo, st, bes: senasteBesiktningar(bes), fs, lan, of, ans, sjalv }, saknas }
 }
 
 // Allt som har ett datum, på ett ställe. Sidan läser bara: raden ändras på sin egen sida.

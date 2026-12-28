@@ -5,7 +5,11 @@ export const NYHET_FORSLAG = 'valv-nyhet-forslag'
 // Underhållsplanen lämnar över raden som styrelsen vill ta in offerter på.
 export const OFFERT_FRAN = 'valv-offert-fran'
 // Jämför offerter lämnar över en färdig fråga till Beslut mellan möten, som då öppnar formuläret direkt.
+// och säger varifrån den kommer: 'offert' eller 'ansokan'.
 export const FRAGA_FORSLAG = 'valv-fraga-forslag'
+// Ett ärende eller en ansökan som ska visas direkt när sidan Ansökningar öppnas.
+export const ANSOKAN_FRAN = 'valv-ansokan-fran'
+export const visaAnsokan = (id: string) => { try { sessionStorage.setItem(ANSOKAN_FRAN, id) } catch { /* utan lagring visas listan */ } }
 
 // Sök lämnar över vad som ska stå i sökfältet på sidan man kommer till, så att raden man valde är den som syns.
 let hitta: { sida: string; ord: string } | null = null

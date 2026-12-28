@@ -18,11 +18,11 @@ export const SVARSMALLAR: Svarsmall[] = [
   },
   {
     id: 'andrahand', namn: 'Andrahandsuthyrning',
-    text: 'Tack för din fråga. För att hyra ut lägenheten i andra hand behöver du styrelsens tillstånd i förväg.\n\nSkicka en skriftlig ansökan med skälet till uthyrningen, vem som ska hyra och från vilket datum till vilket. Styrelsen tar upp ansökan på nästa möte och svarar skriftligt.',
+    text: 'Tack för din fråga. För att hyra ut lägenheten i andra hand behöver du styrelsens tillstånd i förväg.\n\nAnsök i formuläret där du skriver till styrelsen och välj Jag vill hyra ut i andra hand. Där svarar du på varför du vill hyra ut, vem som ska hyra och från vilken dag till vilken. Styrelsen tar upp ansökan på nästa möte och svarar skriftligt.',
   },
   {
     id: 'renovering', namn: 'Renovering',
-    text: 'Tack för att du hör av dig innan du börjar. Vissa ändringar i lägenheten kräver styrelsens tillstånd, till exempel ingrepp i bärande väggar, ändringar av vatten, avlopp, el och ventilation och nya badrum.\n\nSkicka en beskrivning av vad du vill göra, gärna med ritning, och vem som ska göra arbetet. Börja inte förrän du har fått svar.',
+    text: 'Tack för att du hör av dig innan du börjar. Vissa ändringar i lägenheten kräver styrelsens tillstånd, till exempel ingrepp i bärande väggar, ändringar av vatten, avlopp, el och ventilation och nya badrum.\n\nAnsök i formuläret där du skriver till styrelsen och välj Jag vill bygga om. Där beskriver du vad du vill göra och vem som gör arbetet. Börja inte förrän du har fått svar.',
   },
   {
     id: 'avgift', namn: 'Avgiften',
