@@ -156,13 +156,14 @@ export function lagetext(l: Lage): string {
 function Bas({ p, l, onClick }: { p: Plats; l: Lage; onClick?: () => void }) {
   const vem = 'vem' in l && l.typ !== 'kommer' ? l.vem : null
   const skylt = l.typ === 'erbjuden' ? 'Erbjuden' : l.typ === 'ja' ? 'Tackat ja' : l.typ === 'slutar' ? `till ${kortDag(l.till)}` : l.typ === 'kommer' ? `från ${kortDag(l.vem.fran!)}` : ''
-  const inre = <>
+  // Bilden är för ögat. Skärmläsaren och röststyrningen får samma sak i ord, med platsens och lägenhetens nummer.
+  const inre = <span className="contents" aria-hidden="true">
     <span className="bas-skylt">{skylt}</span>
     {vem ? <span className="bas-bil"><b>{kortNr(vem.lagenhet)}</b></span> : <span className="bas-tom">{l.typ === 'ledig' ? 'Ledig' : ''}</span>}
     <span className="bas-nr">{p.beteckning}{p.laddning && <svg viewBox="0 0 12 18" aria-hidden="true"><path d="M7.2 0 .5 10.2h4.3L4 18l7.5-11H7Z" fill="currentColor" /></svg>}</span>
-  </>
+  </span>
   const klass = `bas bas-${p.slag} ${vem ? 'upptagen' : l.typ === 'ledig' ? 'ledig' : 'lovad'}`
-  return onClick ? <button type="button" onClick={onClick} className={klass} aria-label={`${platsnamn(p)}, ${lagetext(l)}${p.laddning ? ', har laddare' : ''}`}>{inre}</button> : <span className={klass} aria-hidden="true">{inre}</span>
+  return onClick ? <button type="button" onClick={onClick} className={klass}>{inre}<span className="sr-only">{`${platsnamn(p)}, ${lagetext(l)}${p.laddning ? ', har laddare' : ''}`}</span></button> : <span className={klass} aria-hidden="true">{inre}</span>
 }
 
 function Slagpanel({ slag, allt, idag, far, sok, setSok, oppna, rubrik }: { slag: Slag; allt: Allt; idag: string; far: boolean; sok: string; setSok: (s: string) => void; oppna: (v: Vy) => void; rubrik: boolean }) {

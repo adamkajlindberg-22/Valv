@@ -112,7 +112,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     await som('Birgitta Holm, ordförande');
     s = await idagAllt();
     ok(s.includes('Revisorn har ställt 3 frågor till styrelsen'), t('ordföranden ser på Idag att revisorn har frågat'));
-    ok(s.indexOf('Revisorn har ställt') < s.indexOf('Följ upp:'), t('frågan står före uppföljningarna på Idag'));
+    ok(s.indexOf('Revisorn har ställt') < s.indexOf('ska besiktas senast'), t('frågan står före besiktningen, som kan vänta längre'));
     await knapp('Läs frågorna och svara').click(); await vanta(p, 1300);
     ok(await knapp('Ställ en fråga till styrelsen').count() === 0, t('ordföranden kan inte ställa frågor som revisor'));
     ok(await knapp(/^Ta tillbaka frågan/).count() === 0, t('ordföranden kan inte ta tillbaka revisorns frågor'));

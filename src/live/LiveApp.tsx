@@ -1089,10 +1089,10 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         <div className="bandinne idagstext">
           <p className="text-help">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
           <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3.25rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
-          <p className="mt-3 max-w-[10em] font-serif text-h3 font-normal md:max-w-none md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}${uppgifter.length > FORST && egna > 0 && egna < uppgifter.length ? `, ${egna}\u00a0på\u00a0dig` : ''}`) : '\u00a0'}</p>
+          <p className="mt-3 max-w-[10em] font-serif text-h3 font-normal min-[480px]:max-w-none md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}${uppgifter.length > FORST && egna > 0 && egna < uppgifter.length ? `, ${egna}\u00a0på\u00a0dig` : ''}`) : '\u00a0'}</p>
           {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
           {(las || (data && (nystart || uppgifter.length === 0) && farSkriva && !!komKvar)) && (
-            <p className="mt-2 max-w-[24ch] md:max-w-[46ch]">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
+            <p className="mt-2 max-w-[24ch] min-[480px]:max-w-[46ch]">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
               : las ? `Styrsam är i läsläge, så du kan läsa men inte attestera eller svara.` : `Börja med att ställa in Styrsam för ${foreningNamn}.`}</p>
           )}
         </div>
