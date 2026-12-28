@@ -13,6 +13,7 @@ Styrsam är ett verktyg för styrelsens arbete: attest av fakturor med skydd mot
 | Uppgift | Varför den behövs | Hur länge den sparas |
 | --- | --- | --- |
 | Ledamöternas namn, e-post och roll | Inloggning och behörighet | Så länge uppdraget pågår. Därefter finns namnet kvar i protokoll och logg. |
+| Ledamöternas och revisorns telefonnummer. Var och en väljer själv om numret ska finnas, och bara den själv kan skriva in eller ändra det. Numret och e-postadressen visas för dem som har ett uppdrag i samma förening, aldrig för de boende. De skrivs inte ut på lappen om vem man ringer och sparas inte på enheten för användning utan täckning | Att styrelsen når varandra när något väntar eller är akut | Tills personen tar bort det, annars till natten efter att det sista uppdraget är slut |
 | Attester med tid och person | Räkenskapsinformation enligt bokföringslagen | Sju år efter räkenskapsårets slut |
 | Ärenden från boende, med styrelsens svar | Handläggning | Raderas automatiskt två år efter att ärendet är klart |
 | Det medlemmen och styrelsen skriver till varandra i ett ärende, vem i styrelsen som skrev, medlemmens e-post om medlemmen vill ha mejl, och en omvandlad kod (sha256) av nyckeln i medlemmens länk | Låta medlemmen följa sitt ärende och svara, utan konto | Följer ärendet: raderas två år efter att ärendet avslutades. Medlemmen tar själv bort sin e-post på sidan med ärendet |
@@ -73,6 +74,7 @@ När något går fel i appen skickas en kort rapport till Styrsams databas i Sto
 | --- | --- | --- | --- |
 | En förening ser en annan förenings uppgifter | Låg | Hög | Radnivåskydd i databasen på varje tabell, med automatiska tester vid varje ändring |
 | Någon som har lämnat styrelsen kommer åt uppgifter | Låg | Medel | Behörigheten upphör när uppdraget slutar, kontrolleras av databasen |
+| En ledamots privata nummer hamnar hos någon utanför styrelsen | Låg | Låg | Numret är frivilligt. Databasen lämnar det bara till den som har ett pågående uppdrag i samma förening, med ett automatiskt test. Påminnelser skickas från ledamotens egen telefon eller e-post, inte av Styrsam, och ett mejl till hela styrelsen går till en grupp som redan ser varandras adresser |
 | Känsliga uppgifter i ärenden från boende | Medel | Hög | Formuläret ber om så lite som möjligt, bara styrelsen läser, radering efter två år |
 | Någon annan får tag på medlemmens länk och läser ärendet | Låg | Medel | Nyckeln i länken är 64 slumpade tecken och sparas bara som en omvandlad kod. Länken visar bara det ärendet och aldrig vem i styrelsen som skrev eller styrelsens händelselogg. Sidan skickar inte sin adress vidare till andra tjänster. Styrelsen kan ge en ny länk, och då slutar den gamla fungera. Mejlen till medlemmen innehåller bara länken, aldrig texten |
 | Formuläret eller mejlen till medlemmar används för att skicka skräppost | Låg | Låg | Formuläret tar emot ett begränsat antal ärenden i timmen, efter föreningens storlek. Högst tre kvitton om dagen går till samma adress, och högst ett mejl var tionde minut om samma ärende. En medlem kan skriva högst 20 meddelanden om dagen i ett ärende |

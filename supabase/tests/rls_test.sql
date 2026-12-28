@@ -5621,4 +5621,58 @@ begin
   raise notice 'ok 77: platserna, kön, erbjudandet, svaret från den boende och överlämningen, och ingen går före utan skäl';
 end $$;
 
+-- ---------------------------------------------------------------- 78. Styrelsen når varandra
+update public.personer set epost = 'birgitta@exempel.se' where id = '10000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; n int;
+begin
+  if public.satt_min_telefon('  070-123  45 67 ') <> '070-123 45 67' then raise exception 'FEL: numret sparades inte som det skrevs'; end if;
+  perform pg_temp.nekas('select public.satt_min_telefon(''ring mig'')', 'ett nummer utan siffror gick att spara');
+  perform pg_temp.nekas('select public.satt_min_telefon(''(((((((('')', 'ett nummer med bara tecken gick att spara');
+  perform pg_temp.nekas('select public.satt_min_telefon(''070123456?body=x'')', 'ett nummer med annat än siffror gick att spara');
+  perform pg_temp.nekas('update public.personer set telefon = ''112'' where auth_user_id = auth.uid()', 'numret gick att skriva förbi kontrollen');
+  perform pg_temp.nekas('update public.personer set epost = ''nagon@annan.se'' where auth_user_id = auth.uid()', 'någon bytte sin egen e-post');
+  perform pg_temp.nekas('select telefon from public.personer', 'numren gick att läsa direkt ur tabellen');
+  select count(*) into n from public.styrelsens_kontakt(f);
+  if n <> (select count(distinct r.person_id) from public.roller r where r.forening_id = f and r.roll <> 'boende' and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date)) then
+    raise exception 'FEL: kontaktlistan har % personer', n; end if;
+  if not exists (select 1 from public.styrelsens_kontakt(f) where person_id = '10000000-0000-0000-0000-0000000000a1' and telefon = '070-123 45 67' and epost = 'birgitta@exempel.se') then
+    raise exception 'FEL: Birgittas nummer saknas'; end if;
+  if exists (select 1 from public.styrelsens_kontakt(f) where person_id = '10000000-0000-0000-0000-0000000000d1') then raise exception 'FEL: den som har lämnat står kvar i kontaktlistan'; end if;
+  if exists (select 1 from public.styrelsens_kontakt('20000000-0000-0000-0000-00000000000b')) then raise exception 'FEL: Birgitta ser en annan styrelses nummer'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.styrelsens_kontakt('20000000-0000-0000-0000-00000000000a')) then raise exception 'FEL: den som har lämnat ser styrelsens nummer'; end if;
+  perform pg_temp.nekas('select public.satt_min_telefon(''070-765 43 21'')', 'den som har lämnat lade in ett nummer');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.styrelsens_kontakt('20000000-0000-0000-0000-00000000000a')) then raise exception 'FEL: Bengt i Brf Eken ser numren i Brf Linden'; end if;
+end $$;
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+begin
+  perform pg_temp.nekas('select * from public.styrelsens_kontakt(''20000000-0000-0000-0000-00000000000a'')', 'någon utan inloggning läste numren');
+  perform pg_temp.nekas('select public.satt_min_telefon(''070-765 43 21'')', 'någon utan inloggning sparade ett nummer');
+end $$;
+reset role;
+do $$
+declare svar jsonb;
+begin
+  if exists (select 1 from public.logg where andrade_falt::text like '%telefon%' and tabell = 'personer') then raise exception 'FEL: ett privat nummer syns i loggen'; end if;
+  insert into public.personer (id, namn, telefon) values ('10000000-0000-0000-0000-000000000781', 'Tor Tidigare', '070-765 43 21');
+  insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000781', 'suppleant', current_date - 400, current_date - 1);
+  svar := public.rensa_egna_uppgifter();
+  if (svar ->> 'telefonnummer')::int <> 1 or (select telefon from public.personer where id = '10000000-0000-0000-0000-000000000781') is not null then raise exception 'FEL: numret låg kvar efter uppdraget: %', svar; end if;
+  if (select telefon from public.personer where id = '10000000-0000-0000-0000-0000000000a1') is null then raise exception 'FEL: numret togs bort under uppdraget'; end if;
+  raise notice 'ok 78: styrelsen ser varandras nummer och e-post, ingen annan gör det, och numret försvinner med uppdraget';
+end $$;
+
 rollback;

@@ -5,7 +5,9 @@ import {
   type Dok, type Handling, type InforMotet, type Ledamot, type Mig, type Mote,
 } from './data'
 import { beslutsforText, svarslage, type Sittande } from './infor'
+import { moteRubrik } from './genvag'
 import { oppnaFil } from './hjalp'
+import { Paminn } from './Paminn'
 import { felText } from './text'
 import { Bordet, type Plats } from './Bilder'
 
@@ -98,6 +100,8 @@ export function Vilkakommer({ m, mig, farSkriva, infor, styrelsen, klar }: {
           {lage.allaSvarat && !lage.beslutsfort && <Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />}{beslutsforText(lage)}
         </p>
       )}
+      {farSvara && m.kallelseSkickad && mig.forening && <Paminn foreningId={mig.forening.id} minNamn={mig.namn} etikett="Påminn dem som inte har svarat" om={{ typ: 'kallelse', mote: moteRubrik(m) }}
+        vem={lage.inteSvarat.filter((l) => l.personId !== mig.personId)} />}
       {farSvara && <p className="mt-1 max-w-prose text-help text-muted">Flyttas mötet till en annan dag eller tid nollställs svaren.</p>}
     </div>
   )

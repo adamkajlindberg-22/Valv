@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp } from '../ui'
 import {
-  arOrdinarie, hamtaArenden, hamtaAttestregler, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaInforMotet, hamtaJav, hamtaMoten, hamtaProtokoll,
+  arOrdinarie, hamtaArenden, hamtaAttestregler, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaInforMotet, hamtaJav, hamtaKontakter, hamtaMoten, hamtaProtokoll,
   hamtaRutinLasningar, hamtaStyrelsen, hamtaVemBetalar, lokalIdag, STYRELSEROLLER,
-  type Dok, type InforMotet, type Javsdeklaration, type Ledamot, type LiveArende, type LiveBeslut, type LiveFaktura, type Mig, type Mote, type Protokoll, type RutinLasning,
+  type Dok, type InforMotet, type Javsdeklaration, type Kontakt, type Ledamot, type LiveArende, type LiveBeslut, type LiveFaktura, type Mig, type Mote, type Protokoll, type RutinLasning,
 } from './data'
+import { NY_SEDD } from './genvag'
 import { oppnaFil } from './hjalp'
 import { rutinVersion } from './rutin'
 import { dagIhop as dag, datumIhop as datumMedAr, felText, kr } from './text'
@@ -12,9 +13,6 @@ import { dagIhop as dag, datumIhop as datumMedAr, felText, kr } from './text'
 // En kort genomgång för den som är ny i styrelsen, eller ny i Styrsam: rollen, de andra, det som ska göras först
 // och hur en faktura går till betalning. Allt hämtas ur det som redan finns i föreningen. Inget sparas härifrån.
 
-// När sidan har öppnats en gång försvinner raden på Idag, på den här enheten.
-export const NY_SEDD = 'valv-ny-sedd'
-export const nySedd = (personId: string) => { try { return localStorage.getItem(NY_SEDD) === personId } catch { return true } }
 
 const ROLL: Record<string, string> = {
   ordforande: 'ordförande', sekreterare: 'sekreterare', kassor: 'kassör', ledamot: 'ledamot', suppleant: 'suppleant',
@@ -65,7 +63,7 @@ function rollen(roll: string, suppleanterAttesterar: boolean, betalarSjalv: bool
 
 type Data = {
   sty: Ledamot[]; moten: Mote[]; infor: InforMotet | null; prot: Protokoll[]; dok: Dok[]; dekl: Javsdeklaration[] | null; rut: RutinLasning[] | null
-  regler: { grans: number; suppleanter: boolean } | null; fakt: LiveFaktura[]; beslut: LiveBeslut[]; arenden: LiveArende[]; sjalv: boolean | null
+  regler: { grans: number; suppleanter: boolean } | null; fakt: LiveFaktura[]; beslut: LiveBeslut[]; arenden: LiveArende[]; sjalv: boolean | null; kontakter: Kontakt[] | null
 }
 
 export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
@@ -81,8 +79,8 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
       hamtaProtokoll(foreningId).catch(() => [] as Protokoll[]), hamtaDokument(foreningId).catch(() => [] as Dok[]),
       hamtaJav(foreningId).then((j) => j.deklarationer).catch(() => null), hamtaRutinLasningar(foreningId).catch(() => null), hamtaAttestregler(foreningId).catch(() => null),
       hamtaFakturor(foreningId).catch(() => [] as LiveFaktura[]), hamtaBeslut(foreningId).catch(() => [] as LiveBeslut[]), hamtaArenden(foreningId).catch(() => [] as LiveArende[]),
-      hamtaVemBetalar(foreningId).catch(() => null)])
-      .then(([sty, moten, infor, prot, dok, dekl, rut, regler, fakt, beslut, arenden, sjalv]) => { if (!borta) { setD({ sty, moten, infor, prot, dok, dekl, rut, regler, fakt, beslut, arenden, sjalv }); setFel('') } },
+      hamtaVemBetalar(foreningId).catch(() => null), hamtaKontakter(foreningId).catch(() => null)])
+      .then(([sty, moten, infor, prot, dok, dekl, rut, regler, fakt, beslut, arenden, sjalv, kontakter]) => { if (!borta) { setD({ sty, moten, infor, prot, dok, dekl, rut, regler, fakt, beslut, arenden, sjalv, kontakter }); setFel('') } },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
@@ -108,6 +106,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
       .map((l) => ({ ...l, roller: d.sty.filter((x) => x.personId === l.personId).map((x) => ROLL[x.roll] ?? x.roll) }))
     const kommande = d.moten.filter((m) => m.planerat && new Date(`${m.datum}T${m.tid}`).getTime() > Date.now()).sort((a, b) => a.datum.localeCompare(b.datum))[0]
     const harSvarat = !!kommande && !!d.infor?.svar.some((s) => s.moteId === kommande.id && s.personId === mig.personId)
+    const harNummer = !!d.kontakter?.find((k) => k.personId === mig.personId)?.telefon
     const deklarerat = !!d.dekl?.some((x) => x.personId === mig.personId && x.ar === ar)
     const version = d.regler ? rutinVersion(d.regler) : ''
     const lastRutin = !!version && !!d.rut?.some((r) => r.personId === mig.personId && r.version === version)
@@ -129,6 +128,9 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
         <section aria-labelledby="ny-forst" data-test="ny-forst">
           <h2 id="ny-forst" className="text-h3">Gör det här först</h2>
           <ul className="mt-1 divide-y divide-line">
+            {d.kontakter && steg(harNummer, 'Lägg in ditt telefonnummer',
+              harNummer ? 'Styrelsen och revisorn ser det under Styrelsen, och under Om något händer.' : 'Då når de andra dig när något är bråttom. Bara styrelsen och revisorn ser det, och det tas bort när uppdraget är slut.',
+              harNummer ? undefined : { namn: 'Gå till Styrelsen', till: () => ga('styrelsen') })}
             {iStyrelsen && steg(deklarerat, 'Lämna din jävsdeklaration',
               deklarerat ? `Du har lämnat deklarationen för ${ar}.` : 'Säg om du har en koppling till någon av föreningens leverantörer. Då attesterar du inte deras fakturor.',
               deklarerat ? undefined : { namn: 'Gå till jävsdeklarationen', till: () => ga('jav') })}

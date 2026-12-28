@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { datumText, kr, nastaMote, offertBedomning, offertforfragan, offertKallor, offertKostnad, offerter, type Offert } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Kallor } from '../prototypdelar'
 import { Planerat } from '../Shell'
 import { kort, lista, t } from '../motion'
 

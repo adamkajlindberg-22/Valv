@@ -1535,6 +1535,19 @@ export async function hamtaStyrelsensEpost(foreningId: string): Promise<{ namn: 
   return (data ?? []) as { namn: string; epost: string }[]
 }
 
+// Hur styrelsen och revisorn når varandra. Var och en lägger in sitt eget nummer. Boende och andra föreningar ser dem aldrig.
+export type Kontakt = { personId: string; epost: string | null; telefon: string | null }
+export async function hamtaKontakter(foreningId: string): Promise<Kontakt[]> {
+  const { data, error } = await supabase.rpc('styrelsens_kontakt', { p_forening: foreningId })
+  kasta(error)
+  return ((data ?? []) as { person_id: string; epost: string | null; telefon: string | null }[]).map((k) => ({ personId: k.person_id, epost: k.epost, telefon: k.telefon }))
+}
+export async function sattMinTelefon(telefon: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('satt_min_telefon', { p_telefon: telefon })
+  kasta(error)
+  return (data as string | null) ?? null
+}
+
 /* ---------------------------------------------------------------- inför mötet */
 // Svar på kallelsen, handlingar till punkterna och egna anteckningar. Anteckningarna lämnar databasen bara till den som skrev dem.
 export type Motessvar = { moteId: string; personId: string; svar: 'kommer' | 'kommer_inte'; kommentar: string | null }

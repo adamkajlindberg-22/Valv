@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { datumText, IDAG, stamma, tid, veckodag } from '../data'
-import { angraTid, Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { angraTid, Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Kallor } from '../prototypdelar'
 import { kort, lista, t } from '../motion'
 import { Lage, Planerat } from '../Shell'
 

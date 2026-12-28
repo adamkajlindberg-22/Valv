@@ -8,7 +8,8 @@ import {
 } from './data'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText } from './text'
 import { vart } from './vart'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
+import { Paminn } from './Paminn'
 
 const UPPREPNING: [string, string][] = [
   ['manadsvis', 'Varje månad'], ['kvartalsvis', 'Varje kvartal'], ['arligen', 'Varje år'], ['vart_tredje_ar', 'Vart tredje år'], ['vart_sjatte_ar', 'Vart sjätte år'], ['vart_tionde_ar', 'Vart tionde år'], ['ingen', 'En gång'],
@@ -189,6 +190,10 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
                       </>
                     ) : null}
                 </div>
+                {farSkriva && !pagar[u.id] && d <= 31 && u.ansvarigId && u.ansvarigId !== mig.personId && namn(u.ansvarigId) && (
+                  <Paminn foreningId={foreningId} minNamn={mig.namn} skal={`om ${u.text}`} vem={[{ personId: u.ansvarigId, namn: namn(u.ansvarigId)! }]}
+                    om={{ typ: 'uppgift', uppgift: u.text, dag: datumMedAr(u.datum), passerad: d < 0 }} />
+                )}
               </li>
             )
           })}

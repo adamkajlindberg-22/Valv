@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { arenden, forsaljning, mallar, medlemmar } from '../data'
-import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, inmatning, useApp, angraTid } from '../ui'
+import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Sidhuvud, inmatning, useApp, angraTid } from '../ui'
+import { Raknare } from '../prototypdelar'
 import { t } from '../motion'
 import { Lage } from '../Shell'
 

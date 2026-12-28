@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bagar, Knapp, useApp } from '../ui'
+import { Knapp, useApp } from '../ui'
+import { Bagar } from '../prototypdelar'
 import { t } from '../motion'
 
 // Animerad QR-kod: koden byts varje sekund, så som BankID kräver.

@@ -3,13 +3,31 @@ import { startKlar } from '../start'
 import { hamtaResten, lat } from './lat'
 import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { motion } from 'motion/react'
 import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useFler, useOsparat, DelaKnapp, UtkastRad, sparaVantande } from '../ui'
 import { hamtaUtkast, rensaUtkast, sattUtkastagare, useUtkast } from '../utkast'
-import { t } from '../motion'
 import { arVisning, supabase } from './klient'
+const Meny = lat(() => import('./Sidor').then((m) => m.Meny))
+const DokumentSida = lat(() => import('./Sidor').then((m) => m.DokumentSida))
+const BeslutSida = lat(() => import('./Sidor').then((m) => m.BeslutSida))
+const Foreningen = lat(() => import('./Sidor').then((m) => m.Foreningen))
+const Installningssida = lat(() => import('./Sidor').then((m) => m.Installningssida))
+const MotenSida = lat(() => import('./Moten').then((m) => m.MotenSida))
+const InspelningsRad = lat(() => import('./Inspelning').then((m) => m.InspelningsRad))
+const Bestall = lat(() => import('./Bestall').then((m) => m.Bestall))
+const FranStyrelsen = lat(() => import('./FranStyrelsen').then((m) => m.FranStyrelsen))
+const Boendesidan = lat(() => import('./FranStyrelsen').then((m) => m.Boendesidan))
+const Nyhetsmejl = lat(() => import('./FranStyrelsen').then((m) => m.Nyhetsmejl))
+const MittArende = lat(() => import('./MittArende').then((m) => m.MittArende))
+const StyrelseSida = lat(() => import('./Styrelsen').then((m) => m.StyrelseSida))
+const Paminn = lat(() => import('./Paminn').then((m) => m.Paminn))
+const NySida = lat(() => import('./Ny').then((m) => m.NySida))
+const RevisorSida = lat(() => import('./Revisor').then((m) => m.RevisorSida))
+const AbonnemangSida = lat(() => import('./Abonnemang').then((m) => m.AbonnemangSida))
+const Overlamning = lat(() => import('./Abonnemang').then((m) => m.Overlamning))
+const DriftSida = lat(() => import('./Drift').then((m) => m.DriftSida))
+const DriftPaIdag = lat(() => import('./Drift').then((m) => m.DriftPaIdag))
 const BehorighetSida = lat(() => import('./Skydd').then((m) => m.BehorighetSida))
 const JavSida = lat(() => import('./Skydd').then((m) => m.JavSida))
 const RutinSida = lat(() => import('./Skydd').then((m) => m.RutinSida))
@@ -45,7 +63,7 @@ import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
 import {
-  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, avslutaUppdrag, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, dragTillbaka, farBjudaIn, fornyInbjudan, inbjudanGammal, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, Fel, forberedKonto, formularForening,
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -59,28 +77,21 @@ import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
 import { hamtaIgen, useBorta } from './nat'
 import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
-import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
-import { BeslutSida, DokumentSida, FelRad, Foreningen, Installningssida, Meny } from './Sidor'
+import { LasRuta, ProvKort, type BestallRatt } from './AbRuta'
+import { FelRad } from './FelRad'
 import { AttBetala } from './Betala'
 import { KomIgangKort } from './KomIgang'
-import { BjudInStyrelsen, NyaLankar, type NyLank } from './BjudIn'
 import { omradeFor } from './omraden'
-import { MotenSida, moteRubrik, OPPNA_PROTOKOLL } from './Moten'
-import { InspelningsRad } from './Inspelning'
+import { kanAttestera } from './paminnelse'
+import { FRAGA_OM, moteRubrik, nySedd, OPPNA_PROTOKOLL } from './genvag'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
-import { Bestall } from './Bestall'
 import { bestallt } from './bestallning'
-import { FRAGA_OM, RevisorSida } from './Revisor'
-import { NySida, nySedd } from './Ny'
-import { DriftPaIdag, DriftSida } from './Drift'
 import { arStyrsamAdmin, forvaldFelsida, lyssnaEfterFel, sattFelsida } from './drift'
 
 // Fel som uppstår i appen skickas till Styrsam, tvättade från e-post, id, nycklar och siffror.
 lyssnaEfterFel()
-import { MittArende } from './MittArende'
 import { boendeLank, formularLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
-import { Boendesidan, FranStyrelsen, Nyhetsmejl } from './FranStyrelsen'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import styrelserum from './rum/styrelserum.webp'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
@@ -227,9 +238,9 @@ function RiktigApp() {
   const ko = q.get('ko')
   const plats = q.get('plats')
   useEffect(() => { if (formular || inbjudan || arende || boende || nyheter || ko || plats) startKlar() }, [formular, inbjudan, arende, boende, nyheter, ko, plats])
-  if (arende) return <MittArende nyckel={arende} />
-  if (boende) return <Boendesidan nyckel={boende} />
-  if (nyheter) return <Nyhetsmejl nyckel={nyheter} />
+  if (arende) return <Suspense fallback={null}><MittArende nyckel={arende} /></Suspense>
+  if (boende) return <Suspense fallback={null}><Boendesidan nyckel={boende} /></Suspense>
+  if (nyheter) return <Suspense fallback={null}><Nyhetsmejl nyckel={nyheter} /></Suspense>
   if (plats) return <Suspense fallback={null}><MinPlatsko nyckel={plats} /></Suspense>
   if (ko) return <Suspense fallback={null}><StallIKo nyckel={ko} slag={q.get('slag') ?? undefined} /></Suspense>
   if (formular) return <LiveFormular nyckel={formular} />
@@ -330,7 +341,7 @@ function Ram({ children, hoger, meny, sidomeny, brevhuvud, bred, ovanfor }: { ch
         <span>{brevhuvud ? `${brevhuvud}, ` : ''}{datumMedAr(lokalIdag())}</span>
       </div>
       {/* Ett möte som spelas in, eller skrivs ut, syns på alla sidor. */}
-      {meny && <InspelningsRad />}
+      {meny && <Suspense fallback={null}><InspelningsRad /></Suspense>}
       <main id="innehall" tabIndex={-1} className={`innehall focus:outline-none ${meny ? 'pb-64 md:pb-24' : 'pb-24'}`}>
         <NatBesked />
         {ovanfor && <div className="ovanfor">{ovanfor}</div>}
@@ -343,28 +354,53 @@ function Ram({ children, hoger, meny, sidomeny, brevhuvud, bred, ovanfor }: { ch
     : <div className="min-h-dvh">{sida}</div>
 }
 
+// Mässingslinjen vid det valda. En enda linje, som glider dit när man byter.
+function Linje({ vid, className }: { vid: string; className: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const linje = ref.current, ram = linje?.parentElement
+    if (!linje || !ram) return
+    const fast = /\bw-/.test(className)
+    const lagg = () => {
+      const val = ram.querySelector('[aria-current=page]')?.getBoundingClientRect()
+      if (!val?.width) return
+      if (!fast) linje.style.width = `${val.width - 24}px`
+      linje.style.transform = `translateX(${val.left - ram.getBoundingClientRect().left + (val.width - (fast ? linje.offsetWidth : val.width - 24)) / 2}px)`
+      linje.style.opacity = '1'
+    }
+    lagg()
+    const o = new ResizeObserver(lagg)
+    o.observe(ram)
+    // Första gången ligger den redan på plats. Först därefter glider den.
+    const id = requestAnimationFrame(() => linje.classList.add('glider'))
+    return () => { o.disconnect(); cancelAnimationFrame(id) }
+  }, [vid, className])
+  return <span ref={ref} aria-hidden="true" className={`linje absolute left-0 h-0.5 bg-brass opacity-0 ${className}`} />
+}
+
 // Samma fyra val på alla skärmar: i sidomenyn på en dator, uppe i listen på en surfplatta och längst ner på telefonen.
 function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
   const { sida, ga } = useApp()
   const aktiv = huvudval(sida)
   if (plats === 'uppe') {
     return (
-      <nav aria-label="Huvudmeny" className="hidden flex-1 justify-center gap-3 self-stretch md:flex">
+      <nav aria-label="Huvudmeny" className="relative hidden flex-1 justify-center gap-3 self-stretch md:flex">
+        <Linje vid={aktiv} className="bottom-[-1px]" />
         {HUVUDVAL.map((v) => (
           <button key={v.id} onClick={() => ga(v.id)} aria-current={aktiv === v.id ? 'page' : undefined}
-            className="relative min-h-[4.5rem] px-4 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-muted transition-colors duration-200 hover:text-ink aria-[current=page]:text-ink">{v.namn}{aktiv === v.id && <motion.span layoutId="toppenlinje" className="absolute inset-x-3 bottom-[-1px] h-0.5 bg-brass" transition={t('normal')} />}</button>
+            className="relative min-h-[4.5rem] px-4 font-serif text-[1.1875rem] font-semibold tracking-[0.01em] text-muted transition-colors duration-200 hover:text-ink aria-[current=page]:text-ink">{v.namn}</button>
         ))}
       </nav>
     )
   }
   return (
     <nav aria-label="Huvudmeny" className="utskrift-dold safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card md:hidden">
+      <Linje vid={aktiv} className="top-0 w-12 rounded-full" />
       <ul className="grid grid-cols-4">
         {HUVUDVAL.map((v) => (
           <li key={v.id}>
             <button onClick={() => ga(v.id)} aria-current={aktiv === v.id ? 'page' : undefined}
               className={`relative flex min-h-20 w-full flex-col items-center justify-center gap-1 ${aktiv === v.id ? 'font-bold' : 'text-muted'}`}>
-              {aktiv === v.id && <motion.span layoutId="bottenlinje" className="absolute top-0 h-0.5 w-12 rounded-full bg-brass" transition={t('normal')} />}
               <Ikon namn={v.ikon} className="size-7" />
               {/* Orden får inte gå ihop på en liten telefon med stor text. */}
               <span className="text-help" style={{ fontSize: 'min(var(--text-help), 5.4vw)' }}>{v.namn}</span>
@@ -672,7 +708,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
   return (
     <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} bred={!SIDOR.includes(sida) || sida === 'idag'}
       sidomeny={<Sidomeny sida={sida} aktiv={huvudval(sida)} val={HUVUDVAL} mig={mig} admin={admin} loggaUt={() => supabase.auth.signOut()} />}
-      ovanfor={<>{ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}{admin && sida === 'idag' && <DriftPaIdag />}</>}
+      ovanfor={<>{ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}{admin && sida === 'idag' && <Suspense fallback={null}><DriftPaIdag /></Suspense>}</>}
       hoger={<span className="flex min-w-0 items-center gap-2">
       {mig.foreningar.length > 1
         ? <button data-test="byt-forening" onClick={() => { ga('meny'); setTimeout(() => document.getElementById('dina-foreningar')?.scrollIntoView({ block: 'start' }), 60) }}
@@ -1458,6 +1494,17 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
                 {inlagdAvMig && f.status === 'att_attestera' && !jag && (
                   <p className="mt-2 text-help text-muted">Du lade in fakturan, så en annan ledamot attesterar den.</p>
                 )}
+                {farSkriva && f.status === 'att_attestera' && !pagar && (jag || inlagdAvMig || !farAttestera || mittJav.has(f.leverantorId)) && (
+                  <Suspense fallback={<div className="h-12" />}>
+                    <Paminn foreningId={foreningId} minNamn={mig.namn} etikett="Påminn om attesten" skal={`från ${f.leverantor}`}
+                      om={{ typ: 'faktura', leverantor: f.leverantor, belopp: kr(f.belopp), forfaller: dag(f.forfaller), forfallen: dagarTill(f.forfaller) < 0 }}
+                      vem={async () => {
+                        const [sty, jav, regler] = await Promise.all([hamtaStyrelsen(foreningId), hamtaJav(foreningId), hamtaAttestregler(foreningId)])
+                        return kanAttestera(f, sty, jav.jav, regler.suppleanter, mig.personId)
+                      }}
+                      ingen="Ingen annan i styrelsen kan attestera fakturan just nu. Bjud in en ledamot till under Styrelsen, eller låt styrelsen besluta att suppleanter får attestera." />
+                  </Suspense>
+                )}
                 {farSkriva && f.status === 'att_attestera' && (f.grund == null || f.grund === 'okand') && !pagar && (svararGrund === f.id ? (
                   <div className="mt-3 kort rounded-card border border-ink bg-card p-4">
                     <GrundSvarFormular f={f} listor={listor} klar={(text) => { setSvararGrund(null); meddela(text); ladda() }} />
@@ -1922,7 +1969,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                 </div>
               )}
               {bestaller === a.id && farSkriva
-                ? <Bestall a={a} nr={arendeNr(a.id)} foreningId={foreningId} foreningNamn={foreningNamn} vem={mig.namn} klar={(text) => { setBestaller(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+                ? <Suspense fallback={<div className="mt-4"><Skelett rader={3} /></div>}><Bestall a={a} nr={arendeNr(a.id)} foreningId={foreningId} foreningNamn={foreningNamn} vem={mig.namn} klar={(text) => { setBestaller(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} /></Suspense>
                 : skriver === a.id && farSkriva
                 ? <SkrivTillMedlem a={a} foreningNamn={foreningNamn} tappat={() => { setSkriver(null); setTappat(a.id) }} klar={(text) => { setSkriver(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 : svarar === a.id && farSkriva
@@ -2222,168 +2269,6 @@ function skrivUtBrev(flik: Window | null, foreningNamn: string, a: LiveArende, t
 
 /* ---------------------------------------------------------------- styrelsen */
 
-
-function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
-  const { ga, meddela, meddelaFel } = useApp()
-  const [ledamoter, setLedamoter] = useState<Ledamot[] | null>(null)
-  const [inbjudningar, setInbjudningar] = useState<Inbjudan[]>([])
-  const [farBjuda, setFarBjuda] = useState(false)
-  const [fel, setFel] = useState('')
-  const [nya, setNya] = useState<{ lankar: NyLank[]; igen: boolean } | null>(null)
-  const [fornyar, setFornyar] = useState('')
-  const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
-  const [avslutas, setAvslutas] = useState<Set<string>>(new Set())
-  // Revisorn väljs av stämman. Uppdraget avslutas först när det är bekräftat.
-  const [bekraftaRevisor, setBekraftaRevisor] = useState('')
-  const [andra, setAndra] = useState(false)
-  const timers = useRef(new Map<string, number>())
-
-  const [version, setVersion] = useState(0)
-  useEffect(() => {
-    let borta = false
-    Promise.all([hamtaStyrelsen(foreningId), farBjudaIn(foreningId)])
-      .then(async ([l, far]) => {
-        const i = far ? await hamtaInbjudningar(foreningId) : []
-        if (!borta) { setLedamoter(l); setFarBjuda(far); setInbjudningar(i); setFel('') }
-      })
-      .catch((e) => { if (!borta) setFel(felText(e)) })
-    return () => { borta = true }
-  }, [foreningId, version])
-
-  const visaNya = (lankar: NyLank[], igen = false) => {
-    setNya({ lankar, igen })
-    setVersion((v) => v + 1)
-    requestAnimationFrame(() => document.getElementById('bjud-in')?.scrollIntoView({ block: 'start' }))
-  }
-
-  // Skicka igen: en ny länk till samma person. Den gamla slutar fungera.
-  const igen = async (i: Inbjudan) => {
-    if (!i.epost) return
-    setFornyar(i.id)
-    try { visaNya([{ nyckel: await fornyInbjudan(i.id), roll: i.roll, epost: i.epost }], true) }
-    catch (err) { meddelaFel(`Det gick inte att skapa en ny länk. ${felText(err)}`) }
-    setFornyar('')
-  }
-
-  const ta = (i: Inbjudan) => {
-    setBorttagna((b) => new Set(b).add(i.id))
-    const timer = skjutUpp(async () => {
-      timers.current.delete(i.id)
-      try { await dragTillbaka(i.id) } catch (err) { meddelaFel(`Inbjudan kunde inte dras tillbaka. ${felText(err)}`) }
-      setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
-      setVersion((v) => v + 1)
-    })
-    timers.current.set(i.id, timer)
-    meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om ${angraTid()}. Sedan fungerar länken inte längre.`, () => {
-      const t = timers.current.get(i.id)
-      if (t === undefined) { meddela('Inbjudan är redan tillbakadragen. Skapa en ny om det blev fel.'); return false }
-      avbrytUppskjutet(t); timers.current.delete(i.id)
-      setBorttagna((b) => { const n = new Set(b); n.delete(i.id); return n })
-    })
-  }
-
-  // Vid styrelsebytet. Sparas när ångra-tiden har gått, och då upphör behörigheten direkt.
-  const avsluta = (l: Ledamot) => {
-    const nyckel = 'roll-' + l.rollId
-    setAvslutas((a) => new Set(a).add(l.rollId))
-    const sluta = () => setAvslutas((a) => { const n = new Set(a); n.delete(l.rollId); return n })
-    const timer = skjutUpp(async () => {
-      timers.current.delete(nyckel)
-      try {
-        await avslutaUppdrag(l.rollId)
-        meddela(`${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte längre se föreningen i Styrsam. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
-      } catch (err) { meddelaFel(`Uppdraget kunde inte avslutas. ${felText(err)}`) }
-      sluta()
-      setVersion((v) => v + 1)
-    })
-    timers.current.set(nyckel, timer)
-    meddela(`Uppdraget för ${l.namn} som ${rollnamn(l.roll).toLowerCase()} avslutas om ${angraTid()}. Sedan kan ${l.namn.split(' ')[0]} inte längre se föreningen.`, () => {
-      const t = timers.current.get(nyckel)
-      if (t === undefined) { meddela('Uppdraget är redan avslutat. Bjud in personen igen om det blev fel.'); return false }
-      avbrytUppskjutet(t); timers.current.delete(nyckel)
-      sluta()
-    })
-  }
-
-  const synliga = inbjudningar.filter((i) => !borttagna.has(i.id))
-
-  return (
-    <div>
-      <Sidhuvud tillbaka={() => ga('meny')} titel="Styrelsen"
-        ingress={farBjuda ? 'Alla med ett pågående uppdrag i föreningen. Här bjuder du in nya ledamöter.' : 'Alla med ett pågående uppdrag i föreningen.'}
-        forklaring={<Ordlista ord={['attest', 'firmatecknare', 'suppleant']} />} />
-      {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
-      {!ledamoter && !fel && <Skelett rader={3} />}
-      {ledamoter && ledamoter.length > 1 && farBjuda && !nya && (
-        <div className="mb-8"><Knapp onClick={() => {
-          const h = document.getElementById('bjud-in')
-          h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-          h?.closest('section')?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true })
-        }}>Bjud in någon</Knapp></div>
-      )}
-      {ledamoter && (
-        <ul className="ark">
-          {ledamoter.map((l) => (
-            <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="w-full font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
-              <span className="flex-1 text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
-              {andra && farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
-                ? <Markning>Avslutas</Markning>
-                : l.roll === 'revisor' && bekraftaRevisor !== l.rollId
-                  ? <Knapp onClick={() => setBekraftaRevisor(l.rollId)}>Avsluta uppdraget</Knapp>
-                  : <Knapp onClick={() => { setBekraftaRevisor(''); avsluta(l) }}>{l.roll === 'revisor' ? 'Ja, stämman har valt en ny revisor' : 'Avsluta uppdraget'}</Knapp>)}
-              {bekraftaRevisor === l.rollId && !avslutas.has(l.rollId) && (
-                <span className="w-full text-help">Revisorn väljs av stämman och granskar styrelsen. Avsluta bara uppdraget när stämman har valt en annan revisor. <Knapp variant="lank" onClick={() => setBekraftaRevisor('')}>Avbryt</Knapp></span>
-              )}
-              {l.mandatTill && <span className="w-full text-help text-muted">Uppdraget gäller till {datumMedAr(l.mandatTill)}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {ledamoter && farBjuda && (
-        <section aria-labelledby="bjud-in" className="mt-10">
-          <h2 id="bjud-in" className="scroll-mt-24 text-h3">{(ledamoter.length <= 1) ? 'Bjud in hela styrelsen' : 'Bjud in till styrelsen'}</h2>
-          {nya
-            ? <NyaLankar lankar={nya.lankar} igen={nya.igen} foreningNamn={foreningNamn} minNamn={mig.namn} fler={() => setNya(null)} />
-            : <BjudInStyrelsen foreningId={foreningId} finns={ledamoter.map((l) => l.roll)} klar={(l) => visaNya(l)} />}
-
-          {synliga.length > 0 && (
-            <div className="mt-10">
-              <h3 className="font-bold">Inbjudningar som väntar</h3>
-              <ul className="mt-3 ark">
-                {synliga.map((i) => (
-                  <li key={i.id} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <span className="min-w-0 sm:min-w-40 sm:flex-1">
-                      <span className="block font-bold">{rollnamn(i.roll)}</span>
-                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, gäller till {datum(i.giltigTill)}.</span>
-                      {inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
-                      {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Ny länk'}</Knapp>}
-                      <Knapp variant="lank" onClick={() => ta(i)}>Dra tillbaka</Knapp>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-      {ledamoter && !farBjuda && (
-        <div className="mt-8"><Etikett>Ordföranden och firmatecknarna bjuder in nya ledamöter.</Etikett></div>
-      )}
-      {ledamoter && farBjuda && (
-        <section aria-labelledby="andra-rubrik" className="mt-12 border-t border-line pt-8">
-          <h2 id="andra-rubrik" className="text-h3">När någon lämnar styrelsen</h2>
-          <p className="mt-2 max-w-prose">Avsluta uppdraget för den som lämnar. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</p>
-          <div className="mt-4"><Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Avsluta ett uppdrag'}</Knapp></div>
-          {andra && <p className="mt-3 text-help text-muted">Knappen Avsluta uppdraget visas nu vid varje person i listan ovan.</p>}
-        </section>
-      )}
-    </div>
-  )
-}
 
 /* ---------------------------------------------------------------- att tacka ja */
 

@@ -15,6 +15,7 @@ Avtalet gäller mellan föreningen, som är personuppgiftsansvarig, och [bolaget
 | Kategori av registrerade | Uppgifter | Ändamål |
 | --- | --- | --- |
 | Styrelseledamöter, suppleanter, revisorer och förvaltare | Namn, e-post, roll, uppdragets längd, firmateckning, vad de gjort i tjänsten | Inloggning, behörighet, attest och logg |
+| Styrelseledamöter, suppleanter och revisorer | Telefonnummer, om personen själv lägger in det. Numret och e-postadressen visas för dem som har ett uppdrag i samma förening, aldrig för de boende | Att de som styr föreningen når varandra, också när något är akut |
 | Medlemmar och boende som skickar ärenden | Namn, kontaktuppgift, lägenhet, meddelandets innehåll, styrelsens svar och vem som svarade | Handlägga felanmälningar och frågor |
 | Styrelseledamöter | Vem som lade in en faktura för hand, vem som laddade upp ett dokument | Att den som lade in en faktura inte själv kan attestera den |
 | Medlemmar som lämnar motioner till stämman | Namn och lägenhet som medlemmen skrivit, motionens text och styrelsens yttrande | Förbereda stämman och kallelsen |

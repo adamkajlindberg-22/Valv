@@ -6,7 +6,8 @@ import {
   svaraRevisorsfraga, taTillbakaRevisorsfraga, type LiveBeslut, type LiveFaktura, type Mig, type Revisorsfraga,
 } from './data'
 import { skydda } from './hjalp'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
+import { FRAGA_OM } from './genvag'
 import { datumIhop as datumMedAr, felText, kr } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
@@ -15,7 +16,6 @@ import { pappersark, skrivUtPapper } from './papper.ts'
 // styrelsen ser den på Idag, och revisorn ser svaret här.
 
 // Fakturasidan och kontrollrapporten skickar hit med fakturan vald.
-export const FRAGA_OM = 'valv-revisor-fraga'
 const POPUP = 'Webbläsaren stoppade fönstret med utskriften. Tillåt fönster från Styrsam och försök igen.'
 const kort = (t: string, n = 90) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
 

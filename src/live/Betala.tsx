@@ -1,3 +1,4 @@
+import { FRAGA_OM } from './genvag'
 import { useMemo, useState } from 'react'
 import { DelaKnapp, Falt, Ikon, Knapp, Kort, Stampel, inmatning, useApp, useFler } from '../ui'
 import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, lokalIdag, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
@@ -7,7 +8,6 @@ import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
 
 // Revisorn frågar styrelsen om en faktura. Sidan Revisorns frågor öppnas med fakturan vald.
-const FRAGA_OM = 'valv-revisor-fraga'
 
 // Beloppet så som det skrivs i banken: utan mellanslag, med komma och två decimaler.
 const bankbelopp = (n: number) => n.toFixed(2).replace('.', ',')

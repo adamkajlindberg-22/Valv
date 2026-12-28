@@ -7,7 +7,7 @@ import {
 import { arIn, arNu, arsnamn, delAvAret, folj, forslag, hogreRanta, hundralapp, IN, period, rackerMed, radnamn, rakna, UT, type Budget, type Budgetrad, type Grund, type Uppfoljning } from './budget'
 import type { Allt as Platser } from './platser'
 import { Radform, Utfallsform } from './Budgetform'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { MANADER } from './bilder'
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { pappersark, skrivUtPapper } from './papper'

@@ -8,7 +8,7 @@ import {
 } from './data'
 import { SLAG, type Slag as Platsslag } from './platser'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { boendeFel as lokalFel, Boenderam as Sida } from './Boendeband'
 import { datumIhop as datumMedAr, felText } from './text'
 

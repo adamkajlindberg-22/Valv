@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import { useHitta } from './nyhetforslag'
-import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
+import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, hamtaStyrelsen, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
 import { skrivUtBestridande } from './Bedrageri'
 import { dagIhop as dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
+import { Paminn } from './Paminn'
 
 // De leverantörer styrelsen litar på. En faktura till ett känt bankgiro spärras inte.
 // Ett bankgiro som en ledamot lägger in gäller först när en annan har godkänt det, så att ingen ensam kan lägga in ett konto.
@@ -161,6 +162,11 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                         : <Markning>Väntar på en ledamot</Markning>}
                       {farSkriva && <Knapp variant="lank" disabled={arbetar === l.id} onClick={() => avvisa(l)}>Ta bort förslaget<span className="sr-only"> för {l.namn}</span></Knapp>}
                     </div>
+                  )}
+                  {farSkriva && (min || !farGodkanna) && jamfor !== l.id && (
+                    <Paminn foreningId={foreningId} minNamn={mig.namn} etikett="Påminn om bankgirot" skal={`till ${l.namn}`} om={{ typ: 'bankgiro', leverantor: l.namn }}
+                      vem={async () => (await hamtaStyrelsen(foreningId)).filter((p, i, a) => arOrdinarie(p.roll) && p.personId !== mig.personId && p.personId !== l.foreslagetAv && a.findIndex((x) => x.personId === p.personId) === i)}
+                      ingen="Ingen annan ordinarie ledamot finns i Styrsam. Bjud in en till under Styrelsen." />
                   )}
                 </li>
               )

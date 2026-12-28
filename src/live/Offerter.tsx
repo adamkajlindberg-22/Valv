@@ -9,7 +9,7 @@ import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kontrollera
 import { Filval, harVal, tomtVal, valFel, valTillFil } from './Filval'
 import { oppnaFil } from './hjalp'
 import { FRAGA_FORSLAG, OFFERT_FRAN } from './nyhetforslag'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { tal } from './lan'
 import { dagarText, dagarTill, datumIhop, felText, gemen, kr } from './text'
 

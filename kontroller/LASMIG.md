@@ -46,6 +46,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `ansokningar` | Ansökningar om andrahand, ombyggnad och medlemskap: formuläret för de boende, det som ska kollas, frågor till medlemmen, beslutet, beskedet på medlemmens sida och uppföljningen |
 | `platser` | Platser och kö: erbjudandet och svaret med den boendes egen länk, den som står på tur, skälet när någon går före, överlämningen, listan från Excel, momsen, att ställa sig i kö, en ny förening och revisorn som bara läser |
 | `bestall` | Beställ hjälp från en felanmälan: rätt firma först, texten, att medlemmens uppgifter inte lämnas ut av sig själva, taket, utkastet, händelseloggen, meddelandet till medlemmen och att revisorn inte beställer |
+| `kollega` | Nå en kollega: numren under Styrelsen, det egna numret, Påminn på alla åtta ställen med rätt personer, text och länkar, att numren inte skrivs ut eller sparas på enheten och att boende aldrig ser dem |
 | `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |

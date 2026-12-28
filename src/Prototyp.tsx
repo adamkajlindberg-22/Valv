@@ -1,6 +1,6 @@
 // Prototypen med påhittad data. Den visas bara när ingen databas är kopplad, och hämtas aldrig av den riktiga appen.
 import { Suspense, lazy, useEffect, useRef } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { Skelett, useApp } from './ui'
 import { InstallningarSida, Meny, Skal } from './Shell'
 import { t } from './motion'
@@ -78,6 +78,10 @@ function FokusVidSidbyte({ sida }: { sida: string }) {
 }
 
 export default function Prototyp() {
+  return <MotionConfig reducedMotion="user"><Prototypen /></MotionConfig>
+}
+
+function Prototypen() {
   const { sida } = useApp()
   useEffect(() => { startKlar() }, [])
   if (sida === 'logga-in') return <LoggaIn />

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { avtalLista, dagarTill, forening, IDAG, underhall } from '../data'
-import { Etikett, Ikon, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Lankkort, Markning, Sidhuvud, useApp } from '../ui'
+import { Raknare } from '../prototypdelar'
 import { kort, lista } from '../motion'
 import { Lage } from '../Shell'
 

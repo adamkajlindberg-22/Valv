@@ -5,7 +5,8 @@ import {
   arOrdinarie, avslutaForslag, dagarFran, foreslaBeslut, hamtaForslag, hamtaStyrelsen, hamtaStyrelsensEpost, lokalIdag, svaraForslag,
   STYRELSEROLLER, type Forslag, type ForslagSvar, type Ledamot, type Mig,
 } from './data'
-import { datumMedAr, felText } from './text'
+import { Paminn } from './Paminn'
+import { dagIhop, datumMedAr, felText } from './text'
 import { Bordet } from './Bilder'
 import { FRAGA_FORSLAG } from './nyhetforslag'
 
@@ -128,6 +129,8 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                       <p className="mt-2 text-muted">Frågan ställdes {datumMedAr(f.skapad)} av {namn(f.skapadAv)}. {ute ? `Svarstiden gick ut ${datumMedAr(f.svaraSenast)}.` : `Svara senast ${datumMedAr(f.svaraSenast)}.`}{f.ansvarigId ? ` Ansvarig om det blir ett beslut: ${namn(f.ansvarigId)}.` : ''}</p>
                       <div className="bordrad">{bordet(f)}{svarslista(f)}</div>
                       {!ute && <p className="mt-3 text-muted">{kvar === 0 ? '' : kvar === 1 ? 'En ledamot har inte svarat än.' : `${kvar} ledamöter har inte svarat än.`}</p>}
+                      {!ute && farSkriva && <Paminn foreningId={foreningId} minNamn={mig.namn} etikett="Påminn dem som inte har svarat" om={{ typ: 'fraga', fraga: f.text, senast: dagIhop(f.svaraSenast) }}
+                        vem={ordinarie.filter((l) => l.personId !== mig.personId && !f.svar.some((s) => s.personId === l.personId))} />}
                       {ute && <p className="mt-3 flex max-w-prose items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Alla hann inte svara. Ta upp frågan på nästa möte.</p>}
                       {jagOrdinarie && !ute && <SvaraForm f={f} mitt={mitt?.svar ?? null} klar={(status) => {
                         meddela(status === 'beslutat' ? 'Alla har svarat, och ingen har sagt nej. Beslutet är fattat och finns under Beslut att följa upp.' : status === 'till_mote' ? 'Frågan är flyttad till nästa möte.' : 'Ditt svar är sparat.')

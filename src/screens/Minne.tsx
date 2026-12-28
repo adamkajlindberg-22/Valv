@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { dokTyper, dokument, forslagFragor, kunskap, type Svar } from '../data'
-import { Etikett, Falt, Ikon, Kallor, Knapp, Markning, Sidhuvud, Skelett, inmatning, rulla } from '../ui'
+import { Etikett, Falt, Ikon, Knapp, Markning, Sidhuvud, Skelett, inmatning, rulla } from '../ui'
+import { Kallor } from '../prototypdelar'
 import { kort, lista, t } from '../motion'
 import { Lage, Planerat } from '../Shell'
 

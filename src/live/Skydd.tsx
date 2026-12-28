@@ -5,6 +5,7 @@ import {
   harUppdragIdag, lamnaJavsdeklaration, lasRutin, laggTillBehorighet, lokalIdag, taBortBehorighet,
   type Behorighet, type BehorighetTyp, type Jav, type Javsdeklaration, type Ledamot, type Leverantor, type Mig, type RutinLasning, type Uppdrag,
 } from './data'
+import { Paminn } from './Paminn'
 import { MEJL_OM_BETALNING, rutinText, rutinVersion } from './rutin'
 import { dagIhop as dag, felText } from './text'
 
@@ -270,6 +271,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
         <section aria-labelledby="styrelsens" data-test="javsoversikt">
           <h2 id="styrelsens" className="text-h3">Styrelsen {ar}</h2>
           <p className="mt-1 text-muted">{saknas.length === 0 ? 'Alla i styrelsen har lämnat sin deklaration.' : `${lamnat.length} av ${styrelsen.length} har lämnat sin deklaration.`}{saknas.length > 0 ? ` Kvar: ${saknas.map((s) => s.personId === mig.personId ? 'du' : fornamn(s.namn)).join(', ')}.` : ''}</p>
+          {farSkriva && <Paminn foreningId={foreningId} minNamn={mig.namn} etikett="Påminn dem som är kvar" om={{ typ: 'jav', ar }} vem={saknas.filter((s) => s.personId !== mig.personId)} />}
           {aktivaJav.length > 0 && (
             <ul className="mt-4 ark">
               {aktivaJav.map((j) => (
@@ -355,6 +357,7 @@ export function RutinSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
           <section aria-labelledby="vilka" data-test="rutin-lasare">
             <h2 id="vilka" className="text-h3">Vilka har läst den</h2>
             <p className="mt-1 text-muted">{inte.length === 0 ? 'Alla i styrelsen har läst den här versionen.' : `${harLast.length} av ${styrelsen.length} har läst den här versionen.`}</p>
+            {farSkriva && <Paminn foreningId={foreningId} minNamn={mig.namn} etikett="Påminn dem som inte har läst" om={{ typ: 'rutin' }} vem={inte.filter((s) => s.personId !== mig.personId)} />}
             <ul className="mt-4 ark">
               {styrelsen.map((s) => {
                 const l = last.find((x) => x.personId === s.personId && x.version === v)

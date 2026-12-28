@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect } from 'react'
-import { MotionConfig } from 'motion/react'
 import { AppProvider, useApp } from './ui'
 import { arLive } from './live/lage'
 import { glomMissade, useOmgang } from './live/nat'
@@ -36,12 +35,10 @@ function Innehall() {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <AppProvider>
-        <button onClick={() => { const m = document.getElementById('innehall'); m?.focus(); m?.scrollIntoView() }}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-knapp focus:bg-card focus:p-3">Hoppa till innehållet</button>
-        <Innehall />
-      </AppProvider>
-    </MotionConfig>
+    <AppProvider>
+      <button onClick={() => { const m = document.getElementById('innehall'); m?.focus(); m?.scrollIntoView() }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-knapp focus:bg-card focus:p-3">Hoppa till innehållet</button>
+      <Innehall />
+    </AppProvider>
   )
 }

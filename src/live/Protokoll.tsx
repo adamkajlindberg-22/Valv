@@ -6,7 +6,7 @@ import {
   type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
 } from './data'
 import { oppnaFil } from './hjalp'
-import { OPPNA_PROTOKOLL } from './Moten'
+import { OPPNA_PROTOKOLL } from './genvag'
 import { MotetsInspelning } from './Inspelning'
 import { arVisning } from './klient'
 import { dag, dagarTill, datumMedAr, felText, svDatum } from './text'

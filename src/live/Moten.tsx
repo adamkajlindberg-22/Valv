@@ -9,18 +9,14 @@ import { SLAG, vantar as vantarPaBeslut, type Ansokan } from './ansokan'
 import { dag, dagarText, dagarTill, felText, gemen, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 import { MotetsInspelning } from './Inspelning'
+import { moteRubrik, OPPNA_PROTOKOLL, veckodag } from './genvag'
 
 // Styrelsemötet före mötet: dag, tid och plats, dagordningen och kallelsen. Styrsam skickar inte kallelsen.
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
 
-export const OPPNA_PROTOKOLL = 'valv-oppna-protokoll'
 type Vantar = { f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; fs?: Forslag[]; ans?: Ansokan[] }
 
 const uppraknat = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l[l.length - 1]}`)
-const veckodag = (datum: string, ar = false) => new Date(datum + 'T12:00:00')
-  .toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', ...(ar ? { year: 'numeric' } : {}) })
-const stor = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
-export const moteRubrik = (m: { datum: string; tid: string }) => `${stor(veckodag(m.datum))} klockan ${klockan(m.tid)}`
 const narText = (datum: string) => { const n = dagarTill(datum); return n === 0 ? 'I dag' : n === 1 ? 'I morgon' : n > 1 ? `Om ${dagarText(n)}` : `För ${dagarText(-n)} sedan` }
 
 // Dagordningen börjar med de punkter varje styrelsemöte har. Det som väntar i Styrsam läggs in som egna punkter.

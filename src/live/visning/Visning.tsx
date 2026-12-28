@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Falt, inmatning, Knapp, DelaKnapp } from '../../ui'
 import { kanDela } from '../../dela'
 import { startKlar } from '../../start'
 import { visaSom } from '../klient'
 import { LiveFormular, LiveInbjudan, Styrelsen } from '../LiveApp'
-import { MittArende } from '../MittArende'
-import { Boendesidan } from '../FranStyrelsen'
-import { MinPlatsko, StallIKo } from '../Platsko'
+import { lat } from '../lat'
 import { PLATS_NYCKEL } from './platser'
 import { ARENDE_NYCKEL, forberedInbjudan, formularNyckel, INBJUDAN_NYCKEL, NY_LEDAMOT_EPOST, sattLage, type Abonnemangslage } from './server'
+
+const MittArende = lat(() => import('../MittArende').then((m) => m.MittArende))
+const Boendesidan = lat(() => import('../FranStyrelsen').then((m) => m.Boendesidan))
+const MinPlatsko = lat(() => import('../Platsko').then((m) => m.MinPlatsko))
+const StallIKo = lat(() => import('../Platsko').then((m) => m.StallIKo))
 
 // Visningsläget: den riktiga appen med en påhittad förening. Överst väljer man vem man är,
 // och allt under raden är exakt det den personen skulle se. Inget sparas.
@@ -152,7 +155,7 @@ export function Visning() {
           {!styrelsevy && <p className="visningsrad-roll text-help text-muted">{vem.vy === 'arende' && arendeNyckel !== ARENDE_NYCKEL ? 'Så följer medlemmen det du skickade nyss. Med sin egen länk ser medlemmen bara sitt eget ärende, utan konto.' : vem.om}</p>}
         </div>
       </section>
-      {klar && (
+      {klar && <Suspense fallback={null}>{
         vemId === 'ny' ? <Styrelsen key={`ny-${version}`} />
           : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} vill={vill} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
           : vem.vy === 'arende' ? <MittArende key={`folj-${arendeNyckel}-${version}`} nyckel={arendeNyckel} />
@@ -162,7 +165,7 @@ export function Visning() {
             : <StallIKo key={`stall-${version}`} nyckel={formularNyckel()} slag={ko.slag} oppna={(nyckel) => { setKo({ nyckel }); scrollTo(0, 0) }} hem={() => { setVemId('boende'); scrollTo(0, 0) }} />)
           : vem.vy === 'inbjudan' ? <LiveInbjudan key={`inbjudan-${version}`} nyckel={INBJUDAN_NYCKEL} efterJa={efterJa} />
           : <Styrelsen key={`${vemId}-${version}`} />
-      )}
+      }</Suspense>}
     </>
   )
 }

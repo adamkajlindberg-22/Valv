@@ -149,6 +149,21 @@ h1 { font-weight: 400; letter-spacing: -0.015em; line-height: 1.08; }
 h2 { font-weight: 400; letter-spacing: -0.012em; }
 p { margin: 0; text-wrap: pretty; }
 .knapp { text-wrap: balance; }
+/* Rörelserna: samma kurva överallt, bromsar in mot slutet, inga studsar. Webbläsaren gör dem själv.
+   En knapp ger efter lite när man trycker. Beskedet glider in och tonar ut, och linjen visar tiden som är kvar att ångra. */
+button.knapp:active:not(:disabled) { scale: 0.98; }
+@keyframes glid-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes glid-ut { to { opacity: 0; transform: translateY(8px); } }
+@keyframes rinner-ut { to { transform: scaleX(0); } }
+.glid-in { animation: glid-in .22s cubic-bezier(.2, 0, 0, 1); }
+.glid-ut { animation: glid-ut .22s cubic-bezier(.2, 0, 0, 1) forwards; }
+.rinner-ut { transform-origin: left; animation: rinner-ut 10s linear forwards; }
+.linje.glider { transition: transform .22s cubic-bezier(.2, 0, 0, 1), width .22s cubic-bezier(.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  button.knapp:active:not(:disabled) { scale: none; }
+  .glid-in, .glid-ut { animation: none; }
+  .linje.glider { transition: none; }
+}
 *:focus-visible { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 4px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }

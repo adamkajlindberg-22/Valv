@@ -85,14 +85,14 @@ function pdf(rubrik: string, rader: string[]): Blob {
 /* ---------------------------------------------------------------- föreningen som visas */
 
 export const PERSONER = [
-  { id: 'p1', namn: 'Birgitta Holm', roll: 'ordforande', firmatecknare: true, epost: 'birgitta.holm@exempel.se' },
-  { id: 'p2', namn: 'Erik Sandberg', roll: 'sekreterare', firmatecknare: true, epost: 'erik.sandberg@exempel.se' },
-  { id: 'p3', namn: 'Anna Ek', roll: 'kassor', firmatecknare: true, epost: 'anna.ek@exempel.se' },
-  { id: 'p4', namn: 'Johan Nilsson', roll: 'ledamot', firmatecknare: false, epost: 'johan.nilsson@exempel.se' },
-  { id: 'p5', namn: 'Leila Haddad', roll: 'ledamot', firmatecknare: false, epost: 'leila.haddad@exempel.se' },
+  { id: 'p1', namn: 'Birgitta Holm', roll: 'ordforande', firmatecknare: true, epost: 'birgitta.holm@exempel.se', telefon: '070-174 06 05' },
+  { id: 'p2', namn: 'Erik Sandberg', roll: 'sekreterare', firmatecknare: true, epost: 'erik.sandberg@exempel.se', telefon: '070-174 06 18' },
+  { id: 'p3', namn: 'Anna Ek', roll: 'kassor', firmatecknare: true, epost: 'anna.ek@exempel.se', telefon: '070-174 06 23' },
+  { id: 'p4', namn: 'Johan Nilsson', roll: 'ledamot', firmatecknare: false, epost: 'johan.nilsson@exempel.se', telefon: '070-174 06 38' },
+  { id: 'p5', namn: 'Leila Haddad', roll: 'ledamot', firmatecknare: false, epost: 'leila.haddad@exempel.se', telefon: '070-174 06 41' },
   { id: 'p6', namn: 'Per Åström', roll: 'suppleant', firmatecknare: false, epost: 'per.astrom@exempel.se' },
   { id: 'p7', namn: 'Maria Lund', roll: 'suppleant', firmatecknare: false, epost: 'maria.lund@exempel.se' },
-  { id: 'p8', namn: 'Gunnar Berglund', roll: 'revisor', firmatecknare: false, epost: 'gunnar.berglund@exempel.se' },
+  { id: 'p8', namn: 'Gunnar Berglund', roll: 'revisor', firmatecknare: false, epost: 'gunnar.berglund@exempel.se', telefon: '070-174 06 57' },
 ]
 
 function fil(vag: string, rubrik: string, rader: string[]) { filer.set(vag, pdf(rubrik, rader)); return vag }
@@ -104,7 +104,7 @@ export function borjaOm() {
   filer.clear()
   const F = FORENING
   db.foreningar = [{ id: F, namn: 'Brf Linden', orgnr: '769612-3456', typ: 'brf', formular_nyckel: FORMULAR_NYCKEL, jour_telefon: '08-465 004 10', forvaltare: 'Exempelförvaltning AB, teknisk förvaltning, 08-465 004 20', betalar_sjalv: true, boarea: 2940, verifierad: tid(-300) }]
-  db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost }))
+  db.personer = PERSONER.map((p) => ({ id: p.id, namn: p.namn, auth_user_id: 'u-' + p.id, epost: p.epost, telefon: p.telefon ?? null }))
   db.roller = PERSONER.map((p, i) => ({ id: 'r' + (i + 1), forening_id: F, person_id: p.id, roll: p.roll, firmatecknare: p.firmatecknare, mandat_fran: dag(p.id === 'p6' ? -12 : -200), mandat_till: null }))
   // Per Åström valdes in för tolv dagar sedan, så att genomgången för den som är ny syns på hans Idag.
   db.attestordning = [{ forening_id: F, grans: 25000, suppleanter_attesterar: false, beslutad: dag(-200), beslut: `Styrelsemöte ${dagOrd(-200)}, § 7`, foreslagen_grans: null, foreslaget_suppleanter: null, foreslaget_beslut: null, foreslaget_av: null, foreslaget_nar: null, historik: [] }]
@@ -1841,6 +1841,19 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!farSkriva(pid)) return ok([])
       const ids = new Set(db.roller.filter((r) => STYRELSE.includes(r.roll as string) && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag())).map((r) => r.person_id))
       return ok(db.personer.filter((p) => ids.has(p.id) && p.epost).map((p) => ({ namn: p.namn, epost: p.epost })))
+    }
+    case 'styrelsens_kontakt': {
+      if (!pid) return ok([])
+      const ids = new Set(db.roller.filter((r) => (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag())).map((r) => r.person_id))
+      return ok(db.personer.filter((p) => ids.has(p.id)).map((p) => ({ person_id: p.id, epost: p.epost ?? null, telefon: p.telefon ?? null })))
+    }
+    case 'satt_min_telefon': {
+      const p = db.personer.find((x) => x.id === pid)
+      const t = String(a.p_telefon ?? '').trim().replace(/\s+/g, ' ')
+      if (!p) return fel('Bara den som har ett uppdrag i en förening kan lägga in sitt nummer', '42501')
+      if (t && (!/^[0-9+][0-9 ()-]{5,19}$/.test(t) || t.replace(/\D/g, '').length < 6)) return fel('Skriv telefonnumret med siffror, till exempel 070-123 45 67', '22023')
+      p.telefon = t || null
+      return ok(p.telefon)
     }
     case 'ta_bort_protokollutkast': {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)

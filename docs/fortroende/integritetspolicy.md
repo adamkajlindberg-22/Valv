@@ -16,6 +16,7 @@ Den här texten är till dem som besöker hemsidan, registrerar en förening ell
 | --- | --- | --- | --- |
 | Registreringen på hemsidan: föreningens namn och organisationsnummer, antal hushåll, ditt namn, din roll i styrelsen, e-post, telefon om du lämnar det och ditt meddelande | Kontrollera hos Bolagsverket att du sitter i styrelsen, lägga upp föreningen och kontakta dig om Styrsam | Berättigat intresse, och åtgärder innan ett avtal ingås | Tolv månader, sedan raderas registreringen |
 | Ditt konto: namn, e-postadress och vilka föreningar och roller du har | Logga in och visa rätt förening | Avtalet med föreningen | Så länge du har en roll i en förening som använder Styrsam |
+| Ditt telefonnummer, om du själv lägger in det under Styrelsen | Låta styrelsen och revisorn i din förening nå dig. De boende ser det aldrig | Berättigat intresse | Tills du tar bort det, annars till natten efter att ditt sista uppdrag är slut |
 | Vilka dagar du har öppnat appen. Inte vad du läste eller hur länge | Se om föreningen kommer igång, och påminna den som inte har öppnat appen | Berättigat intresse | 13 månader |
 | Synpunkter du skriver under Tyck till om Styrsam | Förbättra Styrsam och svara dig om du vill ha svar | Berättigat intresse | 24 månader |
 | Beställningen och faktureringen: föreningens fakturaadress, mottagare och referens, och namnet på den som beställde | Ta betalt och följa bokföringslagen | Avtalet med föreningen och rättslig förpliktelse | Till och med det sjunde året efter det år räkenskapsåret avslutades |

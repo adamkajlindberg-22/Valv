@@ -4,7 +4,7 @@ import { hamtaUtkast, useUtkast } from '../utkast'
 import { lamnaSynpunkt } from './data'
 import { arVisning } from './klient'
 import { Kontakt } from './Kontakt'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { felText } from './text'
 
 // Synpunkter om Styrsam går till oss som bygger tjänsten, inte till styrelsen. Ingen i föreningen läser dem i appen.

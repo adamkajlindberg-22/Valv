@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { andelAvAret, attestgrans, bankgiroKontroller, bankgiroLarm, budget, fakturor, kr, type Faktura } from '../data'
-import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Raknare, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Lankkort, Markning, Sidhuvud, useApp } from '../ui'
+import { Raknare } from '../prototypdelar'
 import { Lage } from '../Shell'
 import { t } from '../motion'
 

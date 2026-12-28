@@ -6,7 +6,7 @@ import {
 } from './data'
 import { bestridandeBrev, RAD_VID_BEDRAGERI, type Grund, type Tecken } from './bedrageri'
 import { datumMedAr, felText } from './text'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { skrivUtPapper } from './papper.ts'
 
 // Det som en faktura kan gälla. Listorna hämtas en gång per sida.

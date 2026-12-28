@@ -6,7 +6,7 @@ import {
   avslaRegistrering, godkannRegistrering, hamtaDriftlage, hamtaFelrapporter, hamtaRegistreringar, hamtaSynpunkter, nyaKontonStangda,
   type Driftlage, type Felrapport, type Godkand, type Registrering, type Synpunkt,
 } from './drift'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { ROLLNAMN } from './BjudIn'
 import { dag, dagOchTid, datumMedAr, felText } from './text'
 

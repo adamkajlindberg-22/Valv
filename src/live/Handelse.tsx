@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, Mer } from '../ui'
-import { hamtaForeningsuppgifter, hamtaHandelseuppgifter, sparaHandelseuppgift, taBortHandelseuppgift, type Handelseuppgift, type NyHandelseuppgift } from './data'
+import { hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaKontakter, hamtaStyrelsen, sparaHandelseuppgift, taBortHandelseuppgift, type Handelseuppgift, type NyHandelseuppgift } from './data'
 import { LAGEN, TYPNAMN, type Handelsetyp } from './handelse'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { dagOchTid, felText, ihop } from './text'
 import { hamtaKopia, lasbarUtanNat, sparaKopia, type Kopia } from './utannat'
 
@@ -30,6 +30,18 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
     Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon ?? '', () => null)]).then(([l, j]) => { if (borta) return; setSparad(null); setLista(l); setJour(j); if (j !== null) sparaKopia({ foreningId, foreningNamn, jour: j, lista: l }) }, (e) => { const k = hamtaKopia(); if (!borta && k?.foreningId === foreningId) { setSparad(k); setLista(k.lista); setJour(k.jour) } else if (!borta) { setFel(felText(e)); setJour((j) => j ?? null) } })
     return () => { borta = true }
   }, [foreningId, foreningNamn, version, kopia])
+  // Styrelsens egna nummer visas här men sparas inte på enheten och följer inte med på pappret som sätts upp.
+  const [kollegor, setKollegor] = useState<{ id: string; namn: string; telefon: string }[]>([])
+  useEffect(() => {
+    if (kopia) return
+    let borta = false
+    Promise.all([hamtaStyrelsen(foreningId), hamtaKontakter(foreningId)]).then(([sty, k]) => {
+      const lista = sty.filter((l, i, a) => l.roll !== 'revisor' && a.findIndex((x) => x.personId === l.personId) === i)
+        .map((l) => ({ id: l.personId, namn: l.namn, telefon: k.find((x) => x.personId === l.personId)?.telefon ?? '' })).filter((l) => l.telefon)
+      if (!borta) setKollegor(lista)
+    }, () => { /* sidan fungerar utan dem */ })
+    return () => { borta = true }
+  }, [foreningId, kopia])
   if (redigerar) return <UppgiftForm foreningId={foreningId} rad={redigerar.rad} slag={redigerar.slag} klar={(t) => { setRedigerar(null); if (t) { meddela(t); setVersion((v) => v + 1) } }} />
   const bort = async (h: Handelseuppgift) => {
     try { await taBortHandelseuppgift(foreningId, h.id); meddela(`${h.rubrik} är borttaget.`); setTarBort(null); setVersion((v) => v + 1) }
@@ -119,6 +131,13 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
       {lista && (
         <div className="mt-10 space-y-10">
           {del('ring', 'hand-ring', 'Vi ringer', farSkriva ? 'Lägg in hissfirman, elektrikern, låsfirman och försäkringsbolaget. Numren syns då också vid rätt händelse ovanför.' : 'Styrelsen har inte lagt in några nummer än.', 'Lägg till ett nummer')}
+          {!sparad && kollegor.length > 0 && (
+            <section aria-labelledby="hand-styrelsen" className="utskrift-dold" data-test="handelse-styrelsen">
+              <h2 id="hand-styrelsen" className="text-h3">Styrelsen</h2>
+              <ul className="ark mt-3">{kollegor.map((l) => <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-6"><span className="font-bold">{l.namn}</span><Ring nr={l.telefon} namn={l.namn} /></li>)}</ul>
+              <p className="mt-2 text-help text-muted">Styrelsens egna nummer följer inte med när sidan skrivs ut.</p>
+            </section>
+          )}
           {del('plats', 'hand-plats', 'Här sitter det', farSkriva ? 'Lägg in var huvudkranen för vattnet, elcentralen och brandsläckarna sitter.' : 'Styrelsen har inte lagt in några platser än.', 'Lägg till en plats')}
           {!sparad && <div className="utskrift-dold"><Knapp ikon="dokument" onClick={() => {
             // Alla händelser fälls ut på pappret, och fälls ihop igen efteråt.

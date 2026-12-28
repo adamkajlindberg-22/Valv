@@ -4,7 +4,7 @@ import { hamtaUtkast, useUtkast } from '../utkast'
 import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, klockan } from './text'
 import { DAGORDNING, stammansFrister, type Frist } from './stamma'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
 const VECKOR: [number, string][] = [[2, 'Två veckor före'], [3, 'Tre veckor före'], [4, 'Fyra veckor före'], [6, 'Sex veckor före']]

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaBoarea, hamtaLan, lokalIdag, sparaBoarea, sparaLan, taBortLan, type Lan, type NyttLan } from './data'
 import { omsattning, procent, summera, tal } from './lan'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 
 const hela = (n: number) => kr(Math.round(n))

@@ -31,6 +31,7 @@
     "test:ansokan": "node --experimental-strip-types --test scripts/ansokan.test.mjs",
     "test:platser": "node --experimental-strip-types --test scripts/platser.test.mjs",
     "test:bestallning": "node --experimental-strip-types --test scripts/bestallning.test.mjs",
+    "test:paminnelse": "node --experimental-strip-types --test scripts/paminnelse.test.mjs",
     "test:offert": "node --experimental-strip-types --test scripts/offert.test.mjs"
   },
   "dependencies": {

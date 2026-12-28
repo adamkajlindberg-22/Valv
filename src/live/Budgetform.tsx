@@ -3,7 +3,7 @@ import { Falt, inmatning, Knapp, Kort, Sidhuvud, useApp, UtkastRad } from '../ui
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { sattKostnadsslag, sparaBudget, sparaUtfall } from './data'
 import { arIn, arsnamn, FAKTURASLAG, IN, period, radnamn, rakna, slagFor, SLAGNAMN, summaPerSlag, tips, UT, type Budget, type Budgetrad, type Grund, type Slag } from './budget'
-import { FelRad } from './Sidor'
+import { FelRad } from './FelRad'
 import { tal } from './lan'
 import { datumIhop, felText, kr } from './text'
 

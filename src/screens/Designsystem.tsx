@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
-import { Bagar, Etikett, Falt, Ikon, Knapp, Kort, Markning, Raknare, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
+import { Etikett, Falt, Ikon, Knapp, Kort, Markning, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
+import { Bagar, Raknare } from '../prototypdelar'
 import { kort, lista, t, tempo } from '../motion'
 
 const farger = [

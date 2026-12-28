@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import { Ikon, Knapp, inmatning, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { BOENDERUBRIK, Boendeband, EgenLank } from '../live/Boendeband'
-import { t } from '../motion'
 import { DELAR, SKAL, type Del, type Formularsansokan, type Skal } from '../live/ansokan'
 
 type Typ = { id: string; namn: string; hjalp: string }
@@ -122,9 +120,8 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
           : <h1 key="skriv" className={BOENDERUBRIK}>Skriv till styrelsen</h1>}
       </Boendeband>
       <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">
-        <AnimatePresence mode="wait">
           {ref ? (
-            <motion.main key="tack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={t('lugn')}>
+            <main key="tack" className="glid-in">
               <p>{soker && svarar
                 ? `Styrelsen har fått din ansökan och prövar den så snart den kan. Vänta med att ${andrahand ? 'hyra ut' : 'börja bygga'} tills du har fått beskedet.${kvitto?.lank ? ' Det ser du med länken nedan.' : ''}`
                 : !svarar
@@ -147,9 +144,9 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                   <p className="mt-1 text-help text-muted">Bara i prototypen.</p>
                 </div>
               )}
-            </motion.main>
+            </main>
           ) : (
-            <motion.main key="form" exit={{ opacity: 0 }} transition={t('snabb')}>
+            <main key="form">
               <p className="text-muted">{svarar
                 ? 'Styrelsen läser allt som kommer in och svarar så snart någon har tittat på det. Styrelsen arbetar ideellt.'
                 : 'Styrelsen kan just nu inte svara via det här formuläret. Behöver du ett svar, lägg en lapp i styrelsens brevlåda.'}</p>
@@ -288,9 +285,8 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                 <Knapp variant="primar" type="submit" full disabled={skickar}>{skickar ? 'Skickar' : soker ? 'Skicka ansökan' : 'Skicka till styrelsen'}</Knapp>
                 <p className="text-help text-muted">{soker ? `Styrelsen och föreningens revisor kan läsa ansökan. ${andrahand ? 'Föreningen sparar den medan du hyr ut och två år efter.' : 'En beviljad ombyggnad sparas så länge föreningen använder Styrsam, så att nästa styrelse vet vad som är ändrat i huset.'}` : 'Bara styrelsen läser det du skriver. Föreningen sparar meddelandet medan ärendet pågår och två år efter.'} <a href="../integritet/" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-ink underline decoration-brass underline-offset-4">Så hanteras personuppgifter</a></p>
               </form>
-            </motion.main>
+            </main>
           )}
-        </AnimatePresence>
       </div>
     </div>
   )

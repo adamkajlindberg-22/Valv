@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { forening, justering } from '../data'
-import { Bagar, Dialog, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Bagar, Dialog } from '../prototypdelar'
 import { ease, t } from '../motion'
 import { Lage } from '../Shell'
 

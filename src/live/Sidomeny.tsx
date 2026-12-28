@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ikon, Logo, useApp } from '../ui'
-import { MENY, menyFor } from './Sidor'
+import { MENY, menyFor } from './meny'
 import type { Mig } from './data'
 
 const FRAGA = '(min-width: 1024px)'

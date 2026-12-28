@@ -4,7 +4,8 @@ import {
   dagarTill, datumText, forsaljning, kr, medlemmar, overlatelseavgift, pantsattaLagenheter, pantsattningar,
   pantsattningsavgift, prisbasbelopp,
 } from '../data'
-import { Etikett, Ikon, Kallor, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Etikett, Ikon, Knapp, Kort, Markning, Sidhuvud, useApp } from '../ui'
+import { Kallor } from '../prototypdelar'
 import { Lage, Planerat } from '../Shell'
 import { kort, lista, t } from '../motion'
 

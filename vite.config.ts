@@ -75,5 +75,7 @@ function avlasFiler(mode: string): Plugin {
 // base './' så att bygget fungerar från vilken sökväg som helst (även som artifact)
 export default defineConfig(({ mode }) => ({
   base: './',
+  // Appen lyssnar inte i realtid. Den delen av Supabase byts mot en tom, så att mindre behöver hämtas.
+  resolve: { alias: { '@supabase/realtime-js': resolve('src/live/utan-realtid.ts') } },
   plugins: [react(), tailwindcss(), sakerhetspolicy(mode), avlasFiler(mode), hamtaForst(!!loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL)],
 }))
