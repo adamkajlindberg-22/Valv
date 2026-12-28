@@ -105,7 +105,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                     <p className="font-bold">{underlagsrad(a)}</p>
                     {a.beskrivning && <p className="max-w-prose whitespace-pre-line">{a.beskrivning}</p>}
                     <p className="text-muted">Kom in {dag(a.skapad)}{a.svarSenast ? `. Ska besvaras senast ${dag(a.svarSenast)}` : ''}.{a.status === 'kompletteras' ? ' Medlemmen har blivit ombedd att komplettera.' : ''}</p>
-                    <p className="text-muted">{kvar.length === 0 ? 'Allt är avbockat.' : `Inte avbockat än: ${kvar.map((p) => gemen(p.text)).join(', ')}.`}</p>
+                    <p className="text-muted">{kvar.length === 0 ? 'Allt som brukar behöva kollas är avbockat.' : !a.kollat.length ? 'Inget av det som brukar behöva kollas är avbockat än.' : `Inte avbockat än: ${kvar.map((p) => gemen(p.text)).join(', ')}.`}</p>
                   </li>
                 )
               })}

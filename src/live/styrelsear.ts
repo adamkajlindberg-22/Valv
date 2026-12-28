@@ -45,6 +45,9 @@ export function raknaStyrelsear(u: Uttag, protokoll: Protokoll[], period: Period
     mer: inomVecka * 2 > svar.length ? (inomVecka === svar.length ? (svar.length === 1 ? 'Svaret kom inom en vecka.' : 'Alla fick det inom en vecka.') : `${stor(tal(inomVecka, true))} av dem inom en vecka.`) : undefined,
   })
 
+  const provade = u.ansokningar.filter((a) => (a.status === 'beviljad' || a.status === 'nekad') && inom(a.beslut_datum)).length
+  if (provade > 0) rader.push({ id: 'ansokningar', antal: provade, text: provade === 1 ? 'ansökan från en medlem är prövad' : 'ansökningar från medlemmarna är prövade' })
+
   const moten = protokoll.filter((p) => p.status !== 'utkast' && inom(p.datum))
   if (moten.length > 0) rader.push({ id: 'moten', antal: moten.length, text: moten.length === 1 ? 'styrelsemöte har ett färdigt protokoll' : 'styrelsemöten har färdiga protokoll' })
   const beslut = moten.reduce((n, p) => n + p.innehall.punkter.reduce((m, q) => m + q.beslut.filter((b) => b.text?.trim()).length, 0), 0)
@@ -70,6 +73,7 @@ export function raknaStyrelsear(u: Uttag, protokoll: Protokoll[], period: Period
   if (moten.length > 0) gjorde.push(`haft ${moten.length === 1 ? 'ett möte' : `${tal(moten.length)} möten`}`)
   if (beslut > 0) gjorde.push(`fattat ${tal(beslut, true)} beslut`)
   if (svar.length > 0) gjorde.push(`svarat på ${svar.length === 1 ? 'ett ärende' : `${tal(svar.length)} ärenden`} från er som bor här`)
+  if (provade > 0) gjorde.push(`prövat ${provade === 1 ? 'en ansökan' : `${tal(provade)} ansökningar`}`)
   if (k.attesterade.antal > 0) gjorde.push(`kontrollerat ${k.attesterade.antal === 1 ? 'en faktura' : `${tal(k.attesterade.antal)} fakturor`}`)
   const arbeten = gjort.map((r) => `– ${str(r.komponent)}: ${str(r.atgard).replace(/\.$/, '')}.`)
   const nyhet = gjorde.length === 0 && arbeten.length === 0 ? null : {

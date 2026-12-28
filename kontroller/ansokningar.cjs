@@ -109,6 +109,13 @@ const enBredd = async (b, bredd, hojd) => {
     ok(/Styrelsen har sagt ja/.test(await text('[data-test=ansokningslage]')) && /Villkor|villkor/.test(await text()), t('medlemmen läser beskedet på sin sida'))
     ok(!(await bredare()), t('medlemmens sida sticker inte ut åt sidan'))
 
+    // De boendes sida har genvägar till ansökan, och överlämningen säger vilka lägenheter som har tillstånd.
+    await som('boende'); await p.locator('[data-test=boende-ansok]').getByText('Bygga om i lägenheten').click(); await vanta(900)
+    ok(await p.locator('input[name=typ][value=ombyggnad], input[type=radio]:checked').first().isChecked() && /Skicka ansökan/.test(await text()), t('genvägen väljer ombyggnad i formuläret'))
+    await som('p1'); await till('overlamning')
+    ok(/1104/.test(await text('[data-test=overlamning-tillstand]')) && /1501/.test(await text('[data-test=overlamning-tillstand]')), t('överlämningen visar lägenheterna med tillstånd'))
+    await till('styrelsear'); ok(/ansökningar från medlemmarna är prövade/.test(await text()), t('Styrelsens år räknar ansökningarna'))
+
     // Den egna ansökan beslutas av någon annan, och den som inte är ordinarie skriver inte in beslut.
     await som('p1'); await till('ansokningar'); await knapp('Lägg in en ansökan').click(); await vanta()
     await p.getByLabel('Lägenhet', { exact: true }).fill('1201'); await p.getByLabel('Medlemmen som söker').fill('Birgitta Holm'); await knapp(/^(Spara|Lägg in)/).last().click(); await vanta(900)

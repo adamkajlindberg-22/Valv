@@ -367,7 +367,7 @@ function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
 
 /* ---------------------------------------------------------------- medlemmarnas formulär */
 
-export function LiveFormular({ nyckel, oppnaArende }: { nyckel: string; oppnaArende?: (nyckel: string) => void }) {
+export function LiveFormular({ nyckel, oppnaArende, vill = new URLSearchParams(location.search).get('vill') ?? undefined }: { nyckel: string; oppnaArende?: (nyckel: string) => void; vill?: string }) {
   const [info, setInfo] = useState<{ namn: string; samfallighet: boolean; jour: string | null; svarar: boolean } | null | undefined>(undefined)
   const [fel, setFel] = useState('')
   useEffect(() => { formularForening(nyckel).then(setInfo, (e) => setFel(felText(e))) }, [nyckel])
@@ -380,7 +380,7 @@ export function LiveFormular({ nyckel, oppnaArende }: { nyckel: string; oppnaAre
   }
   if (info === undefined) return <Ram><Skelett rader={3} /></Ram>
   return (
-    <Lamna nyckel={nyckel} foreningNamn={info.namn} samfallighet={info.samfallighet} svarar={info.svarar}
+    <Lamna nyckel={nyckel} vill={vill} foreningNamn={info.namn} samfallighet={info.samfallighet} svarar={info.svarar}
       oppnaArende={oppnaArende ? (lank) => oppnaArende(new URL(lank).searchParams.get('arende') ?? '') : undefined}
       jour={info.jour ? { visas: info.jour, tel: info.jour.replace(/[^\d+]/g, '') } : null} skicka={async (d) => {
       try {

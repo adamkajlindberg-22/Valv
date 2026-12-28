@@ -4,7 +4,7 @@ import { raknaStyrelsear } from '../src/live/styrelsear.ts'
 
 // Påhittade uppgifter i samma form som hamtaAllt lämnar dem.
 const tom = () => ({
-  attestordning: [{ grans: 25000 }], leverantorer: [{ id: 'l1', namn: 'Provrör AB' }], kontroller: [], fakturor: [], attester: [], arenden: [], beslut: [], underhall: [], bankrader: [], avstamningar: [],
+  attestordning: [{ grans: 25000 }], leverantorer: [{ id: 'l1', namn: 'Provrör AB' }], kontroller: [], fakturor: [], attester: [], arenden: [], ansokningar: [], beslut: [], underhall: [], bankrader: [], avstamningar: [],
   forslag: [], forslagSvar: [], besiktningar: [], anmarkningar: [], behorigheter: [], jav: [], javsdeklarationer: [], rutin: [], styrelsen: [], rapporter: [], nyheter: [], personer: { a: 'Birgitta Holm', b: 'Anna Ek' },
 })
 const period = { fran: '2026-01-01', till: '2026-12-31' }
@@ -54,4 +54,14 @@ test('nyheten till de boende har inga belopp, inga stoppade fakturor och inga an
   assert.match(nyhet.text, /– Trapphusen: Ny belysning\.\n/)
   assert.doesNotMatch(nyhet.text, /\d\s?kr|falsk|stoppa|anmärkning|Taket|84/)
   assert.deepEqual(huset, ['Trapphusen: Ny belysning', 'En anmärkning från besiktningarna är åtgärdad'])
+})
+
+test('ansökningar: de som fick beslut under året räknas, både ja och nej, utan att någon pekas ut', () => {
+  const d = tom()
+  const rad2 = (status, beslut_datum) => ({ slag: 'andrahand', lagenhet: '1203', sokande: 'Karin Berg', status, beslut_datum })
+  d.ansokningar = [rad2('beviljad', '2026-02-10'), rad2('nekad', '2026-03-10'), rad2('beviljad', '2025-02-10'), rad2('ny', null), rad2('aterkallad', null)]
+  const s = raknaStyrelsear(d, [], period)
+  assert.equal(rad(s, 'ansokningar').antal, 2)
+  assert.match(s.nyhet.text, /prövat två ansökningar/)
+  assert.doesNotMatch(JSON.stringify(s), /Karin|1203/)
 })

@@ -253,7 +253,7 @@ function Sida({ forening, titel, children }: { forening: string; titel?: string;
 }
 
 // I Prova utan konto leder knappen till formuläret i visningen i stället för till en ny adress.
-export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: () => void }) {
+export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: (vill?: string) => void }) {
   const [s, setS] = useState<Boendesida | null>(null)
   const [fel, setFel] = useState('')
   const [filFel, setFilFel] = useState('')
@@ -283,8 +283,17 @@ export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: () => v
     <Sida forening={s.forening} titel="Från styrelsen">
       <p className="mt-3">Här skriver styrelsen till alla som bor i {s.samfallighet ? 'samfälligheten' : 'föreningen'}. Har du en felanmälan eller en fråga skriver du till styrelsen, så blir det ett ärende som du kan följa.</p>
       <div className="mt-6">{skriv
-        ? <Knapp variant="primar" onClick={skriv}>Skriv till styrelsen</Knapp>
+        ? <Knapp variant="primar" onClick={() => skriv()}>Skriv till styrelsen</Knapp>
         : <a href={`?formular=${nyckel}`} className={LANK_SOM_KNAPP}>Skriv till styrelsen</a>}</div>
+      {!s.samfallighet && (
+        <div className="mt-5" data-test="boende-ansok">
+          <p className="font-bold">Det här behöver du ansöka om</p>
+          <ul className="mt-1 flex flex-wrap gap-x-6">{([['andrahand', 'Hyra ut i andra hand'], ['ombyggnad', 'Bygga om i lägenheten']] as const).map(([k, namn]) => (
+            <li key={k}>{skriv ? <Knapp variant="lank" onClick={() => skriv(k)}>{namn}</Knapp>
+              : <a href={`?formular=${nyckel}&vill=${k}`} className="inline-flex min-h-12 items-center font-bold underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2">{namn}</a>}</li>
+          ))}</ul>
+        </div>
+      )}
       <p className="mt-4 text-help">Är något akut, som en vattenläcka, ring jouren dygnet runt{s.jour
         ? <>:<br /><a href={`tel:${jourTel}`} className="inline-flex min-h-12 items-center font-bold text-ink underline underline-offset-4">{s.jour}</a></>
         : s.samfallighet ? '. Numret finns hos styrelsen.' : '. Numret sitter på anslagstavlan.'}</p>

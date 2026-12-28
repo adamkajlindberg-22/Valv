@@ -5,8 +5,9 @@ import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from
 import {
   arLasLage, bestall, iRespit, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
-  hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut, hamtaAret, hamtaVemBetalar, type Arsuppgift,
+  hamtaAnsokningar, hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut, hamtaAret, hamtaVemBetalar, type Arsuppgift,
 } from './data'
+import { pagar, periodText, SLAG, utanBesked, vantar as provas, type Ansokan } from './ansokan'
 import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 
 // Abonnemanget: provperiod, beställning, faktura och läsläge. Läget räknas av databasen ur datumen,
@@ -265,13 +266,13 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
 // En sida att skriva ut när styrelsen byts: vilka som sitter, det som väntar och hur den nya styrelsen tar över.
 export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: string; foreningNamn: string; ab: Abonnemang | null }) {
   const { ga } = useApp()
-  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number; beslut: LiveBeslut[]; avtal: LiveAvtal[]; aret: Arsuppgift[]; sjalv: boolean | null } | null>(null)
+  const [d, setD] = useState<{ styrelsen: Ledamot[]; fakturor: LiveFaktura[]; arenden: LiveArende[]; grans: number; beslut: LiveBeslut[]; avtal: LiveAvtal[]; aret: Arsuppgift[]; sjalv: boolean | null; ans: Ansokan[] } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     Promise.all([hamtaStyrelsen(foreningId), hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaAttestgrans(foreningId),
       hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
-      hamtaAret(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null)])
-      .then(([styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv]) => setD({ styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv }), (e) => setFel(felText(e)))
+      hamtaAret(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [])])
+      .then(([styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv, ans]) => setD({ styrelsen, fakturor, arenden, grans, beslut, avtal, aret, sjalv, ans }), (e) => setFel(felText(e)))
   }, [foreningId])
   const idag = lokalIdag()
   const vantar = d?.fakturor.filter((f) => f.status !== 'attesterad') ?? []
@@ -280,8 +281,12 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald) : []
   // Det som kommer tillbaka varje år och infaller inom ett år, så att den nya styrelsen ser hela året.
   const aret = d?.aret.filter((u) => dagarTill(u.datum) <= 365) ?? []
-  const obesvarade = d?.arenden.filter((a) => a.vantar) ?? []
-  const besvarade = d?.arenden.filter((a) => !a.vantar) ?? []
+  // En ansökan står en gång, som ansökan och inte också som ärende.
+  const ansokningar = d?.ans.filter((x) => provas(x) || utanBesked(x)) ?? []
+  const tillstand = d?.ans.filter((x) => pagar(x) && !utanBesked(x)).sort((x, y) => (x.till ?? '9').localeCompare(y.till ?? '9')) ?? []
+  const vanliga = d?.arenden.filter((a) => !ansokningar.some((x) => x.arendeId === a.id)) ?? []
+  const obesvarade = vanliga.filter((a) => a.vantar)
+  const besvarade = vanliga.filter((a) => !a.vantar)
   // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
   const avtal = d?.avtal.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) >= 0 && dagarTill(a.sagUppSenast) <= 365) ?? []
 
@@ -327,6 +332,12 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
                 <Punktlista rader={besvarade} resten="Ärenden" rad={(a) => <>{a.rubrik}{a.besvarad ? `, besvarat ${dag(a.besvarad)}` : ''}</>} />
               </>
             )}
+            {ansokningar.length > 0 && (
+              <>
+                <p className="mt-4">{ansokningar.length === 1 ? 'En ansökan väntar på styrelsen:' : `${ansokningar.length} ansökningar väntar på styrelsen:`}</p>
+                <Punktlista rader={ansokningar} resten="Ansökningar" rad={(x) => <>{SLAG[x.slag].namn}, lägenhet {x.lagenhet}, {x.sokande}. {utanBesked(x) ? 'Beslutet är fattat men beskedet är inte lämnat' : `Kom in ${dag(x.skapad)}`}</>} />
+              </>
+            )}
             {d.beslut.length > 0 && (
               <>
                 <p className="mt-4">{d.beslut.length === 1 ? 'Ett beslut ska följas upp:' : `${d.beslut.length} beslut ska följas upp:`}</p>
@@ -340,6 +351,21 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               </>
             )}
           </section>
+
+          {tillstand.length > 0 && (
+            <section aria-labelledby="o-tillstand" data-test="overlamning-tillstand">
+              <h2 id="o-tillstand" className="text-h3">Lägenheter med tillstånd</h2>
+              <p className="mt-2">Styrelsen har sagt ja till det här, och det pågår eller ska börja. Villkoren står under Meny, Ansökningar.</p>
+              <ul className="mt-3 ark">
+                {tillstand.map((x) => (
+                  <li key={x.id} className="flex flex-wrap gap-x-3">
+                    <span className="min-w-40 flex-1">Lägenhet {x.lagenhet}, {SLAG[x.slag].namn.toLowerCase()}</span>
+                    <span className="text-muted">{periodText(x, idag).replace(/\.$/, '')}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {aret.length > 0 && (
             <section aria-labelledby="o-aret">

@@ -732,11 +732,11 @@ export async function formularForening(nyckel: string): Promise<{ namn: string; 
 }
 
 // betalarSjalv: sant om styrelsen betalar fakturorna i banken, falskt om förvaltaren gör det, tomt om ingen har svarat.
-export type Foreningsuppgifter = { jourTelefon: string; forvaltare: string; betalarSjalv: boolean | null }
+export type Foreningsuppgifter = { jourTelefon: string; forvaltare: string; betalarSjalv: boolean | null; samfallighet?: boolean }
 export async function hamtaForeningsuppgifter(foreningId: string): Promise<Foreningsuppgifter> {
-  const { data, error } = await supabase.from('foreningar').select('jour_telefon, forvaltare, betalar_sjalv').eq('id', foreningId).maybeSingle()
+  const { data, error } = await supabase.from('foreningar').select('jour_telefon, forvaltare, betalar_sjalv, typ').eq('id', foreningId).maybeSingle()
   kasta(error)
-  return { jourTelefon: data?.jour_telefon ?? '', forvaltare: data?.forvaltare ?? '', betalarSjalv: data?.betalar_sjalv ?? null }
+  return { jourTelefon: data?.jour_telefon ?? '', forvaltare: data?.forvaltare ?? '', betalarSjalv: data?.betalar_sjalv ?? null, samfallighet: data?.typ === 'samfallighet' }
 }
 export async function sparaForeningsuppgifter(foreningId: string, u: Foreningsuppgifter) {
   const { error } = await supabase.from('foreningar')

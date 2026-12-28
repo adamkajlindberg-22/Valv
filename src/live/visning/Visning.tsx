@@ -80,6 +80,7 @@ function Rundtur({ visa }: { visa: (vem: string, sida: string) => void }) {
 
 export function Visning() {
   const [vemId, setVemId] = useState('p1')
+  const [vill, setVill] = useState<string>()
   const [lage, setLage] = useState<Abonnemangslage>('aktiv')
   const [version, setVersion] = useState(0)
   const [klar, setKlar] = useState(false)
@@ -118,7 +119,7 @@ export function Visning() {
             <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
           <div className="visningsrad-vem">
             <Falt etikett="Du ser appen som">
-              <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => setVemId(e.target.value)}>
+              <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => { setVill(undefined); setVemId(e.target.value) }}>
                 {vemId === 'ny' && <option value="" disabled>{NY.namn}</option>}
                 {VEM.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
               </select>
@@ -148,9 +149,9 @@ export function Visning() {
       </section>
       {klar && (
         vemId === 'ny' ? <Styrelsen key={`ny-${version}`} />
-          : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
+          : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} vill={vill} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
           : vem.vy === 'arende' ? <MittArende key={`folj-${arendeNyckel}-${version}`} nyckel={arendeNyckel} />
-          : vem.vy === 'boende' ? <Boendesidan key={`boende-${version}`} nyckel={formularNyckel()} skriv={() => { setVemId('medlem'); scrollTo(0, 0) }} />
+          : vem.vy === 'boende' ? <Boendesidan key={`boende-${version}`} nyckel={formularNyckel()} skriv={(k) => { setVill(k); setVemId('medlem'); scrollTo(0, 0) }} />
           : vem.vy === 'inbjudan' ? <LiveInbjudan key={`inbjudan-${version}`} nyckel={INBJUDAN_NYCKEL} efterJa={efterJa} />
           : <Styrelsen key={`${vemId}-${version}`} />
       )}

@@ -138,7 +138,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
       </div>
       {allt && delar.length === 0 && (
         <Kort className="mt-8">
-          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, nummer och platser under Om något händer, beslut mellan möten, revisorns frågor och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
+          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, ansökningar, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, nummer och platser under Om något händer, beslut mellan möten, revisorns frågor och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
         </Kort>
       )}
     </div>

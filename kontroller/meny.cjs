@@ -5,8 +5,8 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
-const ROLLER = [['Birgitta Holm, ordförande', 25], ['Erik Sandberg, sekreterare', 14], ['Anna Ek, kassör', 23], ['Johan Nilsson, ledamot', 17], ['Per Åström, suppleant', 12], ['Gunnar Berglund, revisor', 18]];
-const ALLA = 29;
+const ROLLER = [['Birgitta Holm, ordförande', 26], ['Erik Sandberg, sekreterare', 15], ['Anna Ek, kassör', 23], ['Johan Nilsson, ledamot', 18], ['Per Åström, suppleant', 13], ['Gunnar Berglund, revisor', 18]];
+const ALLA = 30;
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {

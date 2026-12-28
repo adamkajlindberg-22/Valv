@@ -39,15 +39,17 @@ type Props = {
   svarar?: boolean
   // I visningsläget öppnas medlemmens länk inne i visningen, så att det som skickats finns kvar.
   oppnaArende?: (lank: string) => void
+  // Det som redan är valt när man kommer från en genväg, till exempel andrahand.
+  vill?: string
 }
 
 // Medlemmarnas väg in. Ingen inloggning, ett formulär, ett tydligt kvitto.
 // Nås via QR-koden på anslagstavlan eller länken i varje utskick.
-export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, skicka: tillDatabasen, svarar = true, oppnaArende }: Props) {
+export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, skicka: tillDatabasen, svarar = true, oppnaArende, vill }: Props) {
   const { ga } = useApp()
   // Telefonen kan ladda om sidan när man byter till kameran eller ett sms. Då står det man skrev kvar.
   const [forra, setForra] = useState(() => (nyckel ? hamtaUtkast<{ typ: string; lgh: string; namn: string; text: string; kontakt: string; upp?: Uppgifter }>(`formular:${nyckel}`) : null))
-  const [typ, setTyp] = useState(forra?.typ ?? '')
+  const [typ, setTyp] = useState(vill && ansokningar.some((x) => x.id === vill) && !samfallighet ? vill : forra?.typ ?? '')
   const [lgh, setLgh] = useState(forra?.lgh ?? '')
   const [namn, setNamn] = useState(forra?.namn ?? '')
   const [text, setText] = useState(forra?.text ?? '')

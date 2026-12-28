@@ -31,7 +31,7 @@ h1{font-size:46pt;margin:0 0 7mm}
 // Därifrån skriver de boende till styrelsen och läser nyheter och dokument. Gamla anslag med formulärlänken fungerar som förut.
 export async function skrivUtAnslag(flik: Window | null, foreningNamn: string, lank: string, foreningId: string) {
   if (!flik) return false
-  const jour = await hamtaForeningsuppgifter(foreningId).then((u) => u.jourTelefon, () => '')
+  const { jour, samf } = await hamtaForeningsuppgifter(foreningId).then((u) => ({ jour: u.jourTelefon, samf: !!u.samfallighet }), () => ({ jour: '', samf: true }))
   const { toString } = await import('qrcode')
   const qr = await toString(lank, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#161B24', light: '#ffffff' } })
   return skrivUtPapper(flik, pappersark({
@@ -39,7 +39,7 @@ export async function skrivUtAnslag(flik: Window | null, foreningNamn: string, l
     kropp: `<h1>Skriv till styrelsen</h1>
 <div class="hus">${GAVEL}<div class="vagg">${qr}</div><div class="sockel"></div></div>
 <p class="sa">Rikta mobilens kamera mot koden. Du behöver inte logga in.</p>
-<ul class="vad"><li>Felanmälan och frågor till styrelsen</li><li>Nyheter från styrelsen</li><li>Stadgar, ordningsregler och andra dokument</li></ul>
+<ul class="vad"><li>Felanmälan och frågor till styrelsen</li>${samf ? '' : '<li>Ansökan om andrahand eller ombyggnad</li>'}<li>Nyheter från styrelsen</li><li>Stadgar, ordningsregler och andra dokument</li></ul>
 <p class="akut">Är det akut, som en vattenläcka eller ett stopp i hissen, ring jouren direkt${jour ? ':' : '.'}</p>${jour ? `<p class="jour">${skydda(jour)}</p>` : ''}
 <p class="adress">${skydda(lank)}</p>`,
   }))
