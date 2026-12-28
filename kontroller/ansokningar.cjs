@@ -108,12 +108,22 @@ const enBredd = async (b, bredd, hojd) => {
     await som('folj')
     ok(/Styrelsen har sagt ja/.test(await text('[data-test=ansokningslage]')) && /Villkor|villkor/.test(await text()), t('medlemmen läser beskedet på sin sida'))
     ok(!(await bredare()), t('medlemmens sida sticker inte ut åt sidan'))
+    ok(!/Margareta/.test(await text('body')), t('visningsläget säger att det är den egna ansökan'))
+    // Ombyggnadens ärende är öppet tills arbetet är klart. Medlemmen skriver, styrelsen markerar, och då avslutas det.
+    await p.locator('main textarea').first().fill('Nu är badrummet klart. Intygen ligger i er brevlåda.'); await knapp('Skicka').click(); await vanta(900)
+    await som('p1'); await till('ansokningar')
+    ok(/Medlemmen har skrivit i ärendet/.test(await rad('1501', 'Ombyggnad').innerText()), t('listan säger att medlemmen har skrivit under bygget'))
+    await rad('1501', 'Ombyggnad').click(); await vanta(); ok(await knapp('Till ärendet').count() === 1, t('ärendet går att öppna från ansökan'))
 
     // De boendes sida har genvägar till ansökan, och överlämningen säger vilka lägenheter som har tillstånd.
     await som('boende'); await p.locator('[data-test=boende-ansok]').getByText('Bygga om i lägenheten').click(); await vanta(900)
     ok(await p.locator('input[name=typ][value=ombyggnad], input[type=radio]:checked').first().isChecked() && /Skicka ansökan/.test(await text()), t('genvägen väljer ombyggnad i formuläret'))
     await som('p1'); await till('overlamning')
     ok(/1104/.test(await text('[data-test=overlamning-tillstand]')) && /1501/.test(await text('[data-test=overlamning-tillstand]')), t('överlämningen visar lägenheterna med tillstånd'))
+    await till('ansokningar'); await rad('1501', 'Ombyggnad').click(); await vanta(); await knapp('Arbetet är klart').click(); await vanta(300)
+    ok(/Medlemmens ärende avslutas samtidigt/.test(await text('[data-test=folj]')), t('styrelsen ser att ärendet avslutas samtidigt'))
+    await knapp('Spara').click(); await vanta(1200); await som('folj')
+    ok(/Ärendet är avslutat/.test(await text()), t('ärendet avslutas när arbetet är klart')); await som('p1')
     await till('styrelsear'); ok(/ansökningar från medlemmarna är prövade/.test(await text()), t('Styrelsens år räknar ansökningarna'))
 
     // Den egna ansökan beslutas av någon annan, och den som inte är ordinarie skriver inte in beslut.

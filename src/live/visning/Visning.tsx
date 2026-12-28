@@ -144,7 +144,7 @@ export function Visning() {
               </div>
             </div>
           </details>
-          {!styrelsevy && <p className="visningsrad-roll text-help text-muted">{vem.om}</p>}
+          {!styrelsevy && <p className="visningsrad-roll text-help text-muted">{vem.vy === 'arende' && arendeNyckel !== ARENDE_NYCKEL ? 'Så följer medlemmen det du skickade nyss. Med sin egen länk ser medlemmen bara sitt eget ärende, utan konto.' : vem.om}</p>}
         </div>
       </section>
       {klar && (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp, useFler, UtkastRad } from '../ui'
 import { hamtaUtkast, sparaUtkast, useUtkast } from '../utkast'
 import {
-  andraAnsokan, avslutaAnsokan, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
+  andraAnsokan, avslutaAnsokan, avslutaArende, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
   sattKollat, skrivTillMedlem, sparaAnsokan, sparaDokument, taBortAnsokan, taBortFil, type Ansokansarende, type Dok, type LiveArende, type Mig,
 } from './data'
 import {
@@ -36,7 +36,7 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
   useEffect(() => {
     let borta = false; setFel('')
     Promise.all([hamtaAnsokningar(foreningId), hamtaDokument(foreningId)]).then(async ([l, dok]) => {
-      const oppna = l.filter((a) => a.arendeId && !a.beskedLamnat)
+      const oppna = l.filter((a) => a.arendeId && (!a.beskedLamnat || pagar(a)))
       let franArende: string | null = null
       try { franArende = sessionStorage.getItem(ANSOKAN_FRAN); sessionStorage.removeItem(ANSOKAN_FRAN) } catch { /* utan lagring väljer man på sidan */ }
       const finns = franArende ? l.find((a) => a.arendeId === franArende || a.id === franArende) : null
@@ -98,10 +98,10 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
             <section aria-labelledby="an-uthyrda" data-test="uthyrda">
               <h2 id="an-uthyrda" className="text-h3">Uthyrda i andra hand</h2>
               <p className="mt-1 text-muted">{(() => { const n = uthyrda.filter((x) => uthyrdNu(x, idag)).length, s = uthyrda.filter((x) => x.fran! > idag).length; return `${n === 0 ? 'Ingen lägenhet är uthyrd' : antalOrd(n, 'En lägenhet är uthyrd', 'lägenheter är uthyrda')} just nu${s ? `, och ${s === 1 ? 'en' : s} blir det snart` : ''}.` })()}</p>
-              <ul className="ark mt-3">{uthyrda.map((x) => <Rad key={x.id} a={x} idag={idag} oppna={() => setVald(x.id)} />)}</ul>
+              <ul className="ark mt-3">{uthyrda.map((x) => <Rad key={x.id} a={x} idag={idag} arende={x.arendeId ? allt.arenden.get(x.arendeId) : undefined} oppna={() => setVald(x.id)} />)}</ul>
             </section>
           )}
-          {byggs.length > 0 && <section aria-labelledby="an-byggs" data-test="byggs"><h2 id="an-byggs" className="text-h3">Byggs om</h2><ul className="ark mt-3">{byggs.map((x) => <Rad key={x.id} a={x} idag={idag} oppna={() => setVald(x.id)} />)}</ul></section>}
+          {byggs.length > 0 && <section aria-labelledby="an-byggs" data-test="byggs"><h2 id="an-byggs" className="text-h3">Byggs om</h2><ul className="ark mt-3">{byggs.map((x) => <Rad key={x.id} a={x} idag={idag} arende={x.arendeId ? allt.arenden.get(x.arendeId) : undefined} oppna={() => setVald(x.id)} />)}</ul></section>}
           {klara.length > 0 && (
             <section aria-labelledby="an-klara">
               <h2 id="an-klara" className="scroll-mt-24 text-h3">Avgjorda tidigare</h2>
@@ -128,6 +128,7 @@ function lage(a: Ansokan, idag: string, arende?: Ansokansarende): { text: string
     if (a.svarSenast) { const d = dagarTill(a.svarSenast); return d < 0 ? { text: `Svaret skulle ha kommit ${dagIhop(a.svarSenast)}.`, bradskar: true } : { text: `Svara senast ${dagIhop(a.svarSenast)}.`, bradskar: d <= 7 } }
     return { text: `Kom in ${dagIhop(a.skapad)}.` }
   }
+  if (pagar(a) && arende?.vantar) return { text: 'Medlemmen har skrivit i ärendet.', bradskar: true }
   if (overTiden(a, idag)) return { text: a.slag === 'andrahand' ? `${periodText(a, idag)} Har medlemmen flyttat hem?` : `${periodText(a, idag)} Är intygen lämnade?`, bradskar: true }
   if (pagar(a)) return { text: periodText(a, idag) }
   return { text: `${statusText(a)}${a.beslutDatum ? ` ${datumIhop(a.beslutDatum)}` : ''}. ${a.status === 'beviljad' ? periodText(a, idag) : ''}`.trim() }
@@ -209,7 +210,7 @@ function Ett({ a, allt, mig, foreningId, foreningNamn, far, beslutar, gor, tillb
       <div className="space-y-10">
         {beslutad(a) && <Beslut a={a} vem={a.beslutAv ? (a.beslutAv === mig.personId ? 'dig' : allt.namn[a.beslutAv] ?? null) : null} idag={idag} beslutar={beslutar} gor={gor} />}
         {utanBesked(a) && far && <Besked a={a} arende={arende} mig={mig} foreningNamn={foreningNamn} gor={gor} />}
-        {a.beskedLamnat && pagar(a) && <Folj a={a} far={far} idag={idag} foreningId={foreningId} gor={gor} />}
+        {a.beskedLamnat && pagar(a) && <Folj a={a} arende={arende} far={far} idag={idag} foreningId={foreningId} gor={gor} />}
 
         <Kort>
           <section aria-labelledby="an-om">
@@ -430,7 +431,7 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
   const [text, setText] = useState(forra && forra.grund === forslag ? forra.text : forslag)
   const slang = useUtkast(nyckel, { text, grund: forslag }, text !== forslag)
   const via = !!arende?.harLank && arende.oppet
-  const [sjalv, setSjalv] = useState(!via), [avsluta, setAvsluta] = useState(true), [skickar, setSkickar] = useState(false)
+  const [sjalv, setSjalv] = useState(!via), bygge = a.slag === 'ombyggnad' && a.status === 'beviljad', [avsluta, setAvsluta] = useState(!bygge), [skickar, setSkickar] = useState(false)
   const rub = useRef<HTMLHeadingElement>(null)
   useEffect(() => { rub.current?.focus({ preventScroll: true }); rub.current?.closest('[data-test=besked]')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [])
   const lamna = async (hur: 'styrsam' | 'epost' | 'brev') => {
@@ -448,7 +449,7 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
         <div className="space-y-5">
           <label className="block"><span className="mb-2 block font-bold">Beskedet</span><textarea rows={14} className={`${inmatning} [field-sizing:content] min-h-[24rem]`} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} /></label>
           {text !== forslag && <div className="!mt-1"><Knapp variant="lank" onClick={() => setText(forslag)}>Ta tillbaka förslaget</Knapp></div>}
-          {arende?.oppet && <label className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" checked={avsluta} onChange={(e) => setAvsluta(e.target.checked)} className="size-6 shrink-0 accent-[var(--c-ink)]" />Avsluta ärendet samtidigt</label>}
+          {arende?.oppet && <label className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" checked={avsluta} onChange={(e) => setAvsluta(e.target.checked)} className="size-6 shrink-0 accent-[var(--c-ink)]" /><span>Avsluta ärendet samtidigt{bygge && <span className="block text-help text-muted">Är det öppet kan medlemmen skriva på sin sida när arbetet är klart.</span>}</span></label>}
           {!sjalv
             ? <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><Knapp variant="primar" onClick={() => lamna('styrsam')} upptagen={skickar}>{skickar ? 'Lämnar' : 'Lämna beskedet'}</Knapp><Knapp variant="lank" onClick={() => setSjalv(true)}>Lämna det på annat sätt</Knapp></div>
             : <>
@@ -467,8 +468,9 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
 }
 
 /* ---------------------------------------------------------------- efter beskedet */
-function Folj({ a, far, idag, foreningId, gor }: { a: Ansokan; far: boolean; idag: string; foreningId: string; gor: Gor }) {
-  const andrahand = a.slag === 'andrahand', sen = overTiden(a, idag)
+function Folj({ a, arende, far, idag, foreningId, gor }: { a: Ansokan; arende?: Ansokansarende; far: boolean; idag: string; foreningId: string; gor: Gor }) {
+  const andrahand = a.slag === 'andrahand', sen = overTiden(a, idag), stanger = !andrahand && !!arende?.oppet
+  const { meddelaFel } = useApp()
   const [oppen, setOppen] = useState(false), [datum, setDatum] = useState(a.till && a.till < idag ? a.till : idag), [val, setVal] = useState(tomtVal), [fel, setFel] = useState(''), [sparar, setSparar] = useState('')
   const spara = async (e: FormEvent) => {
     e.preventDefault()
@@ -485,7 +487,8 @@ function Folj({ a, far, idag, foreningId, gor }: { a: Ansokan; far: boolean; ida
         await andraAnsokan(a.id, { avslutad: datum, intyg_dokument_id: id })
       } else await avslutaAnsokan(a.id, datum)
     }, andrahand ? 'Uthyrningen är avslutad.' : 'Arbetet är klart. Uppgifterna sparas för nästa styrelse.')
-    if (!ok) { if (vag) await taBortFil(vag); setSparar('') }
+    if (!ok) { if (vag) await taBortFil(vag); setSparar(''); return }
+    if (stanger) await avslutaArende(a.arendeId!).catch(() => meddelaFel('Arbetet är sparat som klart, men ärendet är fortfarande öppet. Avsluta det under Ärenden.'))
   }
   const text = andrahand
     ? sen ? 'Tiden har gått ut. Bor medlemmen i lägenheten igen avslutar ni uthyrningen här. Vill medlemmen hyra ut längre behövs en ny ansökan.' : 'Slutar uthyrningen tidigare än planerat skriver ni in det här.'
@@ -499,6 +502,7 @@ function Folj({ a, far, idag, foreningId, gor }: { a: Ansokan; far: boolean; ida
         <form onSubmit={spara} noValidate className="mt-4"><Kort><div className="space-y-6">
           <Falt etikett={andrahand ? 'Sista dagen' : 'Klart den'}><input type="date" className={inmatning} max={idag} value={datum} onChange={(e) => setDatum(e.target.value)} /></Falt>
           {!andrahand && <Filval etikett="Intygen, om de har kommit" hjalp="En pdf eller foton. De sparas under Dokument." val={val} satt={setVal} />}
+          {stanger && <p className="text-muted">Medlemmens ärende avslutas samtidigt.</p>}
           <Felrad fel={fel} />
           <div className="flex flex-wrap gap-3"><Knapp type="submit" variant="primar" upptagen={!!sparar}>{sparar || 'Spara'}</Knapp><Knapp onClick={() => setOppen(false)}>Avbryt</Knapp></div>
         </div></Kort></form>

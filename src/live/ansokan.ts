@@ -161,7 +161,7 @@ export function beskedstext(a: Ansokan, forening: string, namn: string): string 
   if (!ja) ut.push(`Skälet är: ${gemen(punkt(a.skalNej ?? ''))}`)
   if (ja && a.villkor?.trim()) ut.push(`${a.slag === 'medlem' ? 'Bra att veta' : 'Det här gäller'}:\n${a.villkor.trim().split(/\n+/).map((x) => `– ${punkt(x)}`).join('\n')}`)
   if (ja && a.slag === 'andrahand' && a.avgift) ut.push(`Föreningen tar ut en avgift på ${kr(a.avgift)} för hela tiden. Den betalas tillsammans med årsavgiften.`)
-  if (ja && a.slag === 'ombyggnad') ut.push('Skriv till styrelsen när arbetet är klart, och skicka med intygen.')
+  if (ja && a.slag === 'ombyggnad') ut.push('Skriv till styrelsen när arbetet är klart, och lämna intygen då.')
   if (!ja) ut.push(a.slag === 'medlem'
     ? 'Tycker du att beslutet är fel kan du vända dig till hyresnämnden. Det finns en tidsgräns, så gör det snart. På hyresnämndens webbplats står hur du gör.'
     : 'Tycker du att beslutet är fel kan du vända dig till hyresnämnden, som kan ge tillståndet i stället för styrelsen. På hyresnämndens webbplats står hur du gör.')

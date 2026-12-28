@@ -286,7 +286,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   const tillstand = d?.ans.filter((x) => pagar(x) && !utanBesked(x)).sort((x, y) => (x.till ?? '9').localeCompare(y.till ?? '9')) ?? []
   const vanliga = d?.arenden.filter((a) => !ansokningar.some((x) => x.arendeId === a.id)) ?? []
   const obesvarade = vanliga.filter((a) => a.vantar)
-  const besvarade = vanliga.filter((a) => !a.vantar)
+  const besvarade = vanliga.filter((a) => !a.vantar && !tillstand.some((x) => x.arendeId === a.id))
   // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
   const avtal = d?.avtal.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) >= 0 && dagarTill(a.sagUppSenast) <= 365) ?? []
 
