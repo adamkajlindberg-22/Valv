@@ -901,7 +901,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
           : <div className="mb-10"><Knapp variant="primar" onClick={() => setNy(true)}>Skriv in ett beslut</Knapp></div>
       )}
       {beslut && beslut.length === 0 && (
-        <Kort ton="klar"><p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inga beslut väntar på uppföljning</p></Kort>
+        <Kort ton="klar"><p className="flex items-center gap-2 font-bold text-ok"><Ikon namn="klar" className="size-5" />Inga beslut väntar på uppföljning</p><p className="mt-1 max-w-prose">Skriv in besluten efter mötet, med vem som ansvarar och när. Två veckor innan står de på Idag hos den som ansvarar.</p></Kort>
       )}
       {beslut && beslut.length > 0 && (
         <ul className="ark">

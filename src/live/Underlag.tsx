@@ -63,6 +63,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     fakturor.length === 0 && 'fakturor', ansokningar.length === 0 && 'ansökningar', arenden.length === 0 && 'ärenden från medlemmarna', beslut.length === 0 && 'beslut att följa upp',
     avtal.length === 0 && 'avtal att säga upp', aret.length === 0 && 'årets uppgifter',
   ].filter((x): x is string => !!x)
+  const inget = !!d && ovrigt + fakturor.length + ansokningar.length + arenden.length + beslut.length + avtal.length + aret.length === 0
   const lista = (l: string[]) => l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} eller ${l[l.length - 1]}`
 
   return (
@@ -74,7 +75,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
       {!d && !fel && <Skelett rader={4} />}
       {d && (
         <>
-          <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut underlaget</Knapp></div>
+          {!inget && <div className="mb-10"><Knapp variant="primar" onClick={() => window.print()}>Skriv ut underlaget</Knapp></div>}
           <div className="space-y-10">
             <Punkt rubrik="Fakturor" antal={fakturor.length}>
               {sparrade.map((f) => (
@@ -174,13 +175,13 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                 ))}
               </Punkt>
             )}
-            {tomma.length === 5 && ovrigt === 0 && (
+            {inget && (
               <div className="flex items-center gap-5 py-2">
                 <Sigill className="size-16 shrink-0" />
-                <p className="max-w-prose">Inget väntar på styrelsen just nu: inga fakturor, ärenden, beslut, avtal eller årets uppgifter att ta upp.</p>
+                <p className="max-w-prose">Inget väntar på styrelsen just nu: inga fakturor, ansökningar, ärenden, beslut, avtal eller årets uppgifter att ta upp.</p>
               </div>
             )}
-            {tomma.length > 0 && tomma.length < 5 && <p className="max-w-prose text-muted" data-test="tomma">Inget att ta upp om {lista(tomma)}.</p>}
+            {tomma.length > 0 && !inget && <p className="max-w-prose text-muted" data-test="tomma">Inget att ta upp om {lista(tomma)}.</p>}
           </div>
           <p className="mt-10 max-w-prose text-help text-muted">Underlaget visar läget {datumMedAr(lokalIdag())}. Det som ändras efter det syns i Styrsam.</p>
         </>
