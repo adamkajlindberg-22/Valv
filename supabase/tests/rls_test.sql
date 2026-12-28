@@ -5352,4 +5352,127 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- 32. Ansökningar: från formuläret till beslut, besked och slut
+insert into public.personer (id, auth_user_id, namn) values ('10000000-0000-0000-0000-000000000761', '00000000-0000-0000-0000-000000000761', 'Sune Suppleant');
+insert into public.roller (forening_id, person_id, roll, mandat_fran) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000761', 'suppleant', current_date - 5);
+-- Provet av formulärets tak fyllde timmen. De ärendena räknas inte här.
+update public.arenden set skapad = skapad - interval '1 day' where kanal = 'formular';
+create temp table lankar (vad text, lank text);
+grant select, insert on lankar to anon, authenticated;
+create function pg_temp.nyckel(f uuid) returns text language sql security definer as $$ select formular_nyckel from public.foreningar where id = f $$;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare n text := pg_temp.nyckel('20000000-0000-0000-0000-00000000000a'); l text; m jsonb;
+begin
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''andrahand'', ''{"skal":"arbete","fran":"2027-03-01"}'')', n), 'en andrahandsansökan utan slutdag gick in');
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''andrahand'', ''{"skal":"arbete","fran":"2027-03-01","till":"2027-02-01"}'')', n), 'slutet före början gick in');
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''andrahand'', ''{"skal":"annat","fran":"2027-03-01","till":"2027-06-01"}'')', n), 'skälet annat utan text gick in');
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''andrahand'', ''{"skal":"arbete","fran":"i morgon","till":"2027-06-01"}'')', n), 'ett datum i ord gick in');
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''medlem'', ''{"fran":"2027-03-01"}'')', n), 'en ansökan om medlemskap gick in genom formuläret');
+  perform pg_temp.nekas(format('select * from public.skicka_ansokan(%L, ''1203'', ''Karin Berg'', ''ombyggnad'', ''{"fran":"2027-03-01","beskrivning":"Badrum","delar":["tak"]}'')', n), 'ett okänt val gick in');
+  perform pg_temp.nekas('select * from public.skicka_ansokan(''finnsinte'', ''1203'', ''Karin Berg'', ''andrahand'', ''{"skal":"arbete","fran":"2027-03-01","till":"2027-06-01"}'')', 'fel nyckel gick in');
+  select x.lank into l from public.skicka_ansokan(n, ' 1203 ', 'Karin Berg', 'andrahand', '{"skal":"arbete","fran":"2027-03-01","till":"2028-02-29","motpart":"Nils Ek","beskrivning":"Jag ska arbeta i Umeå."}', 'karin@exempel.se', true) x;
+  insert into lankar values ('andrahand', l);
+  m := public.mitt_arende(l);
+  if m ->> 'rubrik' <> 'Ansökan om andrahand från lägenhet 1203' or m ->> 'meddelande' not like 'Skäl: arbete på annan ort.%1 mars 2027 till 29 februari 2028.%Ska hyra: Nils Ek.%Umeå.'
+     or m #>> '{ansokan,status}' <> 'provas' then raise exception 'FEL: medlemmen ser fel om sin ansökan: %', m; end if;
+  select x.lank into l from public.skicka_ansokan(n, '0902', 'birgitta holm', 'ombyggnad', '{"fran":"2027-04-01","beskrivning":"Nytt badrum","delar":["vatten","el","vatten"]}') x;
+  insert into lankar values ('ombyggnad', l);
+  perform pg_temp.nekas('select * from public.ansokningar', 'en utloggad läser ansökningarna');
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; s public.ansokningar; o public.ansokningar; k uuid; ar uuid; d uuid; m jsonb;
+begin
+  select * into s from public.ansokningar where forening_id = f and lagenhet = '1203';
+  if s.slag <> 'andrahand' or s.motpart <> 'Nils Ek' or s.kontakt <> 'karin@exempel.se' or s.skapad_av is not null or s.arende_id is null then raise exception 'FEL: ansökan kom inte in rätt'; end if;
+  select * into o from public.ansokningar where forening_id = f and lagenhet = '0902';
+  if o.delar <> array['el', 'vatten'] then raise exception 'FEL: valen i ombyggnaden är fel: %', o.delar; end if;
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'' where id = %L', s.id), 'ett beslut utan dag');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date + 1 where id = %L', s.id), 'ett beslut framåt i tiden');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', beslut_datum = current_date where id = %L', s.id), 'ett nej utan skäl');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date where id = %L', o.id), 'ordföranden beviljade sin egen ansökan');
+  perform pg_temp.nekas(format('update public.ansokningar set besked = ''Ja'', besked_lamnat = now() where id = %L', s.id), 'beskedet skrevs direkt i tabellen');
+  perform pg_temp.nekas(format('select public.lamna_besked(%L, ''Styrelsen säger ja.'', ''styrsam'')', s.id), 'ett besked utan beslut');
+  update public.ansokningar set kollat = array['skal', 'tid'], status = 'beviljad', beslut_datum = current_date, beslutsform = 'mote', villkor = 'Högst ett år', avgift = 5960, till = '2028-01-31' where id = s.id;
+  select * into s from public.ansokningar where id = s.id;
+  if s.beslut_av is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som skrev in beslutet'; end if;
+  perform pg_temp.nekas(format('update public.ansokningar set avgift = 1 where id = %L', s.id), 'ett beslut ändrades utan att öppnas');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', skal_nej = ''Nej'', beslut_datum = current_date where id = %L', s.id), 'ett ja blev ett nej utan att öppnas');
+  m := public.mitt_arende((select lank from lankar where vad = 'andrahand'));
+  if m #>> '{ansokan,status}' <> 'provas' or m #>> '{ansokan,beslutad}' is not null then raise exception 'FEL: medlemmen ser beslutet innan beskedet är lämnat'; end if;
+  update public.ansokningar set status = 'ny' where id = s.id;
+  if exists (select 1 from public.ansokningar where id = s.id and (beslut_datum is not null or beslut_av is not null)) then raise exception 'FEL: det öppnade beslutet ligger kvar'; end if;
+  update public.ansokningar set status = 'beviljad', beslut_datum = current_date where id = s.id;
+  delete from public.ansokningar where id = s.id;
+  if not exists (select 1 from public.ansokningar where id = s.id) then raise exception 'FEL: en beviljad ansökan gick att ta bort'; end if;
+  perform public.lamna_besked(s.id, 'Styrelsen har beviljat din ansökan.', 'styrsam');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''ny'' where id = %L', s.id), 'beslutet öppnades efter beskedet');
+  perform pg_temp.nekas(format('update public.ansokningar set till = ''2030-01-01'' where id = %L', s.id), 'tiden ändrades efter beskedet');
+  perform pg_temp.nekas(format('update public.ansokningar set avslutad = current_date + 1 where id = %L', s.id), 'uthyrningen slutade framåt i tiden');
+  update public.ansokningar set avslutad = current_date where id = s.id;
+  if (select avslutad_av from public.ansokningar where id = s.id) is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som avslutade'; end if;
+  if (select status from public.arenden where id = s.arende_id) <> 'klart' then raise exception 'FEL: ärendet avslutades inte med beskedet'; end if;
+  m := public.mitt_arende((select lank from lankar where vad = 'andrahand'));
+  if m #>> '{ansokan,status}' <> 'beviljad' or m #>> '{ansokan,till}' <> '2028-01-31' or m #>> '{meddelanden,0,text}' not like '%beviljat%' then raise exception 'FEL: medlemmen läser inte beskedet: %', m; end if;
+
+  -- Styrelsen lägger in en ansökan själv, ur ett ärende, och lämnar beskedet med brev.
+  insert into public.arenden (forening_id, rubrik) values (f, 'Vill hyra ut') returning id into ar;
+  insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/avtal.pdf', 'ansokan', 'Överlåtelseavtalet') returning id into d;
+  insert into public.ansokningar (forening_id, slag, arende_id, lagenhet, sokande, fran, underlag_dokument_id) values (f, 'medlem', ar, '0301', 'Lisa Ny', current_date + 40, d) returning id into k;
+  perform pg_temp.nekas(format('insert into public.ansokningar (forening_id, slag, lagenhet, sokande, status) values (%L, ''medlem'', ''1'', ''X'', ''beviljad'')', f), 'en ansökan lades in som redan beviljad');
+  perform pg_temp.nekas(format('insert into public.ansokningar (forening_id, slag, lagenhet, sokande) values (''20000000-0000-0000-0000-00000000000b'', ''medlem'', ''1'', ''X'')'), 'en ansökan lades in i en annan förening');
+  update public.ansokningar set status = 'nekad', skal_nej = 'Uppfyller inte stadgarnas krav', beslut_datum = current_date where id = k;
+  perform pg_temp.nekas(format('select public.lamna_besked(%L, ''Styrelsen säger nej.'', ''styrsam'')', k), 'ett besked via Styrsam till någon utan länk');
+  perform public.lamna_besked(k, 'Styrelsen har sagt nej till ansökan.', 'brev', false);
+  if (select status from public.arenden where id = ar) <> 'pagar' then raise exception 'FEL: ärendet skulle vara öppet'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000761"}', true) \g /dev/null
+do $$
+declare o uuid := (select id from public.ansokningar where lagenhet = '0902');
+begin
+  update public.ansokningar set status = 'kompletteras', kollat = array['ritning'] where id = o;
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date where id = %L', o), 'en suppleant skrev in ett beslut');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000751"}', true) \g /dev/null
+do $$
+begin
+  if not exists (select 1 from public.ansokningar) then raise exception 'FEL: revisorn ser inte ansökningarna'; end if;
+  update public.ansokningar set lagenhet = '9';
+  if exists (select 1 from public.ansokningar where lagenhet = '9') then raise exception 'FEL: revisorn ändrade en ansökan'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare k uuid := '00000000-0000-0000-0000-000000000000';
+begin
+  if exists (select 1 from public.ansokningar) then raise exception 'FEL: Bengt i Brf Eken ser ansökningar i Brf Linden'; end if;
+  perform pg_temp.nekas(format('select public.lamna_besked(%L, ''Ett besked till någon.'', ''brev'')', k), 'ett besked på en okänd ansökan');
+end $$;
+reset role;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; n int; ar uuid; bort int;
+begin
+  -- Raderas ärendet eller dokumentet släpper ansökan bara kopplingen, även efter beskedet.
+  select arende_id into ar from public.ansokningar where lagenhet = '1203';
+  delete from public.arenden where id = ar;
+  delete from public.dokument where titel = 'Överlåtelseavtalet';
+  if exists (select 1 from public.ansokningar where (lagenhet = '1203' and arende_id is not null) or (lagenhet = '0301' and underlag_dokument_id is not null)) then raise exception 'FEL: kopplingen ligger kvar'; end if;
+  alter table public.ansokningar disable trigger ansokningar_regler;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, status, beslut_datum, fran, till, skal_nej) values
+    (f, 'andrahand', 'G1', 'Gammal', 'beviljad', current_date - 1200, current_date - 1190, current_date - 800, null),
+    (f, 'andrahand', 'G2', 'Nyss slut', 'beviljad', current_date - 1200, current_date - 1190, current_date - 700, null),
+    (f, 'ombyggnad', 'G3', 'Badrum', 'beviljad', current_date - 3000, null, null, null),
+    (f, 'ombyggnad', 'G4', 'Nej', 'nekad', current_date - 800, null, null, 'Bärande vägg'),
+    (f, 'medlem', 'G5', 'Inflyttad', 'beviljad', current_date - 800, null, null, null);
+  alter table public.ansokningar enable trigger ansokningar_regler;
+  bort := public.rensa_ansokningar();
+  select count(*) into n from public.ansokningar where lagenhet in ('G2', 'G3');
+  if bort <> 3 or n <> 2 then raise exception 'FEL: gallringen tog % och lämnade %', bort, n; end if;
+  raise notice 'ok 76: ansökningarna kommer in genom formuläret, beslutet skrivs av rätt person, beskedet ligger fast och gamla ansökningar gallras';
+end $$;
+
 rollback;
