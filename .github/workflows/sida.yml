@@ -82,6 +82,8 @@ jobs:
         run: npm run test:ansokan
       - name: Platserna och kön
         run: npm run test:platser
+      - name: Beställ hjälp från ett ärende
+        run: npm run test:bestallning
       - name: Listan till förvaltaren
         run: npm run test:forvaltarlista
       - name: Språkvakten

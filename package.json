@@ -30,6 +30,7 @@
     "test:forvaltarlista": "node --experimental-strip-types --test scripts/forvaltarlista.test.mjs",
     "test:ansokan": "node --experimental-strip-types --test scripts/ansokan.test.mjs",
     "test:platser": "node --experimental-strip-types --test scripts/platser.test.mjs",
+    "test:bestallning": "node --experimental-strip-types --test scripts/bestallning.test.mjs",
     "test:offert": "node --experimental-strip-types --test scripts/offert.test.mjs"
   },
   "dependencies": {

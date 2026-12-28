@@ -41,7 +41,7 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
       <p className="text-muted">{TYPNAMN[h.typ]}</p>
       {h.telefon && <Ring nr={h.telefon} namn={h.rubrik} />}
       {h.text && <p className="mt-1 max-w-prose whitespace-pre-line">{h.text}</p>}
-      {h.forBoende && <p className="utskrift-dold mt-2"><Markning>Syns för de boende</Markning></p>}
+      {h.forBoende && <p className="utskrift-dold mt-2"><Markning ton="mässing">Syns för de boende</Markning></p>}
       {farSkriva && (tarBort === h.id ? (
         <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-2"><span className="font-bold">Ta bort uppgiften?</span><Knapp onClick={() => bort(h)}>Ja, ta bort</Knapp><Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp></div>
       ) : (

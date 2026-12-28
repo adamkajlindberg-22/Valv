@@ -69,6 +69,8 @@ import { MotenSida, moteRubrik, OPPNA_PROTOKOLL } from './Moten'
 import { InspelningsRad } from './Inspelning'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
+import { Bestall } from './Bestall'
+import { bestallt } from './bestallning'
 import { FRAGA_OM, RevisorSida } from './Revisor'
 import { NySida, nySedd } from './Ny'
 import { DriftPaIdag, DriftSida } from './Drift'
@@ -1720,6 +1722,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
   const { ga, meddela, meddelaFel } = useApp()
   const [svarar, setSvarar] = useState<string | null>(null)
   const [loggar, setLoggar] = useState<string | null>(null)
+  const [bestaller, setBestaller] = useState<string | null>(null)
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [arenden, setArenden] = useState<LiveArende[] | null>(null)
   const [nyckel, setNyckel] = useState<string | null>(null)
@@ -1829,6 +1832,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
         forklaring={<>
           <p>Det här har kommit in via formuläret på anslagstavlan, eller lagts upp av styrelsen. Svara medlemmen och markera ärendet som klart när det är löst.</p>
           <p>Den som skrev i formuläret fick en egen länk till ärendet. Det ni skriver till medlemmen i Styrsam läser medlemmen där, och medlemmen kan svara. Medlemmen ser att det kommer från styrelsen, inte vem av er som skrev. Har medlemmen bett om mejl skickar Styrsam ett kort mejl med länken, aldrig själva texten. Svarar ni med e-post öppnas den i ditt eget mejlprogram, och ett brev skrivs ut.</p>
+          <p>Är något trasigt väljer ni Beställ hjälp. Styrsam skriver ett färdigt mejl till hissfirman, låssmeden eller förvaltaren, med ärendets nummer som ska stå på fakturan. Ni skickar det själva.</p>
           <p>I händelseloggen skriver styrelsen vad som sägs och görs, dag för dag. En rad går inte att ändra i efterhand, så loggen visar vad styrelsen har gjort om ett ärende drar ut på tiden. Styrsam ger inga juridiska råd.</p>
         </>} />
       {farSkriva && !las && (lagger
@@ -1879,6 +1883,9 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
             // Ett ärende om andrahand, ombyggnad eller överlåtelse kan prövas som ansökan. Medan den prövas avslutas ärendet med beskedet.
             const ansokan = ansokningar.find((x) => x.arendeId === a.id), provasNu = !!ansokan && (vantarPaBeslut(ansokan) || utanBesked(ansokan))
             const kanSokas = !ansokan && !mig.forening?.samfallighet, brukarSokas = ['andrahand', 'renovering', 'overlatelse'].includes(a.kategori)
+            // Hjälp beställs för det som är trasigt, inte för en ansökan. En felanmälan utan beställning visar knappen direkt.
+            const jobb = bestallt(handelser.filter((h) => h.arendeId === a.id)), kanBestallas = !ansokan && !brukarSokas, bestallForst = a.kategori === 'felanmalan' && !jobb
+            const bestall = () => { setBestaller(a.id); setSkriver(null); setSvarar(null) }
             const oppnaAnsokan = () => { visaAnsokan(ansokan?.id ?? a.id); ga('ansokningar') }
             return (
             <li key={a.id}>
@@ -1886,6 +1893,7 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
               <p className="text-help text-muted">Ärende {arendeNr(a.id)}. {a.rubrik.toLowerCase().includes((KATEGORI[a.kategori] ?? '-').toLowerCase()) ? '' : `${KATEGORI[a.kategori] ?? 'Meddelande'}. `}{!a.besvarad ? vantat(a.skapad) : `Kom in ${dag(a.skapad)}`}</p>
               {a.vantar && a.besvarad && <p className="mt-1 font-bold">Medlemmen har skrivit igen{senastFranMedlem ? ` ${dag(senastFranMedlem.skapad)}` : ''} och väntar på svar</p>}
               {ansokan && <p className="mt-1 font-bold">{provasNu && !utanBesked(ansokan) ? 'Prövas som ansökan' : utanBesked(ansokan) ? `${statusText(ansokan)}, men beskedet är inte lämnat` : `Ansökan är ${gemen(statusText(ansokan))}`}</p>}
+              {jobb && <p className="mt-1 font-bold" data-test="har-jobbet">{jobb.firma} har fått jobbet, {dag(jobb.datum)}</p>}
               {a.meddelande && <Meddelande text={a.meddelande} />}
               {(a.avsandare || a.kontakt) && (
                 <p className="mt-2 text-help text-muted">
@@ -1913,7 +1921,9 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                   <div className="mt-3 flex flex-wrap gap-3"><Knapp onClick={() => geLank(a)}>Ge en ny länk</Knapp><Knapp variant="lank" onClick={() => setTappat(null)}>Avbryt</Knapp></div>
                 </div>
               )}
-              {skriver === a.id && farSkriva
+              {bestaller === a.id && farSkriva
+                ? <Bestall a={a} nr={arendeNr(a.id)} foreningId={foreningId} foreningNamn={foreningNamn} vem={mig.namn} klar={(text) => { setBestaller(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+                : skriver === a.id && farSkriva
                 ? <SkrivTillMedlem a={a} foreningNamn={foreningNamn} tappat={() => { setSkriver(null); setTappat(a.id) }} klar={(text) => { setSkriver(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
                 : svarar === a.id && farSkriva
                 ? <SvarMedlem a={a} mig={mig} foreningNamn={foreningNamn} klar={(text) => { setSvarar(null); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
@@ -1924,11 +1934,13 @@ function Arenden({ mig, foreningId, foreningNamn, las, farSkriva }: { mig: Mig; 
                       : las || !farSkriva ? null
                       : <>
                           {(ansokan || (kanSokas && brukarSokas)) && <Knapp onClick={oppnaAnsokan}>{ansokan ? 'Öppna ansökan' : 'Pröva som ansökan'}</Knapp>}
+                          {kanBestallas && bestallForst && <Knapp onClick={bestall}>Beställ hjälp</Knapp>}
                           {a.harLank && <Knapp onClick={() => { setSkriver(a.id); setSvarar(null) }}>Skriv till medlemmen</Knapp>}
                           {!a.svar && !a.harLank && <Knapp onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara medlemmen</Knapp>}
                           {!provasNu && <Knapp onClick={() => avsluta(a)}>Markera som klart</Knapp>}
-                          {/* Finns inget kvar att välja visas inte Mer. */ (!a.svar || !a.harLank || !handelser.some((h) => h.arendeId === a.id) || (kanSokas && !brukarSokas)) && <Mer om={`ärende ${arendeNr(a.id)}`}>
+                          {/* Finns inget kvar att välja visas inte Mer. */ (!a.svar || !a.harLank || !handelser.some((h) => h.arendeId === a.id) || (kanSokas && !brukarSokas) || (kanBestallas && !bestallForst)) && <Mer om={`ärende ${arendeNr(a.id)}`}>
                             {kanSokas && !brukarSokas && <Knapp variant="lank" onClick={oppnaAnsokan}>Pröva som ansökan</Knapp>}
+                            {kanBestallas && !bestallForst && <Knapp variant="lank" onClick={bestall}>{jobb ? 'Beställ hjälp igen' : 'Beställ hjälp'}</Knapp>}
                             {!a.svar && a.harLank && <Knapp variant="lank" onClick={() => { setSvarar(a.id); setSkriver(null) }}>Svara på annat sätt</Knapp>}
                             {!a.harLank && <Knapp variant="lank" onClick={() => geLank(a)}>Ge medlemmen en länk</Knapp>}
                             {!handelser.some((h) => h.arendeId === a.id) && <Knapp variant="lank" onClick={() => setLoggar(a.id)}>Skriv i händelseloggen<span className="sr-only"> för ärende {arendeNr(a.id)}</span></Knapp>}

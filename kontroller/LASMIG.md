@@ -45,6 +45,7 @@ skriptet skriver ut sist, eller i `KONTROLL_UT` om den är satt.
 | `ekonomi` | Budget och årsavgift från ett tomt år till antagen budget och nyhet till de boende, och Jämför offerter från förfrågan till ett val med skäl, som ordförande, ledamot med jäv och revisor |
 | `ansokningar` | Ansökningar om andrahand, ombyggnad och medlemskap: formuläret för de boende, det som ska kollas, frågor till medlemmen, beslutet, beskedet på medlemmens sida och uppföljningen |
 | `platser` | Platser och kö: erbjudandet och svaret med den boendes egen länk, den som står på tur, skälet när någon går före, överlämningen, listan från Excel, momsen, att ställa sig i kö, en ny förening och revisorn som bara läser |
+| `bestall` | Beställ hjälp från en felanmälan: rätt firma först, texten, att medlemmens uppgifter inte lämnas ut av sig själva, taket, utkastet, händelseloggen, meddelandet till medlemmen och att revisorn inte beställer |
 | `nytt8`, `nytt9`, `nytt10` | Avstämning mot banken, beslut mellan möten, besiktningar, svar på kallelsen, revisorns frågor |
 | `hemsida`, `film`, `liv`, `nytt7`, `anmalan`, `registrering` | Hemsidan, filmerna, huset som lever och registreringen |
 | `meny` | Menyn efter roll, området i sidhuvudet, avsnitt som fälls ut, Idag och utseendet på fakturakorten |
