@@ -74,6 +74,15 @@ const enBredd = async (b, bredd, hojd, pek) => {
     ok(/Johan Nilsson/.test(await h.innerText()) && !/Gunnar|Per Åström/.test(await h.innerText()) && await h.evaluate((e) => e.classList.contains('utskrift-dold')), t('styrelsens nummer står under Om något händer, men inte på pappret'))
     ok(!(await p.evaluate(() => JSON.stringify({ ...localStorage }))).includes('070-174 06 38'), t('och sparas inte på enheten'))
 
+    // Sök hittar kollegan, och numret går att ringa därifrån
+    await till('sok'); await p.locator('[data-test=sok-falt]').fill('johan nil'); await vanta(700)
+    const person = p.locator('[data-test=sok-grupp]').first()
+    ok(/^Styrelsen/.test(await person.innerText()) && await person.getByRole('link', { name: /Ring Johan Nilsson/ }).getAttribute('href') === 'tel:0701740638', t('Sök hittar kollegan med numret'))
+    await p.locator('[data-test=sok-falt]').fill('0701740638'); await vanta(400)
+    ok(/Johan Nilsson/.test(await main.innerText()), t('och den som söker på numret får veta vem det är'))
+    await person.getByRole('button', { name: /Johan Nilsson/ }).click(); await vanta(900)
+    ok(await main.locator('h1').innerText() === 'Styrelsen', t('träffen leder till Styrelsen'))
+
     // Den som är ny lägger in sitt nummer
     await som('p6', 'ny')
     const steg = p.locator('[data-test=ny-steg]').filter({ hasText: 'Lägg in ditt telefonnummer' })

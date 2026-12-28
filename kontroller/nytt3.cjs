@@ -89,7 +89,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   // ---- Leverantörer
   await som('Anna Ek, kassör'); await meny('Leverantörer');
   t = await text();
-  ok(t.includes('Väntar på godkännande') && t.includes('733-1182') && t.includes('Du lade in den'), 'kassören ser sitt eget förslag men kan inte godkänna');
+  ok(t.includes('Väntar på godkännande') && t.includes('733-1182') && t.includes('Du lade in det'), 'kassören ser sitt eget förslag men kan inte godkänna');
   ok(await p.getByRole('button', { name: 'Godkänn bankgirot' }).count() === 0, 'ingen godkännknapp för den som lade in');
   await p.getByRole('button', { name: 'Lägg in en leverantör' }).click(); await vanta(p, 300);
   await p.getByLabel('Leverantör', { exact: true }).fill('Takservice Väst AB');

@@ -4,6 +4,8 @@
 
 const tomt = () => !document.activeElement || document.activeElement === document.body
 const dialog = () => document.querySelector('[role="dialog"]')
+// Medan en sida hämtas ligger den förra kvar i dokumentet, fast osynlig. Bara rubriken som syns räknas.
+const rubrik = () => [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.getClientRects().length > 0) ?? null
 
 function fokusera(e: HTMLElement) {
   if (!e.hasAttribute('tabindex')) { e.tabIndex = -1; e.style.outline = 'none' }
@@ -13,11 +15,11 @@ function fokusera(e: HTMLElement) {
 /** Sidan har bytts: vänta in rubriken och ställ fokus där, om inte personen eller sidan redan har valt något annat. */
 export function fokusTillRubrik() {
   const fran = document.activeElement
-  let kvar = 20
+  let kvar = 150
   let id = 0
   const prova = () => {
     if (dialog() || (!tomt() && document.activeElement !== fran)) return
-    const h = document.querySelector<HTMLElement>('main h1')
+    const h = rubrik()
     if (h) fokusera(h)
     else if (kvar-- > 0) id = window.setTimeout(prova, 100)
   }
@@ -27,10 +29,10 @@ export function fokusTillRubrik() {
 
 /** Fliken i webbläsaren säger vilken sida man är på, så att historiken går att läsa. */
 export function flikFranRubrik(sida: string) {
-  let kvar = 30
+  let kvar = 150
   let id = 0
   const prova = () => {
-    const h = document.querySelector('main h1')?.textContent?.trim()
+    const h = rubrik()?.textContent?.trim()
     if (h) document.title = `${sida === 'idag' ? 'Idag' : h} · Styrsam`
     else if (kvar-- > 0) id = window.setTimeout(prova, 100)
   }
@@ -50,13 +52,13 @@ export function startaFokushjalp() {
     const hade = document.activeElement === knapp
     const runt: HTMLElement[] = []
     for (let p = knapp.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) runt.push(p)
-    tider = [120, 400, 1000, 2500, 6000].map((ms) => window.setTimeout(() => {
+    tider = [120, 250, 400, 600, 800, 1000, 1500, 2500, 6000].map((ms) => window.setTimeout(() => {
       if (!tomt() || dialog()) return
       if (knapp.isConnected) {
         if (hade && !(knapp as HTMLButtonElement).disabled) knapp.focus({ preventScroll: true })
         return
       }
-      const yta = runt.find((p) => p.isConnected && p.getBoundingClientRect().height > 0) ?? document.querySelector<HTMLElement>('main h1')
+      const yta = runt.find((p) => p.isConnected && p.getBoundingClientRect().height > 0) ?? rubrik()
       if (yta) fokusera(yta)
     }, ms))
   }

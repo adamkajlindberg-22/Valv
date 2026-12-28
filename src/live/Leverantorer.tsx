@@ -157,7 +157,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
                     </div>
                   ) : (
                     <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                      {min ? <Markning>Du lade in den, en annan ledamot godkänner</Markning>
+                      {min ? <Markning>Du lade in det, en annan ledamot godkänner</Markning>
                         : farGodkanna ? <Knapp onClick={() => setJamfor(l.id)}>Godkänn bankgirot</Knapp>
                         : <Markning>Väntar på en ledamot</Markning>}
                       {farSkriva && <Knapp variant="lank" disabled={arbetar === l.id} onClick={() => avvisa(l)}>Ta bort förslaget<span className="sr-only"> för {l.namn}</span></Knapp>}

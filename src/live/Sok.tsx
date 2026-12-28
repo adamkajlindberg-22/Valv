@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaAllaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
-  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, hamtaBudgetar, synsUnderFakturor, hamtaVemBetalar, lokalIdag,
+  hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, hamtaBudgetar, synsUnderFakturor, hamtaVemBetalar, lokalIdag, hamtaStyrelsen, hamtaKontakter,
 } from './data'
 import { beslutad, SLAG, statusText } from './ansokan'
 import { SLAGNAMN } from './budget'
+import { ROLLNAMN } from './BjudIn'
+import { Ring } from './Handelse'
 import { TYPNAMN } from './handelse'
 import { oppnaFil } from './hjalp'
 import { lamnaHitta, visaAnsokan, visaPlats } from './nyhetforslag'
@@ -14,21 +16,25 @@ import { arendeNr, dag, datumMedAr, kr } from './text'
 
 // Sök i allt som står i Styrsam. Allt hämtas en gång och söks i webbläsaren, så att inget extra skickas medan man skriver.
 // hitta: det som ska stå i sökfältet på sidan träffen leder till. En träff utan sida är en äldre faktura, som bara finns här.
-type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string; hitta?: string; oppna?: string; plats?: string; fil?: string | null }
-const GRUPPER = ['Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Budget', 'Föreningens lån', 'Offerter', 'Ansökningar', 'Platser och kö', 'Om något händer', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
+type Traff = { id: string; grupp: string; sida: string; titel: string; rad: string; text: string; hitta?: string; oppna?: string; plats?: string; fil?: string | null; ring?: string | null }
+const GRUPPER = ['Styrelsen', 'Fakturor', 'Ärenden', 'Beslut', 'Protokoll', 'Styrelsemöten', 'Dokument', 'Avtal', 'Leverantörer', 'Årets uppgifter', 'Underhållsplan', 'Besiktningar', 'Budget', 'Föreningens lån', 'Offerter', 'Ansökningar', 'Platser och kö', 'Om något händer', 'Beslut mellan möten', 'Revisorns frågor', 'Utbetalningar från banken']
 const FLEST = 6
 const platt = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
 
 async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
-  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar, sjalv, ansokningar, platser] = await Promise.all([
+  const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar, sjalv, ansokningar, platser, styrelsen, kontakter] = await Promise.all([
     tom(hamtaAllaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
     tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
-    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)), hamtaVemBetalar(f).catch(() => null), tom(hamtaAnsokningar(f)), hamtaPlatser(f).catch(() => null),
+    tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)), hamtaVemBetalar(f).catch(() => null), tom(hamtaAnsokningar(f)), hamtaPlatser(f).catch(() => null), tom(hamtaStyrelsen(f)), tom(hamtaKontakter(f)),
   ])
   const ut: Traff[] = []
+  for (const x of styrelsen) {
+    const k = kontakter.find((y) => y.personId === x.personId), roll = ROLLNAMN[x.roll] ?? 'Ledamot'
+    ut.push({ id: 'w' + x.rollId, grupp: 'Styrelsen', sida: 'styrelsen', titel: x.namn, rad: `${roll}.${k?.epost ? ` ${k.epost}` : ''}`, ring: k?.telefon, text: `styrelsen ${k?.telefon ?? ''} ${(k?.telefon ?? '').replace(/\D/g, '')}` })
+  }
   for (const x of fakt) {
     // Är fakturan äldre än det som står under Fakturor visas den här, med årtal.
     const syns = synsUnderFakturor(x, sjalv), nar = syns ? dag : datumMedAr
@@ -70,7 +76,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const s of new Set((platser?.ko ?? []).map((x) => x.slag))) kon(s, platser!.ko).forEach((x, i) => ut.push({ id: 'k' + x.id, grupp: 'Platser och kö', sida: 'platser', plats: x.id, titel: x.namn,
     rad: `Nummer ${i + 1} i kön till ${PLATSSLAG[s].flera}. Lägenhet ${x.lagenhet}.`, text: `${x.namn} lägenhet ${x.lagenhet} kö ${PLATSSLAG[s].namn} ${x.onskemal ?? ''}` }))
   for (const x of budgetar) ut.push({ id: 't' + x.id, grupp: 'Budget', sida: 'budget', titel: `Budgeten för ${x.ar}`, rad: x.antagen ? `Antagen ${datumMedAr(x.antagen)}.` : 'Ett utkast.', text: `budget ${x.ar} årsavgift avgift ${x.rader.map((r) => r.namn ?? SLAGNAMN[r.slag]).join(' ')}` })
-  for (const x of hand) ut.push({ id: 'e' + x.id, grupp: 'Om något händer', sida: 'handelse', titel: x.rubrik, rad: x.telefon ? `Ring ${x.telefon}.` : x.text ?? '', text: `${x.rubrik} ${TYPNAMN[x.typ]} ${x.text ?? ''}` })
+  for (const x of hand) ut.push({ id: 'e' + x.id, grupp: 'Om något händer', sida: 'handelse', titel: x.rubrik, rad: x.telefon ? `${TYPNAMN[x.typ]}.` : x.text ?? '', ring: x.telefon, text: `${x.rubrik} ${TYPNAMN[x.typ]} ${x.text ?? ''} ${x.telefon ?? ''}` })
   const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Tagen tillbaka.' }
   for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
   for (const x of rf) ut.push({ id: 'r' + x.id, grupp: 'Revisorns frågor', sida: 'revisorsfragor', titel: x.text,
@@ -101,7 +107,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
 
   return (
     <div>
-      <Sidhuvud tillbaka={() => ga('meny')} titel="Sök i Styrsam" ingress="Sök efter ett beslut, en faktura, ett ärende, ett dokument eller en leverantör." />
+      <Sidhuvud tillbaka={() => ga('meny')} titel="Sök i Styrsam" ingress="Sök efter ett beslut, en faktura, ett ärende, ett dokument, en leverantör eller någon i styrelsen." />
       <label className="block">
         <span className="mb-2 block font-bold">Vad letar du efter?</span>
         <input type="search" className={inmatning} value={ord} autoFocus enterKeyHint="search" placeholder="Till exempel tak eller cykelrum"
@@ -132,6 +138,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
                       <span className="block max-w-prose font-bold">{t.titel}</span>
                       <span className="block text-muted">{t.rad}</span>
                     </button>
+                    {t.ring && <div className="-mt-3 px-4 pb-3 sm:px-6"><Ring nr={t.ring} namn={t.titel} /></div>}
                   </li>
                   )
                 ))}
@@ -145,7 +152,7 @@ export function SokSida({ foreningId }: { foreningId: string }) {
       </div>
       {allt && delar.length === 0 && (
         <Kort className="mt-8">
-          <p className="max-w-prose text-muted">Styrsam söker bland fakturor, ärenden, ansökningar, platser och kö, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, nummer och platser under Om något händer, beslut mellan möten, revisorns frågor och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
+          <p className="max-w-prose text-muted">Styrsam söker bland styrelsens namn och nummer, fakturor, ärenden, ansökningar, platser och kö, beslut, protokoll, möten, dokumentens namn, avtal, leverantörer, årets uppgifter, underhållsplanen, besiktningar, lån, nummer och platser under Om något händer, beslut mellan möten, revisorns frågor och utbetalningar från banken. Det som står inne i uppladdade filer söks inte.</p>
         </Kort>
       )}
     </div>
