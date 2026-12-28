@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { Avsnitt, Falt, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp } from '../ui'
 import {
-  antaBudget, hamtaBudgetar, hamtaBudgetgrund, hamtaLan, hamtaMoten, hamtaNamn, hamtaUnderhall, laggTillHandling, lokalIdag, nyBudget, sparaBudget, sparaRakenskapsar, taBortBudget,
+  antaBudget, hamtaBudgetar, hamtaBudgetgrund, hamtaLan, hamtaMoten, hamtaPlatser, hamtaNamn, hamtaUnderhall, laggTillHandling, lokalIdag, nyBudget, sparaBudget, sparaRakenskapsar, taBortBudget,
   type Budgetgrund, type Lan, type Mote, type Underhall,
 } from './data'
 import { arIn, arNu, arsnamn, delAvAret, folj, forslag, hogreRanta, hundralapp, IN, period, rackerMed, radnamn, rakna, UT, type Budget, type Budgetrad, type Grund, type Uppfoljning } from './budget'
+import type { Allt as Platser } from './platser'
 import { Radform, Utfallsform } from './Budgetform'
 import { FelRad } from './Sidor'
 import { MANADER } from './bilder'
@@ -27,7 +28,7 @@ export const manadFor = (b: { ar: number; franManad: number }, start: number) =>
 }
 const hojd = (n: number) => (n > 0 ? 'höjas' : 'sänkas')
 
-type Allt = { budgetar: Budget[]; grund: Budgetgrund; lan: Lan[]; underhall: Underhall[]; moten: Mote[]; namn: Record<string, string> }
+type Allt = { platser: Platser | null; budgetar: Budget[]; grund: Budgetgrund; lan: Lan[]; underhall: Underhall[]; moten: Mote[]; namn: Record<string, string> }
 
 export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { foreningId: string; foreningNamn: string; farSkriva: boolean; ordinarie: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
@@ -40,10 +41,10 @@ export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: {
   const [arbetar, setArbetar] = useState(false)
   useEffect(() => {
     let borta = false; setFel('')
-    Promise.all([hamtaBudgetar(foreningId), hamtaBudgetgrund(foreningId), hamtaLan(foreningId), hamtaUnderhall(foreningId), hamtaMoten(foreningId).catch(() => [])])
-      .then(async ([budgetar, grund, lan, underhall, moten]) => {
+    Promise.all([hamtaBudgetar(foreningId), hamtaBudgetgrund(foreningId), hamtaLan(foreningId), hamtaUnderhall(foreningId), hamtaMoten(foreningId).catch(() => []), hamtaPlatser(foreningId).catch(() => null)])
+      .then(async ([budgetar, grund, lan, underhall, moten, platser]) => {
         const namn = await hamtaNamn(budgetar.map((b) => b.antagenAv).filter((x): x is string => !!x)).catch(() => ({}))
-        if (!borta) setAllt({ budgetar, grund, lan, underhall, moten, namn })
+        if (!borta) setAllt({ budgetar, grund, lan, underhall, moten, namn, platser })
       }).catch((e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
@@ -55,7 +56,7 @@ export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: {
   const forst = allt ? allt.budgetar.find((b) => !b.antagen) ?? allt.budgetar.find((b) => b.ar === iAr) ?? allt.budgetar.at(-1) ?? null : null
   const b = allt?.budgetar.find((x) => x.ar === valt) ?? forst
   const forra = allt && b ? allt.budgetar.find((x) => x.ar === b.ar - 1) ?? null : null
-  const grundFor = (ar: number): Grund => ({ forra: allt!.budgetar.find((x) => x.ar === ar - 1) ?? null, lan: allt!.lan, underhall: allt!.underhall, kostnader: allt!.grund.kostnader, firmor: allt!.grund.firmor, idag, start })
+  const grundFor = (ar: number): Grund => ({ forra: allt!.budgetar.find((x) => x.ar === ar - 1) ?? null, lan: allt!.lan, underhall: allt!.underhall, kostnader: allt!.grund.kostnader, firmor: allt!.grund.firmor, idag, start, platser: allt!.platser })
   // Nästa år går att börja på när som helst. Årets budget erbjuds bara om det inte finns någon.
   const kanBorja = allt ? [iAr, iAr + 1].filter((ar) => !allt.budgetar.some((x) => x.ar === ar) && (ar === iAr + 1 || allt.budgetar.length === 0)) : []
 

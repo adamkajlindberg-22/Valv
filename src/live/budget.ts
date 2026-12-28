@@ -1,4 +1,5 @@
 import type { Lan, Underhall } from './data'
+import { intaktPerAr, type Allt as Platser } from './platser.ts'
 
 /* Budgeten räknas i pengar in och pengar ut. Avskrivningar är inte med, eftersom de inte är utbetalningar.
    Till underhåll avsätts genomsnittet i underhållsplanen, så att alla år betalar lika mycket.
@@ -139,7 +140,7 @@ export function summaPerSlag(k: Kostnad[], firmor: Firma[], fran: string, till: 
 }
 
 /* ---------------------------------------------------------------- förslaget till ett nytt år */
-export type Grund = { forra: Budget | null; lan: Lan[]; underhall: Underhall[]; kostnader: Kostnad[]; firmor: Firma[]; idag: string; start: number }
+export type Grund = { forra: Budget | null; lan: Lan[]; underhall: Underhall[]; kostnader: Kostnad[]; firmor: Firma[]; idag: string; start: number; platser?: Pick<Platser, 'platser' | 'innehav'> | null }
 const tusental = (n: number) => Math.round(n / 1000) * 1000
 const kr = (n: number) => `${Math.round(n).toLocaleString('sv-SE')}\u00a0kr`.replace(/\u202f/g, '\u00a0')
 export type Tips = { belopp: number; text: string }
@@ -151,6 +152,8 @@ export function tips(slag: Slag, ar: number, g: Grund): Tips[] {
     const utan = g.lan.filter((l) => l.ranta == null).length
     ut.push({ belopp: arsranta(g.lan), text: `Lånen kostar ${kr(arsranta(g.lan))} om året med dagens skuld och ränta${utan ? `. ${utan === 1 ? 'Ett lån' : `${utan} lån`} saknar ränta och är inte med` : ''}.` })
   }
+  const platsintakt = slag === 'parkering' && g.platser ? intaktPerAr(g.platser, g.idag) : 0
+  if (platsintakt > 0) ut.push({ belopp: platsintakt, text: `Avgifterna under Platser och kö ger ${kr(platsintakt)} om året.` })
   if (slag === 'amortering' && arsamortering(g.lan) > 0) ut.push({ belopp: arsamortering(g.lan), text: `Ni amorterar ${kr(arsamortering(g.lan))} om året enligt Föreningens lån.` })
   if (slag === 'underhall') {
     const u = tioArsUnderhall(g.underhall, ar)
@@ -190,7 +193,7 @@ export function forslag(ar: number, g: Grund): Budgetrad[] {
   for (const slag of [...IN, ...UT]) {
     const egna = g.forra?.rader.filter((r) => r.slag === slag && r.namn) ?? []
     const t = tips(slag, ar, g)[0]
-    const urFakturor = !!t && !g.forra && !['rantor', 'amortering', 'underhall'].includes(slag)
+    const urFakturor = !!t && !g.forra && !['rantor', 'amortering', 'underhall', 'parkering'].includes(slag)
     rader.push({ id: slag, slag, namn: null, belopp: t && (!urFakturor || helaAret(g)) ? t.belopp : 0, anteckning: null })
     // Rader som styrelsen själv har döpt följer med från förra året.
     for (const r of egna) rader.push({ id: r.id, slag, namn: r.namn, belopp: r.belopp, anteckning: null })

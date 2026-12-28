@@ -618,3 +618,51 @@ fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
 .vagen > .malet::after { left: 0; top: .1875rem; width: 1.5rem; height: 1.5rem; background: var(--c-brass); border: 4px solid var(--c-brass-soft); box-shadow: 0 0 0 1.5px var(--c-brass); }
 .vagen > .klar::after { left: 0; top: .0625rem; width: 1.5rem; height: 1.5rem; background: var(--c-ok); border-color: var(--c-ok); }
 .vagmarke { position: absolute; z-index: 1; left: .25rem; top: .3125rem; width: 1rem; height: 1rem; color: var(--c-card); }
+
+/* Platser och kö. Parkeringen ritas som man ser den från fönstret: mörk asfalt, vita linjer och numret målat på marken.
+   En ledig plats lyser som ett tänt fönster. Förråden är dörrar med en skylt. Färgerna är desamma dag och kväll. */
+.gard { --mark: #272C36; --linje: #C9CCD0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); row-gap: 1.75rem; border-radius: 8px; background: radial-gradient(120% 90% at 50% 0%, #343A46 0%, transparent 70%), var(--mark); padding: 1.25rem 1.125rem; }
+.gard > li { display: flex; }
+.gard-en { display: block; flex: none; width: 8.25rem; padding: 1rem; }
+.bas { position: relative; display: flex; width: 100%; height: 10rem; flex-direction: column; align-items: center; justify-content: space-between; padding: .375rem .25rem .25rem; color: #F3F1EA; box-shadow: -1px 0 0 var(--linje), 1px 0 0 var(--linje); font-family: var(--font-serif); font-size: 1.0625rem; line-height: 1.2; text-align: center; }
+.gard > li > .bas, .gard-en > .bas { margin-inline: 1px; }
+button.bas { cursor: pointer; transition: background-color .18s; }
+button.bas:hover { background: rgb(255 255 255 / .07); }
+button.bas:focus-visible { outline: 3px solid #F3F1EA; outline-offset: -4px; z-index: 1; }
+.bas-skylt { min-height: 1.3rem; font-size: 1rem; white-space: nowrap; }
+.bas-nr { display: inline-flex; align-items: center; gap: .3rem; font-size: 1.3125rem; font-weight: 500; letter-spacing: .02em; }
+.bas-nr svg { width: .6rem; height: .9rem; }
+.bas-tom { display: flex; flex: 1; align-items: center; font-size: 1.1875rem; font-weight: 560; }
+.bas.ledig { background: radial-gradient(75% 60% at 50% 46%, rgb(247 204 126 / .5), rgb(247 204 126 / .12) 70%, transparent); }
+button.bas.ledig:hover { background: radial-gradient(75% 60% at 50% 46%, rgb(247 204 126 / .66), rgb(247 204 126 / .2) 70%, transparent); }
+.bas.lovad { background: repeating-linear-gradient(-45deg, rgb(255 255 255 / .1) 0 2px, transparent 2px 9px); }
+/* Bilen uppifrån: karossen, vindrutan och bakrutan, med lägenhetens nummer på taket. */
+.bas-bil { position: relative; display: grid; width: 3.5rem; height: 6.125rem; place-items: center; border-radius: 1.125rem 1.125rem .875rem .875rem / 1.5rem 1.5rem .875rem .875rem; background: linear-gradient(90deg, #A9ADB3 0%, #DADCDE 14%, #ECEDEC 50%, #DADCDE 86%, #A9ADB3 100%); color: #161B24; box-shadow: 0 .25rem .625rem rgb(0 0 0 / .45); }
+.bas-bil::before, .bas-bil::after { content: ""; position: absolute; left: .4375rem; right: .4375rem; background: linear-gradient(180deg, #1C2431, #3C495E); }
+.bas-bil::before { top: 1.375rem; height: .9375rem; border-radius: .5rem .5rem .125rem .125rem / .625rem .625rem .125rem .125rem; }
+.bas-bil::after { bottom: .5625rem; height: .5625rem; border-radius: .125rem .125rem .375rem .375rem; }
+.bas-bil b { padding-top: .875rem; font-size: 1.0625rem; font-weight: 560; letter-spacing: -.01em; }
+/* Förråden: en vägg i källaren med en dörr för varje förråd. Är det ledigt lyser det i springan. */
+.gard-forrad { --mark: #3A3F46; background: linear-gradient(180deg, #4A4F56, #34383E); column-gap: .625rem; }
+.bas-forrad { height: 9.25rem; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, #1B3F31, #23513F 18%, #23513F 82%, #1B3F31); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 .125rem .5rem rgb(0 0 0 / .35); }
+.bas-forrad::after { content: ""; position: absolute; right: .5rem; top: 54%; width: .3125rem; height: 1.125rem; border-radius: 2px; background: #C9A968; }
+button.bas-forrad:hover, .bas-forrad.lovad { background: linear-gradient(90deg, #1F4838, #2A6049 18%, #2A6049 82%, #1F4838); }
+.bas-forrad .bas-bil { order: 2; width: auto; height: auto; min-width: 3.375rem; border-radius: 2px; background: #F4F3EF; padding: .125rem .5rem; box-shadow: none; }
+.bas-forrad .bas-bil::before, .bas-forrad .bas-bil::after { content: none; }
+.bas-forrad .bas-bil b { padding: 0; }
+.bas-forrad .bas-nr { order: 1; } .bas-forrad .bas-skylt { order: 3; } .bas-forrad .bas-tom { order: 2; }
+.bas-forrad.ledig, button.bas-forrad.ledig:hover { background: linear-gradient(90deg, #F7CC7E 0 .375rem, #143226 .375rem, #1D4635 1.25rem, #265944); }
+/* Det som inte är till för bilar: en enkel skylt i stället för en bil. */
+.gard-cykel { --mark: #39404B; } .gard-bat { --mark: #1D3145; } .gard-odling { --mark: #33352A; }
+:is(.bas-cykel, .bas-bat, .bas-odling) { height: 8rem; }
+:is(.bas-cykel, .bas-bat, .bas-odling) .bas-bil { height: 2.5rem; border-radius: 3px; }
+:is(.bas-cykel, .bas-bat, .bas-odling) .bas-bil::before, :is(.bas-cykel, .bas-bat, .bas-odling) .bas-bil::after { content: none; }
+:is(.bas-cykel, .bas-bat, .bas-odling) .bas-bil b { padding: 0; }
+/* Numret i kön, som på en nummerlapp. */
+.konr { width: 2.5rem; flex: none; text-align: center; font-family: var(--font-serif); font-size: 1.875rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+/* Kön som den boende ser den: en bil för var och en, och den egna med numret på taket. */
+.kobild { display: flex; gap: .375rem; margin-top: 1.25rem; overflow: hidden; border-radius: 8px; background: #272C36; padding: 1rem .875rem; }
+.kobild span { display: grid; min-width: 0; flex: 1 1 0; max-width: 2.75rem; height: 4rem; place-items: center; border-radius: .625rem .625rem .5rem .5rem / .875rem .875rem .5rem .5rem; background: #586070; }
+.kobild .du { flex: 0 0 2.75rem; background: linear-gradient(180deg, #FBE3B4, #F7CC7E); color: #161B24; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 600; box-shadow: 0 0 1.25rem rgb(247 204 126 / .45); }
+@media print { .gard, .kobild { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+@media (forced-colors: active) { .bas, .bas-bil, .kobild span { border: 1px solid CanvasText; } }

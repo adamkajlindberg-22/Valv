@@ -1,13 +1,14 @@
 import type { Ansokan } from './ansokan'
+import { platsnamn, type Allt as Platser } from './platser.ts'
 import type { Arbete } from './offert'
 import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveFaktura, Mote, Stamma } from './data'
 
 // Allt i Styrsam som har ett datum, samlat i en lista. Inget nytt sparas: varje rad kommer från sin egen sida,
 // och ändras den där ändras den här. Kalenderfilen följer RFC 5545 och öppnas i telefonens eller datorns kalender.
-export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]; ans?: Ansokan[]
+export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]; ans?: Ansokan[]; pl?: Platser | null
   // Betalar styrelsen själv? Null betyder att ingen har svarat.
   sjalv?: boolean | null }
-export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert' | 'ansokan'
+export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert' | 'ansokan' | 'plats'
 export type Handelse = {
   id: string; slag: Slag; sida: string; datum: string
   tid?: string; plats?: string
@@ -51,6 +52,9 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
     if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'andrahand') ut.push({ ...rad, datum: x.till, titel: `Uthyrningen av lägenhet ${x.lagenhet} tar slut`, text: 'Tillståndet gäller till och med den här dagen.' })
     if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'ombyggnad') ut.push({ ...rad, datum: x.till, titel: `Ombyggnaden i lägenhet ${x.lagenhet} ska vara klar`, text: 'Be om intygen när arbetet är färdigt.' })
   }
+  // Platser: sista dagen att svara på ett erbjudande, och dagen en plats lämnas.
+  for (const x of k.pl?.ko ?? []) { const p = x.status === 'erbjuden' ? k.pl!.platser.find((y) => y.id === x.platsId) : null; if (p && x.svaraSenast) ut.push({ id: x.id, slag: 'plats', sida: 'platser', datum: x.svaraSenast, titel: platsnamn(p), text: 'Sista dagen att svara på erbjudandet om platsen.' }) }
+  for (const x of k.pl?.innehav ?? []) { const p = k.pl!.platser.find((y) => y.id === x.platsId); if (p && x.till && x.till >= idag) ut.push({ id: x.id, slag: 'plats', sida: 'platser', datum: x.till, titel: platsnamn(p), text: 'Sista dagen för den som har platsen nu.' }) }
   return ut.sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '').localeCompare(b.tid ?? '') || a.titel.localeCompare(b.titel, 'sv'))
 }
 

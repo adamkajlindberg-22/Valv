@@ -1,5 +1,6 @@
 import type { Protokoll, Uttag } from './data'
 import { aretsAnsokningar, type Ansokan } from './ansokan.ts'
+import { platsmening, type Plats, type Slag as Platsslag } from './platser.ts'
 import { raknaKontroll, type Period } from './kontroll.ts'
 import { procent, summera } from './lan.ts'
 
@@ -110,6 +111,10 @@ export function raknaUnderlag(u: Uttag, protokoll: Protokoll[], period: Period, 
     if (s.nej > 0) rader.push(`${s.nej === 1 ? 'En ansökan har' : `${s.nej} ansökningar har`} fått nej.`)
     avsnitt.push({ id: 'ansokningar', rubrik: 'Medlemmar och lägenheter', inledning: 'Räknat på de ansökningar som ligger i Styrsam. Är någon överlåtelse eller uthyrning skött på annat sätt lägger ni till den.', rader, tomt: 'Inga ansökningar är avgjorda i Styrsam under perioden.' })
   }
+
+  // P-platser, garage och förråd: bara hur många de är.
+  const mening = platsmening((u.platser ?? []).map((r) => ({ slag: str(r.slag) as Platsslag }) as Plats))
+  if (mening) avsnitt.push({ id: 'platser', rubrik: 'Platser', rader: [mening], tomt: '' })
 
   // Lånen som de är inskrivna i dag, och budgetarna som styrelsen antog i perioden. Skulden på räkenskapsårets sista dag står i bokföringen.
   const lan = u.lan.map((r) => ({ id: str(r.id), namn: str(r.namn), kreditgivare: str(r.kreditgivare) || null, belopp: tal(r.belopp), ranta: r.ranta == null ? null : tal(r.ranta), bundenTill: str(r.bunden_till) || null, amortering: null, anteckning: null }))

@@ -12,7 +12,7 @@ const SIDANS_OMRADE: Record<string, keyof typeof OMRADEN> = {
   dokument: 'huset', aret: 'huset', underhall: 'huset', besiktningar: 'huset', kommande: 'huset', handelse: 'huset',
   budget: 'pengar', lan: 'pengar', offerter: 'pengar', leverantorer: 'pengar',
   avstamning: 'kontroll', kontroll: 'kontroll', revisorsfragor: 'kontroll', forvaltning: 'kontroll', rutin: 'kontroll', jav: 'kontroll', behorigheter: 'kontroll',
-  styrelsen: 'du', nyheter: 'du', styrelsear: 'du', ny: 'du', foreningen: 'du', installningar: 'du', ansokningar: 'du', tycktill: 'du', abonnemang: 'du', overlamning: 'du',
+  styrelsen: 'du', nyheter: 'du', styrelsear: 'du', ny: 'du', foreningen: 'du', installningar: 'du', ansokningar: 'du', platser: 'du', tycktill: 'du', abonnemang: 'du', overlamning: 'du',
 }
 
 export const omradeFor = (sida: string) => (SIDANS_OMRADE[sida] ? OMRADEN[SIDANS_OMRADE[sida]] : null)

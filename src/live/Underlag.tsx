@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Knapp, Kort, Punktlista, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
 import {
-  hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
+  hamtaAnsokningar, hamtaPlatser, hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
   type Arsuppgift, type Dok, type Ledamot, type Leverantor, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura,
 } from './data'
 import { kolla, underlagsrad, vantar, type Ansokan } from './ansokan'
+import { platsnamn, vantarPaStyrelsen, type Vantar } from './platser'
 import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, gemen, kr } from './text'
 import { uppsagningText } from './hjalp'
 
@@ -13,7 +14,7 @@ const FRAMAT_DAGAR = 60
 
 type Data = {
   f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]
-  lev: Leverantor[]; ans: Ansokan[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
+  lev: Leverantor[]; ans: Ansokan[]; pl: Vantar[]; d: Dok[]; styrelsen: Ledamot[]; grans: number; sjalv: boolean | null
 }
 
 function Punkt({ rubrik, antal, children }: { rubrik: string; antal: number; children: ReactNode }) {
@@ -37,8 +38,8 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     let borta = false
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId),
       hamtaLeverantorer(foreningId).catch(() => []), hamtaDokument(foreningId).catch(() => []), hamtaStyrelsen(foreningId).catch(() => []),
-      hamtaAttestgrans(foreningId), hamtaVemBetalar(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
-      .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv, ans]) => { if (!borta) setD({ f, a, b, av, ar, lev, ans: ans.filter(vantar), d: dok, styrelsen, grans, sjalv }) },
+      hamtaAttestgrans(foreningId), hamtaVemBetalar(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaPlatser(foreningId).catch(() => null)])
+      .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv, ans, pl]) => { if (!borta) setD({ f, a, b, av, ar, lev, ans: ans.filter(vantar), pl: pl ? vantarPaStyrelsen(pl, lokalIdag()) : [], d: dok, styrelsen, grans, sjalv }) },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
@@ -49,7 +50,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const attBetala = d?.sjalv === true ? d.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
   const fakturor = [...sparrade, ...attAttestera, ...attBetala]
   const summa = (l: LiveFaktura[]) => kr(l.reduce((s, f) => s + f.belopp, 0))
-  const ansokningar = d?.ans ?? []
+  const ansokningar = d?.ans ?? [], platser = d?.pl ?? []
   // En ansökan står en gång, under Ansökningar, och inte också som ärende.
   const arenden = (d?.a ?? []).filter((a) => !ansokningar.some((x) => x.arendeId === a.id)).sort((x, y) => x.skapad.localeCompare(y.skapad))
   const beslut = d?.b ?? []
@@ -63,7 +64,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
     fakturor.length === 0 && 'fakturor', ansokningar.length === 0 && 'ansökningar', arenden.length === 0 && 'ärenden från medlemmarna', beslut.length === 0 && 'beslut att följa upp',
     avtal.length === 0 && 'avtal att säga upp', aret.length === 0 && 'årets uppgifter',
   ].filter((x): x is string => !!x)
-  const inget = !!d && ovrigt + fakturor.length + ansokningar.length + arenden.length + beslut.length + avtal.length + aret.length === 0
+  const inget = !!d && ovrigt + fakturor.length + ansokningar.length + platser.length + arenden.length + beslut.length + avtal.length + aret.length === 0
   const lista = (l: string[]) => l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} eller ${l[l.length - 1]}`
 
   return (
@@ -111,6 +112,15 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
                 )
               })}
             </Punkt>
+
+            {platser.length > 0 && <Punkt rubrik="Platser att fördela" antal={platser.length}>
+              {platser.map(({ typ, plats, ko }) => (
+                <li key={plats.id} data-test="underlag-plats">
+                  <p className="font-bold">{platsnamn(plats)}</p>
+                  <p className="text-muted">{typ === 'ja' ? `${ko.namn}, lägenhet ${ko.lagenhet}, har tackat ja och väntar på platsen.` : typ === 'sent' ? `${ko.namn} skulle ha svarat ${dag(ko.svaraSenast!)}.` : `Ledig. ${ko.namn}, lägenhet ${ko.lagenhet}, står på tur och har köat sedan ${datumMedAr(ko.kodatum)}.`}</p>
+                </li>
+              ))}
+            </Punkt>}
 
             <Punkt rubrik="Ärenden från medlemmarna" antal={arenden.length}>
               {arenden.map((a) => (

@@ -16,6 +16,9 @@ const RutinSida = lat(() => import('./Skydd').then((m) => m.RutinSida))
 const ProtokollSida = lat(() => import('./Protokoll').then((m) => m.ProtokollSida))
 const BudgetSida = lat(() => import('./Budget').then((m) => m.BudgetSida))
 const AnsokningarSida = lat(() => import('./Ansokningar').then((m) => m.AnsokningarSida))
+const PlatserSida = lat(() => import('./Platser').then((m) => m.PlatserSida))
+const StallIKo = lat(() => import('./Platsko').then((m) => m.StallIKo))
+const MinPlatsko = lat(() => import('./Platsko').then((m) => m.MinPlatsko))
 const OfferterSida = lat(() => import('./Offerter').then((m) => m.OfferterSida))
 const LanSida = lat(() => import('./Lan').then((m) => m.LanSida))
 const HandelseSida = lat(() => import('./Handelse').then((m) => m.HandelseSida))
@@ -46,13 +49,14 @@ import {
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 
 import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, datumMedAr } from './text'
-import { taHitta, useHitta, visaAnsokan } from './nyhetforslag'
+import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
+import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
 import { hamtaIgen, useBorta } from './nat'
 import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { AbonnemangSida, LasRuta, Overlamning, ProvKort, type BestallRatt } from './Abonnemang'
@@ -133,7 +137,7 @@ const traffar = (a: LiveArende, sok: string) => {
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
-const SIDOR = ['idag', 'nyheter', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'styrelsear', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse', 'budget', 'offerter', 'ansokningar']
+const SIDOR = ['idag', 'nyheter', 'platser', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'styrelsear', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse', 'budget', 'offerter', 'ansokningar']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
   { id: 'idag', namn: 'Idag', ikon: 'idag' },
@@ -204,6 +208,7 @@ async function lasLankFranMejl(): Promise<string> {
 // Med ?formular=<nyckel> i adressen visas medlemmarnas formulär, utan inloggning.
 // Med ?inbjudan=<nyckel> tackar en ny ledamot ja till styrelsen.
 // Med ?arende=<nyckel> följer en medlem sitt eget ärende, utan inloggning.
+// Med ?ko=<nyckel> ställer sig en boende i kön till en plats, och med ?plats=<nyckel> följer hen sin plats i kön.
 export function LiveApp() {
   if (arVisning) return <Suspense fallback={null}><Visning /></Suspense>
   return <RiktigApp />
@@ -211,16 +216,20 @@ export function LiveApp() {
 
 function RiktigApp() {
   const q = new URLSearchParams(location.search)
-  forvaldFelsida(['formular', 'inbjudan', 'arende', 'boende', 'nyheter'].find((k) => q.has(k)) ?? 'inloggning')
+  forvaldFelsida(['formular', 'inbjudan', 'arende', 'boende', 'nyheter', 'ko', 'plats'].find((k) => q.has(k)) ?? 'inloggning')
   const formular = q.get('formular')
   const inbjudan = q.get('inbjudan')
   const arende = q.get('arende')
   const boende = q.get('boende')
   const nyheter = q.get('nyheter')
-  useEffect(() => { if (formular || inbjudan || arende || boende || nyheter) startKlar() }, [formular, inbjudan, arende, boende, nyheter])
+  const ko = q.get('ko')
+  const plats = q.get('plats')
+  useEffect(() => { if (formular || inbjudan || arende || boende || nyheter || ko || plats) startKlar() }, [formular, inbjudan, arende, boende, nyheter, ko, plats])
   if (arende) return <MittArende nyckel={arende} />
   if (boende) return <Boendesidan nyckel={boende} />
   if (nyheter) return <Nyhetsmejl nyckel={nyheter} />
+  if (plats) return <Suspense fallback={null}><MinPlatsko nyckel={plats} /></Suspense>
+  if (ko) return <Suspense fallback={null}><StallIKo nyckel={ko} slag={q.get('slag') ?? undefined} /></Suspense>
   if (formular) return <LiveFormular nyckel={formular} />
   if (inbjudan) return <LiveInbjudan nyckel={inbjudan} />
   return <Styrelsen />
@@ -696,6 +705,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
         : sida === 'lan' ? <LanSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'budget' ? <BudgetSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'offerter' ? <OfferterSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
+        : sida === 'platser' ? <PlatserSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'ansokningar' ? <AnsokningarSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} ordinarie={ordinarie} />
         : sida === 'handelse' ? <HandelseSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
         : sida === 'sok' ? <SokSida foreningId={forening.id} />
@@ -729,7 +739,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
-    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; ans: Ansokan[]; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
+    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; ans: Ansokan[]; pl: Platser | null; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
   const [fel, setFel] = useState('')
   useEffect(() => {
     let borta = false
@@ -743,8 +753,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[]),
       // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
       hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[]),
-      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[])])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans }) }, (e) => { if (!borta) setFel(felText(e)) })
+      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaPlatser(foreningId).catch(() => null)])
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl }) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId])
 
@@ -903,6 +913,24 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
           : `Den skulle vara klar ${dag(slut[0].till!)}. Be om intygen och spara dem här.`,
       })
     }
+    // Platser: någon har tackat ja, svarstiden har gått ut, eller en plats är ledig fast någon står i kö.
+    const platser = farSkriva && data.pl ? vantarPaStyrelsen(data.pl, lokalIdag()) : []
+    if (platser.length > 0) {
+      const { typ, plats, ko } = platser[0], namn = platsnamn(plats)
+      uppgifter.push({
+        id: 'platser', sida: 'platser', plats: platser.length === 1 ? plats.id : undefined, knapp: platser.length > 1 ? 'Gå till platserna' : typ === 'ja' ? 'Lämna över platsen' : typ === 'sent' ? 'Följ upp' : 'Erbjud platsen',
+        titel: platser.length > 1 ? `${platser.length} platser väntar på styrelsen` : typ === 'ja' ? `${ko.namn} har tackat ja till ${gemen(namn)}` : typ === 'sent' ? `${ko.namn} har inte svarat om ${gemen(namn)}` : `${namn} är ledig`,
+        text: platser.length > 1 ? `${typ === 'ja' ? `${ko.namn} har tackat ja till ${gemen(namn)}` : typ === 'sent' ? `${ko.namn} har inte svarat om ${gemen(namn)}` : `${namn} är ledig, och ${ko.namn} står på tur`}.`
+          : typ === 'ja' ? 'Skriv avtalet, lämna nycklarna och för in platsen.' : typ === 'sent' ? `Svaret skulle ha kommit ${dag(ko.svaraSenast!)}. Ge längre tid eller erbjud nästa i kön.` : `${ko.namn} står först i kön till ${PLATSSLAG[plats.slag].flera}.`,
+      })
+    }
+    // Momsen på p-platser: avtalen behöver gås igenom innan dagen kommer. Bara hos dem som sköter ekonomin.
+    const moms = farSkriva && data.pl && !mig.forening?.samfallighet && ['ordforande', 'kassor'].includes(mig.roll ?? '') && lokalIdag() < MOMSDAG && dagarTill(MOMSDAG) <= 120 ? momslage(data.pl, lokalIdag()) : null
+    if (moms && moms.okollade.length > 0) uppgifter.push({
+      id: 'platsmoms', sida: 'platser', knapp: 'Gå igenom avtalen',
+      titel: `Moms på p-platser från ${dag(MOMSDAG)}`,
+      text: `Momsen går bara att lägga på avgiften om det står i avtalet. ${moms.okollade.length === 1 ? 'Ett avtal är inte kollat' : `${moms.okollade.length} avtal är inte kollade`}.`,
+    })
     // Ett bankgiro som en ledamot har lagt in gäller först när en annan har godkänt det.
     const attGodkanna = farSkriva && farAttestera ? data.lev.filter((l) => l.foreslagetBankgiro && l.foreslagetAv !== mig.personId) : []
     if (attGodkanna.length > 0) uppgifter.push({
@@ -1011,7 +1039,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // Revisorns frågor: en ordinarie ledamot svarar, och revisorn får veta när svaret har kommit.
     // Frågan står efter fakturorna och medlemmarna, och svaret står överst hos revisorn, efter varningarna.
     const efterVarningar = () => { let i = 0; while (i < uppgifter.length && (uppgifter[i].varning || uppgifter[i].id === 'mote-idag')) i++; return i }
-    const efterDetDagliga = () => Math.max(efterVarningar(), ...['attest', 'betala', 'arenden', 'besked', 'ansokan'].map((id) => uppgifter.findIndex((u) => u.id === id) + 1))
+    const efterDetDagliga = () => Math.max(efterVarningar(), ...['attest', 'betala', 'arenden', 'besked', 'ansokan', 'platser'].map((id) => uppgifter.findIndex((u) => u.id === id) + 1))
     const obesvaradeFragor = data.rf.filter((q) => !q.svar)
     if (farSkriva && arOrdinarie(mig.roll) && obesvaradeFragor.length > 0) uppgifter.splice(efterDetDagliga(), 0, {
       id: 'revisor', sida: 'revisorsfragor', knapp: obesvaradeFragor.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara',
@@ -1086,6 +1114,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                     <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
                       if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
                       if (u.ansokan) visaAnsokan(u.ansokan)
+                      if (u.plats) visaPlats(u.plats)
                       // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
                       if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
                       else ga(u.sida)
@@ -1113,7 +1142,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
               <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
             </section>
           )}
-          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of, ans: data.ans, sjalv: data.sjalv }} />
+          <Framover mig={mig} kallor={{ f: data.f, b: data.b, av: data.av, ar: data.ar, mo: [], st: data.st, bes: data.bes, fs: data.fs, lan: data.lan, of: data.of, ans: data.ans, pl: data.pl, sjalv: data.sjalv }} />
           <section aria-labelledby="idag-handelse" className="ark-ruta">
             <h2 id="idag-handelse" className="text-h4">Om något händer</h2>
             <p className="mt-1 text-muted">Vattenläcka, brand eller hisstopp: vem man ringer och vad man gör först.</p>

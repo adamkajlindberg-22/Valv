@@ -1,14 +1,15 @@
 import { NYHET_FORSLAG } from './nyhetforslag'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat, DelaKnapp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
-  andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, lokalIdag,
-  nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet,
+  andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, hamtaPlatskoer, lokalIdag,
+  nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet, type Platskoer,
 } from './data'
+import { SLAG, type Slag as Platsslag } from './platser'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { FelRad } from './Sidor'
-import { BOENDERUBRIK, Boendeband } from './Boendeband'
+import { boendeFel as lokalFel, Boenderam as Sida } from './Boendeband'
 import { datumIhop as datumMedAr, felText } from './text'
 
 // Från styrelsen: styrelsen skriver nyheter till de boende och väljer vilka dokument de ser.
@@ -239,26 +240,16 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
 
 /* ---------------------------------------------------------------- de boendes sida, utan inloggning */
 
-const lokalFel = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
-
-function Sida({ forening, titel, children }: { forening: string; titel?: string; children: ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-bg">
-      <main>
-        <Boendeband forening={forening}>{titel && <h1 className={BOENDERUBRIK}>{titel}</h1>}</Boendeband>
-        <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">{children}</div>
-      </main>
-    </div>
-  )
-}
-
 // I Prova utan konto leder knappen till formuläret i visningen i stället för till en ny adress.
-export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: (vill?: string) => void }) {
+export function Boendesidan({ nyckel, skriv, tillKon }: { nyckel: string; skriv?: (vill?: string) => void; tillKon?: (slag: Platsslag) => void }) {
   const [s, setS] = useState<Boendesida | null>(null)
+  const [koer, setKoer] = useState<Platskoer['koer']>([])
   const [fel, setFel] = useState('')
   const [filFel, setFilFel] = useState('')
   const hamta = useCallback(() => hamtaBoendesidan(nyckel).then((x) => { setS(x); setFel('') }, (e) => setFel(lokalFel(e))), [nyckel])
   useEffect(() => { hamta() }, [hamta])
+  // Köerna är ett tillägg på sidan. Går de inte att hämta visas resten ändå.
+  useEffect(() => { hamtaPlatskoer(nyckel).then((x) => setKoer(x.koer), () => setKoer([])) }, [nyckel])
   useEffect(() => { if (s) document.title = `Från styrelsen · ${s.forening}` }, [s])
 
   if (fel && !s) {
@@ -291,6 +282,15 @@ export function Boendesidan({ nyckel, skriv }: { nyckel: string; skriv?: (vill?:
           <ul className="mt-1 flex flex-wrap gap-x-6">{([['andrahand', 'Hyra ut i andra hand'], ['ombyggnad', 'Bygga om i lägenheten']] as const).map(([k, namn]) => (
             <li key={k}>{skriv ? <Knapp variant="lank" onClick={() => skriv(k)}>{namn}</Knapp>
               : <a href={`?formular=${nyckel}&vill=${k}`} className="inline-flex min-h-12 items-center font-bold underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2">{namn}</a>}</li>
+          ))}</ul>
+        </div>
+      )}
+      {koer.length > 0 && (
+        <div className="mt-5" data-test="boende-ko">
+          <p className="font-bold">Ställ dig i kö</p>
+          <ul className="mt-1 flex flex-wrap gap-x-6">{koer.map((k) => (
+            <li key={k.slag}>{tillKon ? <Knapp variant="lank" onClick={() => tillKon(k.slag)}>{SLAG[k.slag].namn}</Knapp>
+              : <a href={`?ko=${nyckel}&slag=${k.slag}`} className="inline-flex min-h-12 items-center font-bold underline decoration-brass decoration-1 underline-offset-[5px] hover:decoration-2">{SLAG[k.slag].namn}</a>}</li>
           ))}</ul>
         </div>
       )}

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, useApp, DelaKnapp, UtkastRad } from '../ui'
+import { Ikon, Knapp, inmatning, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { BOENDERUBRIK, Boendeband } from '../live/Boendeband'
+import { BOENDERUBRIK, Boendeband, EgenLank } from '../live/Boendeband'
 import { t } from '../motion'
 import { DELAR, SKAL, type Del, type Formularsansokan, type Skal } from '../live/ansokan'
 
@@ -132,7 +132,8 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                 : kvitto?.lank
                   ? 'Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det. Svaret ser du med länken nedan.'
                   : `Styrelsen har fått ditt meddelande. Styrelsen är ideell och svarar så snart någon har tittat på det${kontakt.trim() ? `, till ${kontakt.trim()}` : ', med brev i brevlådan'}.`}</p>
-              {kvitto?.lank ? <DinLank lank={kvitto.lank} kod={kvitto.kod} mejlad={!!kvitto.mejlad} epost={arEpost && mejla ? kontakt.trim() : ''} oppna={oppnaArende} /> : (
+              {kvitto?.lank ? <EgenLank over={`Ärende ${kvitto.kod}`} rubrik="Din länk till ärendet" text="Med länken ser du hur det går, läser vad styrelsen skriver och kan svara. Du behöver inget konto."
+                lank={kvitto.lank} knapp="Öppna ditt ärende" titel={`Mitt ärende ${kvitto.kod}`} mejladTill={kvitto.mejlad ? kontakt.trim() : ''} slut="Länken visar bara ditt ärende. Dela den inte med någon annan." oppna={oppnaArende} /> : (
                 <div className="mt-6 rounded-card border border-line bg-card p-5 sm:p-6">
                   <p className="text-help text-muted">Ditt ärendenummer</p>
                   <p className="mt-1 font-serif text-h2 font-semibold tracking-wider">{ref}</p>
@@ -291,32 +292,6 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
           )}
         </AnimatePresence>
       </div>
-    </div>
-  )
-}
-
-// Medlemmens egen länk till ärendet. Visas en gång, här. Den som har länken kan läsa ärendet.
-function DinLank({ lank, kod, mejlad, epost, oppna }: { lank: string; kod: string; mejlad: boolean; epost: string; oppna?: (lank: string) => void }) {
-  const [kopierad, setKopierad] = useState('')
-  const kopiera = async () => {
-    try { await navigator.clipboard.writeText(lank); setKopierad('Länken är kopierad. Spara den, till exempel i ett mejl till dig själv.') }
-    catch { setKopierad('Det gick inte att kopiera. Spara sidan som bokmärke i stället.') }
-  }
-  return (
-    <div className="mt-6 rounded-card border border-ink bg-card p-5 sm:p-6">
-      <p className="text-help text-muted">Ärende {kod}</p>
-      <h2 className="mt-1 text-h3">Din länk till ärendet</h2>
-      <p className="mt-2">Med länken ser du hur det går, läser vad styrelsen skriver och kan svara. Du behöver inget konto.</p>
-      <p className="mt-3 break-all rounded-card bg-bg p-3 text-help">{lank}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <a href={lank} className={LANK_SOM_KNAPP} onClick={oppna ? (e) => { e.preventDefault(); oppna(lank) } : undefined}>Öppna ditt ärende</a>
-        <DelaKnapp etikett="Spara eller skicka länken" titel={`Mitt ärende ${kod}`} url={lank} />
-        <Knapp onClick={kopiera}>Kopiera länken</Knapp>
-      </div>
-      <p aria-live="polite" className="mt-2 text-help">{kopierad}</p>
-      <p className="mt-3 text-help text-muted">{mejlad
-        ? `Vi har skickat länken till ${epost}. Hittar du inget mejl, titta bland skräpposten.`
-        : 'Spara länken nu. Den visas bara här, och styrelsen kan inte se den.'} Länken visar bara ditt ärende. Dela den inte med någon annan.</p>
     </div>
   )
 }

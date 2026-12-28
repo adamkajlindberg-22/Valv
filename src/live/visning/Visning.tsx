@@ -6,12 +6,14 @@ import { visaSom } from '../klient'
 import { LiveFormular, LiveInbjudan, Styrelsen } from '../LiveApp'
 import { MittArende } from '../MittArende'
 import { Boendesidan } from '../FranStyrelsen'
+import { MinPlatsko, StallIKo } from '../Platsko'
+import { PLATS_NYCKEL } from './platser'
 import { ARENDE_NYCKEL, forberedInbjudan, formularNyckel, INBJUDAN_NYCKEL, NY_LEDAMOT_EPOST, sattLage, type Abonnemangslage } from './server'
 
 // Visningsläget: den riktiga appen med en påhittad förening. Överst väljer man vem man är,
 // och allt under raden är exakt det den personen skulle se. Inget sparas.
 
-type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'arende' | 'boende' | 'inbjudan' }
+type Vem = { id: string; namn: string; om: string; auth?: string; vy: 'styrelse' | 'medlem' | 'arende' | 'boende' | 'ko' | 'inbjudan' }
 
 const VEM: Vem[] = [
   { id: 'p1', auth: 'u-p1', vy: 'styrelse', namn: 'Birgitta Holm, ordförande', om: 'Får göra allt i styrelsen. Hon får också bjuda in nya ledamöter, avsluta uppdrag och beställa Styrsam.' },
@@ -23,6 +25,7 @@ const VEM: Vem[] = [
   { id: 'medlem', vy: 'medlem', namn: 'Medlem, skickar ärende', om: 'Ser bara formuläret som de boende når via QR-koden. Det som skickas hamnar under Ärenden hos styrelsen, och medlemmen får en egen länk till ärendet.' },
   { id: 'folj', vy: 'arende', namn: 'Medlem, följer ärendet', om: 'Margareta Dahl har fått svar från styrelsen och skrivit tillbaka. Med sin egen länk ser hon bara sitt ärende, utan konto, och inte vem i styrelsen som skrev.' },
   { id: 'boende', vy: 'boende', namn: 'Boende, läser nyheterna', om: 'Sidan Från styrelsen, som de boende når med QR-koden i trapphuset. Där finns nyheterna, stadgarna och årsredovisningen, och knappen för att skriva till styrelsen. Ingen behöver logga in, och inga namn syns.' },
+  { id: 'ko', vy: 'ko', namn: 'Boende, står i kö', om: 'Mats Hedin står i kö till garage och har fått ett erbjudande. Med sin egen länk ser han vilket nummer han har och svarar ja eller nej, utan konto. Svaret syns direkt hos styrelsen under Platser och kö.' },
   { id: 'inbjudan', vy: 'inbjudan', namn: 'Ny ledamot, inbjuden', om: `Sara Lindqvist är inbjuden av Birgitta. Skriv adressen ${NY_LEDAMOT_EPOST} och sedan vilka sex siffror som helst som kod.` },
 ]
 
@@ -86,6 +89,8 @@ export function Visning() {
   const [klar, setKlar] = useState(false)
   // Länken som medlemmen fick i formuläret. Den öppnas här, så att inget som har skickats försvinner.
   const [arendeNyckel, setArendeNyckel] = useState(ARENDE_NYCKEL)
+  // Kön till platserna: sidan där man ställer sig i kön, eller den egna platsen i den.
+  const [ko, setKo] = useState<{ nyckel: string } | { slag: string }>({ nyckel: PLATS_NYCKEL })
   const vem = VEM.find((v) => v.id === vemId) ?? NY
 
   useEffect(() => {
@@ -119,7 +124,7 @@ export function Visning() {
             <a href="../#registrera" className="py-3 font-bold underline decoration-brass decoration-1 underline-offset-4">Registrera föreningen</a></p>
           <div className="visningsrad-vem">
             <Falt etikett="Du ser appen som">
-              <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => { setVill(undefined); setVemId(e.target.value) }}>
+              <select className={inmatning} value={vemId === 'ny' ? '' : vemId} onChange={(e) => { setVill(undefined); setKo({ nyckel: PLATS_NYCKEL }); setVemId(e.target.value) }}>
                 {vemId === 'ny' && <option value="" disabled>{NY.namn}</option>}
                 {VEM.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
               </select>
@@ -151,7 +156,10 @@ export function Visning() {
         vemId === 'ny' ? <Styrelsen key={`ny-${version}`} />
           : vem.vy === 'medlem' ? <LiveFormular key={`medlem-${version}`} nyckel={formularNyckel()} vill={vill} oppnaArende={(k) => { setArendeNyckel(k); setVemId('folj'); scrollTo(0, 0) }} />
           : vem.vy === 'arende' ? <MittArende key={`folj-${arendeNyckel}-${version}`} nyckel={arendeNyckel} />
-          : vem.vy === 'boende' ? <Boendesidan key={`boende-${version}`} nyckel={formularNyckel()} skriv={(k) => { setVill(k); setVemId('medlem'); scrollTo(0, 0) }} />
+          : vem.vy === 'boende' ? <Boendesidan key={`boende-${version}`} nyckel={formularNyckel()} skriv={(k) => { setVill(k); setVemId('medlem'); scrollTo(0, 0) }} tillKon={(slag) => { setKo({ slag }); setVemId('ko'); scrollTo(0, 0) }} />
+          : vem.vy === 'ko' ? ('nyckel' in ko
+            ? <MinPlatsko key={`ko-${ko.nyckel}-${version}`} nyckel={ko.nyckel} omigen={() => { setKo({ slag: '' }); scrollTo(0, 0) }} />
+            : <StallIKo key={`stall-${version}`} nyckel={formularNyckel()} slag={ko.slag} oppna={(nyckel) => { setKo({ nyckel }); scrollTo(0, 0) }} hem={() => { setVemId('boende'); scrollTo(0, 0) }} />)
           : vem.vy === 'inbjudan' ? <LiveInbjudan key={`inbjudan-${version}`} nyckel={INBJUDAN_NYCKEL} efterJa={efterJa} />
           : <Styrelsen key={`${vemId}-${version}`} />
       )}

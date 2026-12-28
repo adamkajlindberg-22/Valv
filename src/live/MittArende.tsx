@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, Stampel } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { BOENDERUBRIK, Boendeband } from './Boendeband'
+import { boendeFel as felText, Boenderam as Sida, Mejlval } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
 import { dagOchTid } from './text'
 
@@ -12,7 +12,6 @@ import { dagOchTid } from './text'
 const KATEGORI: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande', andrahand: 'Andrahand', renovering: 'Ombyggnad', overlatelse: 'Överlåtelse' }
 const tid = dagOchTid
 const dag = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
-const felText = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 
 export function MittArende({ nyckel }: { nyckel: string }) {
   const [a, setA] = useState<Arende | null>(null)
@@ -71,7 +70,10 @@ export function MittArende({ nyckel }: { nyckel: string }) {
         )
         : <Skriv nyckel={nyckel} klar={hamta} />}
 
-      <Mejl nyckel={nyckel} epost={a.epost} klar={(e) => setA({ ...a, epost: e })} />
+      <Mejlval rubrik="Mejl om ärendet" epost={a.epost} med={(e) => `Du får ett mejl till ${e} när styrelsen skriver eller avslutar ärendet. Mejlet innehåller bara länken hit.`}
+        utan="Du får inga mejl om ärendet. Titta in här med länken, eller lämna din e-post så mejlar vi när styrelsen skriver."
+        sparad={(e) => `Du får ett mejl till ${e} när styrelsen skriver eller avslutar ärendet.`} stoppad="Du får inga fler mejl om ärendet."
+        spara={async (adress) => { const e = await andraArendemejl(nyckel, adress); setA({ ...a, epost: e }); return e }} />
 
       <div className="mt-10 border-t border-line pt-6 text-help text-muted">
         <p>Är något akut, som en vattenläcka, ring jouren dygnet runt{a.jour
@@ -83,18 +85,6 @@ export function MittArende({ nyckel }: { nyckel: string }) {
     </Sida>
   )
 }
-
-function Sida({ forening, titel, under, children }: { forening: string; titel?: string; under?: string; children: React.ReactNode }) {
-  return (
-    <div className="min-h-dvh bg-bg">
-      <main>
-        <Boendeband forening={forening} under={under}>{titel && <h1 className={BOENDERUBRIK}>{titel}</h1>}</Boendeband>
-        <div className="mx-auto max-w-xl px-5 pb-14 pt-6 md:pt-8">{children}</div>
-      </main>
-    </div>
-  )
-}
-
 
 // En ansökan har sitt eget läge: den prövas, styrelsen behöver veta mer, eller så är den avgjord och beskedet lämnat.
 function Ansokningslage({ a, s }: { a: Arende; s: NonNullable<Arende['ansokan']> }) {
@@ -180,46 +170,5 @@ function Skriv({ nyckel, klar }: { nyckel: string; klar: () => Promise<void> }) 
       <div className="mt-4"><Knapp variant="primar" type="submit" disabled={skickar}>{skickar ? 'Skickar' : 'Skicka'}</Knapp></div>
       <p aria-live="polite" className="mt-2 text-help">{status}</p>
     </form>
-  )
-}
-
-function Mejl({ nyckel, epost, klar }: { nyckel: string; epost: string | null; klar: (e: string | null) => void }) {
-  const [andrar, setAndrar] = useState(false)
-  const [ny, setNy] = useState('')
-  const [fel, setFel] = useState('')
-  const [status, setStatus] = useState('')
-  const spara = async (adress: string) => {
-    setFel('')
-    try {
-      const e = await andraArendemejl(nyckel, adress)
-      klar(e); setAndrar(false); setNy('')
-      setStatus(e ? `Du får ett mejl till ${e} när styrelsen skriver eller avslutar ärendet.` : 'Du får inga fler mejl om ärendet.')
-    } catch (err) { setFel(felText(err)) }
-  }
-  return (
-    <section aria-labelledby="mejl" className="mt-10 rounded-card border border-line bg-card p-5">
-      <h2 id="mejl" className="font-bold">Mejl om ärendet</h2>
-      <p className="mt-1">{epost
-        ? `Du får ett mejl till ${epost} när styrelsen skriver eller avslutar ärendet. Mejlet innehåller bara länken hit.`
-        : 'Du får inga mejl om ärendet. Titta in här med länken, eller lämna din e-post så mejlar vi när styrelsen skriver.'}</p>
-      {andrar || !epost ? (
-        <form onSubmit={(e) => { e.preventDefault(); spara(ny) }} noValidate className="mt-4">
-          <label htmlFor="mejl-adress" className="mb-2 block font-bold">E-post</label>
-          <input id="mejl-adress" type="email" autoComplete="email" value={ny} onChange={(e) => setNy(e.target.value)} maxLength={200}
-            aria-invalid={!!fel || undefined} aria-describedby={fel ? 'mejl-fel' : undefined} className={inmatning} />
-          {fel && <p id="mejl-fel" className="mt-2 font-bold text-err">{fel}</p>}
-          <div className="mt-3 flex flex-wrap gap-3">
-            <Knapp type="submit">Mejla mig</Knapp>
-            {andrar && <Knapp variant="lank" onClick={() => { setAndrar(false); setFel('') }}>Avbryt</Knapp>}
-          </div>
-        </form>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-x-6">
-          <Knapp variant="lank" onClick={() => setAndrar(true)}>Byt adress</Knapp>
-          <Knapp variant="lank" onClick={() => spara('')}>Sluta mejla mig</Knapp>
-        </div>
-      )}
-      <p aria-live="polite" className="mt-2 text-help">{status}</p>
-    </section>
   )
 }

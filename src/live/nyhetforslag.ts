@@ -11,6 +11,13 @@ export const FRAGA_FORSLAG = 'valv-fraga-forslag'
 export const ANSOKAN_FRAN = 'valv-ansokan-fran'
 export const visaAnsokan = (id: string) => { try { sessionStorage.setItem(ANSOKAN_FRAN, id) } catch { /* utan lagring visas listan */ } }
 
+// En plats eller någon i kön som ska visas direkt när sidan Platser och kö öppnas. Läses en gång.
+const PLATS_FRAN = 'valv-plats-fran'
+export const visaPlats = (id: string) => { try { sessionStorage.setItem(PLATS_FRAN, id) } catch { /* utan lagring visas översikten */ } }
+export function platsAttVisa(): string | null {
+  try { const id = sessionStorage.getItem(PLATS_FRAN); sessionStorage.removeItem(PLATS_FRAN); return id } catch { return null }
+}
+
 // Sök lämnar över vad som ska stå i sökfältet på sidan man kommer till, så att raden man valde är den som syns.
 let hitta: { sida: string; ord: string } | null = null
 export const lamnaHitta = (sida: string, ord: string) => { hitta = { sida, ord } }

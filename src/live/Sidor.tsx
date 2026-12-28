@@ -83,6 +83,7 @@ export const MENY: { id: string; rubrik: string; rader: Rad[] }[] = [
   { id: 'm-du', rubrik: OMRADEN.du.namn, rader: [
     { till: 'styrelsen', ikon: 'medlemmar', titel: 'Styrelsen', text: 'Vilka som sitter, och att bjuda in nya.', roller: ['ordforande', 'sekreterare', 'revisor'] },
     { till: 'ansokningar', ikon: 'dorr', titel: 'Ansökningar', text: 'Andrahand, ombyggnad och nya medlemmar, från ansökan till besked.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'], baraBrf: true },
+    { till: 'platser', ikon: 'parkering', titel: 'Platser och kö', text: 'P-platser, garage och förråd: vem som har vad, och vem som står på tur.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'nyheter', ikon: 'anslag', titel: 'Från styrelsen', text: 'Nyheter och dokument till de boende.', roller: ['ordforande', 'sekreterare', 'ledamot', 'suppleant'] },
     { till: 'styrelsear', ikon: 'sigill', titel: 'Styrelsens år', text: 'Det ni har fått gjort, till stämman och de boende.', roller: ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant'] },
     { till: 'ny', ikon: 'idag', titel: 'Ny i styrelsen', text: 'Din roll och det du gör först.', roller: ['ledamot', 'suppleant'] },

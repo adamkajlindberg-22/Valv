@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp, useFler, UtkastRad } from '../ui'
 import { hamtaUtkast, sparaUtkast, useUtkast } from '../utkast'
 import {
-  andraAnsokan, avslutaAnsokan, avslutaArende, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
+  andraAnsokan, avslutaAnsokan, avslutaArende, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, hamtaPlatser, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
   sattKollat, skrivTillMedlem, sparaAnsokan, sparaDokument, taBortAnsokan, taBortFil, type Ansokansarende, type Dok, type LiveArende, type Mig,
 } from './data'
 import {
@@ -11,7 +11,8 @@ import {
 } from './ansokan'
 import { Filval, harVal, tomtVal, valFel, valTillFil } from './Filval'
 import { oppnaFil } from './hjalp'
-import { ANSOKAN_FRAN, FRAGA_FORSLAG, useHitta } from './nyhetforslag'
+import { ANSOKAN_FRAN, FRAGA_FORSLAG, useHitta, visaPlats } from './nyhetforslag'
+import { lagenhetensPlatser, platsnamn, type Allt as Platser } from './platser'
 import { pappersark, skrivUtPapper, skydda } from './papper'
 import { tal } from './lan'
 import { dagarTill, dagIhop, datumIhop, datumMedAr, felText, gemen, kr } from './text'
@@ -20,7 +21,7 @@ import { dagarTill, dagIhop, datumIhop, datumMedAr, felText, gemen, kr } from '.
    inlagt. Styrsam visar vad som brukar behöva kollas, minns vad som har beviljats förut och skriver beskedet. Styrelsen
    beslutar, och ingen skriver in beslutet om sin egen ansökan. */
 
-type Allt = { l: Ansokan[]; arenden: Map<string, Ansokansarende>; dok: Dok[]; namn: Record<string, string> }
+type Allt = { l: Ansokan[]; platser: Platser | null; arenden: Map<string, Ansokansarende>; dok: Dok[]; namn: Record<string, string> }
 type Form = { id: string | null; fran?: LiveArende } | null
 const epost = (k: string | null) => (k && /^[^\s@?&,;:<>"'/]+@[^\s@?&,;:<>"'/]+\.[^\s@?&,;:<>"'/]+$/.test(k.trim()) ? k.trim() : null)
 const samma = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -35,7 +36,7 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
   const [form, setForm] = useState<Form>(null)
   useEffect(() => {
     let borta = false; setFel('')
-    Promise.all([hamtaAnsokningar(foreningId), hamtaDokument(foreningId)]).then(async ([l, dok]) => {
+    Promise.all([hamtaAnsokningar(foreningId), hamtaDokument(foreningId), hamtaPlatser(foreningId).catch(() => null)]).then(async ([l, dok, platser]) => {
       const oppna = l.filter((a) => a.arendeId && (!a.beskedLamnat || pagar(a)))
       let franArende: string | null = null
       try { franArende = sessionStorage.getItem(ANSOKAN_FRAN); sessionStorage.removeItem(ANSOKAN_FRAN) } catch { /* utan lagring väljer man på sidan */ }
@@ -48,7 +49,7 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
       if (borta) return
       if (finns) setVald(finns.id)
       else if (fran) setForm({ id: null, fran })
-      setAllt({ l, dok: dok.filter((d) => !d.borttagen), namn, arenden: new Map(arenden.map((a) => [a.id, a])) })
+      setAllt({ l, platser, dok: dok.filter((d) => !d.borttagen), namn, arenden: new Map(arenden.map((a) => [a.id, a])) })
     }).catch((e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version, farSkriva])
@@ -195,6 +196,7 @@ function Ett({ a, allt, mig, foreningId, foreningNamn, far, beslutar, gor, tillb
     try { sessionStorage.setItem(FRAGA_FORSLAG, 'ansokan') } catch { /* utan lagring öppnas sidan utan formuläret */ }
     ga('forslag')
   }
+  const platser = allt.platser ? lagenhetensPlatser(a.lagenhet, allt.platser, idag) : []
   const rader: [string, React.ReactNode][] = [
     ['Söker', <>{a.sokande}{a.kontakt && <span className="block break-words">{epost(a.kontakt) ? <a className="-my-2 inline-block py-2 font-bold underline underline-offset-4" href={`mailto:${epost(a.kontakt)}`}>{a.kontakt}</a> : a.kontakt}</span>}</>],
     ...(a.skal ? [['Skäl', SKAL[a.skal]] as [string, React.ReactNode]] : []),
@@ -202,6 +204,8 @@ function Ett({ a, allt, mig, foreningId, foreningNamn, far, beslutar, gor, tillb
     [SLAG[a.slag].motpart, a.motpart ?? <span className="text-muted">Inte angivet</span>],
     ...(a.slag === 'andrahand' && a.fran && a.till ? [['Tid', <>{datumIhop(a.fran)} till {datumIhop(a.till)}, {manaderText(manader(a.fran, a.till))}</>] as [string, React.ReactNode]]
       : [...(a.fran ? [[SLAG[a.slag].fran, datumIhop(a.fran)] as [string, React.ReactNode]] : []), ...(a.till && a.slag === 'ombyggnad' ? [[SLAG[a.slag].till, datumIhop(a.till)] as [string, React.ReactNode]] : [])]),
+    // Vid ett köp eller en uthyrning behöver styrelsen veta om en p-plats eller ett förråd hör till.
+    ...(platser.length ? [['Lägenheten har', <>{platser.map((p, i) => <span key={p.id}>{i > 0 && ', '}<button type="button" onClick={() => { visaPlats(p.id); ga('platser') }} className="-my-2 py-2 font-bold underline decoration-brass decoration-1 underline-offset-[5px]">{gemen(platsnamn(p))}</button></span>)}{a.slag !== 'ombyggnad' && <span className="block text-help text-muted">{a.slag === 'medlem' ? 'Bestäm om platsen lämnas när lägenheten byter ägare.' : 'Bestäm om platsen får användas av den som hyr.'}</span>}</>] as [string, React.ReactNode]] : []),
     ...(underlag ? [['Bifogat', <DokLank key="u" d={underlag} />] as [string, React.ReactNode]] : []),
   ]
   return (
