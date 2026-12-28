@@ -811,7 +811,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       const forst = [...attSvara].sort((a, b) => a.svaraSenast.localeCompare(b.svaraSenast))[0].svaraSenast
       const d = dagarTill(forst)
       uppgifter.push({
-        id: 'forslag', sida: 'forslag', knapp: attSvara.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara', varning: d < 0,
+        id: 'forslag', egen: true, sida: 'forslag', knapp: attSvara.length === 1 ? 'Läs frågan och svara' : 'Läs frågorna och svara', varning: d < 0,
         titel: attSvara.length === 1 ? `Svara på frågan: ${attSvara[0].text}` : `${attSvara.length} frågor mellan möten väntar på ditt svar`,
         text: `${d < 0 ? 'Svaret skulle ha lämnats' : 'Svara senast'} ${dag(forst)}. Det blir ett beslut först när alla ordinarie ledamöter har svarat och ingen har sagt nej. Säger någon nej tas frågan på nästa möte.`,
       })
@@ -840,7 +840,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       const n = dagarTill(kallat.datum)
       const nar = n === 0 ? 'i dag' : n === 1 ? 'i morgon' : `om ${dagarText(n)}`
       if (farSkriva && !svaren.some((x) => x.personId === mig.personId)) uppgifter.push({
-        id: 'mote-svar', sida: 'moten', knapp: 'Svara',
+        id: 'mote-svar', egen: true, sida: 'moten', knapp: 'Svara',
         titel: `Svara om du kommer på styrelsemötet ${dag(kallat.datum)}`,
         text: `Mötet är ${nar}${kallat.plats ? `, ${kallat.plats}` : ''}. Hela styrelsen ser svaret, så att ni vet i god tid om mötet blir beslutsfört.`,
       })
@@ -864,7 +864,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       text: utanProtokoll.protokollId ? 'Det finns ett utkast. När protokollet är klart läggs besluten in under Beslut att följa upp, med ansvarig och datum.' : 'Dagordningen blir punkterna i protokollet, så att du bara fyller i vad som sades och beslutades.',
     })
     if (attVanta.length > 0) uppgifter.push({
-      id: 'attest', sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
+      id: 'attest', egen: farAttestera, sida: 'ekonomi', knapp: farAttestera ? 'Granska och attestera' : 'Se fakturorna',
       titel: !farAttestera ? (attVanta.length === 1 ? 'En faktura väntar på attest' : `${attVanta.length} fakturor väntar på attest`)
         : attVanta.length === 1 ? 'En faktura väntar på din attest' : `${attVanta.length} fakturor väntar på din attest`,
       text: `Den första förfaller ${dag(attVanta[0].forfaller)}. ${data.sjalv === false ? 'Förvaltaren betalar en faktura först när den är attesterad.' : 'En faktura ska inte betalas förrän den är attesterad.'}`,
@@ -875,7 +875,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (attBetala.length > 0) {
       const sen = dagarTill(attBetala[0].forfaller) < 0
       uppgifter.push({
-        id: 'betala', sida: 'ekonomi', flik: 'betala', knapp: 'Se vad som ska betalas', varning: sen,
+        id: 'betala', egen: mig.roll === 'kassor', sida: 'ekonomi', flik: 'betala', knapp: 'Se vad som ska betalas', varning: sen,
         titel: attBetala.length === 1 ? `Fakturan från ${attBetala[0].leverantor} ska betalas` : `${attBetala.length} attesterade fakturor ska betalas`,
         text: `${sen ? `Den första förföll ${dag(attBetala[0].forfaller)}` : `Den första förfaller ${dag(attBetala[0].forfaller)}`}. Betala i banken och markera fakturan som betald här.`,
       })
@@ -934,12 +934,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // Ett bankgiro som en ledamot har lagt in gäller först när en annan har godkänt det.
     const attGodkanna = farSkriva && farAttestera ? data.lev.filter((l) => l.foreslagetBankgiro && l.foreslagetAv !== mig.personId) : []
     if (attGodkanna.length > 0) uppgifter.push({
-      id: 'leverantor', sida: 'leverantorer', knapp: 'Gå till leverantörerna',
+      id: 'leverantor', egen: true, sida: 'leverantorer', knapp: 'Gå till leverantörerna',
       titel: attGodkanna.length === 1 ? `Bankgirot till ${attGodkanna[0].namn} väntar på ditt godkännande` : `${attGodkanna.length} leverantörer väntar på ditt godkännande`,
       text: 'En annan ledamot har lagt in bankgirot. Jämför det med avtalet eller en faktura som redan är betald, och godkänn det om det stämmer.',
     })
     for (const b of beslut.slice(0, 2)) uppgifter.push({
-      id: 'beslut-' + b.id, sida: 'beslut', knapp: 'Gå till besluten', varning: dagarTill(b.uppfoljning!) < 0,
+      id: 'beslut-' + b.id, egen: b.ansvarigId === mig.personId, sida: 'beslut', knapp: 'Gå till besluten', varning: dagarTill(b.uppfoljning!) < 0,
       titel: `Följ upp: ${b.text}`, text: uppfoljText(b),
     })
     for (const a of avtal.slice(0, 2)) uppgifter.push({
@@ -949,7 +949,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // Årets uppgifter syns en månad innan, för den som är ansvarig eller om ingen är det.
     const aret = data.ar.filter((u) => (u.ansvarigId === mig.personId || !u.ansvarigId) && dagarTill(u.datum) <= 30)
     for (const u of aret.slice(0, 2)) uppgifter.push({
-      id: 'aret-' + u.id, sida: 'aret', knapp: 'Gå till årets uppgifter', varning: dagarTill(u.datum) < 0,
+      id: 'aret-' + u.id, egen: u.ansvarigId === mig.personId, sida: 'aret', knapp: 'Gå till årets uppgifter', varning: dagarTill(u.datum) < 0,
       titel: u.text, text: dagarTill(u.datum) < 0 ? `Skulle ha varit klart ${dag(u.datum)}. Markera det som klart när det är gjort.` : dagarTill(u.datum) === 0 ? 'Ska vara klart i dag.' : `Ska vara klart ${dag(u.datum)}.`,
     })
     // Husets besiktningar: den som är försenad eller ska göras inom två månader, och anmärkningar som står kvar.
@@ -978,13 +978,13 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // En jävsdeklaration om året för den som sitter i styrelsen.
     const arNu = Number(idagD.slice(0, 4))
     if (farSkriva && data.jav && !data.jav.deklarationer.some((d) => d.personId === mig.personId && d.ar === arNu)) uppgifter.push({
-      id: 'jav', sida: 'jav', knapp: 'Lämna jävsdeklarationen',
+      id: 'jav', egen: true, sida: 'jav', knapp: 'Lämna jävsdeklarationen',
       titel: `Lämna din jävsdeklaration för ${arNu}`,
       text: 'Svara på om du har en koppling till någon av föreningens leverantörer. Det tar en minut och skyddar dig som ledamot.',
     })
     // Rutinen läses om när attestreglerna ändras.
     if (farSkriva && data.rut && data.regler && !data.rut.some((r) => r.personId === mig.personId && r.version === rutinVersion(data.regler!))) uppgifter.push({
-      id: 'rutin', sida: 'rutin', knapp: 'Läs rutinen',
+      id: 'rutin', egen: true, sida: 'rutin', knapp: 'Läs rutinen',
       titel: data.rut.some((r) => r.personId === mig.personId) ? 'Rutinen mot bedrägerier har ändrats' : 'Läs föreningens rutin mot bedrägerier',
       text: 'Den beskriver hur er styrelse hanterar fakturor, bankgiron och mejl om betalningar. Revisorn ser vilka som har läst den.',
     })
@@ -1048,14 +1048,14 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     })
     const nyaSvar = mig.roll === 'revisor' ? data.rf.filter((q) => q.stalldAv === mig.personId && q.svarad && Date.now() - new Date(q.svarad).getTime() < 14 * 24 * 3600 * 1000) : []
     if (nyaSvar.length > 0) uppgifter.splice(efterVarningar(), 0, {
-      id: 'revisor-svar', sida: 'revisorsfragor', knapp: nyaSvar.length === 1 ? 'Läs svaret' : 'Läs svaren',
+      id: 'revisor-svar', egen: true, sida: 'revisorsfragor', knapp: nyaSvar.length === 1 ? 'Läs svaret' : 'Läs svaren',
       titel: nyaSvar.length === 1 ? 'Styrelsen har svarat på din fråga' : `Styrelsen har svarat på ${nyaSvar.length} av dina frågor`,
       text: `Det senaste svaret kom ${dag(nyaSvar.map((q) => q.svarad!).sort().pop()!)}.`,
     })
     // Den som har fått sitt uppdrag den senaste månaden får en genomgång, tills sidan har öppnats en gång.
     const nyligen = data.sty.some((l) => l.personId === mig.personId && dagarTill(l.mandatFran) >= -30)
     if (nyligen && !nySedd(mig.personId)) uppgifter.splice(efterVarningar(), 0, {
-      id: 'ny', sida: 'ny', knapp: 'Börja här',
+      id: 'ny', egen: true, sida: 'ny', knapp: 'Börja här',
       titel: 'Ny i styrelsen eller i Styrsam? Börja här',
       text: 'En kort genomgång av din roll, de andra i styrelsen, det du gör först och hur en faktura går till betalning.',
     })
@@ -1068,6 +1068,16 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   // Nästa möte står som en lugn rad under listan, om det inte redan är en uppgift i dag.
   const nastaMote = data?.mo.find((m) => m.planerat && dagarTill(m.datum) > 0 && m.protokollStatus !== 'for_justering' && m.protokollStatus !== 'justerat')
 
+  const resten = uppgifter.slice(FORST), egna = uppgifter.filter((u) => u.egen).length
+  const oppna = (u: Uppgift) => {
+    if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
+    if (u.ansokan) visaAnsokan(u.ansokan)
+    if (u.plats) visaPlats(u.plats)
+    // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
+    if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
+    else ga(u.sida)
+  }
+
   return (
     <div>
       {/* Kvällsbandet: Styrsams hus i skymningen. Ett släckt fönster är något som väntar, och när inget väntar lyser
@@ -1077,7 +1087,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         <div className="bandinne idagstext">
           <p className="text-help">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
           <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3.25rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
-          <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}`) : '\u00a0'}</p>
+          <p className="mt-3 font-serif text-h3 font-normal md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}${uppgifter.length > FORST && egna > 0 && egna < uppgifter.length ? `, ${egna} på dig` : ''}`) : '\u00a0'}</p>
           {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
           {(las || (data && (nystart || uppgifter.length === 0) && farSkriva && !!komKvar)) && (
             <p className="mt-2 max-w-[34ch] md:max-w-[46ch]">{las && iRespit(ab) ? `Styrsam är i läsläge, men du kan fortfarande attestera och svara medlemmar till och med ${dag(ab?.respitTill ?? '')}.`
@@ -1103,7 +1113,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       {nystart && uppgifter.length > 0 && <h2 className="mb-4 mt-10 text-h3">Väntar också på dig</h2>}
       {uppgifter.length > 0 && (
         <ol className="space-y-4">
-          {(allt ? uppgifter : uppgifter.slice(0, FORST)).map((u, i) => (
+          {uppgifter.slice(0, FORST).map((u, i) => (
             <li key={u.id}>
               <Kort ton={u.varning ? 'varning' : undefined}>
                 <div className="flex gap-4">
@@ -1111,14 +1121,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{u.varning && <span className="sr-only">Varning: </span>}{u.titel}</p>
                     <p className="mt-1 text-muted">{u.text}</p>
-                    <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => {
-                      if (u.flik) oppnaFlik = u.flik; oppnaFaktura = u.faktura ?? null
-                      if (u.ansokan) visaAnsokan(u.ansokan)
-                      if (u.plats) visaPlats(u.plats)
-                      // Protokollet för mötet öppnas direkt. Finns det inget utkast än börjar Styrsam på ett.
-                      if (u.mote) protokollForMote(u.mote).then((id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring visas listan */ } ga(u.sida) }, () => ga(u.sida))
-                      else ga(u.sida)
-                    }}>{u.knapp}</Knapp></div>
+                    <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => oppna(u)}>{u.knapp}</Knapp></div>
                   </div>
                 </div>
               </Kort>
@@ -1126,6 +1129,23 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
           ))}
         </ol>
       )}
+      {/* Resten är en lugn lista. Det som bara den här personen kan göra står för sig, så att det andra kan delas upp. */}
+      {allt && [{ id: 'dig', rubrik: 'Väntar på dig', rader: resten.filter((u) => u.egen) }, { id: 'alla', rubrik: mig.roll === 'revisor' ? 'Väntar på styrelsen' : 'Kan göras av någon i styrelsen', rader: resten.filter((u) => !u.egen) }].filter((g) => g.rader.length > 0).map((g) => (
+        <section key={g.id} aria-labelledby={`idag-${g.id}`} className="mt-10" data-test={`idag-${g.id}`}>
+          <h2 id={`idag-${g.id}`} className="text-h3">{g.rubrik}</h2>
+          <ol className="ark mt-3">
+            {g.rader.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center justify-between gap-x-6">
+                <div className="min-w-0 flex-1 basis-80">
+                  <p className="font-bold">{u.varning && <><Ikon namn="varning" className="mr-2 inline size-5 align-[-.2em] text-err" /><span className="sr-only">Varning: </span></>}{u.titel}</p>
+                  <p className="mt-0.5 text-muted">{u.text}</p>
+                </div>
+                <span className="max-sm:-mb-2"><Knapp variant="lank" onClick={() => oppna(u)}>{u.knapp}</Knapp></span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       {!allt && uppgifter.length > FORST && (
         <div className="mt-4"><Knapp variant="lank" onClick={() => setAllt(true)}>{uppgifter.length - FORST === 1 ? 'En sak till kan vänta. Visa den' : `${uppgifter.length - FORST} saker till kan vänta. Visa dem`}</Knapp></div>
       )}

@@ -118,7 +118,7 @@ const ALLA = 31;
     await p.evaluate(() => scrollTo(0, 0));
     const forsta = await p.locator('main .knapp').first().boundingBox();
     if (bredd >= 700) ok(forsta && forsta.y + forsta.height <= hojd, t(`Idag: första uppgiftens knapp syns utan att rulla (${Math.round(forsta?.y ?? -1)} av ${hojd})`));
-    ok(/^\d+ saker väntar$/.test((await p.locator('[data-test=idag-antal]').innerText()).trim()), t('Idag: bandet säger hur många saker som väntar'));
+    ok(/^\d+ saker väntar, \d+ på dig$/.test((await p.locator('[data-test=idag-antal]').innerText()).trim()), t('Idag: bandet säger hur många saker som väntar och hur många som är ens egna'));
     const farger = await p.evaluate(() => { const li = document.querySelector('main ol > li'); const s = (e) => getComputedStyle(e).color; return { titel: s(li.querySelector('p.font-bold')), siffra: s(li.querySelector('span[aria-hidden]')), text: s(document.querySelector('main ol > li p.text-muted')) } });
     ok(farger.titel !== farger.siffra, t('Idag: varningens rubrik är inte röd, bara siffran'));
     ok(await p.locator('main ol > li').count() === 3, t('Idag: tre saker visas först'));

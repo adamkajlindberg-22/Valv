@@ -136,7 +136,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false
           <ul className="ark"><Menyrad ikon="verktyg" titel="Styrsams drift" till="drift" text="Det som saknas, nya registreringar, fel i appen och synpunkter." /></ul>
         </section>
       )}
-      <div className="space-y-8">
+      <div className="menyspalter">
         {meny.map((g) => {
           const rader = g.rader.filter(syns)
           if (!rader.length) return null

@@ -7,6 +7,7 @@ import {
 } from './data'
 import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
 import { dagarText, dagarTill, ihopBelopp, klockan } from './text'
+import { visaAnsokan, visaPlats } from './nyhetforslag'
 
 const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi', offert: 'offerter', ansokan: 'dorr', plats: 'parkering' }
 const SLAG: Record<Slag, string> = { faktura: 'Fakturor', beslut: 'Beslut', avtal: 'Avtal', aret: 'Årets uppgifter', mote: 'Möten', stamma: 'Möten', besiktning: 'Besiktningar', forslag: 'Beslut', lan: 'Lån', offert: 'Offerter', ansokan: 'Ansökningar', plats: 'Platser' }
@@ -22,18 +23,18 @@ export function Kalenderblad({ datum }: { datum: string }) {
 const talat = (d: string) => `${Number(d.slice(8, 10))} ${manadsnamn(d)} ${d.slice(0, 4)}`
 
 function Rad({ h, mig }: { h: Handelse; mig: Mig }) {
-  const { ga } = useApp()
+  const { ga } = useApp(), sen = h.datum < lokalIdag()
   return (
     <li className="!p-0" data-test="kommande-rad">
-      <button onClick={() => ga(h.sida)} className="flex w-full items-start gap-4 px-4 py-4 text-left hover:bg-bg/60 sm:px-6">
+      <button onClick={() => { if (h.oppna) (h.slag === 'plats' ? visaPlats : visaAnsokan)(h.oppna); ga(h.sida) }} className="flex w-full items-start gap-4 px-4 py-4 text-left hover:bg-bg/60 sm:px-6">
         <Kalenderblad datum={h.datum} />
         <span className="min-w-0 flex-1">
           <span className="sr-only">{talat(h.datum)}. </span>
           <span className="block font-bold [overflow-wrap:anywhere]">{ihopBelopp(h.titel)}</span>
-          <span className="block text-muted">{h.tid ? `Klockan ${klockan(h.tid)}${h.plats ? `, ${h.plats}` : ''}. ` : ''}{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}</span>
-          <span className={`block text-help ${h.datum < lokalIdag() ? 'font-bold text-err' : 'text-muted'}`}>{nar(h.datum)}</span>
+          <span className="block text-muted">{h.tid ? `Klockan ${klockan(h.tid)}${h.plats ? `, ${h.plats}` : ''}. ` : ''}{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}<span className={`sm:hidden ${sen ? 'font-bold text-err' : ''}`}> {nar(h.datum).replace(/ /g, '\u00a0')}.</span></span>
         </span>
-        <Ikon namn={IKON[h.slag]} className="mt-1 hidden size-6 shrink-0 text-brass sm:block" />
+        <span className={`mt-0.5 hidden shrink-0 text-help sm:block ${sen ? 'font-bold text-err' : 'text-muted'}`}>{nar(h.datum)}</span>
+        <Ikon namn={IKON[h.slag]} className="mt-0.5 hidden size-6 shrink-0 text-brass sm:block" />
       </button>
     </li>
   )

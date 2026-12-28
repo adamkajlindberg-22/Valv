@@ -11,7 +11,7 @@ export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: A
 export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert' | 'ansokan' | 'plats'
 export type Handelse = {
   id: string; slag: Slag; sida: string; datum: string
-  tid?: string; plats?: string
+  tid?: string; plats?: string; oppna?: string
   titel: string; text: string
   ansvarigId?: string | null
 }
@@ -47,14 +47,14 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   }
   // Ansökningar: sista dagen att svara, dagen en uthyrning tar slut och dagen ett bygge ska vara klart. Kalendern delas ibland, så inga namn.
   for (const x of k.ans ?? []) {
-    const rad = { id: x.id, slag: 'ansokan' as const, sida: 'ansokningar' }
+    const rad = { id: x.id, slag: 'ansokan' as const, sida: 'ansokningar', oppna: x.id }
     if ((x.status === 'ny' || x.status === 'kompletteras') && x.svarSenast) ut.push({ ...rad, datum: x.svarSenast, titel: `Svara på ansökan från lägenhet ${x.lagenhet}`, text: 'Sista dagen att svara på ansökan.' })
     if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'andrahand') ut.push({ ...rad, datum: x.till, titel: `Uthyrningen av lägenhet ${x.lagenhet} tar slut`, text: 'Tillståndet gäller till och med den här dagen.' })
     if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'ombyggnad') ut.push({ ...rad, datum: x.till, titel: `Ombyggnaden i lägenhet ${x.lagenhet} ska vara klar`, text: 'Be om intygen när arbetet är färdigt.' })
   }
   // Platser: sista dagen att svara på ett erbjudande, och dagen en plats lämnas.
-  for (const x of k.pl?.ko ?? []) { const p = x.status === 'erbjuden' ? k.pl!.platser.find((y) => y.id === x.platsId) : null; if (p && x.svaraSenast) ut.push({ id: x.id, slag: 'plats', sida: 'platser', datum: x.svaraSenast, titel: platsnamn(p), text: 'Sista dagen att svara på erbjudandet om platsen.' }) }
-  for (const x of k.pl?.innehav ?? []) { const p = k.pl!.platser.find((y) => y.id === x.platsId); if (p && x.till && x.till >= idag) ut.push({ id: x.id, slag: 'plats', sida: 'platser', datum: x.till, titel: platsnamn(p), text: 'Sista dagen för den som har platsen nu.' }) }
+  for (const x of k.pl?.ko ?? []) { const p = x.status === 'erbjuden' ? k.pl!.platser.find((y) => y.id === x.platsId) : null; if (p && x.svaraSenast) ut.push({ id: x.id, slag: 'plats', sida: 'platser', oppna: p.id, datum: x.svaraSenast, titel: platsnamn(p), text: 'Sista dagen att svara på erbjudandet om platsen.' }) }
+  for (const x of k.pl?.innehav ?? []) { const p = k.pl!.platser.find((y) => y.id === x.platsId); if (p && x.till && x.till >= idag) ut.push({ id: x.id, slag: 'plats', sida: 'platser', oppna: p.id, datum: x.till, titel: platsnamn(p), text: 'Sista dagen för den som har platsen nu.' }) }
   return ut.sort((a, b) => a.datum.localeCompare(b.datum) || (a.tid ?? '').localeCompare(b.tid ?? '') || a.titel.localeCompare(b.titel, 'sv'))
 }
 

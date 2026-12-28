@@ -22,7 +22,7 @@ h1{font-size:46pt;margin:0 0 7mm}
 .vagg{margin:0 4mm;border:solid #161B24;border-width:0 .55mm;padding:5mm 6mm 6mm}.vagg svg{display:block;width:100%;height:auto}
 .sockel{height:2mm;border:.55mm solid #161B24;border-bottom-width:1mm}
 .sa{font-size:17pt;margin:8mm 0 7mm}
-.vad{display:grid;grid-template-columns:repeat(auto-fit,minmax(38mm,1fr));list-style:none;padding:0;margin:0 0 7mm;border-top:.8pt solid #A8853F;border-bottom:.8pt solid #A8853F}
+.vad{display:grid;grid-template-columns:1fr 1fr 1fr;list-style:none;padding:0;margin:0 0 7mm;border-top:.8pt solid #A8853F;border-bottom:.8pt solid #A8853F}
 .vad li{padding:3.5mm 4mm;margin:0;font-size:12.5pt;line-height:1.35}.vad li+li{border-left:.8pt solid #ddd}
 .akut{font-size:13pt;margin:0 0 1mm}.jour{font:300 30pt/1.15 "Jost Variable",Jost,sans-serif;white-space:nowrap;margin:0 0 5mm}
 .adress{font-size:9pt;color:#444;word-break:break-all;margin:0}`
