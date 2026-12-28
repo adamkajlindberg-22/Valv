@@ -10,7 +10,9 @@ const FILER = [
   ['hemsida/anmalan.ts', 'anon'],
 ]
 // Frågor som ställs innan någon har loggat in.
-const UTAN_KONTO = new Set(['anmal_intresse', 'las_inbjudan', 'lamna_arende', 'formular_forening', 'boendesidan', 'mitt_arende', 'svara_i_arende'])
+const UTAN_KONTO = new Set(['anmal_intresse', 'las_inbjudan', 'lamna_arende', 'formular_forening', 'boendesidan', 'mitt_arende', 'svara_i_arende',
+  'formular_info', 'skicka_arende', 'skicka_ansokan', 'inbjudan_info', 'skriv_till_styrelsen', 'andra_arendemejl', 'prenumerera_nyheter', 'nyhetsmejl_status', 'bekrafta_nyhetsmejl', 'sluta_nyhetsmejl',
+  'platskoer', 'stall_i_ko', 'min_koplats', 'svara_om_plats', 'lamna_platsko', 'andra_platsmejl'])
 const FILTER = new Set(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'is', 'in', 'not', 'like', 'ilike', 'contains', 'order'])
 
 const fragor = [], olasta = []
@@ -54,6 +56,9 @@ function nycklar(kalla, x, plats) {
     const a = kalla.indexOf('{', i)
     return nycklar(kalla, kalla.slice(a, slutPa(kalla, a) + 1), i)
   }
+  // rader.map((d) => ({ … })): objektet som skrivs ut direkt.
+  const direkt = /^\w+\.map\(\(\w+\) => \(\{/.exec(x)
+  if (direkt) { const a = direkt[0].length - 1; return nycklar(kalla, x.slice(a, slutPa(x, a) + 1), plats) }
   // rader.map((d) => rad(d)) och rad(d): funktionen som bygger raden.
   const f = /^\w+\.map\(\(\w+\) => (\w+)\(/.exec(x)?.[1] ?? /^(\w+)\(/.exec(x)?.[1]
   if (f) {

@@ -1,5 +1,6 @@
 import { prisniva } from '../../pris'
 import { DELAR, SKAL, type Formularsansokan } from '../ansokan'
+import { platsAndra, platsexempel, platsfunktion, PLATSFUNKTIONER, platsInfoga, PLATSTABELLER, platsTaBort, type Miljo } from './platser'
 // Visningsläget: en påhittad databas som bara finns i webbläsaren. Den riktiga appen pratar med den
 // precis som med Supabase, så det som syns är samma sidor, knappar och regler. Inget lämnar webbläsaren,
 // och allt börjar om när sidan laddas om. Reglerna här följer databasens egna funktioner i supabase/migrations.
@@ -95,6 +96,8 @@ export const PERSONER = [
 ]
 
 function fil(vag: string, rubrik: string, rader: string[]) { filer.set(vag, pdf(rubrik, rader)); return vag }
+
+const platsmiljo = (): Miljo => ({ db, forening: FORENING, idag, nu, nyttId, ok, fel, logga, farSkriva: (p) => farSkriva(p) })
 
 export function borjaOm() {
   for (const k of Object.keys(db)) delete db[k]
@@ -399,6 +402,7 @@ export function borjaOm() {
     ansokan('an6', 'ombyggnad', '1205', 'Tomas Berglund', -210, { delar: ['barande', 'planlosning'], fran: dag(-150), beskrivning: 'Ta bort väggen mellan köket och vardagsrummet.', ...beslutad(-190, 'nekad'),
       skal_nej: 'Konstruktören bedömer att väggen bär bjälklaget, och ritningar på en avväxling saknas.' }),
   ]
+  platsexempel(platsmiljo(), dag, tid)
   // Offerterna: belysningen är vald och hör ihop med beslutet och fakturan, städavtalet jämförs just nu.
   const offert = (id: string, arbete: string, firma: string, pris: number | null, om: number, extra: Rad = {}) => ({
     id, forening_id: F, forfragan_id: arbete, anbudsgivare: firma, orgnr: null, pris, moms: 'inkl', prisform: 'fast', villkor: null, ingar_inte: null, giltig_till: null, kan_borja: null, garanti: null,
@@ -665,7 +669,7 @@ function ansokanFel(gammal: Rad, ny: Rad, pid: string | null): Svar | null {
 
 // Tabeller som bara den med en roll i föreningen får läsa.
 const LASBARA = new Set(['foreningar', 'roller', 'attestordning', 'leverantorer', 'fakturor', 'attester', 'leverantorskontroller', 'arenden', 'dokument', 'avtal', 'avtal_uppsagning', 'beslut', 'inbjudningar', 'abonnemang', 'logg', 'personer', 'arshjul', 'moten', 'stammor', 'motioner', 'bedrageri_rapporter', 'behorigheter', 'jav', 'javsdeklarationer', 'rutin_lasningar', 'protokoll', 'underhall', 'avstamningar', 'bankrader', 'forslag', 'forslag_svar', 'besiktningar', 'besiktningsanmarkningar',
-  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'arende_meddelanden', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter', 'ansokningar'])
+  'motessvar', 'moteshandlingar', 'motesanteckningar', 'arendehandelser', 'revisorsfragor', 'motesinspelningar', 'inspelningsdelar', 'nyheter', 'arende_meddelanden', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter', 'ansokningar', ...PLATSTABELLER])
 
 function tabell(namn: string): Rad[] {
   if (namn === 'avtal_uppsagning') {
@@ -872,6 +876,13 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       db.budgetar.push(rad); sparade.push(rad); logga(namn, rad.id as string, 'insert', pid)
       continue
     }
+    if (PLATSTABELLER.includes(namn)) {
+      if (!farSkriva(pid)) return ingenRatt(namn)
+      const rad = platsInfoga(platsmiljo(), namn, in_, pid)
+      if ('kropp' in rad) return rad as Svar
+      sparade.push(rad)
+      continue
+    }
     if (namn === 'ansokningar') {
       if (!farSkriva(pid)) return ingenRatt(namn)
       if (in_.arende_id && db.ansokningar.some((x) => x.arende_id === in_.arende_id)) return fel('duplicate key value violates unique constraint', '23505')
@@ -993,6 +1004,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
     }
     return ok(rader.map((r) => ({ id: r.id })))
   }
+  if (PLATSTABELLER.includes(namn)) return farSkriva(pid) ? platsAndra(platsmiljo(), namn, rader, kropp, pid) : ingenRatt(namn)
   if (namn === 'ansokningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     for (const r of rader) {
@@ -1033,6 +1045,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
 }
 
 function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
+  if (namn === 'platser' || namn === 'platsinnehav') return farSkriva(pid) ? platsTaBort(platsmiljo(), namn, filtrera(db[namn], q), pid) : ingenRatt(namn)
   if (namn === 'ansokningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.ansokningar, q).filter((r) => !['beviljad', 'nekad'].includes(String(r.status))).map((r) => r.id))
@@ -1170,6 +1183,7 @@ const SKYDDADE = ['protokoll', 'stadgar', 'arsredovisning']
 
 function funktion(namn: string, a: Rad, pid: string | null): Svar {
   const t = (v: unknown) => String(v ?? '').trim()
+  if (PLATSFUNKTIONER.has(namn)) return platsfunktion(platsmiljo(), namn, a, pid)
   switch (namn) {
     case 'abonnemang_lage': return ok(harRoll(pid) ? abonnemangLage() : null)
     case 'respit_till': return ok(respitTill())

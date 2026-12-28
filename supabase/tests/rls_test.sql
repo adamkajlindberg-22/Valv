@@ -1063,7 +1063,7 @@ begin
   raise exception 'FEL: %', vad;
 exception when others then
   if sqlerrm like 'FEL: %' then raise; end if;
-  if sqlstate not in ('42501', '23503', '22023') then
+  if sqlstate not in ('42501', '23503', '23505', '22023') then
     raise exception 'FEL: "%" nekades av fel skäl: % (%)', vad, sqlerrm, sqlstate;
   end if;
   return sqlstate;
@@ -5473,6 +5473,152 @@ begin
   select count(*) into n from public.ansokningar where lagenhet in ('G2', 'G3');
   if bort <> 3 or n <> 2 then raise exception 'FEL: gallringen tog % och lämnade %', bort, n; end if;
   raise notice 'ok 76: ansökningarna kommer in genom formuläret, beslutet skrivs av rätt person, beskedet ligger fast och gamla ansökningar gallras';
+end $$;
+
+-- ---------------------------------------------------------------- 33. Platser och kö: från formuläret till erbjudande, svar och överlämning
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; g1 uuid; g2 uuid; p1 uuid; h uuid;
+begin
+  insert into public.platser (forening_id, slag, beteckning, avgift, laddning) values (f, 'garage', ' 1 ', 650, true) returning id into g1;
+  insert into public.platser (forening_id, slag, beteckning, avgift) values (f, 'garage', '2', 650) returning id into g2;
+  insert into public.platser (forening_id, slag, beteckning, avgift) values (f, 'pplats', '1', 350) returning id into p1;
+  perform pg_temp.nekas(format('insert into public.platser (forening_id, slag, beteckning) values (%L, ''garage'', ''1'')', f), 'samma garageplats lades in två gånger');
+  perform pg_temp.nekas('insert into public.platser (forening_id, slag, beteckning) values (''20000000-0000-0000-0000-00000000000b'', ''garage'', ''9'')', 'en plats lades in i en annan förening');
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, g1, '1101', 'Nils Ek', current_date - 400) returning id into h;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn) values (%L, %L, ''1102'', ''Någon Annan'')', f, g1), 'två fick samma plats');
+  update public.platsinnehav set till = current_date + 10 where id = h;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''1102'', ''Någon Annan'', current_date + 5)', f, g1), 'två hade platsen samma vecka');
+  insert into public.platsregler (forening_id, regler, vid_nej, svarsdagar) values (f, 'En plats per lägenhet.', 'sist', 7);
+  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1301', 'Först Ström', current_date - 300);
+  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1302', 'Andra Ström', current_date - 200);
+  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''1'', ''X'', current_date + 1)', f), 'ett ködatum framåt i tiden');
+  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''0902'', ''birgitta holm'', current_date - 900)', f), 'ordföranden gav sig själv ett gammalt ködatum');
+  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, status) values (%L, ''garage'', ''1'', ''X'', ''ja'')', f), 'en rad lades in som redan erbjuden');
+  insert into public.platsko (forening_id, slag, lagenhet, namn) values (f, 'garage', '0902', 'Birgitta Holm');
+end $$;
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare n text := pg_temp.nyckel('20000000-0000-0000-0000-00000000000a'); r record; m jsonb;
+begin
+  m := public.platskoer(n);
+  if m #>> '{koer,0,slag}' <> 'pplats' or m #>> '{koer,1,ko}' <> '3' or (m #>> '{koer,1,laddning}')::boolean is not true or m ->> 'regler' <> 'En plats per lägenhet.' then raise exception 'FEL: de boende ser fel köer: %', m; end if;
+  if m::text like '%Ström%' then raise exception 'FEL: de boende ser vem som står i kön'; end if;
+  select * into r from public.stall_i_ko(n, 'garage', ' 1401 ', 'Karin Berg', true, 'Helst nära porten', 'karin@exempel.se', true);
+  if r.nummer <> 4 or r.lank !~ '^[0-9a-f]{64}$' then raise exception 'FEL: Karin fick nummer % i kön', r.nummer; end if;
+  insert into lankar values ('garage', r.lank);
+  m := public.min_koplats(r.lank);
+  if (m ->> 'nummer')::int <> 4 or (m ->> 'antal')::int <> 4 or m ->> 'status' <> 'star' or m ->> 'plats' is not null then raise exception 'FEL: Karin ser fel om sin plats i kön: %', m; end if;
+  perform pg_temp.nekas(format('select * from public.stall_i_ko(%L, ''bat'', ''1'', ''Karin Berg'')', n), 'någon ställde sig i kö till båtplatser som inte finns');
+  perform pg_temp.nekas(format('select * from public.stall_i_ko(%L, ''garage'', '' '', ''Karin Berg'')', n), 'en rad i kön utan lägenhet');
+  perform pg_temp.nekas('select * from public.stall_i_ko(''finnsinte'', ''garage'', ''1'', ''Karin Berg'')', 'fel nyckel gick in i kön');
+  perform pg_temp.nekas(format('select public.svara_om_plats(%L, true)', r.lank), 'ett svar utan erbjudande');
+  perform pg_temp.nekas(format('select public.min_koplats(%L)', repeat('a', 64)), 'en påhittad länk fungerade');
+  perform pg_temp.nekas('select * from public.platsko', 'en utloggad läser kön');
+  perform pg_temp.nekas('select * from public.platslankar', 'en utloggad läser länkarna');
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; g2 uuid; g1 uuid; p1 uuid; k1 uuid; k2 uuid; k4 uuid; eg uuid; x public.platsko;
+begin
+  select id into g1 from public.platser where forening_id = f and slag = 'garage' and beteckning = '1';
+  select id into g2 from public.platser where forening_id = f and slag = 'garage' and beteckning = '2';
+  select id into p1 from public.platser where forening_id = f and slag = 'pplats' and beteckning = '1';
+  select id into k1 from public.platsko where lagenhet = '1301'; select id into k2 from public.platsko where lagenhet = '1302';
+  select id into k4 from public.platsko where lagenhet = '1401'; select id into eg from public.platsko where lagenhet = '0902' and slag = 'garage';
+  perform pg_temp.nekas(format('update public.platsko set status = ''ja'', plats_id = %L where id = %L', g2, k2), 'styrelsen skrev ett ja direkt i tabellen');
+  perform pg_temp.nekas(format('update public.platsko set status = ''klar'' where id = %L', k2), 'en rad blev klar utan plats');
+  perform pg_temp.nekas(format('update public.platsko set kodatum = current_date - 1000 where id = %L', eg), 'ordföranden ändrade sitt eget ködatum');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', k2, g2), 'nummer två fick platsen utan skäl');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7, ''Jag vill ha den'')', eg, g2), 'ordföranden gick före i kön');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', k1, p1), 'en p-plats erbjöds i garagekön');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date - 1)', k1, g2), 'ett erbjudande som redan gått ut');
+  perform public.erbjud_plats(k1, g2, current_date + 7);
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7, ''Behöver den'')', k2, g2), 'samma plats erbjöds till två');
+  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, current_date)', k1), 'platsen lämnades över utan ja');
+  perform pg_temp.nekas(format('update public.platsko set status = ''ute'' where id = %L', k1), 'en med erbjudande ströks utan att det togs tillbaka');
+  -- Ett nej ställer den boende sist, för så har föreningen bestämt. Sedan är nummer två först till just den platsen.
+  perform public.skriv_in_platssvar(k1, false);
+  select * into x from public.platsko where id = k1;
+  if x.status <> 'star' or x.kodatum <> current_date or x.antal_nej <> 1 or not g2 = any (x.nej_platser) or x.plats_id is not null then raise exception 'FEL: nejet skrevs in fel: %', x; end if;
+  perform public.erbjud_plats(k2, g2, current_date + 7);
+  perform public.skriv_in_platssvar(k2, true);
+  perform public.lamna_over_plats(k2, current_date, true);
+  if not exists (select 1 from public.platsinnehav where plats_id = g2 and lagenhet = '1302' and till is null and momsklausul) then raise exception 'FEL: platsen kom inte till den som tackade ja'; end if;
+  if (select status from public.platsko where id = k2) <> 'klar' then raise exception 'FEL: raden i kön är inte klar'; end if;
+  perform pg_temp.nekas(format('update public.platsko set namn = ''Annan'' where id = %L', k2), 'en avslutad rad ändrades');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', eg, g2), 'en upptagen plats erbjöds');
+  -- Garage 1 blir ledigt om tio dagar. Karin får det före Birgitta, med ett skäl, och svarar själv med sin länk.
+  perform public.erbjud_plats(k4, g1, current_date + 5, 'Behöver ladda bilen, och platsen har laddare');
+  if (select skal from public.platsko where id = k4) is null then raise exception 'FEL: skälet sparades inte'; end if;
+  if public.platslank(k4) <> (select lank from lankar where vad = 'garage') then raise exception 'FEL: styrelsens länk är inte den boendes'; end if;
+end $$;
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare l text := (select lank from lankar where vad = 'garage'); m jsonb;
+begin
+  m := public.min_koplats(l);
+  if m ->> 'status' <> 'erbjuden' or m #>> '{plats,beteckning}' <> '1' or (m #>> '{plats,ledig_fran}')::date <> current_date + 11 or m::text like '%laddare%' then raise exception 'FEL: Karin ser fel erbjudande: %', m; end if;
+  perform public.svara_om_plats(l, true);
+  perform pg_temp.nekas(format('select public.svara_om_plats(%L, false)', l), 'ett svar ändrades efteråt');
+  perform pg_temp.nekas(format('select public.lamna_platsko(%L)', l), 'kön lämnades efter ett ja');
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare k4 uuid; eg uuid;
+begin
+  select id into k4 from public.platsko where lagenhet = '1401'; select id into eg from public.platsko where lagenhet = '0902' and slag = 'garage';
+  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, current_date + 2)', k4), 'platsen lämnades över medan någon annan hade den');
+  perform public.lamna_over_plats(k4, current_date + 11);
+  update public.platsko set status = 'ute' where id = eg;
+  if (select avslutad from public.platsko where id = eg) is null then raise exception 'FEL: dagen saknas när någon lämnar kön'; end if;
+  update public.platsko set status = 'star' where id = eg;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000751"}', true) \g /dev/null
+do $$
+begin
+  if not exists (select 1 from public.platsko) or not exists (select 1 from public.platsinnehav) then raise exception 'FEL: revisorn ser inte platserna'; end if;
+  update public.platser set avgift = 1;
+  if exists (select 1 from public.platser where avgift = 1) then raise exception 'FEL: revisorn ändrade en avgift'; end if;
+  perform pg_temp.nekas(format('select public.platslank(%L)', (select id from public.platsko limit 1)), 'revisorn fick en boendes länk');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.platser) or exists (select 1 from public.platsko) or exists (select 1 from public.platsinnehav) or exists (select 1 from public.platsregler) then raise exception 'FEL: Bengt i Brf Eken ser platserna i Brf Linden'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-00000000000a'; bort int; g2 uuid := (select id from public.platser where slag = 'garage' and beteckning = '2'); k uuid;
+begin
+  -- Mejlen: en påhittad utgång i stället för Brevo, så att texten och länken går att läsa.
+  create schema net;
+  create table net.ut (kropp jsonb);
+  create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $f$ insert into net.ut values (body); select 1::bigint $f$;
+  create schema vault;
+  create view vault.decrypted_secrets as select 'brevo_api_key'::text as name, 'prov'::text as decrypted_secret;
+  k := (select id from public.platsko where lagenhet = '1401');
+  update public.platsko set svara_senast = current_date + 5 where id = k;
+  if not (public.plats_mejl(k, 'mottaget') and public.plats_mejl(k, 'erbjudande') and public.plats_mejl(k, 'taget') and public.plats_mejl(k, 'plats')) then raise exception 'FEL: mejlen till den som står i kön gick inte iväg'; end if;
+  if (select count(*) from net.ut where kropp ->> 'htmlContent' like '%?plats=' || (select lank from lankar where vad = 'garage') || '%' and kropp #>> '{to,0,email}' = 'karin@exempel.se') <> 4
+     or not exists (select 1 from net.ut where kropp ->> 'subject' = 'Du får ett erbjudande om garageplats' and kropp ->> 'htmlContent' like '%erbjuder dig garageplats.%senast%') then
+    raise exception 'FEL: mejlen är fel: %', (select string_agg(kropp ->> 'subject', ', ') from net.ut); end if;
+  if public.plats_mejl((select id from public.platsko where lagenhet = '1301'), 'plats') then raise exception 'FEL: ett mejl gick till någon utan adress'; end if;
+  update public.platsinnehav set till = current_date - 800, fran = null where plats_id = g2;
+  update public.platsko set avslutad = current_date - 400 where lagenhet = '1302';
+  bort := public.rensa_platser();
+  if bort <> 2 then raise exception 'FEL: gallringen av platser tog %', bort; end if;
+  raise notice 'ok 77: platserna, kön, erbjudandet, svaret från den boende och överlämningen, och ingen går före utan skäl';
 end $$;
 
 rollback;

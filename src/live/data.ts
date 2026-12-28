@@ -5,6 +5,7 @@ import type { Forklaringstyp, Utbetalning } from './bank'
 import type { Budget, Budgetrad, Firma, Kostnad, Slag } from './budget'
 import type { Arbete, NyttArbete, NyOffert, Offert } from './offert'
 import type { Ansokan, Formularsansokan, NyAnsokan } from './ansokan'
+import { INGA_REGLER, type Allt as Platsallt, type Innehav, type Kopost, type Korad, type Plats, type Platsrad, type Regler, type Slag as Platsslag, type VidNej } from './platser'
 
 // Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
 export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
@@ -1024,6 +1025,44 @@ export async function skickaAnsokan(nyckel: string, d: { lgh: string; namn: stri
   return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
 }
 
+// Köerna som de boende kan ställa sig i, med föreningens egna regler. Inga namn och inga lägenheter följer med.
+export type Platskoer = { regler: string | null; vidNej: VidNej; koer: { slag: Platsslag; platser: number; laddning: boolean; ko: number }[] }
+export async function hamtaPlatskoer(nyckel: string): Promise<Platskoer> {
+  const { data, error } = await supabase.rpc('platskoer', { p_nyckel: nyckel })
+  kasta(error)
+  const d = data as { regler?: string | null; vid_nej?: VidNej; koer?: Platskoer['koer'] } | null
+  return { regler: d?.regler ?? null, vidNej: d?.vid_nej ?? 'behall', koer: d?.koer ?? [] }
+}
+export async function stallIKo(nyckel: string, d: { slag: Platsslag; lgh: string; namn: string; laddning: boolean; onskemal: string; kontakt: string; mejla: boolean }): Promise<{ lank: string; nummer: number; mejlad: boolean }> {
+  const { data, error } = await supabase.rpc('stall_i_ko', {
+    p_nyckel: nyckel, p_slag: d.slag, p_lagenhet: d.lgh.trim(), p_namn: d.namn.trim(), p_laddning: d.laddning, p_onskemal: d.onskemal.trim() || null, p_kontakt: d.kontakt.trim() || null, p_avisera: d.mejla,
+  })
+  kasta(error)
+  const r = (data as { lank: string; nummer: number; mejlad: boolean }[] | null)?.[0]
+  if (!r) throw new Error('Anmälan kom inte fram. Försök igen')
+  return { lank: r.lank, nummer: r.nummer, mejlad: !!r.mejlad }
+}
+// Den boendes egen rad i kön, läst med den egna länken.
+export type MinKoplats = {
+  forening: string; samfallighet: boolean; formular: string | null; slag: Platsslag; namn: string; lagenhet: string; status: Kopost['status']; kodatum: string; laddning: boolean; onskemal: string | null
+  nummer: number | null; antal: number; svaraSenast: string | null; fran: string | null; avslutad: string | null; epost: string | null
+  plats: { beteckning: string; laddning: boolean; avgift: number | null; avgiftPer: Plats['avgiftPer']; ledigFran: string | null } | null; regler: string | null; vidNej: VidNej
+}
+export async function hamtaMinKoplats(nyckel: string): Promise<MinKoplats> {
+  const { data, error } = await supabase.rpc('min_koplats', { p_nyckel: nyckel })
+  kasta(error)
+  const d = data as Omit<MinKoplats, 'svaraSenast' | 'vidNej' | 'plats'> & { svara_senast: string | null; vid_nej: VidNej; plats: { beteckning: string; laddning: boolean; avgift: number | null; avgift_per: Plats['avgiftPer']; ledig_fran: string | null } | null }
+  return { ...d, svaraSenast: d.svara_senast ?? null, vidNej: d.vid_nej, plats: d.plats ? { beteckning: d.plats.beteckning, laddning: !!d.plats.laddning, avgift: d.plats.avgift == null ? null : Number(d.plats.avgift), avgiftPer: d.plats.avgift_per, ledigFran: d.plats.ledig_fran ?? null } : null }
+}
+export async function svaraOmPlats(nyckel: string, ja: boolean) { kasta((await supabase.rpc('svara_om_plats', { p_nyckel: nyckel, p_ja: ja })).error) }
+export async function lamnaPlatsko(nyckel: string) { kasta((await supabase.rpc('lamna_platsko', { p_nyckel: nyckel })).error) }
+// Tom adress stänger av mejlen.
+export async function andraPlatsmejl(nyckel: string, epost: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('andra_platsmejl', { p_nyckel: nyckel, p_epost: epost.trim() || null })
+  kasta(error)
+  return (data as string | null) ?? null
+}
+
 /* ---------------------------------------------------------------- styrelsen och inbjudningar */
 
 export type Ledamot = { rollId: string; personId: string; namn: string; roll: string; firmatecknare: boolean; mandatFran: string; mandatTill: string | null }
@@ -1114,7 +1153,7 @@ type Rad = Record<string, unknown>
 
 // Hämtar alla rader för föreningen. Flera rader kan ha samma tid eller namn, så nyckeln avgör ordningen till sist.
 // Annars kan en rad komma två gånger och en annan inte alls när listan hämtas i flera omgångar.
-const NYCKEL: Record<string, string[]> = { attestordning: ['forening_id'], forslag_svar: ['forslag_id', 'person_id'] }
+const NYCKEL: Record<string, string[]> = { attestordning: ['forening_id'], forslag_svar: ['forslag_id', 'person_id'], platsregler: ['forening_id'] }
 const allaRader = (tabell: string, kolumner: string, foreningId: string, ordning: string): Promise<Rad[]> =>
   helaListan((fran, till) => (NYCKEL[tabell] ?? ['id'])
     .reduce((q, k) => q.order(k), supabase.from(tabell).select(kolumner).eq('forening_id', foreningId).order(ordning))
@@ -1129,6 +1168,11 @@ export type Uttag = {
   offerter: Rad[]
   // Ansökningarna om andrahand, ombyggnad och medlemskap, med beslut, villkor och besked.
   ansokningar: Rad[]
+  // Föreningens platser, vem som har dem och har haft dem, kön och reglerna för den.
+  platser: Rad[]
+  platsinnehav: Rad[]
+  platsko: Rad[]
+  platsregler: Rad[]
   hamtad: string
   forening: Rad | null
   styrelsen: Rad[]
@@ -1181,7 +1225,7 @@ export type Uttag = {
 // är de det mesta av allt som hämtas, så rapporten säger till att den klarar sig utan.
 export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}): Promise<Uttag> {
   const inget = Promise.resolve([] as Rad[])
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar] = await Promise.all([
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler] = await Promise.all([
     supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv, boarea').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
     allaRader('attestordning', 'grans, suppleanter_attesterar, beslutad', foreningId, 'grans'),
@@ -1222,6 +1266,10 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('offertforfragningar', 'id, rubrik, underlag, sista_svarsdag, pris_per, underhall_id, vald_offert, vald_nar, vald_av, motivering, skapad', foreningId, 'skapad'),
     allaRader('offerter', 'id, forfragan_id, anbudsgivare, orgnr, pris, moms, prisform, villkor, ingar_inte, giltig_till, kan_borja, garanti, fskatt, forsakring, referenser, dokument_id, inkom', foreningId, 'inkom'),
     allaRader('ansokningar', 'id, slag, arende_id, lagenhet, sokande, kontakt, motpart, skal, delar, fran, till, beskrivning, underlag_dokument_id, svar_senast, kollat, status, villkor, avgift, skal_nej, beslut_datum, beslutsform, beslut_av, besked, besked_lamnat, besked_via, besked_av, avslutad, avslutad_av, intyg_dokument_id, skapad, skapad_av', foreningId, 'skapad'),
+    allaRader('platser', 'id, slag, beteckning, laddning, avgift, avgift_per, anteckning, skapad, skapad_av', foreningId, 'slag'),
+    allaRader('platsinnehav', 'id, plats_id, lagenhet, namn, kontakt, fran, till, momsklausul, skapad, skapad_av', foreningId, 'skapad'),
+    allaRader('platsko', 'id, slag, lagenhet, namn, kontakt, avisera_epost, laddning, onskemal, kodatum, ordning, kalla, status, plats_id, erbjuden, erbjuden_av, svara_senast, skal, svarade, svar_via, antal_nej, nej_platser, fran, avslutad, skapad, skapad_av', foreningId, 'kodatum'),
+    allaRader('platsregler', 'regler, vid_nej, svarsdagar, oppen, andrad', foreningId, 'andrad'),
   ])
   kasta(f.error)
   const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
@@ -1234,6 +1282,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     ...revisorsfragor.flatMap((x) => [{ person_id: x.stalld_av }, { person_id: x.svarad_av }]),
     ...nyheter.map((x) => ({ person_id: x.av })), ...arendemeddelanden, ...budgetar.map((x) => ({ person_id: x.antagen_av })), ...arbeten.map((x) => ({ person_id: x.vald_av })),
     ...ansokningar.flatMap((x) => [{ person_id: x.beslut_av }, { person_id: x.besked_av }, { person_id: x.avslutad_av }, { person_id: x.skapad_av }]),
+    ...platser.map((x) => ({ person_id: x.skapad_av })), ...platsinnehav.map((x) => ({ person_id: x.skapad_av })), ...platsko.flatMap((x) => [{ person_id: x.erbjuden_av }, { person_id: x.skapad_av }]),
     ...leverantorer.map((x) => ({ person_id: x.foreslaget_av })), ...aret.flatMap((x) => [{ person_id: x.ansvarig_person_id }, { person_id: x.klar_av }]),
     ...arenden.map((x) => ({ person_id: x.besvarad_av })), ...dokument.flatMap((x) => [{ person_id: x.uppladdad_av }, { person_id: x.borttagen_av }]), ...beslut.map((x) => ({ person_id: x.ansvarig_person_id }))]
     .map((r) => r.person_id).filter((x): x is string => typeof x === 'string')
@@ -1241,7 +1290,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
@@ -2038,6 +2087,105 @@ export async function taBortAnsokan(id: string) {
 }
 export async function lamnaBesked(id: string, text: string, via: 'styrsam' | 'epost' | 'brev', avsluta: boolean) {
   kasta((await supabase.rpc('lamna_besked', { p_ansokan: id, p_text: text.trim(), p_via: via, p_avsluta: avsluta })).error)
+}
+
+/* ---------------------------------------------------------------- platser och kö */
+export async function hamtaPlatser(foreningId: string): Promise<Platsallt> {
+  const [p, i, k, r] = await Promise.all([
+    helaListan((fran, till) => supabase.from('platser').select('id, slag, beteckning, laddning, avgift, avgift_per, anteckning').eq('forening_id', foreningId).order('beteckning').order('id').range(fran, till)),
+    helaListan((fran, till) => supabase.from('platsinnehav').select('id, plats_id, lagenhet, namn, kontakt, fran, till, momsklausul').eq('forening_id', foreningId).order('skapad').order('id').range(fran, till)),
+    helaListan((fran, till) => supabase.from('platsko').select('id, slag, lagenhet, namn, kontakt, avisera_epost, laddning, onskemal, kodatum, ordning, kalla, status, plats_id, erbjuden, svara_senast, skal, svarade, svar_via, antal_nej, nej_platser, fran, avslutad')
+      .eq('forening_id', foreningId).order('kodatum').order('ordning').order('id').range(fran, till)),
+    supabase.from('platsregler').select('regler, vid_nej, svarsdagar, oppen').eq('forening_id', foreningId).maybeSingle(),
+  ])
+  kasta(r.error)
+  const s = (v: unknown) => (v ?? null) as string | null
+  return {
+    platser: p.map((x) => ({ id: x.id as string, slag: x.slag as Platsslag, beteckning: x.beteckning as string, laddning: !!x.laddning, avgift: x.avgift == null ? null : Number(x.avgift), avgiftPer: x.avgift_per as Plats['avgiftPer'], anteckning: s(x.anteckning) })),
+    innehav: i.map((x) => ({ id: x.id as string, platsId: x.plats_id as string, lagenhet: x.lagenhet as string, namn: x.namn as string, kontakt: s(x.kontakt), fran: s(x.fran), till: s(x.till), momsklausul: (x.momsklausul ?? null) as boolean | null })),
+    ko: k.map((x): Kopost => ({
+      id: x.id as string, slag: x.slag as Platsslag, lagenhet: x.lagenhet as string, namn: x.namn as string, kontakt: s(x.kontakt), harMejl: !!x.avisera_epost, laddning: !!x.laddning, onskemal: s(x.onskemal), kodatum: x.kodatum as string, ordning: x.ordning as string,
+      kalla: x.kalla as Kopost['kalla'], status: x.status as Kopost['status'], platsId: s(x.plats_id), erbjuden: s(x.erbjuden), svaraSenast: s(x.svara_senast), skal: s(x.skal), svarade: s(x.svarade), svarVia: (x.svar_via ?? null) as Kopost['svarVia'],
+      antalNej: Number(x.antal_nej ?? 0), nejPlatser: (x.nej_platser ?? []) as string[], fran: s(x.fran), avslutad: s(x.avslutad),
+    })),
+    regler: r.data ? { regler: r.data.regler ?? null, vidNej: r.data.vid_nej as VidNej, svarsdagar: Number(r.data.svarsdagar), oppen: r.data.oppen !== false } : INGA_REGLER,
+  }
+}
+const PLATS_FINNS = 'Platsen finns redan. Välj ett annat nummer.'
+export type Platsuppgifter = Pick<Plats, 'laddning' | 'avgift' | 'avgiftPer' | 'anteckning'>
+const platsRad = (d: Platsuppgifter) => ({ laddning: d.laddning, avgift: d.avgift, avgift_per: d.avgiftPer, anteckning: d.anteckning?.trim() || null })
+export async function laggInPlatser(foreningId: string, slag: Platsslag, beteckningar: string[], d: Platsuppgifter) {
+  const { error } = await supabase.from('platser').insert(beteckningar.map((b) => ({ forening_id: foreningId, slag, beteckning: b.trim(), ...platsRad(d) })))
+  if (error?.code === '23505') throw new Fel(beteckningar.length === 1 ? PLATS_FINNS : 'Minst en av platserna finns redan. Välj andra nummer.')
+  kasta(error)
+}
+export async function andraPlats(id: string, beteckning: string, d: Platsuppgifter) {
+  const { data, error } = await supabase.from('platser').update({ beteckning: beteckning.trim(), ...platsRad(d) }).eq('id', id).select('id')
+  if (error?.code === '23505') throw new Fel(PLATS_FINNS)
+  kasta(error)
+  if (!data?.length) throw new Fel('Platsen finns inte kvar. Ladda om sidan.')
+}
+export async function taBortPlats(id: string) { kasta((await supabase.from('platser').delete().eq('id', id)).error) }
+export type Innehavsuppgifter = Pick<Innehav, 'lagenhet' | 'namn' | 'kontakt' | 'fran' | 'till' | 'momsklausul'>
+const innehavRad = (d: Innehavsuppgifter) => ({ lagenhet: d.lagenhet.trim(), namn: d.namn.trim(), kontakt: d.kontakt?.trim() || null, fran: d.fran || null, till: d.till || null, momsklausul: d.momsklausul })
+export async function sparaInnehav(foreningId: string, platsId: string, id: string | null, d: Innehavsuppgifter) {
+  const { error } = id ? await supabase.from('platsinnehav').update(innehavRad(d)).eq('id', id) : await supabase.from('platsinnehav').insert({ forening_id: foreningId, plats_id: platsId, ...innehavRad(d) })
+  if (error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
+  kasta(error)
+}
+export async function sattSistaDag(id: string, till: string | null) {
+  const { error } = await supabase.from('platsinnehav').update({ till }).eq('id', id)
+  if (error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
+  kasta(error)
+}
+export async function sattMomsklausul(ids: string[], finns: boolean | null) { kasta((await supabase.from('platsinnehav').update({ momsklausul: finns }).in('id', ids)).error) }
+export async function taBortInnehav(id: string) { kasta((await supabase.from('platsinnehav').delete().eq('id', id)).error) }
+// Raderna från Excel: först platserna, sedan vem som har dem.
+export async function laggInPlatsrader(foreningId: string, slag: Platsslag, rader: Platsrad[]) {
+  const { data, error } = await supabase.from('platser').insert(rader.map((r) => ({ forening_id: foreningId, slag, beteckning: r.beteckning.trim(), avgift: r.avgift }))).select('id, beteckning')
+  if (error?.code === '23505') throw new Fel('Minst en av platserna finns redan. Ta bort den raden och försök igen.')
+  kasta(error)
+  const id = new Map((data ?? []).map((x) => [String(x.beteckning).toLowerCase(), x.id as string]))
+  const vem = rader.filter((r) => r.lagenhet)
+  if (vem.length) kasta((await supabase.from('platsinnehav').insert(vem.map((r) => ({ forening_id: foreningId, plats_id: id.get(r.beteckning.trim().toLowerCase()), lagenhet: r.lagenhet.trim(), namn: r.namn.trim(), kontakt: r.kontakt.trim() || null, fran: r.fran })))).error)
+}
+export type Kouppgifter = Pick<Kopost, 'lagenhet' | 'namn' | 'kontakt' | 'laddning' | 'onskemal' | 'kodatum'>
+const koRad = (d: Kouppgifter) => ({ lagenhet: d.lagenhet.trim(), namn: d.namn.trim(), kontakt: d.kontakt?.trim() || null, laddning: d.laddning, onskemal: d.onskemal?.trim() || null, kodatum: d.kodatum })
+export async function sparaKo(foreningId: string, slag: Platsslag, id: string | null, d: Kouppgifter) {
+  kasta((id ? await supabase.from('platsko').update(koRad(d)).eq('id', id) : await supabase.from('platsko').insert({ forening_id: foreningId, slag, ...koRad(d) })).error)
+}
+export async function laggInKorader(foreningId: string, slag: Platsslag, rader: Korad[]) {
+  kasta((await supabase.from('platsko').insert(rader.map((r) => ({ forening_id: foreningId, slag, lagenhet: r.lagenhet.trim(), namn: r.namn.trim(), kontakt: r.kontakt.trim() || null, kodatum: r.kodatum ?? lokalIdag() })))).error)
+}
+export async function sattKostatus(id: string, status: 'star' | 'ute') { kasta((await supabase.from('platsko').update({ status }).eq('id', id)).error) }
+export async function sattSvarsdag(id: string, dag: string) { kasta((await supabase.from('platsko').update({ svara_senast: dag }).eq('id', id)).error) }
+// Funktionerna svarar om den boende fick ett mejl.
+export async function erbjudPlats(koId: string, platsId: string, senast: string, skal: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('erbjud_plats', { p_ko: koId, p_plats: platsId, p_senast: senast, p_skal: skal.trim() || null })
+  kasta(error)
+  return !!data
+}
+export async function taTillbakaErbjudande(koId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('ta_tillbaka_erbjudande', { p_ko: koId })
+  kasta(error)
+  return !!data
+}
+export async function skrivInPlatssvar(koId: string, ja: boolean) { kasta((await supabase.rpc('skriv_in_platssvar', { p_ko: koId, p_ja: ja })).error) }
+export async function lamnaOverPlats(koId: string, fran: string, momsklausul: boolean | null): Promise<boolean> {
+  const { data, error } = await supabase.rpc('lamna_over_plats', { p_ko: koId, p_fran: fran, p_momsklausul: momsklausul })
+  kasta(error)
+  return !!data
+}
+export async function platslank(koId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('platslank', { p_ko: koId })
+  kasta(error)
+  return data as string
+}
+export async function sparaPlatsregler(foreningId: string, r: Regler) {
+  const rad = { regler: r.regler?.trim() || null, vid_nej: r.vidNej, svarsdagar: r.svarsdagar, oppen: r.oppen }
+  const { data, error } = await supabase.from('platsregler').update(rad).eq('forening_id', foreningId).select('forening_id')
+  kasta(error)
+  if (!data?.length) kasta((await supabase.from('platsregler').insert({ forening_id: foreningId, ...rad })).error)
 }
 
 /* ---------------------------------------------------------------- jämför offerter */
