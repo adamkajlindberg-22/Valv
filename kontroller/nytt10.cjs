@@ -150,7 +150,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
     ok(s.includes('attesterar suppleanter inte fakturor'), t('suppleanten får veta att suppleanter inte attesterar i föreningen'));
     s = (await p.locator('[data-test=ny-styrelsen]').innerText()).replace(/\s+/g, ' ');
     ok(s.includes('Per Åström (du)') && s.includes('Birgitta Holm') && s.includes('Gunnar Berglund') && /Birgitta Holm\s*Ordförande, firmatecknare/.test(s), t('de andra i styrelsen står med roll, och du är utmärkt'));
-    ok(await p.locator('[data-test=ny-steg]').count() === 5, t('fem saker att göra först'));
+    ok(await p.locator('[data-test=ny-steg]').count() === 6, t('sex saker att göra först'));
     s = (await p.locator('[data-test=ny-forst]').innerText()).replace(/\s+/g, ' ');
     ok(s.includes('Du har svarat på kallelsen till mötet') && (s.match(/Klart/g) || []).length === 1, t('det som redan är gjort är märkt Klart, och bara det'));
     ok(s.includes('Lämna din jävsdeklaration') && s.includes('Läs rutinen mot bedrägerier'), t('jävsdeklarationen och rutinen står bland det första'));
