@@ -145,7 +145,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(await s.evaluate(() => document.querySelector('meta[name=referrer]')?.getAttribute('content')) === 'no-referrer', 'sidan skickar inte sin adress vidare');
 
   await s.goto(B); await s.waitForTimeout(800);
-  await (async () => { const sb = s.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await s.getByRole('button', { name: 'Logga in', exact: true }).click(); })();
+  await (async () => { const sb = s.locator('[data-test=valkommen]'); await sb.or(s.getByLabel('E-postadress')).first().waitFor().catch(() => {}); if (await sb.isVisible().catch(() => false)) await s.getByRole('button', { name: 'Logga in', exact: true }).click(); })();
   await s.getByLabel('E-postadress').fill('karin@exempel.se');
   await s.getByRole('button', { name: 'Skicka kod' }).click(); await s.waitForTimeout(400);
   await s.getByLabel('Koden från mejlet').fill('123456');

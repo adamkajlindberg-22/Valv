@@ -60,6 +60,7 @@ const oppna = gor(40, (i) => arende(i, 'nytt')), klara = gor(1250, (i) => arende
     const t = (x) => `${bredd}: ${x}`, main = p.locator('main'), text = () => main.innerText();
     const till = async (s) => { await p.evaluate((x) => { location.hash = x }, s); await p.waitForTimeout(900); };
     await p.goto(B); await p.waitForTimeout(700);
+    await p.locator('[data-test=valkommen]').or(p.getByLabel('E-postadress')).first().waitFor().catch(() => {})
     if (await p.locator('[data-test=valkommen]').isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click();
     await p.getByLabel('E-postadress').fill('karin@exempel.se'); await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(400);
     await p.getByLabel('Koden från mejlet').fill('123456'); await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1300);

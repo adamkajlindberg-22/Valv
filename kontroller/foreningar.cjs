@@ -66,7 +66,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     p.on('console', (m) => m.type() === 'error' && !m.text().includes('Failed to load resource') && fel.push(m.text()));
     await p.route('https://valv.test/**', hanterare);
     await p.goto(B); await p.waitForTimeout(800);
-    const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click();
+    const sb = p.locator('[data-test=valkommen]'); await sb.or(p.getByLabel('E-postadress')).first().waitFor().catch(() => {}); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click();
     await p.getByLabel('E-postadress').fill('karin@exempel.se');
     await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(500);
     await p.getByLabel('Koden från mejlet').fill('123 456');

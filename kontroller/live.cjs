@@ -79,7 +79,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   // Den första sidan kan ta tid när flera kontroller startar samtidigt. Vänta på innehållet, inte på klockan.
   await p.getByRole('heading', { name: 'Välkommen till Styrsam' }).waitFor({ timeout: 20000 }).catch(() => {}); await p.waitForTimeout(800);
   ok(await p.getByRole('heading', { name: 'Välkommen till Styrsam' }).isVisible() && await p.getByRole('button', { name: 'Logga in', exact: true }).isVisible(), 'det riktiga läget börjar med välkomsten och knappen Logga in, inte prototypen');
-  await (async () => { const sb = p.locator('[data-test=valkommen]'); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
+  await (async () => { const sb = p.locator('[data-test=valkommen]'); await sb.or(p.getByLabel('E-postadress')).first().waitFor().catch(() => {}); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
   await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(500);
   ok(await p.getByText(/Om karin@exempel.se är inbjuden till en styrelse/).isVisible(), 'koden skickas');
   ok(anrop.some((a) => a.startsWith('POST /auth/v1/otp') && a.includes('redirect_to=' + encodeURIComponent(B))), 'appen ber Supabase om en kod, och länken i mejlet leder tillbaka till appen');
