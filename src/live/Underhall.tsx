@@ -57,7 +57,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
   }
 
   const rad = (u: Underhall) => (
-    <li key={u.id} data-test="underhall-rad">
+    <li key={u.id} data-traff={u.id} data-test="underhall-rad">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p className="min-w-0 max-w-prose"><span className="font-bold">{u.del}.</span> {u.atgard}</p>
         <p className="shrink-0 font-serif text-h4 font-semibold tabular-nums">{u.kostnad != null ? kr(u.kostnad) : <span className="font-sans text-body font-normal text-muted">Ingen kostnad angiven</span>}</p>
@@ -139,7 +139,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Gjort: {gjort.length === 1 ? 'ett arbete' : `${gjort.length} arbeten`}</summary>
               <ul className="ark mt-3">
                 {gjort.map((u) => (
-                  <li key={u.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <li key={u.id} data-traff={u.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <p className="min-w-0 max-w-prose"><span className="font-bold">{u.del}.</span> {u.atgard}{u.klarAr ? `. Gjort ${u.klarAr}` : ''}{u.kostnad != null ? `, beräknad kostnad ${kr(u.kostnad)}` : ''}.</p>
                     {farSkriva && <Knapp variant="lank" disabled={arbetar === u.id} onClick={() => klar(u, false)}>Inte gjort<span className="sr-only">: {u.del}, {u.atgard}</span></Knapp>}
                   </li>

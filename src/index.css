@@ -691,3 +691,8 @@ button.bas-forrad:hover, .bas-forrad.lovad { background: linear-gradient(90deg, 
 .kobild .du { flex: 0 0 2.75rem; background: linear-gradient(180deg, #FBE3B4, #F7CC7E); color: #161B24; font-family: var(--font-serif); font-size: 1.25rem; font-weight: 600; box-shadow: 0 0 1.25rem rgb(247 204 126 / .45); }
 @media print { .gard, .kobild { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 @media (forced-colors: active) { .bas, .bas-bil, .kobild span { border: 1px solid CanvasText; } }
+
+/* Raden som Sök leder till: en lugn markering som tonar bort. */
+.traff-lyser { outline: 3px solid var(--c-brass); outline-offset: 3px; border-radius: 6px; }
+[data-traff]:focus { outline-offset: 3px; }
+[data-traff]:focus:not(.traff-lyser) { outline: none; }

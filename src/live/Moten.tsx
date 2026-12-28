@@ -169,7 +169,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
             const sagt = (t: string) => { meddela(t); setVersion((v) => v + 1) }
             const amne = `Kallelse till styrelsemöte ${dag(m.datum)}`
             return (
-              <section key={m.id} aria-labelledby={`mote-${m.id}`} data-test="mote">
+              <section key={m.id} data-traff={m.id} aria-labelledby={`mote-${m.id}`} data-test="mote">
                 <p className="mb-2 text-help font-bold text-muted">{nr === 0 ? 'Nästa möte' : 'Mötet därefter'}</p>
                 <Kort>
                   <h2 id={`mote-${m.id}`} className="text-h3">{moteRubrik(m)}</h2>
@@ -239,7 +239,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
               <h2 id="mote-skriv" className="mb-3 text-h3">Protokoll att skriva</h2>
               <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {attSkriva.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="mote-skriv">
+                  <li key={m.id} data-traff={m.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="mote-skriv">
                     <span className="min-w-0">
                       <span className="block font-bold">Styrelsemöte {dag(m.datum)}</span>
                       <span className="mt-1 block text-help text-muted">{m.protokollId ? 'Protokollet är ett utkast.' : 'Protokollet är inte påbörjat.'}</span>

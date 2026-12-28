@@ -118,7 +118,7 @@ const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', 
   await p.getByRole('button', { name: 'Meny', exact: true }).click(); await p.waitForTimeout(700);
   await p.getByRole('button', { name: /^Styrelsen\b/ }).click(); await p.waitForTimeout(900);
   ok(!(await p.getByRole('button', { name: 'Avsluta uppdraget' }).count()), 'avsluta uppdrag ligger bakom ett eget val');
-  await p.getByRole('button', { name: 'Avsluta ett uppdrag' }).click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Byt eller avsluta ett uppdrag' }).click(); await p.waitForTimeout(300);
   const bertil = p.locator('li', { hasText: 'Bertil Testberg' });
   ok(await bertil.getByRole('button', { name: 'Avsluta uppdraget' }).isVisible(), 'uppdraget kan avslutas för en annan ledamot');
   ok(!(await p.locator('li', { hasText: 'Karin Kassör (du)' }).getByRole('button', { name: 'Avsluta uppdraget' }).count()), 'men inte för det egna');

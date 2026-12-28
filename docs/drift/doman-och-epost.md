@@ -1,6 +1,6 @@
 # styrsam.se: domänen och e-posten
 
-**Senast ändrad 18 december 2026.**
+**Senast ändrad 28 december 2026.**
 
 Domänen är köpt hos Loopia. Den här guiden kopplar den till två saker:
 
@@ -246,17 +246,43 @@ select public.skicka_veckobrev(true);  -- räknar bara hur många som skulle få
 select public.skicka_veckobrev();      -- skickar
 ```
 
-Titta sedan efter fel:
-
-```sql
-select status_code, error_msg, content, created from net._http_response order by created desc limit 5;
-```
-
-Status 201 betyder att Brevo tog emot mejlet. Svaren sparas bara i sex timmar.
+Titta sedan på sidan **Styrsams drift** i appen, under **Mejlkön**. Där står hur många mejl som väntar, hur många som har gått det senaste dygnet och vad Brevo svarade om något gick fel.
 
 - **Schemat.** Veckobrevet går på måndagar klockan sex UTC, alltså sju på morgonen svensk vintertid och åtta på sommaren.
 - **Stänga av allt.** Ta bort nyckeln ur Vault, så skickas ingenting.
 - **Var och en väljer själv.** En ledamot stänger av sina mejl under Meny i appen.
+
+---
+
+## Del 5. Mejlkön och gränsen för antal mejl
+
+Alla mejl från Styrsam, utom inloggningskoderna, läggs i en kö i databasen. Kön skickar direkt när det går. Svarar inte Brevo försöker den igen, glesare och glesare. Ett mejl räknas som framme först när Brevo har tagit emot det.
+
+**Två gränser styr kön.** De står i tabellen `brev_installningar`:
+
+| Nyckel | Från början | Betyder |
+| --- | --- | --- |
+| `mejl_per_dygn` | 300 | Så många mejl Brevo tillåter på ett dygn. |
+| `mejl_till_koder` | 60 | Så många som alltid hålls lediga för inloggningskoderna. |
+
+Kön använder alltså högst 240 mejl på ett dygn, och nyheter till de boende högst 192 av dem. En nyhet till 900 boende tar då fem dagar, och det står på sidan när styrelsen publicerar.
+
+**När ni köper fler mejl hos Brevo**, ändra gränsen till det nya antalet:
+
+```sql
+update public.brev_installningar set varde = '5000' where nyckel = 'mejl_per_dygn';
+```
+
+Gör det innan en stor förening börjar använda nyhetsmejlen.
+
+**Det här betyder svaren från Brevo:**
+
+- **401.** Nyckeln är fel, eller så har Brevo spärrat adressen som databasen ringer från. Gå till **Security** och **Authorized IPs** hos Brevo och stäng av **Block unknown IP addresses**. Supabase byter adress ibland, så en lista med tillåtna adresser fungerar inte.
+- **402.** Mejlen är slut för dagen, eller så är kontot inte aktiverat än.
+- **429.** För många på en gång. Kön väntar och försöker igen av sig själv.
+- **400.** Mottagarens adress är felskriven, eller så är avsändaren inte godkänd.
+
+Vid 401, 402 och 429 väntar hela kön en halvtimme i taget. Inget mejl försvinner. Ett mejl till en person försöker i tre dagar, veckobrevet i två dagar och en nyhet i tio dagar.
 
 ---
 

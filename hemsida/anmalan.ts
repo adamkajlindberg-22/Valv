@@ -8,6 +8,9 @@ const form = document.getElementById('anmalan') as HTMLFormElement | null
 const klar = document.getElementById('anmalan-klar')
 const felRad = form?.querySelector<HTMLElement>('.hs-anmalan-fel')
 
+// Ett svar från Styrsam, skrivet för människor. Andra fel, som ett tappat nät, får en egen mening.
+class Svar extends Error {}
+
 const FALTFEL: Record<string, string> = {
   forening: 'Skriv föreningens namn.',
   orgnr: 'Skriv föreningens organisationsnummer, tio siffror.',
@@ -68,13 +71,13 @@ if (form && klar && felRad) {
       })
       if (!svar.ok) {
         const j = await svar.json().catch(() => null) as { code?: string; message?: string } | null
-        throw new Error(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Kontrollera internet och försök igen om en stund.')
+        throw new Svar(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Kontrollera internet och försök igen om en stund.')
       }
       form.hidden = true
       klar.hidden = false
       klar.focus()
     } catch (err) {
-      visaFel(err instanceof Error && !/fetch/i.test(err.message) ? err.message : 'Registreringen skickades inte. Kontrollera anslutningen och försök igen.')
+      visaFel(err instanceof Svar ? err.message : 'Registreringen skickades inte. Kontrollera anslutningen och försök igen.')
       knapp.disabled = false; knapp.textContent = 'Skicka registreringen'
     }
   })

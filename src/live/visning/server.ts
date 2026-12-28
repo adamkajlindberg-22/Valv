@@ -2078,6 +2078,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       return fel('Länken fungerar inte. Du kanske redan har slutat få mejl, eller så bekräftades adressen aldrig.', '22023')
     case 'nyhetsmejl_antal':
       return ok(harRoll(pid) ? db.nyhetsmejl.filter((x) => x.bekraftad).length : null)
+    case 'nyhetsmejl_lage':
+      return ok([])
     case 'publicera_nyhet': {
       if (!farSkriva(pid)) return fel('Bara styrelsen kan skriva till de boende', '42501')
       const rubrik = t(a.p_rubrik).replace(/\s+/g, ' '), text = t(a.p_text)
@@ -2244,6 +2246,21 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!r) return fel('Uppdraget finns inte', '22023')
       if (r.person_id === pid) return fel('Ditt eget uppdrag avslutas av den som tar över efter dig', '42501')
       r.mandat_till = dag(-1)
+      return ok(undefined, 204)
+    }
+    case 'byt_uppdrag': {
+      if (!farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan byta ett uppdrag', '42501')
+      const r = db.roller.find((x) => x.id === a.p_roll)
+      if (!r) return fel('Uppdraget finns inte', '22023')
+      if (r.person_id === pid) return fel('Ditt eget uppdrag byts av någon annan som får bjuda in', '42501')
+      const styrelse = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
+      if (!styrelse.includes(String(a.p_ny)) || !styrelse.includes(String(r.roll))) return fel('Välj ett uppdrag i styrelsen', '22023')
+      if (db.roller.some((x) => x.person_id === r.person_id && x.roll === a.p_ny && (!x.mandat_till || (x.mandat_till as string) >= idag()))) return fel('Personen har redan det uppdraget', '22023')
+      const ny = { ...r, id: nyttId(), roll: a.p_ny, mandat_fran: idag() }
+      const kvar = db.roller.filter((x) => x !== r).concat(ny).some((x) => (x.roll === 'ordforande' || x.firmatecknare) && styrelse.includes(String(x.roll)) && (!x.mandat_till || (x.mandat_till as string) >= idag()))
+      if (!kvar) return fel('Föreningen måste ha minst en ordförande eller firmatecknare kvar', '42501')
+      if ((r.mandat_fran as string) >= idag()) r.roll = a.p_ny
+      else { db.roller.push(ny); r.mandat_till = dag(-1) }
       return ok(undefined, 204)
     }
     case 'bestall': {

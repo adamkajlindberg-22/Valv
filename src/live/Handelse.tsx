@@ -48,7 +48,7 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
     catch (e) { meddelaFel(`Det togs inte bort. ${felText(e)}`) }
   }
   const rad = (h: Handelseuppgift) => (
-    <li key={h.id} data-test="handelse-rad">
+    <li key={h.id} data-traff={h.id} data-test="handelse-rad">
       <p className="font-bold">{h.rubrik}</p>
       <p className="text-muted">{TYPNAMN[h.typ]}</p>
       {h.telefon && <Ring nr={h.telefon} namn={h.rubrik} />}

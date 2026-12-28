@@ -161,7 +161,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
             const d = dagarTill(u.datum)
             if (form === u.id) {
               return (
-                <li key={u.id}>
+                <li key={u.id} data-traff={u.id}>
                   <UppgiftForm mig={mig} personer={personer} rubrik="Ändra uppgiften" start={u}
                     spara={async (ny) => { await andraArsuppgift(u.id, ny); meddela('Uppgiften är ändrad.'); setForm(''); setVersion((v) => v + 1) }}
                     avbryt={() => setForm('')} />
@@ -169,7 +169,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
               )
             }
             return (
-              <li key={u.id}>
+              <li key={u.id} data-traff={u.id}>
                 <p className="max-w-prose font-bold">{u.text}</p>
                 <p className={`mt-1 ${d < 0 ? 'font-bold text-err' : 'text-muted'}`}>{narText(u.datum)}.</p>
                 <p className="text-help text-muted">

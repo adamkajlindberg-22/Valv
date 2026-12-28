@@ -150,7 +150,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
               <h2 id="p-utkast" className="mb-3 text-h3">Utkast</h2>
               <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {utkast.map((p) => (
-                  <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
+                  <li key={p.id} data-traff={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
                     <p className="font-bold">{rubrik(p)}</p>
                     <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length === 1 ? 'en punkt' : `${p.innehall.punkter.length} punkter`} och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
                     {farSkriva && (
@@ -170,7 +170,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
               <h2 id="p-vantar" className="mb-3 text-h3">Väntar på underskrift</h2>
               <ul className="kort divide-y divide-line rounded-card border border-line bg-card">
                 {vantar.map((p) => (
-                  <li key={p.id} className="p-5 sm:p-6" data-test="protokoll-vantar">
+                  <li key={p.id} data-traff={p.id} className="p-5 sm:p-6" data-test="protokoll-vantar">
                     <p className="font-bold">{rubrik(p)}</p>
                     <p className="mt-1 text-help text-muted">Klart. {antalBeslut(p) === 0 ? 'Inga beslut.' : `${antalBeslut(p) === 1 ? 'Beslutet finns' : `De ${antalBeslut(p)} besluten finns`} under Beslut att följa upp.`} Skriv ut det, så att {namn(p.innehall.ordforande) || 'ordföranden'} och {namn(p.innehall.justerare) || 'justeraren'} kan skriva under.</p>
                     <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -209,7 +209,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                 {klara.map((p) => {
                   const d = dok.find((x) => x.id === p.underskrivet)
                   return (
-                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="protokoll-klart">
+                    <li key={p.id} data-traff={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="protokoll-klart">
                       <span className="min-w-0">
                         <span className="block font-bold">{rubrik(p)}</span>
                         <span className="mt-1 block text-help text-muted">{antalBeslut(p) === 1 ? 'Ett beslut' : `${antalBeslut(p)} beslut`}. {p.status === 'justerat' ? 'Justerat.' : 'Underskrivet.'}</span>

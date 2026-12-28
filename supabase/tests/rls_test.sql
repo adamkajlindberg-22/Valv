@@ -5675,4 +5675,190 @@ begin
   raise notice 'ok 78: styrelsen ser varandras nummer och e-post, ingen annan gör det, och numret försvinner med uppdraget';
 end $$;
 
+-- ---------------------------------------------------------------- 79. Mejlkön: inget mejl försvinner, och koderna får plats
+do $$
+declare
+  f uuid := '20000000-0000-0000-0000-00000000000a'; v_id uuid; j jsonb; n int; m public.mejlko; v_ny uuid; v_pren uuid;
+begin
+  -- Prov 77 har redan lagt upp en påhittad utgång. Svaren från Brevo skrivs här för hand.
+  create table net._http_response (id bigint, status_code int, content text, error_msg text, timed_out boolean, created timestamptz default now());
+  drop function net.http_post(text, jsonb, jsonb, int);
+  create sequence net.nr start 1000;
+  create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint language sql as $f$ insert into net.ut values (body); select nextval('net.nr') $f$;
+  delete from public.mejlko; delete from net.ut;
+  update public.brev_installningar set varde = '20' where nyckel = 'mejl_per_dygn';
+  update public.brev_installningar set varde = '10' where nyckel = 'mejl_till_koder';
+  if public.mejlko_tak('person') <> 10 or public.mejlko_tak('nyhet') <> 8 then raise exception 'FEL: dygnsgränsen räknas fel'; end if;
+
+  -- Ett mejl till en person lämnas direkt, och är klart först när Brevo har svarat.
+  if not public.brev_skicka('anna@exempel.se', 'Anna', 'Prov', '<p>Hej</p>') then raise exception 'FEL: mejlet togs inte emot av kön'; end if;
+  select * into m from public.mejlko;
+  if m.status <> 'lamnat' or m.epost is null then raise exception 'FEL: mejlet lämnades inte direkt: %', m.status; end if;
+  if (select kropp #>> '{headers,idempotencyKey}' from net.ut) <> m.id::text then raise exception 'FEL: mejlet saknar engångsnyckel'; end if;
+  insert into net._http_response (id, status_code, content) values (m.svar_id, 201, '{"messageId":"x"}');
+  perform public.skicka_mejlko();
+  select * into m from public.mejlko;
+  if m.status <> 'framme' or m.epost is not null or m.html is not null then raise exception 'FEL: adressen eller texten ligger kvar när mejlet är framme'; end if;
+
+  -- Brevo har tillfälligt fel: mejlet ligger kvar och försöker igen med samma engångsnyckel.
+  delete from public.mejlko; delete from net.ut;
+  perform public.brev_skicka('anna@exempel.se', 'Anna', 'Prov', '<p>Hej</p>');
+  insert into net._http_response (id, status_code, content) select svar_id, 503, 'nere' from public.mejlko;
+  perform public.skicka_mejlko();
+  select * into m from public.mejlko;
+  if m.status <> 'vantar' or m.nasta <= now() or m.epost is null then raise exception 'FEL: ett tillfälligt fel gav inget nytt försök: %', m.status; end if;
+  update public.mejlko set nasta = now();
+  perform public.skicka_mejlko();
+  if (select count(*) from net.ut) <> 2 or (select count(distinct kropp #>> '{headers,idempotencyKey}') from net.ut) <> 1 then raise exception 'FEL: det nya försöket är inte samma mejl'; end if;
+
+  -- Fel adress: mejlet är slut, felet syns, men adressen sparas inte.
+  insert into net._http_response (id, status_code, content) select svar_id, 400, '{"code":"invalid_parameter","message":"anna@exempel.se is not valid"}' from public.mejlko;
+  perform public.skicka_mejlko();
+  select * into m from public.mejlko;
+  if m.status <> 'fel' or m.fel like '%anna@%' or m.epost is not null then raise exception 'FEL: ett mejl med fel adress hanteras fel: % %', m.status, m.fel; end if;
+
+  -- Slut på mejl för dagen: hela kön väntar i stället för att kasta mejl efter mejl.
+  delete from public.mejlko; delete from net.ut;
+  perform public.brev_skicka('anna@exempel.se', 'Anna', 'Ett', '<p>Hej</p>');
+  insert into net._http_response (id, status_code, content) select svar_id, 402, '{"code":"not_enough_credits"}' from public.mejlko;
+  perform public.skicka_mejlko();
+  if not public.brev_skicka('bo@exempel.se', 'Bo', 'Två', '<p>Hej</p>') then raise exception 'FEL: kön tog inte emot mejlet under pausen'; end if;
+  if (select count(*) from net.ut) <> 1 or (select count(*) from public.mejlko where status = 'vantar') <> 2 then raise exception 'FEL: kön stannade inte när mejlen var slut'; end if;
+  update public.mejlko set stopp = now() - interval '1 minute', nasta = now() where stopp is not null;
+  perform public.skicka_mejlko();
+  if (select count(*) from net.ut) <> 3 then raise exception 'FEL: kön kom inte i gång igen'; end if;
+
+  -- En nyhet till tolv boende: åtta får plats i dag, och ett svar till en enskild går ändå fram.
+  delete from public.mejlko; delete from net.ut; delete from public.nyhetsmejl where forening_id = f;
+  for n in 1..12 loop
+    v_pren := gen_random_uuid();
+    insert into public.nyhetsmejl (id, forening_id, epost, lank_hash, bekraftad) values (v_pren, f, 'boende' || n || '@exempel.se', sha256(convert_to(public.nyhetsnyckel(v_pren), 'UTF8')), now());
+  end loop;
+  insert into public.nyheter (forening_id, rubrik, text) values (f, 'Vattnet', 'Avstängt på tisdag.') returning id into v_ny;
+  insert into public.mejlko (slag, nyhet_id, prenumerant_id, giltig_till) select 'nyhet', v_ny, x.id, now() + interval '10 days' from public.nyhetsmejl x where x.forening_id = f;
+  perform public.skicka_mejlko();
+  if (select count(*) from net.ut) <> 8 then raise exception 'FEL: % nyhetsmejl lämnades, inte 8', (select count(*) from net.ut); end if;
+  if not exists (select 1 from net.ut where kropp ->> 'htmlContent' like '%Avstängt på tisdag.%' and kropp #>> '{headers,List-Unsubscribe}' like '<%?nyheter=%>') then raise exception 'FEL: nyhetsmejlet saknar text eller länk för att sluta'; end if;
+  perform public.brev_skicka('anna@exempel.se', 'Anna', 'Svar', '<p>Hej</p>');
+  if (select count(*) from net.ut) <> 9 then raise exception 'FEL: ett enskilt mejl fick vänta på en nyhet'; end if;
+
+  -- Den som slutar följa får inget mer. Tas nyheten bort går resten aldrig iväg.
+  delete from public.nyhetsmejl where id = (select prenumerant_id from public.mejlko where status = 'vantar' and slag = 'nyhet' order by skapad limit 1);
+  update public.mejlko set lamnat = now() - interval '25 hours' where status = 'lamnat';
+  insert into net._http_response (id, status_code, content, created) select svar_id, 201, '{}', now() from public.mejlko where status = 'lamnat';
+  perform public.skicka_mejlko();
+  if (select count(*) from public.mejlko where status = 'struket') <> 1 or (select count(*) from net.ut) <> 12 then raise exception 'FEL: någon som slutat följa fick nyheten, eller så stannade kön: %', (select count(*) from net.ut); end if;
+
+  -- Mejl som aldrig får svar blir till sist fel, och gammalt tas bort.
+  update public.mejlko set lamnat = now() - interval '1 hour', forsok = 8, svar_id = null where status = 'lamnat';
+  perform public.mejlko_svar();
+  if exists (select 1 from public.mejlko where status in ('lamnat', 'vantar')) then raise exception 'FEL: ett mejl utan svar ligger kvar'; end if;
+  update public.mejlko set klar = now() - interval '31 days';
+  perform public.rensa_mejlko();
+  if exists (select 1 from public.mejlko) then raise exception 'FEL: gamla mejl ligger kvar'; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$
+declare j jsonb; f uuid := '20000000-0000-0000-0000-00000000000a';
+begin
+  perform pg_temp.nekas('select * from public.mejlko', 'en ordförande läste mejlkön');
+  perform pg_temp.nekas('select public.skicka_mejlko()', 'en ordförande körde mejlkön');
+  perform pg_temp.nekas('select public.brev_koa(''person'', ''1 day'', ''a@b.se'', null, ''x'', ''y'')', 'en ordförande lade ett eget mejl i kön');
+  j := public.publicera_nyhet(f, 'Städdag', 'Klockan tio.', null, true);
+  if (j ->> 'mejlade')::int <> 11 or (j ->> 'dagar')::int <> 2 then raise exception 'FEL: nyheten säger fel om mejlen: %', j; end if;
+  if (select framme + vantar + fel from public.nyhetsmejl_lage(f) where nyhet_id = (j ->> 'id')::uuid) <> 11 then raise exception 'FEL: styrelsen ser inte hur långt mejlen har kommit'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+begin
+  if exists (select 1 from public.nyhetsmejl_lage('20000000-0000-0000-0000-00000000000a')) then raise exception 'FEL: Bengt i Brf Eken ser mejlen i Brf Linden'; end if;
+end $$;
+reset role;
+do $$ begin raise notice 'ok 79: inget mejl försvinner, koderna får plats och adresserna ligger inte kvar'; end $$;
+
+-- ---------------------------------------------------------------- 80. Vägen in: två registreringar, ny förstalänk och byte av uppdrag
+set local role anon;
+do $$
+begin
+  perform public.anmal_intresse('Brf Nyporten', 20, 'Nora Ny', 'ordforande', 'nora@exempel.se', '', '', '769600-2201');
+  perform public.anmal_intresse('Brf Nyporten', 24, 'Nora Nyqvist', 'kassor', 'nora@exempel.se', '08-465 004 10', 'Rättat antal', '769600-2201');
+  perform public.anmal_intresse('Brf Andra Porten', 12, 'Nora Nyqvist', 'kassor', 'nora@exempel.se', '', '', '769600-2219');
+end $$;
+reset role;
+do $$
+declare a public.intresseanmalningar;
+begin
+  if (select count(*) from public.intresseanmalningar where epost = 'nora@exempel.se') <> 2 then raise exception 'FEL: två föreningar från samma person blev inte två registreringar'; end if;
+  select * into a from public.intresseanmalningar where epost = 'nora@exempel.se' and orgnr = '769600-2201';
+  if a.namn <> 'Nora Nyqvist' or a.hushall <> 24 or a.roll <> 'kassor' or a.telefon is null then raise exception 'FEL: den rättade registreringen kastades: %', a; end if;
+end $$;
+create temp table lank80 (n int, forening uuid, nyckel text, epost text, mejl text);
+grant select, insert on lank80 to authenticated;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000008001', 'nora.ny@exempel.se'), ('00000000-0000-0000-0000-000000008002', 'olle@exempel.se');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad"}', true) \g /dev/null
+do $$
+declare a uuid := (select r.id from public.admin_registreringar() r where r.orgnr = '769600-2201');
+begin
+  insert into lank80 select 1, * from public.admin_godkann_anmalan(a, 'kassor', true);
+  if (select r.tackat_ja from public.admin_registreringar() r where r.id = a) or (select r.lank_till from public.admin_registreringar() r where r.id = a) < now() then raise exception 'FEL: listan säger fel om vem som har tackat ja'; end if;
+  insert into lank80 select 2, * from public.admin_ny_forsta_lank(a, ' Nora.Ny@exempel.se ');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
+do $$ begin perform pg_temp.nekas(format('select * from public.admin_ny_forsta_lank(%L)', gen_random_uuid()), 'en ordförande skapade en förstalänk'); end $$;
+-- Den gamla länken är död. Den nya fungerar med den rättade adressen, och firmateckningen är kvar.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000008001"}', true) \g /dev/null
+do $$
+declare f uuid := (select forening from lank80 where n = 1); k text; r uuid;
+begin
+  begin perform public.tacka_ja((select nyckel from lank80 where n = 1), 'Nora Nyqvist'); raise exception 'FEL: den gamla länken fungerar fortfarande';
+  exception when invalid_parameter_value then null; end;
+  perform public.tacka_ja((select nyckel from lank80 where n = 2), 'Nora Nyqvist');
+  if not public.far_hantera_roller(f) then raise exception 'FEL: den nya länken tappade firmateckningen'; end if;
+  k := public.bjud_in(f, 'ledamot', 'olle@exempel.se');
+  insert into lank80 values (3, f, k, 'olle@exempel.se', '');
+  select id into r from public.roller where forening_id = f and person_id = public.min_person_id();
+  begin perform public.byt_uppdrag(r, 'ledamot'); raise exception 'FEL: någon bytte sitt eget uppdrag'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad"}', true) \g /dev/null
+do $$
+begin
+  begin perform public.admin_ny_forsta_lank((select r.id from public.admin_registreringar() r where r.orgnr = '769600-2201')); raise exception 'FEL: en ny förstalänk skapades fast någon har tackat ja';
+  exception when invalid_parameter_value then null; end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000008002"}', true) \g /dev/null
+do $$ begin perform public.tacka_ja((select nyckel from lank80 where n = 3), 'Olle Ny'); end $$;
+reset role;
+-- Olle har suttit ett år och blir ordförande. Det gamla uppdraget står kvar i historiken.
+update public.roller set mandat_fran = current_date - 365 where person_id = (select id from public.personer where namn = 'Olle Ny');
+set local role authenticated;
+do $$
+declare r uuid := (select id from public.roller where person_id = public.min_person_id());
+begin
+  begin perform public.byt_uppdrag(r, 'ordforande'); raise exception 'FEL: en ledamot gjorde sig till ordförande'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000008001"}', true) \g /dev/null
+do $$
+declare f uuid := (select forening from lank80 where n = 1); r uuid := (select x.id from public.roller x join public.personer p on p.id = x.person_id where p.namn = 'Olle Ny');
+begin
+  begin perform public.byt_uppdrag(r, 'revisor'); raise exception 'FEL: en ledamot blev revisor'; exception when invalid_parameter_value then null; end;
+  perform public.byt_uppdrag(r, 'ordforande');
+  if (select count(*) from public.roller x where x.person_id = (select person_id from public.roller where id = r)) <> 2
+     or (select mandat_till from public.roller where id = r) <> current_date - 1
+     or not exists (select 1 from public.roller x where x.forening_id = f and x.roll = 'ordforande' and x.mandat_fran = current_date and x.mandat_till is null) then
+    raise exception 'FEL: bytet av uppdrag blev fel';
+  end if;
+  -- Samma uppdrag igen, senare: den gamla tiden skrivs inte över.
+  insert into lank80 values (4, f, public.bjud_in(f, 'ledamot', 'olle@exempel.se'), 'olle@exempel.se', '');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000008002"}', true) \g /dev/null
+do $$
+begin
+  perform public.tacka_ja((select nyckel from lank80 where n = 4));
+  if (select count(*) from public.roller where person_id = public.min_person_id() and roll = 'ledamot') <> 2 then raise exception 'FEL: det gamla uppdraget skrevs över'; end if;
+end $$;
+reset role;
+do $$ begin raise notice 'ok 80: registreringar rättas, förstalänken går att göra om och uppdrag går att byta'; end $$;
+
 rollback;

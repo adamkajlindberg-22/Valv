@@ -63,7 +63,7 @@ import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
 import {
-  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, harRoll, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, inbjudanUte, Fel, forberedKonto, formularForening,
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -119,7 +119,7 @@ const sparrText = (f: LiveFaktura[]) => {
 }
 // Hur länge ett ärende har väntat, så som man säger det.
 const vantat = (iso: string) => {
-  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
+  const d = -dagarTill(iso)
   if (d <= 0) return 'Kom in i dag'
   if (d === 1) return 'Kom in i går'
   return `Har väntat i ${d} dagar`
@@ -510,7 +510,7 @@ function LoggaInMedKod({ lankfel = '', utloggad = false }: { lankfel?: string; u
       <Kvallshus className="-mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8" />
       <Sidhuvud titel="Logga in" ingress={steg === 'epost'
         ? 'Skriv din e-postadress. Du får ett mejl med en kod med sex siffror eller en länk.'
-        : `Om ${epost.trim()} är inbjuden till en styrelse i Styrsam kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
+        : `Har du använt Styrsam förut med ${epost.trim()} kommer ett mejl inom några minuter. Står det en kod i mejlet skriver du den här. Står det en länk klickar du på den. Båda gäller i en timme.`} />
       {utloggad && steg === 'epost' && !fel && (
         <p role="status" data-test="utloggad" className="mb-6 rounded-card border border-line bg-bg px-4 py-3">Du har blivit utloggad. Logga in igen, så fortsätter du där du var.</p>
       )}
@@ -644,7 +644,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
     if (!mig || !ny || ny.id === mig.forening?.id) return
     sparaValdForening(ny.id)
     setAb(null); setAbOkant(false); setFarHantera(false); setSuppleanterAttesterar(false)
-    setMig({ ...mig, forening: { id: ny.id, namn: ny.namn, samfallighet: ny.samfallighet }, roll: ny.roll })
+    setMig({ ...mig, forening: { id: ny.id, namn: ny.namn, samfallighet: ny.samfallighet }, roll: ny.roll, roller: ny.roller })
     ga('idag')
     meddela(`Nu visas ${ny.namn}.`)
   }
@@ -707,7 +707,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
   const bestallRatt: BestallRatt = farHantera ? 'fri' : ordinarie ? 'beslut' : 'nej'
   return (
     <Ram brevhuvud={forening.namn} meny={<Huvudmeny plats="uppe" />} bred={!SIDOR.includes(sida) || sida === 'idag'}
-      sidomeny={<Sidomeny sida={sida} aktiv={huvudval(sida)} val={HUVUDVAL} mig={mig} admin={admin} loggaUt={() => supabase.auth.signOut()} />}
+      sidomeny={<Sidomeny sida={sida} aktiv={huvudval(sida)} val={HUVUDVAL} mig={mig} admin={admin} loggaUt={gaUt} />}
       ovanfor={<>{ab && <LasRuta ab={ab} bestallRatt={bestallRatt} />}{admin && sida === 'idag' && <Suspense fallback={null}><DriftPaIdag /></Suspense>}</>}
       hoger={<span className="flex min-w-0 items-center gap-2">
       {mig.foreningar.length > 1
@@ -722,7 +722,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
       <Suspense fallback={<Skelett rader={4} />}>
       {sida === 'ekonomi' ? <Attest mig={mig} foreningId={forening.id} farSkriva={farSkriva} farAttestera={farAttestera} farBetala={farSvara} />
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} las={las && !farSvara} farSkriva={farSvara} />
-        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} samfallighet={forening.samfallighet} />
+        : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} roller={mig.roller} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} samfallighet={forening.samfallighet} />
         : sida === 'drift' && admin ? <DriftSida />
         : sida === 'installningar' ? <Installningssida loggaUt={gaUt} loggaUtOverallt={gaUtOverallt} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
@@ -779,8 +779,17 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
     ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; ans: Ansokan[]; pl: Platser | null; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
   const [fel, setFel] = useState('')
+  // Appen kan ligga öppen i flera dagar på en telefon. När den tas fram igen läses Idag om, i tysthet.
+  const [version, setVersion] = useState(0)
+  const last = useRef(0)
+  useEffect(() => {
+    const framme = () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - last.current > 60_000) setVersion((v) => v + 1) }
+    document.addEventListener('visibilitychange', framme)
+    return () => document.removeEventListener('visibilitychange', framme)
+  }, [])
   useEffect(() => {
     let borta = false
+    last.current = Date.now()
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
       hamtaDokument(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null), hamtaLeverantorer(foreningId).catch(() => []), hamtaAret(foreningId).catch(() => []),
       hamtaRapporter(foreningId).catch(() => [] as Rapport[]), hamtaBehorigheter(foreningId).catch(() => [] as Behorighet[]), hamtaUppdrag(foreningId).catch(() => [] as Uppdrag[]),
@@ -792,9 +801,11 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
       hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[]),
       hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaPlatser(foreningId).catch(() => null)])
-      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl]) => { if (!borta) setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl }) }, (e) => { if (!borta) setFel(felText(e)) })
+      .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl]) => { if (!borta) { setFel(''); setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl }) } },
+        // Det som redan visas står kvar om omläsningen inte gick.
+        (e) => { if (!borta) setData((d) => { if (!d) setFel(felText(e)); return d }) })
     return () => { borta = true }
-  }, [foreningId])
+  }, [foreningId, version])
 
   const uppgifter: Uppgift[] = []
   if (data) {
@@ -883,7 +894,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
         text: `Mötet är ${nar}${kallat.plats ? `, ${kallat.plats}` : ''}. Hela styrelsen ser svaret, så att ni vet i god tid om mötet blir beslutsfört.`,
       })
       const lage = svarslage(data.sty, svaren)
-      if (farSkriva && (mig.roll === 'ordforande' || mig.roll === 'sekreterare') && n <= 3 && lage.ordinarie > 0 && !lage.beslutsfort) uppgifter.push({
+      if (farSkriva && harRoll(mig, 'ordforande', 'sekreterare') && n <= 3 && lage.ordinarie > 0 && !lage.beslutsfort) uppgifter.push({
         id: 'mote-beslutsfort', sida: 'moten', knapp: 'Gå till mötet',
         titel: lage.allaSvarat ? `Styrelsemötet ${dag(kallat.datum)} blir inte beslutsfört` : `För få har svarat att de kommer på mötet ${dag(kallat.datum)}`,
         text: `${beslutsforText(lage)}${lage.allaSvarat ? ' Flytta mötet eller kalla in en suppleant.' : ` Har inte svarat: ${uppraknat(lage.inteSvarat.map((l) => l.namn))}.`}`,
@@ -908,12 +919,12 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       text: `Den första förfaller ${dag(attVanta[0].forfaller)}. ${data.sjalv === false ? 'Förvaltaren betalar en faktura först när den är attesterad.' : 'En faktura ska inte betalas förrän den är attesterad.'}`,
     })
     // Betalar styrelsen själv får kassören och ordföranden veta vad som är attesterat och ska betalas.
-    const attBetala = data.sjalv === true && farBetala && (mig.roll === 'kassor' || mig.roll === 'ordforande')
+    const attBetala = data.sjalv === true && farBetala && harRoll(mig, 'kassor', 'ordforande')
       ? data.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
     if (attBetala.length > 0) {
       const sen = dagarTill(attBetala[0].forfaller) < 0
       uppgifter.push({
-        id: 'betala', egen: mig.roll === 'kassor', sida: 'ekonomi', flik: 'betala', knapp: 'Se vad som ska betalas', varning: sen,
+        id: 'betala', egen: harRoll(mig, 'kassor'), sida: 'ekonomi', flik: 'betala', knapp: 'Se vad som ska betalas', varning: sen,
         titel: attBetala.length === 1 ? `Fakturan från ${attBetala[0].leverantor} ska betalas` : `${attBetala.length} attesterade fakturor ska betalas`,
         text: `${sen ? `Den första förföll ${dag(attBetala[0].forfaller)}` : `Den första förfaller ${dag(attBetala[0].forfaller)}`}. Betala i banken och markera fakturan som betald här.`,
       })
@@ -963,7 +974,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       })
     }
     // Momsen på p-platser: avtalen behöver gås igenom innan dagen kommer. Bara hos dem som sköter ekonomin.
-    const moms = farSkriva && data.pl && !mig.forening?.samfallighet && ['ordforande', 'kassor'].includes(mig.roll ?? '') && lokalIdag() < MOMSDAG && dagarTill(MOMSDAG) <= 120 ? momslage(data.pl, lokalIdag()) : null
+    const moms = farSkriva && data.pl && !mig.forening?.samfallighet && harRoll(mig, 'ordforande', 'kassor') && lokalIdag() < MOMSDAG && dagarTill(MOMSDAG) <= 120 ? momslage(data.pl, lokalIdag()) : null
     if (moms && moms.okollade.length > 0) uppgifter.push({
       id: 'platsmoms', sida: 'platser', knapp: 'Gå igenom avtalen',
       titel: `Moms på p-platser från ${dag(MOMSDAG)}`,
@@ -1008,7 +1019,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     })
     // Den som har börjat stämma av mot banken påminns när det har gått mer än sex veckor sedan den senaste perioden.
     const senastAvstamd = (data.bank?.avstamningar ?? []).map((x) => x.till).sort().pop()
-    if (farSkriva && (mig.roll === 'kassor' || mig.roll === 'ordforande') && senastAvstamd && dagarTill(senastAvstamd) < -45 && avviker.length === 0) uppgifter.push({
+    if (farSkriva && harRoll(mig, 'kassor', 'ordforande') && senastAvstamd && dagarTill(senastAvstamd) < -45 && avviker.length === 0) uppgifter.push({
       id: 'avstamning-dags', sida: 'avstamning', knapp: 'Stäm av mot banken',
       titel: 'Dags att stämma av mot banken',
       text: `Den senaste avstämningen gick till och med ${dag(senastAvstamd)}. Hämta kontoutdraget för tiden efter det, så jämför Styrsam utbetalningarna med de attesterade fakturorna.`,
@@ -1038,7 +1049,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     if (utanSvar.length > 0) uppgifter.push({
       id: 'inbjudan', sida: 'styrelsen', knapp: 'Gå till styrelsen',
       titel: utanSvar.length === 1 ? `${utanSvar[0].epost ?? 'En inbjuden'} har inte tackat ja` : `${utanSvar.length} inbjudna har inte tackat ja`,
-      text: 'Inbjudan skapades för mer än tre dagar sedan. Fråga om mejlet kom fram, eller skapa en ny länk med Ny länk och skicka den.',
+      text: utanSvar.every((i) => inbjudanUte(i))
+        ? `${utanSvar.length === 1 ? 'Länken har' : 'Länkarna har'} gått ut efter 14 dagar. Skapa en ny med Ny länk, eller ta bort inbjudan om den inte behövs.`
+        : 'Inbjudan skapades för mer än tre dagar sedan. Fråga om mejlet kom fram, eller skapa en ny länk med Ny länk och skicka den.',
     })
     if (farSkriva && data.mtb.length > 0) uppgifter.push({
       id: 'motesdokument', sida: 'dokument', knapp: 'Gå till dokumenten',
@@ -1060,7 +1073,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       text: `${garUt[0].x.rubrik}. Välj, eller be firman att förlänga offerten.`,
     })
     // Budgeten för nästa år, från två månader innan året börjar. Bara för den som redan arbetar med budget i Styrsam.
-    if (farSkriva && (mig.roll === 'ordforande' || mig.roll === 'kassor') && data.bu && data.bu.ar.length > 0) {
+    if (farSkriva && harRoll(mig, 'ordforande', 'kassor') && data.bu && data.bu.ar.length > 0) {
       const nasta = budgetar(idagD, data.bu.start) + 1, finns = data.bu.ar.find((x) => x.ar === nasta)
       if (!finns?.antagen && dagarTill(period(nasta, data.bu.start).fran) <= 60) uppgifter.push({
         id: 'budget', sida: 'budget', knapp: finns ? 'Öppna budgeten' : 'Börja på budgeten',
@@ -2343,7 +2356,12 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
     setFel(''); setArbetar(true)
     const { error } = await supabase.auth.verifyOtp({ email: epost.trim(), token: kod.replace(/\s/g, ''), type: 'email' })
     if (error) { setArbetar(false); setFel(kodfel(error)); return }
-    try { await fortsatt(namn.trim()) } catch (err) { setFel(felText(err)); setArbetar(false) }
+    try { await fortsatt(namn.trim()) } catch (err) {
+      // Koden var rätt och är förbrukad. Personen är inloggad, så resten görs utan en ny kod.
+      setFel(felText(err)); setArbetar(false)
+      const { data } = await supabase.auth.getSession()
+      if (data.session) { setHarNamn(!!(await hamtaMig(data.session.user.id).catch(() => null))); setSession(data.session) }
+    }
   }
   const nyKod = async () => {
     setFel(''); setKod('')
@@ -2362,7 +2380,8 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
   if (info === null) {
     return (
       <Ram>
-        <Sidhuvud titel="Inbjudan gäller inte längre" ingress="Länken är redan använd, har gått ut efter 14 dagar eller är tillbakadragen. Be den som bjöd in dig om en ny länk." />
+        <Sidhuvud titel="Inbjudan gäller inte längre" ingress="Har du redan tackat ja är allt klart. Då loggar du in som vanligt, med samma e-postadress. Annars har länken gått ut efter 14 dagar eller dragits tillbaka. Be den som bjöd in dig om en ny." />
+        <Knapp variant="primar" onClick={() => { if (efterJa) efterJa(); else location.replace(location.pathname + (session ? '#idag' : '#logga-in')) }}>{session ? 'Öppna Styrsam' : 'Logga in i Styrsam'}</Knapp>
       </Ram>
     )
   }
@@ -2373,7 +2392,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
   const namnfalt = (
     <label className="block">
       <span className="block font-bold">Ditt namn</span>
-      <input required autoComplete="name" value={namn} onChange={(e) => setNamn(e.target.value)} className={falt} />
+      <input required autoComplete="name" maxLength={100} value={namn} onChange={(e) => setNamn(e.target.value)} className={falt} />
     </label>
   )
 

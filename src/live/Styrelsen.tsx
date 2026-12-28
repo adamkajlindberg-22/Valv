@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { angraTid, avbrytUppskjutet, Etikett, Falt, inmatning, Knapp, Kort, Markning, Ordlista, Sidhuvud, Skelett, skjutUpp, useApp } from '../ui'
 import { BjudInStyrelsen, NyaLankar, ROLLNAMN, type NyLank } from './BjudIn'
-import { avslutaUppdrag, dragTillbaka, farBjudaIn, fornyInbjudan, hamtaInbjudningar, hamtaKontakter, hamtaStyrelsen, inbjudanGammal, sattMinTelefon, type Inbjudan, type Kontakt, type Ledamot, type Mig } from './data'
+import { avslutaUppdrag, bytUppdrag, dragTillbaka, farBjudaIn, fornyInbjudan, hamtaInbjudningar, hamtaKontakter, hamtaStyrelsen, inbjudanGammal, inbjudanUte, sattMinTelefon, STYRELSEROLLER, type Inbjudan, type Kontakt, type Ledamot, type Mig } from './data'
 import { FelRad } from './FelRad'
 import { Ring } from './Handelse'
 import { giltigtNummer } from './paminnelse'
@@ -39,6 +39,36 @@ function MittNummer({ nummer, klar }: { nummer: string | null; klar: (text?: str
   )
 }
 
+// Efter stämman eller det konstituerande mötet: samma person, ett nytt uppdrag. Ingen ny inbjudan behövs.
+function BytUppdrag({ l, harRoller, klar }: { l: Ledamot; harRoller: string[]; klar: (text?: string) => void }) {
+  const val = STYRELSEROLLER.filter((r) => !harRoller.includes(r))
+  const [ny, setNy] = useState('')
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ny) { setFel('Välj det nya uppdraget.'); return }
+    setFel(''); setSparar(true)
+    try { await bytUppdrag(l.rollId, ny); klar(`${l.namn} är nu ${rollnamn(ny).toLowerCase()}. Uppdraget som ${rollnamn(l.roll).toLowerCase()} är avslutat och finns kvar i historiken.`) }
+    catch (x) { setFel(`Uppdraget byttes inte. ${felText(x)}`); setSparar(false) }
+  }
+  return (
+    <form noValidate onSubmit={spara} className="mt-2 w-full max-w-md space-y-4" data-test="byt-uppdrag">
+      <Falt etikett={`Nytt uppdrag för ${l.namn}`} hjalp="Det nya gäller från i dag. Firmatecknare ändras först när Bolagsverket har registrerat den nya styrelsen.">
+        <select value={ny} onChange={(e) => setNy(e.target.value)} className={inmatning}>
+          <option value="">Välj uppdrag</option>
+          {val.map((r) => <option key={r} value={r}>{rollnamn(r)}</option>)}
+        </select>
+      </Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Knapp type="submit" variant="primar" disabled={sparar}>{sparar ? 'Byter' : 'Byt uppdrag'}</Knapp>
+        <Knapp variant="lank" onClick={() => klar()}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+}
+
 export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId: string; foreningNamn: string }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [ledamoter, setLedamoter] = useState<Ledamot[] | null>(null)
@@ -52,6 +82,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
   // Revisorn väljs av stämman. Uppdraget avslutas först när det är bekräftat.
   const [bekraftaRevisor, setBekraftaRevisor] = useState('')
   const [andra, setAndra] = useState(false)
+  const [byter, setByter] = useState('')
   const timers = useRef(new Map<string, number>())
 
   // Numren och adresserna får aldrig stoppa sidan. Går de inte att hämta visas listan som förut.
@@ -94,7 +125,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
       setVersion((v) => v + 1)
     })
     timers.current.set(i.id, timer)
-    meddela(`Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om ${angraTid()}. Sedan fungerar länken inte längre.`, () => {
+    meddela(inbjudanUte(i) ? `Inbjudan som ${rollnamn(i.roll).toLowerCase()} tas bort om ${angraTid()}.` : `Inbjudan som ${rollnamn(i.roll).toLowerCase()} dras tillbaka om ${angraTid()}. Sedan fungerar länken inte längre.`, () => {
       const t = timers.current.get(i.id)
       if (t === undefined) { meddela('Inbjudan är redan tillbakadragen. Skapa en ny om det blev fel.'); return false }
       avbrytUppskjutet(t); timers.current.delete(i.id)
@@ -105,19 +136,22 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
   // Vid styrelsebytet. Sparas när ångra-tiden har gått, och då upphör behörigheten direkt.
   const avsluta = (l: Ledamot) => {
     const nyckel = 'roll-' + l.rollId
+    // Den som har fler uppdrag ser föreningen också efteråt.
+    const kvar = (ledamoter ?? []).filter((x) => x.personId === l.personId && x.rollId !== l.rollId && !avslutas.has(x.rollId)).map((x) => rollnamn(x.roll).toLowerCase()).join(' och ')
     setAvslutas((a) => new Set(a).add(l.rollId))
     const sluta = () => setAvslutas((a) => { const n = new Set(a); n.delete(l.rollId); return n })
     const timer = skjutUpp(async () => {
       timers.current.delete(nyckel)
       try {
         await avslutaUppdrag(l.rollId)
-        meddela(`${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte längre se föreningen i Styrsam. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
+        meddela(kvar ? `${l.namn} är inte längre ${rollnamn(l.roll).toLowerCase()}, men är kvar som ${kvar} och ser föreningen som förut.`
+          : `${l.namn} har inte längre något uppdrag i ${foreningNamn} och kan inte längre se föreningen i Styrsam. Det ${l.namn.split(' ')[0]} har gjort finns kvar i loggen.`)
       } catch (err) { meddelaFel(`Uppdraget kunde inte avslutas. ${felText(err)}`) }
       sluta()
       setVersion((v) => v + 1)
     })
     timers.current.set(nyckel, timer)
-    meddela(`Uppdraget för ${l.namn} som ${rollnamn(l.roll).toLowerCase()} avslutas om ${angraTid()}. Sedan kan ${l.namn.split(' ')[0]} inte längre se föreningen.`, () => {
+    meddela(`Uppdraget för ${l.namn} som ${rollnamn(l.roll).toLowerCase()} avslutas om ${angraTid()}. ${kvar ? `${l.namn.split(' ')[0]} är kvar som ${kvar}.` : `Sedan kan ${l.namn.split(' ')[0]} inte längre se föreningen.`}`, () => {
       const t = timers.current.get(nyckel)
       if (t === undefined) { meddela('Uppdraget är redan avslutat. Bjud in personen igen om det blev fel.'); return false }
       avbrytUppskjutet(t); timers.current.delete(nyckel)
@@ -149,14 +183,23 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
       {ledamoter && (
         <ul className="ark">
           {ledamoter.map((l) => (
-            <li key={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <li key={l.rollId} data-traff={l.rollId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="w-full font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}</span>
               <span className="flex-1 text-muted">{rollnamn(l.roll)}{l.firmatecknare ? ', firmatecknare' : ''}</span>
-              {andra && farBjuda && l.personId !== mig.personId && (avslutas.has(l.rollId)
+              {andra && farBjuda && l.personId !== mig.personId && byter !== l.rollId && (avslutas.has(l.rollId)
                 ? <Markning>Avslutas</Markning>
-                : l.roll === 'revisor' && bekraftaRevisor !== l.rollId
-                  ? <Knapp onClick={() => setBekraftaRevisor(l.rollId)}>Avsluta uppdraget</Knapp>
-                  : <Knapp onClick={() => { setBekraftaRevisor(''); avsluta(l) }}>{l.roll === 'revisor' ? 'Ja, stämman har valt en ny revisor' : 'Avsluta uppdraget'}</Knapp>)}
+                : (
+                  <span className="mt-1 flex w-full flex-wrap items-center gap-x-6 gap-y-2">
+                    {STYRELSEROLLER.includes(l.roll) && <Knapp onClick={() => setByter(l.rollId)}>Byt uppdrag<span className="sr-only"> för {l.namn}</span></Knapp>}
+                    {l.roll === 'revisor' && bekraftaRevisor !== l.rollId
+                      ? <Knapp onClick={() => setBekraftaRevisor(l.rollId)}>Avsluta uppdraget</Knapp>
+                      : <Knapp variant={l.roll === 'revisor' ? 'sekundar' : 'lank'} onClick={() => { setBekraftaRevisor(''); avsluta(l) }}>{l.roll === 'revisor' ? 'Ja, stämman har valt en ny revisor' : 'Avsluta uppdraget'}</Knapp>}
+                  </span>
+                ))}
+              {andra && byter === l.rollId && !avslutas.has(l.rollId) && (
+                <BytUppdrag l={l} harRoller={ledamoter.filter((x) => x.personId === l.personId).map((x) => x.roll)}
+                  klar={(text) => { setByter(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
+              )}
               {bekraftaRevisor === l.rollId && !avslutas.has(l.rollId) && (
                 <span className="w-full text-help">Revisorn väljs av stämman och granskar styrelsen. Avsluta bara uppdraget när stämman har valt en annan revisor. <Knapp variant="lank" onClick={() => setBekraftaRevisor('')}>Avbryt</Knapp></span>
               )}
@@ -193,12 +236,12 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
                   <li key={i.id} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="min-w-0 sm:min-w-40 sm:flex-1">
                       <span className="block font-bold">{rollnamn(i.roll)}</span>
-                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, gäller till {datum(i.giltigTill)}.</span>
-                      {inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
+                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, {inbjudanUte(i) ? 'gällde' : 'gäller'} till {datum(i.giltigTill)}.</span>
+                      {inbjudanUte(i) ? <span className="block text-help font-bold text-err">Länken har gått ut. Skapa en ny och skicka den, eller ta bort inbjudan.</span> : inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
                     </span>
                     <span className="flex flex-wrap items-center gap-x-6 gap-y-1">
                       {i.epost && <Knapp onClick={() => igen(i)} disabled={fornyar === i.id}>{fornyar === i.id ? 'Skapar länk' : 'Ny länk'}</Knapp>}
-                      <Knapp variant="lank" onClick={() => ta(i)}>Dra tillbaka</Knapp>
+                      <Knapp variant="lank" onClick={() => ta(i)}>{inbjudanUte(i) ? 'Ta bort' : 'Dra tillbaka'}</Knapp>
                     </span>
                   </li>
                 ))}
@@ -212,10 +255,10 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
       )}
       {ledamoter && farBjuda && (
         <section aria-labelledby="andra-rubrik" className="mt-12 border-t border-line pt-8">
-          <h2 id="andra-rubrik" className="text-h3">När någon lämnar styrelsen</h2>
-          <p className="mt-2 max-w-prose">Avsluta uppdraget för den som lämnar. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</p>
-          <div className="mt-4"><Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Avsluta ett uppdrag'}</Knapp></div>
-          {andra && <p className="mt-3 text-help text-muted">Knappen Avsluta uppdraget visas nu vid varje person i listan ovan.</p>}
+          <h2 id="andra-rubrik" className="text-h3">När styrelsen ändras</h2>
+          <p className="mt-2 max-w-prose">Byt uppdrag för den som sitter kvar men får en ny roll, till exempel efter stämman. Avsluta uppdraget för den som lämnar. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</p>
+          <div className="mt-4"><Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Byt eller avsluta ett uppdrag'}</Knapp></div>
+          {andra && <p className="mt-3 text-help text-muted">Knapparna Byt uppdrag och Avsluta uppdraget visas nu vid varje person i listan ovan.</p>}
         </section>
       )}
     </div>

@@ -123,7 +123,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
                   const ute = f.svaraSenast < idag
                   const kvar = ordinarie.filter((l) => !f.svar.some((s) => s.personId === l.personId)).length
                   return (
-                    <li key={f.id} className="kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="forslag-kort">
+                    <li key={f.id} data-traff={f.id} className="kort rounded-card border border-line bg-card p-5 sm:p-6" data-test="forslag-kort">
                       <p className="max-w-prose font-serif text-h4 font-semibold">{f.text}</p>
                       {f.bakgrund && <p className="mt-2 max-w-prose whitespace-pre-line">{f.bakgrund}</p>}
                       <p className="mt-2 text-muted">Frågan ställdes {datumMedAr(f.skapad)} av {namn(f.skapadAv)}. {ute ? `Svarstiden gick ut ${datumMedAr(f.svaraSenast)}.` : `Svara senast ${datumMedAr(f.svaraSenast)}.`}{f.ansvarigId ? ` Ansvarig om det blir ett beslut: ${namn(f.ansvarigId)}.` : ''}</p>
@@ -156,7 +156,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
               <h2 id="fo-mote" className="text-h3">Tas på nästa möte</h2>
               <ul className="ark mt-3">
                 {tillMote.map((f) => (
-                  <li key={f.id}>
+                  <li key={f.id} data-traff={f.id}>
                     <p className="max-w-prose font-bold">{f.text}</p>
                     <p className="mt-1 max-w-prose text-muted">{f.svar.some((s) => s.svar === 'nej') ? `${namn(f.svar.find((s) => s.svar === 'nej')!.personId)} svarade nej ${datumMedAr(f.avgjort ?? f.skapad)}, så frågan avgörs på mötet.` : `Flyttad till nästa möte ${datumMedAr(f.avgjort ?? f.skapad)}.`} Styrsam föreslår den i dagordningen.</p>
                     {svarslista(f)}
@@ -171,7 +171,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
               <h2 id="fo-besl" className="text-h3">Beslutade</h2>
               <ul className="ark mt-3">
                 {beslutade.map((f) => (
-                  <li key={f.id}>
+                  <li key={f.id} data-traff={f.id}>
                     <p className="max-w-prose font-bold">{f.text}</p>
                     <p className="mt-1 max-w-prose text-muted">Alla ordinarie ledamöter svarade, och ingen sa nej. Beslutat {datumMedAr(f.avgjort ?? f.skapad)}. {f.anmaltI ? 'Anmält i protokollet.' : 'Ska anmälas i protokollet på nästa möte.'}</p>
                     {svarslista(f)}
@@ -186,7 +186,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Äldre frågor: {aldre.length}</summary>
               <ul className="ark mt-3">
                 {aldre.map((f) => (
-                  <li key={f.id}><p className="max-w-prose">{f.text}</p><p className="mt-1 text-muted">{f.status === 'aterkallat' ? 'Tillbakadragen' : 'Flyttad till ett möte'} {datumMedAr(f.avgjort ?? f.skapad)}.</p></li>
+                  <li key={f.id} data-traff={f.id}><p className="max-w-prose">{f.text}</p><p className="mt-1 text-muted">{f.status === 'aterkallat' ? 'Tillbakadragen' : 'Flyttad till ett möte'} {datumMedAr(f.avgjort ?? f.skapad)}.</p></li>
                 ))}
               </ul>
             </details>

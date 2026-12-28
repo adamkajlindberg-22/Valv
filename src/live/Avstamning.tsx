@@ -103,7 +103,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
               <p className="mt-1 max-w-prose text-muted">{avvikelser.length === 1 ? 'Den här betalningen stämmer' : 'De här betalningarna stämmer'} inte med fakturorna i Styrsam. Ta reda på vad som har hänt och skriv en förklaring. Den syns för revisorn.</p>
               <ul className="ark mt-3">
                 {avvikelser.map((r) => (
-                  <li key={r.id} data-test="avst-avvikelse">
+                  <li key={r.id} data-traff={r.id} data-test="avst-avvikelse">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0 font-bold">{datumMedAr(r.datum)}. {r.text || 'Ingen text från banken'}</p>
                       <p className="shrink-0 font-serif text-h4 font-semibold tabular-nums">{kr(r.belopp)}</p>
@@ -150,7 +150,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
                 {stammer.map((r) => {
                   const fa = r.fakturaId ? data.fakturor[r.fakturaId] : null
                   return (
-                    <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <li key={r.id} data-traff={r.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0">{datumMedAr(r.datum)}. {fa ? `${fa.leverantor}, faktura ${fa.nummer}` : r.text}</p>
                       <p className="shrink-0 tabular-nums">{kr(r.belopp)}</p>
                     </li>
@@ -165,7 +165,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Förklarade: {antalText(forklarade.length, 'en utbetalning', 'utbetalningar')}, {kr(summa(forklarade))}</summary>
               <ul className="ark mt-3">
                 {forklarade.map((r) => (
-                  <li key={r.id}>
+                  <li key={r.id} data-traff={r.id}>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0">{datumMedAr(r.datum)}. {r.text || 'Ingen text från banken'}</p>
                       <p className="shrink-0 tabular-nums">{kr(r.belopp)}</p>

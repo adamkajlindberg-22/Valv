@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat, DelaKnapp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
-  andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaNyheter, hamtaPlatskoer, lokalIdag,
-  nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mig, type Nyhet, type Platskoer,
+  andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaMejllage, hamtaNyheter, hamtaPlatskoer, lokalIdag,
+  nyhetsmejlStatus, prenumereraNyheter, publiceraNyhet, slutaNyhetsmejl, taBortNyhet, type Boendesida, type Dok, type Mejllage, type Mig, type Nyhet, type Platskoer,
 } from './data'
 import { SLAG, type Slag as Platsslag } from './platser'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
@@ -18,6 +18,15 @@ import { datumIhop as datumMedAr, felText } from './text'
 const RUBRIK_MAX = 120
 const TEXT_MAX = 4000
 
+// Säger bara vad som har hänt. Väntar några mejl på sin tur står det hur många som är framme.
+const mejlText = (n: Nyhet, m?: Mejllage) => {
+  if (!n.mejlade) return 'Inget mejl gick iväg'
+  if (!m) return `Mejlad till ${n.mejlade}`
+  const alla = m.framme + m.vantar + m.fel
+  if (m.vantar > 0) return `Mejlad till ${m.framme} av ${alla}, resten är på väg`
+  return m.fel > 0 ? `Mejlad till ${m.framme} av ${alla}. ${m.fel === 1 ? 'En adress' : `${m.fel} adresser`} gick inte` : `Mejlad till ${m.framme || n.mejlade}`
+}
+
 export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [nyheter, setNyheter] = useState<Nyhet[] | null>(null)
@@ -29,15 +38,16 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
   const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
   const timers = useRef(new Map<string, number>())
   const [version, setVersion] = useState(0)
+  const [mejllage, setMejllage] = useState<Record<string, Mejllage>>({})
 
   useEffect(() => {
     let borta = false
     Promise.all([hamtaNyheter(foreningId), hamtaFormularNyckel(foreningId), antalNyhetsmejl(foreningId), hamtaDokument(foreningId)])
       .then(([n, k, a, d]) => { if (!borta) { setNyheter(n); setNyckel(k); setAntal(a); setDokument(d.filter((x) => x.forBoende && !x.borttagen)); setFel('') } })
       .catch((e) => { if (!borta) setFel(felText(e)) })
+    hamtaMejllage(foreningId).then((m) => { if (!borta) setMejllage(m) }, () => {})
     return () => { borta = true }
   }, [foreningId, version])
-  useEffect(() => () => { for (const t of timers.current.values()) avbrytUppskjutet(t) }, [])
 
   const kopiera = async () => {
     if (!nyckel) return
@@ -94,7 +104,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
                           {syns
                             ? <Markning ton="mässing">{n.visasTill ? `Syns till och med ${datumMedAr(n.visasTill)}` : 'Syns för de boende'}</Markning>
                             : <Markning>Syns inte längre</Markning>}
-                          {n.mejlad && <Markning>{n.mejlade ? `Mejlad till ${n.mejlade}` : 'Inget mejl gick iväg'}</Markning>}
+                          {n.mejlad && <Markning>{mejlText(n, mejllage[n.id])}</Markning>}
                         </div>
                         <p className="mt-3 max-w-prose whitespace-pre-line break-words">{n.text}</p>
                         {farSkriva && (
@@ -176,7 +186,7 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
       slang()
       setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setOppen(false); setForra(null)
       meddela(!mejla || antal === 0 ? 'Nyheten syns nu på sidan för de boende.'
-        : r.mejlade > 0 ? `Nyheten syns nu på sidan för de boende och har mejlats till ${r.mejlade === 1 ? 'en boende' : `${r.mejlade} boende`}.`
+        : r.mejlade > 0 ? `Nyheten syns nu på sidan för de boende. ${r.mejlade === 1 ? 'Ett mejl är på väg.' : (r.dagar ?? 1) > 1 ? `${r.mejlade} mejl skickas under ${r.dagar} dagar, eftersom Styrsam har en gräns för hur många mejl som går iväg varje dag. Är det bråttom sätter ni också upp ett anslag.` : `${r.mejlade} mejl är på väg.`}`
         : 'Nyheten syns nu på sidan för de boende. Inget mejl gick iväg, eftersom e-posten från Styrsam inte är inställd än.')
       klar()
     } catch (x) { setFel(`${felText(x)} Det du skrev finns kvar.`) }
@@ -224,7 +234,9 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
   const spara = async (e: FormEvent) => {
     e.preventDefault()
     if (rubrik.trim().length < 2 || !text.trim()) { setFel('Rubriken och texten får inte vara tomma.'); return }
-    try { await andraNyhet(n.id, { rubrik, text, visasTill: visasTill || null }); meddela('Ändringen syns nu för de boende. Den som fick nyheten med mejl får inget nytt mejl.'); klar() }
+    const gammal = !!visasTill && visasTill < lokalIdag()
+    if (gammal && visasTill !== (n.visasTill ?? '')) { setFel('Datumet har redan varit. Välj i dag eller senare, eller ta bort nyheten om den inte ska synas.'); return }
+    try { await andraNyhet(n.id, { rubrik, text, visasTill: visasTill || null }); meddela(gammal ? 'Ändringen är sparad. Nyheten syns inte för de boende, eftersom datumet har passerat.' : 'Ändringen syns nu för de boende. Den som redan har fått nyheten med mejl får inget nytt mejl.'); klar() }
     catch (x) { setFel(felText(x)) }
   }
   return (

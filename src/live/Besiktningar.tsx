@@ -90,7 +90,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
     const d = b.dokumentId ? dok.find((x) => x.id === b.dokumentId) : null
     const klara = b.anmarkningar.filter((a) => a.atgardad)
     return (
-      <li key={b.id} data-test="besiktning-rad">
+      <li key={b.id} data-traff={b.id} data-test="besiktning-rad">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <p className="min-w-0"><span className="font-bold">{b.namn}</span>{b.namn.toLowerCase().startsWith(BESIKTNING[b.typ].namn.toLowerCase().split(/[ (]/)[0].slice(0, 5)) ? '' : `. ${BESIKTNING[b.typ].namn}`}</p>
           {!historik && b.nasta && <p className={`font-bold sm:shrink-0 ${lage === 'sen' ? 'text-err' : ''}`}>{lage === 'sen' ? `Skulle ha gjorts senast ${datumMedAr(b.nasta)}` : `Nästa senast ${datumMedAr(b.nasta)}`}</p>}

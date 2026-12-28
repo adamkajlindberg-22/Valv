@@ -106,7 +106,7 @@ const antalText = (n: number) => (n === 0 ? 'Inga offerter än' : n === 1 ? 'En 
 function Arbetsrad({ a, oppna }: { a: Arbete; oppna: () => void }) {
   const j = jamfor(a.offerter), vald = a.offerter.find((o) => o.id === a.valdId), d = a.svarSenast ? dagarTill(a.svarSenast) : null
   return (
-    <li className="!p-0">
+    <li className="!p-0" data-traff={a.id}>
       <button type="button" onClick={oppna} data-test="arbete" className="flex min-h-20 w-full items-center gap-4 px-4 py-4 text-left hover:bg-bg sm:px-6">
         <span className="min-w-0 flex-1">
           <span className="block font-serif text-h4 font-semibold">{a.rubrik}</span>

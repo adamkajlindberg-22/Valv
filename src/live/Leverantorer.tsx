@@ -120,7 +120,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
           <p className="mt-1 text-muted">Alla fakturor från dem stoppas. Spärren hävs av en annan ordinarie ledamot än den som spärrade, om det var fel.</p>
           <ul className="mt-4 ark">
             {sparrade.map((l) => (
-              <li key={l.id}>
+              <li key={l.id} data-traff={l.id}>
                 <p className="font-bold">{l.namn}</p>
                 <p className="text-muted">{vem(l.blockeradAv)} spärrade {dag(l.blockerad!)}{l.blockeradSkal ? `: ${l.blockeradSkal}` : ''}.</p>
                 <div className="mt-3">
@@ -142,7 +142,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
             {vantar.map((l) => {
               const min = l.foreslagetAv === mig.personId
               return (
-                <li key={l.id}>
+                <li key={l.id} data-traff={l.id}>
                   <p className="font-bold">{l.namn}</p>
                   {l.bankgiro
                     ? <p className="text-muted">Nytt bankgiro <span className="whitespace-nowrap font-bold tabular-nums text-ink">{l.foreslagetBankgiro}</span> i stället för <span className="whitespace-nowrap tabular-nums">{l.bankgiro}</span>. {vem(l.foreslagetAv)} ringde leverantören och bekräftade det{l.foreslagetNar ? ` ${dag(l.foreslagetNar)}` : ''}. Till dess spärras fakturor till det nya bankgirot.</p>
@@ -190,7 +190,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
             : (
               <ul className="mt-4 ark">
                 {kanda.slice(0, visade.visas).map((l) => (
-                  <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <li key={l.id} data-traff={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <span className="min-w-0">
                       <span className="block font-bold">{l.namn}</span>
                       {l.orgnr && <span className="block text-help text-muted">Organisationsnummer {l.orgnr}</span>}
@@ -210,7 +210,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
           <h2 id="utan" className="text-h3">Utan bekräftat bankgiro</h2>
           <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Fakturor när någon har ringt leverantören.</p>
           <ul className="mt-4 ark">
-            {utan.map((l) => <li key={l.id} className="font-bold">{l.namn}</li>)}
+            {utan.map((l) => <li key={l.id} data-traff={l.id} className="font-bold">{l.namn}</li>)}
           </ul>
         </section>
       )}

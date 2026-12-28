@@ -89,7 +89,7 @@ export function LanSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { fo
               <h2 id="lan-lista" className="text-h3">Lånen</h2>
               <ul className="ark mt-3">
                 {lista.map((l) => (
-                  <li key={l.id} data-test="lan-rad">
+                  <li key={l.id} data-traff={l.id} data-test="lan-rad">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0"><span className="font-bold">{l.namn}</span>{l.kreditgivare ? `, ${l.kreditgivare}` : ''}</p>
                       <p className="shrink-0 font-serif text-h4 font-semibold tabular-nums">{hela(l.belopp)}</p>

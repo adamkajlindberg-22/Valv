@@ -17,8 +17,9 @@ export const BETALDA_DAGAR = 90
 export const OBETALDA_DAGAR = 365
 
 // En person kan ha uppdrag i flera föreningar, till exempel en revisor. Appen visar en förening i taget.
-export type MinForening = { id: string; namn: string; roll: string; samfallighet: boolean }
-export type Mig = { personId: string; namn: string; forening: { id: string; namn: string; samfallighet: boolean } | null; roll: string | null; foreningar: MinForening[] }
+// roll är den främsta rollen. roller är alla: den som är både sekreterare och kassör har bådas uppgifter.
+export type MinForening = { id: string; namn: string; roll: string; roller: string[]; samfallighet: boolean }
+export type Mig = { personId: string; namn: string; forening: { id: string; namn: string; samfallighet: boolean } | null; roll: string | null; roller: string[]; foreningar: MinForening[] }
 // Föreningen som visades senast på den här enheten. Finns den inte kvar bland uppdragen visas den första.
 const VALD_FORENING = 'valv-forening'
 export function sparaValdForening(id: string) { try { localStorage.setItem(VALD_FORENING, id) } catch { /* valet gäller då bara tills sidan laddas om */ } }
@@ -58,6 +59,7 @@ export type { Grund }
 // Roller som sitter i styrelsen. Revisorn och förvaltaren läser men skriver inte.
 export const STYRELSEROLLER = ['ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant']
 // Ordinarie ledamöter gör det som är svårt att ta tillbaka: radera för gott, byta formulärets länk, ändra jour och förvaltare.
+export const harRoll = (mig: Mig, ...roller: string[]) => roller.some((r) => mig.roller.includes(r))
 export const arOrdinarie = (roll: string | null | undefined) => !!roll && ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(roll)
 
 // Fel från databasen visas som de är: skyddets egna meddelanden är skrivna för människor, på svenska.
@@ -98,12 +100,15 @@ export async function hamtaMig(userId: string): Promise<Mig | null> {
   const foreningar: MinForening[] = []
   for (const x of aktiva) {
     const f = x.foreningar as unknown as { id: string; namn: string; typ?: string } | null | undefined
-    if (f && !foreningar.some((y) => y.id === f.id)) foreningar.push({ id: f.id, namn: f.namn, roll: x.roll, samfallighet: f.typ === 'samfallighet' })
+    if (!f) continue
+    const finns = foreningar.find((y) => y.id === f.id)
+    if (finns) finns.roller.push(x.roll)
+    else foreningar.push({ id: f.id, namn: f.namn, roll: x.roll, roller: [x.roll], samfallighet: f.typ === 'samfallighet' })
   }
   let vald: string | null = null
   try { vald = localStorage.getItem(VALD_FORENING) } catch { /* utan lagring visas den första */ }
   const nu = foreningar.find((x) => x.id === vald) ?? foreningar[0]
-  return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn, samfallighet: nu.samfallighet } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, foreningar }
+  return { personId: p.id, namn: p.namn, forening: nu ? { id: nu.id, namn: nu.namn, samfallighet: nu.samfallighet } : null, roll: nu?.roll ?? aktiva[0]?.roll ?? null, roller: nu?.roller ?? [], foreningar }
 }
 
 // Det som väntar i en annan förening där personen har uppdrag: fakturor som inte är attesterade och ärenden
@@ -479,11 +484,10 @@ export async function finnsAvslutat(tabell: 'beslut' | 'arenden', foreningId: st
 }
 
 export async function hamtaGenomfordaBeslut(foreningId: string): Promise<LiveBeslut[]> {
-  const { data, error } = await supabase.from('beslut')
+  const data = await helaListan((fran, till) => supabase.from('beslut')
     .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf')
-    .eq('forening_id', foreningId).in('status', ['genomfort', 'avbrutet']).order('uppfoljning', { ascending: false, nullsFirst: false }).limit(100)
-  kasta(error)
-  return (data ?? []).map((b) => ({
+    .eq('forening_id', foreningId).in('status', ['genomfort', 'avbrutet']).order('uppfoljning', { ascending: false, nullsFirst: false }).order('id').range(fran, till))
+  return data.map((b) => ({
     id: b.id, text: b.beslutstext, ansvarigId: b.ansvarig_person_id, uppfoljning: b.uppfoljning, status: b.status,
     dokumentId: b.dokument_id, paragraf: b.paragraf,
   }))
@@ -638,7 +642,15 @@ export async function publiceraNyhet(foreningId: string, d: { rubrik: string; te
     p_forening: foreningId, p_rubrik: d.rubrik.trim(), p_text: d.text.trim(), p_visas_till: d.visasTill || null, p_mejla: d.mejla,
   })
   kasta(error)
-  return data as { id: string; mejlade: number; mottagare: number }
+  return data as { id: string; mejlade: number; mottagare: number; dagar?: number }
+}
+
+// Hur långt mejlen med nyheterna har kommit. Efter en månad städas raderna, och då visas bara hur många som skulle få den.
+export type Mejllage = { framme: number; vantar: number; fel: number }
+export async function hamtaMejllage(foreningId: string): Promise<Record<string, Mejllage>> {
+  const { data, error } = await supabase.rpc('nyhetsmejl_lage', { p_forening: foreningId })
+  kasta(error)
+  return Object.fromEntries(((data ?? []) as ({ nyhet_id: string } & Mejllage)[]).map((r) => [r.nyhet_id, { framme: r.framme, vantar: r.vantar, fel: r.fel }]))
 }
 
 export async function andraNyhet(id: string, d: { rubrik: string; text: string; visasTill: string | null }) {
@@ -1090,11 +1102,11 @@ export async function farBjudaIn(foreningId: string): Promise<boolean> {
   return data === true
 }
 
-// Inbjudningar som ingen har tackat ja till än. Bara ordföranden och firmatecknarna ser dem.
+// Inbjudningar som ingen har tackat ja till än, också de som har gått ut de senaste tre månaderna. Bara ordföranden och firmatecknarna ser dem.
 export async function hamtaInbjudningar(foreningId: string): Promise<Inbjudan[]> {
   const { data, error } = await supabase.from('inbjudningar')
     .select('id, roll, epost, giltig_till, skapad')
-    .eq('forening_id', foreningId).is('anvand', null).gt('giltig_till', new Date().toISOString())
+    .eq('forening_id', foreningId).is('anvand', null).gt('giltig_till', new Date(Date.now() - 90 * 864e5).toISOString())
     .order('skapad')
   kasta(error)
   return (data ?? []).map((i) => ({ id: i.id, roll: i.roll, epost: i.epost, giltigTill: i.giltig_till, skapad: i.skapad ?? i.giltig_till }))
@@ -1114,8 +1126,15 @@ export async function fornyInbjudan(id: string): Promise<string> {
   return data as string
 }
 
+export const inbjudanUte = (i: Inbjudan, nu = Date.now()) => new Date(i.giltigTill).getTime() <= nu
 // En inbjudan som ingen har svarat på efter tre dagar visas på Idag.
 export const inbjudanGammal = (i: Inbjudan, nu = Date.now()) => nu - new Date(i.skapad).getTime() > 3 * 864e5
+
+// Byt uppdrag: det gamla får en sista dag och det nya börjar i dag. Personen behöver inte bjudas in igen.
+export async function bytUppdrag(rollId: string, ny: string) {
+  const { error } = await supabase.rpc('byt_uppdrag', { p_roll: rollId, p_ny: ny })
+  kasta(error)
+}
 
 export async function dragTillbaka(id: string) {
   const { error } = await supabase.from('inbjudningar').delete().eq('id', id)

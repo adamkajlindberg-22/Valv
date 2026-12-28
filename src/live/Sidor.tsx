@@ -13,6 +13,7 @@ import {
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { dag, dagarTill, felText, ihop, kr } from './text'
 import { FleraDokument } from './FleraDokument'
+import { traffVantar } from './genvag'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
@@ -46,13 +47,14 @@ function Menyrad({ ikon, titel, text, till }: { ikon: string; titel: string; tex
 // Menyn visar först det som rollen brukar använda. Resten finns kvar bakom en knapp längst ned, och valet
 // sparas på enheten. Ingenting blir oåtkomligt: vad var och en får läsa och ändra bestäms i databasen.
 const HELA_MENYN = 'valv-hela-menyn'
-export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false, samfallighet = false }: { samfallighet?: boolean; namn: string; mejl: boolean; roll: string | null; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void; admin?: boolean }) {
+export function Meny({ namn, mejl, roll, roller = [], foreningar = [], nu, byt, admin = false, samfallighet = false }: { samfallighet?: boolean; namn: string; mejl: boolean; roll: string | null; roller?: string[]; foreningar?: MinForening[]; nu?: string; byt?: (id: string) => void; admin?: boolean }) {
   const { ga } = useApp()
   const [hela, setHela] = useState(() => { try { return localStorage.getItem(HELA_MENYN) === '1' } catch { return false } })
   const kand = !!roll && ALLA.includes(roll)
   const meny = menyFor(samfallighet)
-  const syns = (r: Rad) => hela || !kand || r.roller.includes(roll!)
-  const dolda = kand ? meny.reduce((n, g) => n + g.rader.filter((r) => !r.roller.includes(roll!)).length, 0) : 0
+  const minRad = (r: Rad) => r.roller.includes(roll!) || roller.some((x) => r.roller.includes(x))
+  const syns = (r: Rad) => hela || !kand || minRad(r)
+  const dolda = kand ? meny.reduce((n, g) => n + g.rader.filter((r) => !minRad(r)).length, 0) : 0
   const vaxla = () => { const ny = !hela; setHela(ny); try { localStorage.setItem(HELA_MENYN, ny ? '1' : '0') } catch { /* valet gäller då bara nu */ } }
   return (
     <div>
@@ -65,7 +67,7 @@ export function Meny({ namn, mejl, roll, foreningar = [], nu, byt, admin = false
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <span className="min-w-0">
                   <span className="block font-serif text-h4 font-semibold">{f.namn}</span>
-                  <span className="block text-muted">Du är {rollnamn(f.roll).toLowerCase()} här.</span>
+                  <span className="block text-muted">Du är {f.roller.map((r) => rollnamn(r).toLowerCase()).join(' och ')} här.</span>
                 </span>
                 {f.id === nu
                   ? <span className="inline-flex items-center gap-2 font-bold"><Ikon namn="klar" className="size-5 shrink-0 text-ok" />Visas nu</span>
@@ -578,7 +580,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
             {attSaga.map((a) => {
               const d = a.sagUppSenast ? dagarTill(a.sagUppSenast) : null
               return (
-                <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <li key={a.id} data-traff={a.id} className="flex flex-wrap items-center gap-3">
                   <span className="min-w-48 flex-1">
                     <span className="block font-bold">{a.motpart}</span>
                     <span className={`text-help ${d !== null && d <= 30 ? 'font-bold text-err' : 'text-muted'}`}>{uppsagningText(a)}</span>
@@ -815,7 +817,13 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   useEffect(() => {
     let slut = false
     Promise.all([hamtaBeslut(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [])])
-      .then(([b, l, d]) => { if (!slut) { setBeslut(b); setLedamoter(l.filter((x) => STYRELSEROLLER.includes(x.roll))); setDok(d); setFel('') } })
+      .then(([b, l, d]) => {
+        if (slut) return
+        setBeslut(b); setLedamoter(l.filter((x) => STYRELSEROLLER.includes(x.roll))); setDok(d); setFel('')
+        // Kommer man från Sök till ett genomfört beslut fälls den listan ut.
+        const sokt = traffVantar()
+        if (sokt && !b.some((x) => x.id === sokt)) void hamtaGenomfordaBeslut(foreningId).then((g) => { if (!slut && g.some((x) => x.id === sokt)) setGjorda(g) }, () => {})
+      })
       .catch((e) => { if (!slut) setFel(felText(e)) })
     return () => { slut = true }
   }, [foreningId, version])
@@ -861,7 +869,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
             const d = b.uppfoljning ? dagarTill(b.uppfoljning) : null
             const prot = b.dokumentId ? dok.find((x) => x.id === b.dokumentId && !x.borttagen) : undefined
             return (
-              <li key={b.id}>
+              <li key={b.id} data-traff={b.id}>
                 <p className="max-w-prose font-bold">{b.text}</p>
                 <p className={`mt-1 text-help ${d !== null && d < 0 ? 'font-bold text-err' : 'text-muted'}`}>
                   {namn(b.ansvarigId) ? `${namn(b.ansvarigId)}${b.ansvarigId === mig.personId ? ' (du)' : ''} är ansvarig. ` : 'Ingen är ansvarig. '}{uppfoljText(b)}
@@ -901,7 +909,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
             : (
               <ul className="mt-4 ark">
                 {gjorda.map((b) => (
-                  <li key={b.id}>
+                  <li key={b.id} data-traff={b.id}>
                     <p className="max-w-prose">{b.text}</p>
                     <p className="mt-1 text-help text-muted">{b.status === 'avbrutet' ? 'Avbrutet' : 'Genomfört'}{namn(b.ansvarigId) ? `. ${namn(b.ansvarigId)} var ansvarig` : ''}{b.uppfoljning ? `. Skulle följas upp ${dag(b.uppfoljning)} ${b.uppfoljning.slice(0, 4)}` : ''}.</p>
                   </li>

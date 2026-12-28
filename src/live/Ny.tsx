@@ -86,6 +86,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
   }, [foreningId, version])
 
   const roll = mig.roll ?? ''
+  const minaRoller = mig.roller.length > 0 ? mig.roller : [roll]
   const iStyrelsen = STYRELSEROLLER.includes(roll)
   const ar = Number(lokalIdag().slice(0, 4))
 
@@ -118,9 +119,9 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
     return (
       <div className="space-y-12">
         <section aria-labelledby="ny-roll" data-test="ny-roll">
-          <h2 id="ny-roll" className="text-h3">Din roll: {ROLL[roll] ?? 'ledamot'}</h2>
+          <h2 id="ny-roll" className="text-h3">{minaRoller.length > 1 ? 'Dina roller' : 'Din roll'}: {minaRoller.map((r) => ROLL[r] ?? 'ledamot').join(' och ')}</h2>
           <ul className="mt-3 max-w-prose list-disc space-y-2 pl-6">
-            {rollen(roll, !!d.regler?.suppleanter, d.sjalv).map((t) => <li key={t}>{t}</li>)}
+            {[...new Set(minaRoller.flatMap((r) => rollen(r, !!d.regler?.suppleanter, d.sjalv)))].map((t) => <li key={t}>{t}</li>)}
           </ul>
           <p className="mt-3 max-w-prose text-muted">Vad som gäller för rollen i just er förening står i stadgarna och i styrelsens egna beslut.</p>
         </section>

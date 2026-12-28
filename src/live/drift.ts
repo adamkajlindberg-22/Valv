@@ -93,6 +93,11 @@ export type Driftlage = {
   kopia_fel: string | null
   jobb?: Jobb[]
   mejl_fel?: number
+  mejl_vantar?: number
+  mejl_dygn?: number
+  mejl_tak?: number
+  mejl_stopp?: string | null
+  mejl_senaste_fel?: string | null
   fel_7d: number
   registreringar: number
   registrering_aldst: string | null
@@ -125,6 +130,7 @@ export async function hamtaFelrapporter(dagar = 7): Promise<Felrapport[]> {
 export type Registrering = {
   id: string; skapad: string; forening: string; orgnr: string | null; hushall: number | null; namn: string; roll: string
   epost: string; telefon: string | null; meddelande: string | null; hanterad: string | null; avslagen: boolean; forening_id: string | null
+  tackat_ja: boolean; lank_till: string | null
 }
 export async function hamtaRegistreringar(): Promise<Registrering[]> {
   const { data, error } = await supabase.rpc('admin_registreringar')
@@ -140,6 +146,14 @@ export async function godkannRegistrering(id: string, val: { roll: string | null
   kasta(error)
   const rad = (data as Godkand[] | null)?.[0]
   if (!rad) throw new Error('Styrsam fick inget svar när föreningen lades upp. Ladda om sidan och kontrollera listan.')
+  return rad
+}
+// Så länge ingen i föreningen har tackat ja går den första länken att göra om, också till en rättad adress.
+export async function nyForstaLank(id: string, epost: string): Promise<Godkand> {
+  const { data, error } = await supabase.rpc('admin_ny_forsta_lank', { p_anmalan: id, p_epost: epost.trim() || null })
+  kasta(error)
+  const rad = (data as Godkand[] | null)?.[0]
+  if (!rad) throw new Error('Styrsam fick inget svar när länken skapades. Ladda om sidan och försök igen.')
   return rad
 }
 export async function avslaRegistrering(id: string): Promise<void> {

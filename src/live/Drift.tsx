@@ -3,7 +3,7 @@ import { Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skele
 import { harKontakt } from './Kontakt'
 import { utskriftPa } from './data'
 import {
-  avslaRegistrering, godkannRegistrering, hamtaDriftlage, hamtaFelrapporter, hamtaRegistreringar, hamtaSynpunkter, nyaKontonStangda,
+  avslaRegistrering, godkannRegistrering, hamtaDriftlage, hamtaFelrapporter, hamtaRegistreringar, hamtaSynpunkter, nyaKontonStangda, nyForstaLank,
   type Driftlage, type Felrapport, type Godkand, type Registrering, type Synpunkt,
 } from './drift'
 import { FelRad } from './FelRad'
@@ -40,11 +40,15 @@ function kontroller(l: Driftlage, stangda: boolean | null, utskrift: boolean | n
     gor: 'Lägg Brevos API-nyckel i Supabase Vault med namnet brevo_api_key, enligt del 4 i docs/drift/doman-och-epost.md.',
   })
   if (l.mejl_fel !== undefined && l.brevo_nyckel) {
+    const vantar = l.mejl_vantar ?? 0, mejl = (n: number) => (n === 1 ? 'Ett mejl' : `${n} mejl`)
+    const kvot = l.mejl_tak !== undefined ? ` ${l.mejl_dygn ?? 0} av ${l.mejl_tak} möjliga mejl är skickade det senaste dygnet, utöver inloggningskoderna.` : ''
     ut.push({
-      id: 'mejlfel', titel: 'Mejl som Brevo tog emot',
-      status: l.mejl_fel === 0,
-      text: l.mejl_fel === 0 ? 'Brevo har tagit emot alla mejl de senaste timmarna.' : `Brevo tog inte emot ${l.mejl_fel} mejl de senaste timmarna.`,
-      gor: 'Logga in hos Brevo och se loggen över utskick. Oftast är nyckeln fel eller avsändaren inte godkänd.',
+      id: 'mejlfel', titel: 'Mejlkön',
+      status: l.mejl_fel === 0 && !l.mejl_stopp,
+      text: l.mejl_stopp ? `Kön står stilla och försöker igen inom en halvtimme. ${mejl(vantar)} väntar. Brevo svarade: ${l.mejl_stopp}`
+        : `${l.mejl_fel > 0 ? `${mejl(l.mejl_fel)} gick inte att skicka den senaste veckan. Senaste felet: ${l.mejl_senaste_fel ?? 'okänt'}. ` : ''}${vantar > 0 ? `${mejl(vantar)} väntar på sin tur.` : 'Inga mejl väntar.'}${kvot}`,
+      gor: l.mejl_stopp ? 'Kod 401 är oftast fel nyckel eller en spärrad IP-adress hos Brevo. Kod 402 betyder att mejlen är slut för dagen. Se del 5 i docs/drift/doman-och-epost.md.'
+        : 'Kod 400 är oftast en felskriven adress eller en avsändare som inte är godkänd hos Brevo. Se del 5 i docs/drift/doman-och-epost.md.',
     })
   }
   const lyckad = l.kopia_lyckad ? new Date(l.kopia_lyckad).getTime() : 0
@@ -104,6 +108,8 @@ export function DriftSida() {
   const [regs, setRegs] = useState<Registrering[] | null>(null)
   const [felen, setFelen] = useState<Felrapport[] | null>(null)
   const [synp, setSynp] = useState<Synpunkt[] | null>(null)
+  // Det som inte gick att hämta ska aldrig se ut som att allt är bra.
+  const [saknas, setSaknas] = useState<Set<string>>(new Set())
   const [fel, setFel] = useState('')
   const [laser, setLaser] = useState(true)
 
@@ -118,6 +124,7 @@ export function DriftSida() {
     setRegs(r.status === 'fulfilled' ? r.value : [])
     setFelen(f.status === 'fulfilled' ? f.value : [])
     setSynp(p.status === 'fulfilled' ? p.value : [])
+    setSaknas(new Set([r.status !== 'fulfilled' && 'regs', f.status !== 'fulfilled' && 'fel', p.status !== 'fulfilled' && 'synp'].filter((x): x is string => !!x)))
     setLaser(false)
   }, [])
   useEffect(() => { void lasIn() }, [lasIn])
@@ -125,7 +132,10 @@ export function DriftSida() {
   const lista = lage ? kontroller(lage, stangda, utskrift) : []
   const klara = lista.filter((k) => k.status === true).length
   const nya = (regs ?? []).filter((r) => !r.hanterad)
-  const hanterade = (regs ?? []).filter((r) => r.hanterad)
+  // Upplagda föreningar där ingen har tackat ja än. Länken kan ha gått ut eller gått till fel adress.
+  const utanJa = (regs ?? []).filter((r) => r.hanterad && !r.avslagen && r.forening_id && !r.tackat_ja)
+  const hanterade = (regs ?? []).filter((r) => r.hanterad && !utanJa.includes(r))
+  const kundeInte = <Kort ton="varning"><p className="font-bold">Listan kunde inte hämtas</p><p className="mt-1">Försök igen med Läs in igen.</p></Kort>
 
   return (
     <div data-test="drift">
@@ -158,8 +168,14 @@ export function DriftSida() {
           <section aria-labelledby="drift-reg" className="mb-10" data-test="drift-registreringar">
             <h2 id="drift-reg" className="mb-1 font-serif text-h3">Nya registreringar</h2>
             <p className="mb-4 max-w-prose text-muted">Hemsidan lovar ett mejl inom två arbetsdagar. Kontrollera hos Bolagsverket att personen sitter i styrelsen, och om det är en firmatecknare, innan du godkänner.</p>
-            {nya.length === 0 ? <Kort><p>Inga nya registreringar väntar.</p></Kort>
+            {saknas.has('regs') ? kundeInte : nya.length === 0 ? <Kort><p>Inga nya registreringar väntar.</p></Kort>
               : <div className="space-y-4">{nya.map((r) => <RegistreringKort key={r.id} r={r} klar={() => void lasIn()} />)}</div>}
+            {utanJa.length > 0 && (
+              <div className="mt-8" data-test="drift-utan-ja">
+                <h3 className="font-serif text-h4 font-semibold">Upplagda, men ingen har tackat ja</h3>
+                <ul className="ark mt-3">{utanJa.map((r) => <li key={r.id}><UtanJa r={r} /></li>)}</ul>
+              </div>
+            )}
             {hanterade.length > 0 && (
               <details className="mt-4">
                 <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-1 underline-offset-4">Hanterade de senaste 30 dagarna ({hanterade.length})</summary>
@@ -178,7 +194,7 @@ export function DriftSida() {
           <section aria-labelledby="drift-fel" className="mb-10" data-test="drift-fel">
             <h2 id="drift-fel" className="mb-1 font-serif text-h3">Fel i appen</h2>
             <p className="mb-4 max-w-prose text-muted">Fel som uppstått hos någon de senaste sju dagarna, samlade per sort. E-post, id, nycklar och långa siffror är borttagna innan felet sparades.</p>
-            {(felen ?? []).length === 0 ? <Kort><p>Inga fel de senaste sju dagarna.</p></Kort> : (
+            {saknas.has('fel') ? kundeInte : (felen ?? []).length === 0 ? <Kort><p>Inga fel de senaste sju dagarna.</p></Kort> : (
               <ul className="ark">
                 {felen!.map((f, i) => (
                   <li key={i}>
@@ -199,7 +215,7 @@ export function DriftSida() {
           <section aria-labelledby="drift-synp" className="mb-10" data-test="drift-synpunkter">
             <h2 id="drift-synp" className="mb-1 font-serif text-h3">Synpunkter</h2>
             <p className="mb-4 max-w-prose text-muted">Det som skrivits under Tyck till de senaste 60 dagarna. E-postadressen syns bara när personen bett om svar.</p>
-            {(synp ?? []).length === 0 ? <Kort><p>Inga synpunkter de senaste 60 dagarna.</p></Kort> : (
+            {saknas.has('synp') ? kundeInte : (synp ?? []).length === 0 ? <Kort><p>Inga synpunkter de senaste 60 dagarna.</p></Kort> : (
               <ul className="ark">
                 {synp!.map((s) => (
                   <li key={s.id}>
@@ -221,6 +237,62 @@ export function DriftSida() {
 }
 
 /* ---------------------------------------------------------------- en registrering */
+
+// Mejlet med länken in. Styrsam skickar det inte själv: den som driver Styrsam ska ha kontrollerat adressen.
+function LankMejl({ g, klar }: { g: Godkand; klar: () => void }) {
+  const { meddela } = useApp()
+  const kopiera = async () => {
+    try { await navigator.clipboard.writeText(g.mejl); meddela('Mejlet är kopierat.') } catch { meddela('Markera texten och kopiera den själv.') }
+  }
+  return (
+    <>
+      <p className="mt-2 max-w-prose">Skicka mejlet nedan till {g.epost}. Länken gäller i 14 dagar och fungerar bara med den adressen.</p>
+      <textarea readOnly rows={10} className={`${inmatning} mt-4 font-sans`} value={g.mejl} aria-label="Mejlet till föreningen" />
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <a className={LANK_SOM_KNAPP}
+          href={`mailto:${g.epost}?subject=${encodeURIComponent('Välkommen till Styrsam')}&body=${encodeURIComponent(g.mejl)}`}>Öppna i e-postprogrammet</a>
+        <Knapp onClick={() => void kopiera()}>Kopiera mejlet</Knapp>
+        <Knapp variant="lank" onClick={klar}>Klar</Knapp>
+      </div>
+    </>
+  )
+}
+
+function UtanJa({ r }: { r: Registrering }) {
+  const [oppen, setOppen] = useState(false)
+  const [epost, setEpost] = useState(r.epost)
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const [ny, setNy] = useState<Godkand | null>(null)
+  const ute = !r.lank_till || new Date(r.lank_till).getTime() < Date.now()
+  const skapa = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(epost.trim())) { setFel('Skriv en e-postadress.'); return }
+    setFel(''); setSparar(true)
+    try { setNy(await nyForstaLank(r.id, epost)) } catch (x) { setFel(felText(x)) }
+    setSparar(false)
+  }
+  return (
+    <div data-test="drift-ny-lank">
+      <p className="font-bold">{r.forening}</p>
+      {ny ? <LankMejl g={ny} klar={() => { setNy(null); setOppen(false) }} /> : (
+        <>
+          <p className={ute ? 'font-bold text-err' : 'text-muted'}>{ute ? 'Länken har gått ut' : `Länken gäller till ${dag(r.lank_till!)}`}. Den gick till {r.epost}.</p>
+          {oppen ? (
+            <form noValidate onSubmit={skapa} className="mt-3 max-w-md space-y-4">
+              <Falt etikett="E-postadress" hjalp="Rätta adressen om den blev fel. Den gamla länken slutar fungera."><input type="email" className={inmatning} value={epost} maxLength={254} onChange={(e) => setEpost(e.target.value)} /></Falt>
+              <FelRad text={fel} />
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Knapp type="submit" variant="primar" disabled={sparar}>{sparar ? 'Skapar länken' : 'Skapa ny länk'}</Knapp>
+                <Knapp variant="lank" onClick={() => setOppen(false)}>Avbryt</Knapp>
+              </div>
+            </form>
+          ) : <div className="mt-2"><Knapp onClick={() => setOppen(true)}>Ny länk<span className="sr-only"> till {r.forening}</span></Knapp></div>}
+        </>
+      )}
+    </div>
+  )
+}
 
 function RegistreringKort({ r, klar }: { r: Registrering; klar: () => void }) {
   const { meddela } = useApp()
@@ -252,23 +324,12 @@ function RegistreringKort({ r, klar }: { r: Registrering; klar: () => void }) {
     try { await avslaRegistrering(r.id); meddela('Registreringen är avslagen. Inget mejl skickades.'); klar() } catch (x) { setFel(felText(x)) }
     setSparar(false)
   }
-  const kopiera = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); meddela('Mejlet är kopierat.') } catch { meddela('Markera texten och kopiera den själv.') }
-  }
-
   if (godkand) {
     return (
       <Kort ton="klar">
         <div data-test="drift-godkand">
           <p className="flex items-start gap-2 font-bold"><Ikon namn="klar" className="mt-1 size-5 shrink-0" />{r.forening} är upplagd, och provperioden har börjat.</p>
-          <p className="mt-2 max-w-prose">Skicka mejlet nedan till {godkand.epost}. Länken gäller i 14 dagar och fungerar bara med den adressen.</p>
-          <textarea readOnly rows={10} className={`${inmatning} mt-4 font-sans`} value={godkand.mejl} aria-label="Mejlet till föreningen" />
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a className={LANK_SOM_KNAPP}
-              href={`mailto:${godkand.epost}?subject=${encodeURIComponent('Välkommen till Styrsam')}&body=${encodeURIComponent(godkand.mejl)}`}>Öppna i e-postprogrammet</a>
-            <Knapp onClick={() => void kopiera(godkand.mejl)}>Kopiera mejlet</Knapp>
-            <Knapp variant="lank" onClick={klar}>Klar</Knapp>
-          </div>
+          <LankMejl g={godkand} klar={klar} />
         </div>
       </Kort>
     )
