@@ -213,7 +213,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   const vantar = d?.fakturor.filter((f) => f.status !== 'attesterad') ?? []
   const sparrade = vantar.filter((f) => f.status === 'sparrad').length
   // Attesterade fakturor som ingen har markerat som betalda. Visas bara när styrelsen betalar själv.
-  const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald) : []
+  const obetalda = d?.sjalv === true ? d.fakturor.filter((f) => f.status === 'attesterad' && !f.betald && !f.blockerad) : []
   // Det som kommer tillbaka varje år och infaller inom ett år, så att den nya styrelsen ser hela året.
   const aret = d?.aret.filter((u) => dagarTill(u.datum) <= 365) ?? []
   // En ansökan står en gång, som ansökan och inte också som ärende.

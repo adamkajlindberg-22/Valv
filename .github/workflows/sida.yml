@@ -76,6 +76,8 @@ jobs:
         run: npm run test:gissning
       - name: Budgeten och årsavgiften
         run: npm run test:budget
+      - name: Prova hur belopp tolkas
+        run: npm run test:belopp
       - name: Jämförelsen av offerter
         run: npm run test:offert
       - name: Ansökningarnas räkning och besked

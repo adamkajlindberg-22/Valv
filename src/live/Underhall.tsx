@@ -1,3 +1,4 @@
+import { krTal } from './belopp'
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKlart, type Underhall } from './data'
@@ -167,8 +168,7 @@ function UnderhallForm({ foreningId, rad, arNu, klar }: { foreningId: string; ra
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     const a = ar.trim() ? Number(ar) : null
-    const k = kostnad.replace(/[\s ]|kr/gi, '').replace(',', '.')
-    const kn = k ? Math.round(Number(k)) : null
+    const k = krTal(kostnad), kn = k == null ? null : Math.round(k)
     if (!del.trim()) { setFel('Skriv vilken del av huset det gäller, till exempel Tak.'); return }
     if (!atgard.trim()) { setFel('Skriv vad som ska göras.'); return }
     if (a != null && (!Number.isInteger(a) || a < 1990 || a > 2100)) { setFel('Skriv året med fyra siffror, till exempel 2031.'); return }

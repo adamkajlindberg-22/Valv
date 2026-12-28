@@ -1,3 +1,4 @@
+import { krTal } from './belopp'
 import { useEffect, useRef, useState } from 'react'
 import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, useFler, Vaxel, UtkastRad } from '../ui'
 import { useHitta } from './nyhetforslag'
@@ -213,7 +214,7 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
   const skicka = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form) return
-    const g = Number(form.grans.replace(/[\s ]/g, ''))
+    const g = krTal(form.grans) ?? NaN
     const fel = [!form.grans.trim() || !Number.isInteger(g) || g < 0 || g > 10000000 ? 'Skriv gränsen i hela kronor, högst 10 000 000.' : '',
       !form.beslut.trim() ? 'Skriv var beslutet står, till exempel styrelsemöte och paragraf.' : ''].filter(Boolean).join(' ')
     if (fel) { setForm({ ...form, fel }); return }

@@ -5861,4 +5861,92 @@ end $$;
 reset role;
 do $$ begin raise notice 'ok 80: registreringar rättas, förstalänken går att göra om och uppdrag går att byta'; end $$;
 
+-- 81. Pengarna: en avvisad faktura går att lägga in igen, en attesterad går att stoppa, den egna varningen gäller direkt,
+--     nummer och namn som pekar åt olika håll stoppas, och en felskriven leverantör går att rätta och ta bort.
+reset role;
+insert into public.foreningar (id, namn, orgnr, typ, verifierad) values ('20000000-0000-0000-0000-000000000081', 'Brf Slanten', '769600-8181', 'brf', now());
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50),
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000094', 'suppleant', false, current_date - 50);
+insert into public.leverantorer (forening_id, namn, orgnr, bankgiro) values
+  ('20000000-0000-0000-0000-000000000081', 'Takbolaget AB', '556600-8101', '811-0001'),
+  ('20000000-0000-0000-0000-000000000081', 'Rörbolaget AB', '556600-8102', '811-0002');
+insert into public.leverantorer (forening_id, namn) values ('20000000-0000-0000-0000-000000000081', 'Felskrivet AB');
+create temp table p81 (namn text primary key, id uuid);
+grant all on p81 to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-000000000081'; x uuid; y uuid;
+begin
+  x := public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1000, '811-0001', current_date + 10, null, null);
+  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', current_date + 10, null, null); raise exception 'FEL: samma faktura lades in två gånger';
+  exception when unique_violation then null; end;
+  perform public.avvisa_faktura(x, 'Fel belopp');
+  y := public.lagg_in_faktura(g, 'takbolaget ab', null, 'T-1', 1100, '811-0001', current_date + 10, null, null);
+  if (select status from public.fakturor where id = y) <> 'att_attestera' then raise exception 'FEL: en rättad faktura gick inte att lägga in igen'; end if;
+  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', current_date + 10, null, null); raise exception 'FEL: den rättade fakturan lades in två gånger';
+  exception when unique_violation then null; end;
+  insert into p81 values ('attesteras', y), ('betalas', public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-2', 900, '811-0001', current_date + 10, null, null));
+
+  -- Numret hör till Takbolaget, namnet till Rörbolaget.
+  begin perform public.lagg_in_faktura(g, 'Rörbolaget AB', '556600-8101', 'X-1', 500, '811-0002', current_date + 10, null, null); raise exception 'FEL: fakturan hamnade hos fel leverantör';
+  exception when invalid_parameter_value then if sqlerrm not like '%hör till Takbolaget AB%' then raise; end if; end;
+  begin perform public.lagg_in_faktura(g, 'Nytt AB', '769600-8181', 'X-2', 500, '811-0009', current_date + 10, null, null); raise exception 'FEL: föreningens eget nummer togs emot som leverantörens';
+  exception when invalid_parameter_value then if sqlerrm not like '%föreningens eget%' then raise; end if; end;
+  begin perform public.foresla_leverantor(g, 'Rörbolaget AB', '556600-8101', '811-0008'); raise exception 'FEL: förslaget hamnade hos fel leverantör';
+  exception when invalid_parameter_value then null; end;
+
+  -- Rätta en leverantör. Direkt i tabellen går det inte.
+  x := (select id from public.leverantorer where forening_id = g and namn = 'Felskrivet AB');
+  perform pg_temp.nekas(format('update public.leverantorer set namn = %L where id = %L', 'Annat', x), 'en leverantör döptes om förbi kontrollen');
+  perform public.andra_leverantor(x, ' Rättstavat AB ', '556600-8103');
+  if (select namn || orgnr from public.leverantorer where id = x) <> 'Rättstavat AB556600-8103' then raise exception 'FEL: leverantören rättades inte'; end if;
+  begin perform public.andra_leverantor(x, 'Rättstavat AB', '556600-8102'); raise exception 'FEL: två leverantörer fick samma nummer';
+  exception when unique_violation then null; end;
+  begin perform public.ta_bort_leverantor((select id from public.leverantorer where forening_id = g and namn = 'Takbolaget AB')); raise exception 'FEL: en leverantör med fakturor togs bort';
+  exception when invalid_parameter_value then null; end;
+end $$;
+-- Suppleanten ändrar inte husets yta och tar inte bort leverantörer.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000094"}', true) \g /dev/null
+do $$
+begin
+  perform pg_temp.nekas('update public.foreningar set boarea = 900 where id = ''20000000-0000-0000-0000-000000000081''', 'en suppleant ändrade husets yta');
+  perform pg_temp.nekas(format('select public.ta_bort_leverantor(%L)', (select id from public.leverantorer where forening_id = '20000000-0000-0000-0000-000000000081' and namn = 'Rättstavat AB')), 'en suppleant tog bort en leverantör');
+end $$;
+-- Ordföranden attesterar två fakturor. Den ena stoppas innan den betalas, den andra visar sig vara falsk efteråt.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare g uuid := '20000000-0000-0000-0000-000000000081'; x uuid; lev uuid;
+begin
+  update public.foreningar set boarea = 900 where id = g;
+  perform public.ta_bort_leverantor((select id from public.leverantorer where forening_id = g and namn = 'Rättstavat AB'));
+  if exists (select 1 from public.leverantorer where forening_id = g and namn = 'Rättstavat AB') then raise exception 'FEL: leverantören togs inte bort'; end if;
+  insert into public.attester (forening_id, faktura_id) select g, id from p81;
+  if (select count(*) from public.fakturor where forening_id = g and status = 'attesterad') <> 2 then raise exception 'FEL: fakturorna attesterades inte'; end if;
+  perform public.avvisa_faktura((select id from p81 where namn = 'attesteras'), 'Arbetet är inte gjort');
+  if (select status from public.fakturor where id = (select id from p81 where namn = 'attesteras')) <> 'avvisad' then raise exception 'FEL: en attesterad faktura gick inte att stoppa'; end if;
+  perform public.faktura_betald((select id from p81 where namn = 'betalas'));
+  begin perform public.avvisa_faktura((select id from p81 where namn = 'betalas'), 'Ångrar mig'); raise exception 'FEL: en betald faktura avvisades';
+  exception when invalid_parameter_value then null; end;
+  perform public.misstankt_bedrageri((select id from p81 where namn = 'betalas'), 'Bolaget finns inte');
+  if (select (status, misstankt, betald is not null)::text from public.fakturor where id = (select id from p81 where namn = 'betalas')) <> '(attesterad,t,t)' then raise exception 'FEL: den betalda fakturan ändrade status'; end if;
+  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Takbolaget AB') is null then raise exception 'FEL: leverantören spärrades inte'; end if;
+  -- Ett falskt bankgiro i en känd leverantörs namn. Nästa faktura dit stoppas direkt, vem den än säger sig komma från.
+  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-1', 700, '666-0001', current_date + 10, null, null);
+  perform public.misstankt_bedrageri(x, 'Rörbolaget har inte bytt bankgiro');
+  if (select blockerad from public.leverantorer where forening_id = g and namn = 'Rörbolaget AB') is not null then raise exception 'FEL: den riktiga leverantören spärrades'; end if;
+  x := public.lagg_in_faktura(g, 'Helt Annat AB', null, 'H-1', 700, '666-0001', current_date + 10, null, null);
+  if (select (status, sparr_typ)::text from public.fakturor where id = x) <> '(sparrad,varnat_bankgiro)' or (select sparr_skal from public.fakturor where id = x) not like 'Styrelsen har tidigare avvisat%' then raise exception 'FEL: föreningens egen varning gällde inte direkt'; end if;
+  -- Den riktiga leverantörens vanliga bankgiro är orört.
+  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-2', 700, '811-0002', current_date + 10, null, null);
+  if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: den riktiga leverantören stoppades'; end if;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.varnade_bankgiron where bankgiro = '666-0001') then raise exception 'FEL: andra föreningar varnades innan någon hade bekräftat'; end if;
+  raise notice 'ok 81: fakturor rättas och stoppas, den egna varningen gäller direkt och leverantörer går att rätta';
+end $$;
+
 rollback;

@@ -1,3 +1,4 @@
+import { krTal } from './belopp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DelaKnapp, Falt, inmatning, Knapp, Skelett, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
@@ -41,7 +42,7 @@ export function Bestall({ a, nr, foreningId, foreningNamn, vem, klar }: { a: Liv
   const vald = firmor?.find((m) => m.id === d.val) ?? null
   const firma = (d.val === ANNAN ? d.annan : vald?.namn ?? '').trim()
   const kontakt = [a.avsandare, a.kontakt].filter(Boolean).join(', ')
-  const tak = Number(d.tak.replace(/\D/g, '')) || null
+  const takTal = krTal(d.tak), tak = takTal && takTal > 0 ? Math.round(takTal) : null
   const forslag = useMemo(() => bestallningstext({ nr, rubrik: a.rubrik, meddelande: a.meddelande, kontakt: d.kontakt && kontakt ? kontakt : null, tak, forening: foreningNamn, vem }), [nr, a, d.kontakt, kontakt, tak, foreningNamn, vem])
   const text = d.egen ?? forslag
   const amne = `Vi behöver hjälp, ${foreningNamn}, ärende ${nr}`
@@ -96,7 +97,7 @@ export function Bestall({ a, nr, foreningId, foreningNamn, vem, klar }: { a: Liv
               <span>Ta med medlemmens namn och kontakt<span className="block text-help text-muted">Bara om firman behöver nå medlemmen, till exempel för att komma in i lägenheten.</span></span>
             </label>
           )}
-          <Falt etikett="Ring oss om det blir dyrare än" hjalp="Kronor. Frivilligt, men det skyddar er mot en överraskning på fakturan.">
+          <Falt etikett="Ring oss om det blir dyrare än" hjalp="Kronor. Frivilligt, men det skyddar er mot en överraskning på fakturan." fel={takTal != null && !(takTal > 0) ? 'Skriv beloppet med siffror, till exempel 5 000. Det står inte med i texten än.' : undefined}>
             <input inputMode="numeric" value={d.tak} onChange={(e) => satt({ tak: e.target.value })} maxLength={12} autoComplete="off" className={`${inmatning} max-w-56`} />
           </Falt>
           <Falt etikett="Texten till firman" hjalp="Läs igenom den. Du kan ändra vad du vill.">

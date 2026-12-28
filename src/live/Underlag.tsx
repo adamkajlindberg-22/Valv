@@ -47,7 +47,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const namn = (id: string | null) => d?.styrelsen.find((l) => l.personId === id)?.namn ?? null
   const sparrade = d?.f.filter((f) => f.status === 'sparrad') ?? []
   const attAttestera = d?.f.filter((f) => f.status === 'att_attestera') ?? []
-  const attBetala = d?.sjalv === true ? d.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
+  const attBetala = d?.sjalv === true ? d.f.filter((f) => f.status === 'attesterad' && !f.betald && !f.blockerad) : []
   const fakturor = [...sparrade, ...attAttestera, ...attBetala]
   const summa = (l: LiveFaktura[]) => kr(l.reduce((s, f) => s + f.belopp, 0))
   const ansokningar = d?.ans ?? [], platser = d?.pl ?? []

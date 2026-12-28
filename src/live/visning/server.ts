@@ -965,7 +965,7 @@ function uppdatera(namn: string, q: URLSearchParams, kropp: Rad, pid: string | n
   }
   if (namn === 'foreningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
-    if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter ändrar jour, förvaltare och vem som betalar', '42501')
+    if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter ändrar jour, förvaltare, husets yta och vem som betalar', '42501')
     for (const r of rader) for (const k of ['jour_telefon', 'forvaltare', 'betalar_sjalv', 'boarea', 'rakenskapsar_startmanad']) if (k in kropp) r[k] = kropp[k]
     return ok(undefined, 204)
   }
@@ -1181,6 +1181,18 @@ const arendeForLank = (nyckel: unknown) => {
 const KATEGORINAMN: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande', andrahand: 'Ansökan om andrahand', renovering: 'Ansökan om ombyggnad' }
 const SKYDDADE = ['protokoll', 'stadgar', 'arsredovisning']
 
+const EGET_ORGNR = 'Det är föreningens eget organisationsnummer. Skriv leverantörens, eller lämna fältet tomt.'
+// Samma ordning som databasens hitta_leverantor. En text är ett fel att visa.
+const sammaNamn = (a: unknown, b: unknown) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase()
+function hittaLeverantor(namn: string, org: string | null): Rad | undefined | string {
+  if (org && org === db.foreningar.find((x) => x.id === FORENING)?.orgnr) return EGET_ORGNR
+  const paNummer = org ? db.leverantorer.find((l) => l.orgnr === org) : undefined
+  if (paNummer) {
+    const annan = sammaNamn(paNummer.namn, namn) ? undefined : db.leverantorer.find((l) => l.id !== paNummer.id && sammaNamn(l.namn, namn))
+    return annan ? `Organisationsnumret ${org} hör till ${paNummer.namn} i Styrsam, inte till ${annan.namn}. Kontrollera namnet och numret mot fakturan.` : paNummer
+  }
+  return db.leverantorer.find((l) => sammaNamn(l.namn, namn) && (!org || !l.orgnr))
+}
 function funktion(namn: string, a: Rad, pid: string | null): Svar {
   const t = (v: unknown) => String(v ?? '').trim()
   if (PLATSFUNKTIONER.has(namn)) return platsfunktion(platsmiljo(), namn, a, pid)
@@ -1204,13 +1216,16 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (ocr && ocr.length > 60) return fel('OCR-numret eller meddelandet får vara högst 60 tecken', '22023')
       const grundFel = provaGrund(a)
       if (grundFel) return grundFel
-      let lev = (org && db.leverantorer.find((l) => l.orgnr === org)) || db.leverantorer.find((l) => String(l.namn).toLowerCase() === namnL.toLowerCase() && (!org || !l.orgnr))
+      const traff = hittaLeverantor(namnL, org)
+      if (typeof traff === 'string') return fel(traff, '22023')
+      let lev = traff
       if (!lev) { lev = { id: nyttId(), forening_id: FORENING, namn: namnL, orgnr: org, bankgiro: null, bankgiro_historik: [], foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null, blockerad: null, blockerad_av: null, blockerad_skal: null }; db.leverantorer.push(lev) }
-      if (db.fakturor.some((f) => f.leverantor_id === lev!.id && f.fakturanummer === nr)) return fel(`Fakturan ${nr} från ${namnL} finns redan i Styrsam`, '23505')
+      if (db.fakturor.some((f) => f.leverantor_id === lev!.id && f.fakturanummer === nr && f.status !== 'avvisad')) return fel(`Fakturan ${nr} från ${namnL} finns redan i Styrsam`, '23505')
       const kant = lev.bankgiro as string | null
       const id = nyttId()
       // Samma ordning som databasen: spärrad leverantör, varnat bankgiro, ny leverantör, nytt bankgiro, ingen vet vad den gäller.
       const [sparr_typ, sparr_skal] = lev.blockerad ? ['blockerad', BLOCKERAD]
+        : kant !== bg && db.bedrageri_rapporter.some((r) => r.bankgiro === bg) ? ['varnat_bankgiro', `Styrelsen har tidigare avvisat en faktura till bankgirot ${bg} som misstänkt bedrägeri. Ring leverantören på numret i avtalet, inte numret på fakturan.`]
         : db.varnade_bankgiron.some((v) => v.bankgiro === bg) ? ['varnat_bankgiro', `Bankgirot ${bg} har stoppats som misstänkt bedrägeri i en annan förening i Styrsam. Ring leverantören på numret i avtalet, inte numret på fakturan.`]
         : kant == null ? ['ny_leverantor', 'Första fakturan från leverantören. Ring numret i avtalet och kontrollera bankgirot.']
         : kant !== bg ? ['nytt_bankgiro', `Bankgirot ${bg} skiljer sig från det kända ${kant}. Ring numret i avtalet, inte numret på fakturan.`]
@@ -1267,11 +1282,12 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'misstankt_bedrageri': {
       const f = db.fakturor.find((x) => x.id === a.p_faktura)
       if (!f || !pid || !farSkriva(pid, true)) return fel('Fakturan finns inte', '42501')
-      if (!['sparrad', 'att_attestera'].includes(f.status as string)) return fel(`Fakturan är redan ${f.status === 'attesterad' ? 'attesterad' : 'avvisad'}`, '22023')
+      if (f.status === 'avvisad') return fel('Fakturan är redan avvisad', '22023')
+      if (f.misstankt) return fel('Fakturan är redan märkt som misstänkt bedrägeri', '22023')
       const o = t(a.p_skal)
       if (o.length < 3) return fel('Skriv varför ni tror att fakturan är falsk', '22023')
       const l = db.leverantorer.find((x) => x.id === f.leverantor_id)!
-      Object.assign(f, { status: 'avvisad', misstankt: true, avvisad_av: pid, avvisad_nar: nu(), avvisad_orsak: ('Misstänkt bedrägeri: ' + o).slice(0, 300) })
+      Object.assign(f, { status: f.betald ? f.status : 'avvisad', misstankt: true, avvisad_av: pid, avvisad_nar: nu(), avvisad_orsak: ('Misstänkt bedrägeri: ' + o).slice(0, 300) })
       if (l.bankgiro == null || l.bankgiro === f.bankgiro) {
         Object.assign(l, { blockerad: nu(), blockerad_av: pid, blockerad_skal: o.slice(0, 300), foreslaget_bankgiro: null, foreslaget_av: null, foreslaget_nar: null })
         for (const x of db.fakturor.filter((x) => x.leverantor_id === l.id && ['sparrad', 'att_attestera'].includes(x.status as string)))
@@ -1313,7 +1329,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'avvisa_faktura': {
       const f = db.fakturor.find((x) => x.id === a.p_faktura)
       if (!f || !pid || !farSkriva(pid, true)) return fel('Fakturan finns inte', '42501')
-      if (!['sparrad', 'att_attestera'].includes(f.status as string)) return fel(`Fakturan är redan ${f.status === 'attesterad' ? 'attesterad' : 'avvisad'}`, '22023')
+      if (f.status === 'avvisad') return fel('Fakturan är redan avvisad', '22023')
+      if (f.betald) return fel('Fakturan är markerad som betald och kan inte avvisas. Kontakta leverantören om beloppet blev fel.', '22023')
       const supp = !!db.attestordning[0]?.suppleanter_attesterar
       const farAtt = aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant'))
       if (f.inlagd_av !== pid && !farAtt) return fel('Bara den som lade in fakturan eller en ledamot som attesterar kan avvisa den', '42501')
@@ -1351,12 +1368,35 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (namnL.length < 2 || namnL.length > 200) return fel('Skriv leverantörens namn', '22023')
       if (org && !/^[0-9]{6}-[0-9]{4}$/.test(org)) return fel('Skriv organisationsnumret med tio siffror, till exempel 556600-0001', '22023')
       if (!/^[0-9]{3,4}-[0-9]{4}$/.test(bg)) return fel('Skriv bankgirot med bindestreck, till exempel 5512-0937', '22023')
-      let l = (org && db.leverantorer.find((x) => x.orgnr === org)) || db.leverantorer.find((x) => String(x.namn).toLowerCase() === namnL.toLowerCase() && (!org || !x.orgnr))
+      const traff = hittaLeverantor(namnL, org)
+      if (typeof traff === 'string') return fel(traff, '22023')
+      let l = traff
       if (!l) { l = { id: nyttId(), forening_id: FORENING, namn: namnL, orgnr: org, bankgiro: null, bankgiro_historik: [] }; db.leverantorer.push(l) }
       else if (l.bankgiro === bg) return fel(`${l.namn} finns redan med bankgiro ${bg}`, '23505')
       else if (l.bankgiro) return fel(`${l.namn} har redan bankgiro ${l.bankgiro}. Ett nytt bankgiro bekräftas när en faktura med det kommer in, efter ett samtal till leverantören.`, '42501')
       Object.assign(l, { foreslaget_bankgiro: bg, foreslaget_av: pid, foreslaget_nar: nu(), orgnr: l.orgnr ?? org })
       return ok(l.id)
+    }
+    case 'andra_leverantor': {
+      const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
+      if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
+      const n = t(a.p_namn), o = t(a.p_orgnr) || null
+      if (n.length < 2 || n.length > 200) return fel('Skriv leverantörens namn', '22023')
+      if (o && !/^[0-9]{6}-[0-9]{4}$/.test(o)) return fel('Skriv organisationsnumret med tio siffror, till exempel 556600-0001', '22023')
+      if (o && o === db.foreningar.find((x) => x.id === FORENING)?.orgnr) return fel(EGET_ORGNR, '22023')
+      if (db.leverantorer.some((x) => x.id !== l.id && ((o && x.orgnr === o) || (sammaNamn(x.namn, n) && (x.orgnr ?? null) === o)))) return fel('Det finns redan en leverantör med det namnet eller organisationsnumret', '23505')
+      Object.assign(l, { namn: n, orgnr: o }); logga('leverantorer', l.id as string, 'update', pid)
+      return ok(undefined, 204)
+    }
+    case 'ta_bort_leverantor': {
+      const l = db.leverantorer.find((x) => x.id === a.p_leverantor)
+      if (!l || !farSkriva(pid)) return fel('Leverantören finns inte', '42501')
+      if (!arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter tar bort en leverantör', '42501')
+      if (db.fakturor.some((x) => x.leverantor_id === l.id)) return fel('Leverantören har fakturor i Styrsam och går inte att ta bort. Är namnet fel går det att ändra.', '22023')
+      if (l.blockerad) return fel('Leverantören är spärrad som misstänkt bedrägeri. Häv spärren först, om den var fel.', '22023')
+      if (db.jav.some((x) => x.leverantor_id === l.id && !x.upphort)) return fel('En ledamot har anmält jäv mot leverantören. Den går inte att ta bort så länge jävet gäller.', '22023')
+      db.leverantorer = db.leverantorer.filter((x) => x.id !== l.id); logga('leverantorer', l.id as string, 'delete', pid)
+      return ok(undefined, 204)
     }
     case 'godkann_leverantor': {
       const l = db.leverantorer.find((x) => x.id === a.p_leverantor)

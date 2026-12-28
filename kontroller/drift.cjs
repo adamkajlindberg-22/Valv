@@ -16,7 +16,7 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
 
 (async () => {
   const b = await chromium.launch();
-  const oppna = async (admin, sida) => {
+  const oppna = async (admin, sida, over = {}) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE', timezoneId: 'Europe/Stockholm' });
     await ctx.addInitScript((s) => { localStorage.setItem('sb-valv-auth-token', s); localStorage.setItem('styrsam-valkommen', '1') }, JSON.stringify(session));
     const p = await ctx.newPage();
@@ -41,12 +41,13 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
         brevo_nyckel: false, avsandare: 'hej@styrsam.se', app_adress: B, andra_inloggade: 0, konton: 3, foreningar: 2,
         kopia_lyckad: null, kopia_misslyckad: dagar(0.4), kopia_fel: 'Kopian misslyckades.',
         jobb: [{ namn: 'styrsam-veckobrev', schema: '0 6 * * 1', senast: dagar(2), lyckades: true, fel_7d: 0 }], mejl_fel: 0,
-        fel_7d: 4, registreringar: 2, registrering_aldst: dagar(3), synpunkter_30d: 1,
+        fel_7d: 4, registreringar: 2, registrering_aldst: dagar(3), synpunkter_30d: 1, ...over,
       });
       if (u.pathname === '/rest/v1/rpc/admin_registreringar') return svara(route, 200, [
         { id: 'r1', skapad: dagar(3.1), forening: 'Brf Lönnen', orgnr: '769600-0099', hushall: 42, namn: 'Ada Ordförande', roll: 'ordforande', epost: 'ada@exempel.se', telefon: '070-000 00 00', meddelande: 'Vi har styrelsemöte i januari.', hanterad: null, avslagen: false, forening_id: null },
         { id: 'r2', skapad: dagar(0), forening: 'Brf Aspen', orgnr: '769600-0098', hushall: null, namn: 'Bo Kassör', roll: 'kassor', epost: 'bo@exempel.se', telefon: null, meddelande: null, hanterad: null, avslagen: false, forening_id: null },
-        { id: 'r3', skapad: dagar(20), forening: 'Brf Eken', orgnr: '769600-0097', hushall: 12, namn: 'Cia', roll: 'ordforande', epost: 'cia@exempel.se', telefon: null, meddelande: null, hanterad: dagar(18), avslagen: false, forening_id: 'f9' },
+        { id: 'r3', skapad: dagar(20), forening: 'Brf Eken', orgnr: '769600-0097', hushall: 12, namn: 'Cia', roll: 'ordforande', epost: 'cia@exempel.se', telefon: null, meddelande: null, hanterad: dagar(18), avslagen: false, forening_id: 'f9', tackat_ja: true, lank_till: null },
+        { id: 'r4', skapad: dagar(25), forening: 'Brf Rönnen', orgnr: '769600-0096', hushall: 20, namn: 'Dag', roll: 'ordforande', epost: 'fel@exempel.se', telefon: null, meddelande: null, hanterad: dagar(20), avslagen: false, forening_id: 'f10', tackat_ja: false, lank_till: dagar(6) },
       ]);
       if (u.pathname === '/rest/v1/rpc/admin_felrapporter') return svara(route, 200, [
         { text: 'TypeError: Kan inte läsa egenskapen namn', plats: 'at Idag (https://exempel.se/app/assets/index-ab12.js:12:345)', sida: 'idag', version: 'abc1234', slag: 'fel', antal: 4, inloggade: 3, forst: dagar(2), senast: dagar(0.1) },
@@ -54,6 +55,7 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
       if (u.pathname === '/rest/v1/rpc/admin_synpunkter') return svara(route, 200, [
         { id: 's1', skapad: dagar(1), forening: 'Brf Testlinden', roll: 'kassor', sida: 'fakturor', text: 'Det vore bra att kunna sortera på förfallodag.', vill_ha_svar: true, epost: 'karin@exempel.se' },
       ]);
+      if (u.pathname === '/rest/v1/rpc/admin_ny_forsta_lank') return svara(route, 200, [{ forening_id: 'f10', inbjudan: 'm'.repeat(64), epost: 'ratt@exempel.se', mejl: 'Hej Dag,\n\n' + B + '?inbjudan=' + 'm'.repeat(64) }]);
       if (u.pathname === '/rest/v1/rpc/admin_godkann_anmalan') return svara(route, 200, [{ forening_id: 'f8', inbjudan: 'n'.repeat(64), epost: 'ada@exempel.se', mejl: 'Hej Ada,\n\nTack för registreringen. Brf Lönnen är nu upplagd i Styrsam.\n\n' + B + '?inbjudan=' + 'n'.repeat(64) + '\n\nHälsningar\nStyrsam' }]);
       if (u.pathname === '/rest/v1/rpc/admin_avsla_anmalan') return svara(route, 204);
       if (u.pathname === '/rest/v1/rpc/rapportera_fel') return svara(route, 204);
@@ -99,6 +101,12 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
     ok(await kort.count() === 2, 'två nya registreringar visas');
     ok(/3 dagar sedan/.test(await kort.first().innerText()) && /769600-0099/.test(await kort.first().innerText()), 'den äldsta är märkt med hur länge den väntat och har organisationsnumret');
     ok(await p.getByText('Hanterade de senaste 30 dagarna (1)').isVisible(), 'den hanterade ligger under en egen rubrik');
+    // Ingen har tackat ja, och länken har gått ut. En ny skapas till en rättad adress.
+    const utan = p.locator('[data-test=drift-utan-ja]');
+    ok(/Brf Rönnen/.test(await utan.innerText()) && /Länken har gått ut/.test(await utan.innerText()), 'en upplagd förening där ingen har tackat ja syns, med att länken har gått ut');
+    await utan.getByRole('button', { name: /^Ny länk/ }).click(); await utan.locator('input').fill('ratt@exempel.se'); await utan.getByRole('button', { name: 'Skapa ny länk' }).click(); await vanta(p, 700);
+    ok(anrop.some((a) => a.startsWith('POST /rest/v1/rpc/admin_ny_forsta_lank') && a.includes('"p_anmalan":"r4"') && a.includes('"p_epost":"ratt@exempel.se"')), 'en ny länk skapas till den rättade adressen');
+    ok((await utan.getByRole('link', { name: 'Öppna i e-postprogrammet' }).getAttribute('href')).startsWith('mailto:ratt@exempel.se?'), 'mejlet går till den nya adressen');
     // Kassören som inte kryssat i firmatecknare stoppas innan något skickas.
     await kort.nth(1).getByRole('button', { name: 'Godkänn och lägg upp föreningen' }).click(); await vanta(p, 400);
     ok(/måste vara firmatecknare/.test(await kort.nth(1).innerText()) && !anrop.some((a) => a.includes('admin_godkann_anmalan')), 'en kassör utan firmateckning stoppas med en förklaring, utan att något skickas');
@@ -145,6 +153,19 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
     ok(anrop.filter((a) => a.includes('rapportera_fel')).length - fore <= 5, 'högst fem felrapporter skickas per sidladdning');
     ok(fel.filter((f) => !/Prov för|Fel nummer|Failed to fetch/.test(f)).length === 0, 'inga andra fel i sidan');
     await ctx.close();
+  }
+
+  // Mejlkön: vad som väntar, vad som gick fel och vad Brevo svarade.
+  {
+    const { ctx, p } = await oppna(true, 'idag', { brevo_nyckel: true, mejl_fel: 2, mejl_vantar: 40, mejl_dygn: 240, mejl_tak: 240, mejl_stopp: null, mejl_senaste_fel: '400: invalid_parameter' });
+    await p.goto(B + '#drift'); await p.locator('[data-test=drift-mejlfel]').waitFor({ timeout: 9000 }).catch(() => {});
+    const t = async () => (await p.locator('[data-test=drift-mejlfel]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    ok(/2 mejl gick inte att skicka den senaste veckan/.test(await t()) && /40 mejl väntar på sin tur/.test(await t()) && /240 av 240 möjliga/.test(await t()) && /invalid_parameter/.test(await t()), 'mejlkön visar det som gick fel, det som väntar och gränsen');
+    await ctx.close();
+    const stopp = await oppna(true, 'idag', { brevo_nyckel: true, mejl_fel: 0, mejl_vantar: 900, mejl_dygn: 0, mejl_tak: 240, mejl_stopp: '401: Key not found', mejl_senaste_fel: null });
+    await stopp.p.goto(B + '#drift'); await stopp.p.locator('[data-test=drift-mejlfel]').waitFor({ timeout: 9000 }).catch(() => {});
+    ok(/Kön står stilla/.test(await stopp.p.locator('[data-test=drift-mejlfel]').innerText().catch(() => '')), 'en kö som står stilla säger det, med svaret från Brevo');
+    await stopp.ctx.close();
   }
 
   // Felgränsen rapporterar när en sida går sönder.

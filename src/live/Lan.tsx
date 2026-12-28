@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer } from '../ui'
 import { hamtaBoarea, hamtaLan, lokalIdag, sparaBoarea, sparaLan, taBortLan, type Lan, type NyttLan } from './data'
+import { krTal } from './belopp'
 import { omsattning, procent, summera, tal } from './lan'
 import { FelRad } from './FelRad'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
@@ -134,7 +135,7 @@ function Boarea({ boarea, far, spara }: { boarea: number | null; far: boolean; s
   return (
     <form noValidate className="utskrift-dold mt-5 max-w-md" onSubmit={async (e) => {
       e.preventDefault()
-      const n = tal(text)
+      const n = krTal(text)
       if (n != null && !(n >= 10 && n <= 1000000)) { setFel('Skriv ytan i kvadratmeter, bara siffror.'); return }
       try { await spara(n); setOppen(false) } catch (err) { setFel(`Det sparades inte. ${felText(err)}`) }
     }}>
@@ -159,7 +160,7 @@ function LanForm({ foreningId, rad, klar }: { foreningId: string; rad: Lan | nul
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
-    const b = tal(belopp), r = tal(ranta), a = tal(amortering)
+    const b = krTal(belopp), r = tal(ranta), a = krTal(amortering)
     if (!namn.trim()) { setFel('Skriv vad lånet kallas, till exempel lånenumrets sista siffror.'); return }
     if (b == null || !(b > 0 && b <= 1e11)) { setFel('Skriv hur mycket som är kvar av lånet, i kronor.'); return }
     if (r != null && !(r >= 0 && r <= 30)) { setFel('Skriv räntan i procent, till exempel 2,85.'); return }

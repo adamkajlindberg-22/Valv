@@ -10,7 +10,7 @@ import {
 } from './platser'
 import { platsAttVisa } from './nyhetforslag'
 import { pappersark, skrivUtPapper, skydda } from './papper'
-import { tal } from './lan'
+import { krTal as tal } from './belopp'
 import { dagIhop, datumIhop, datumMedAr, felText, gemen } from './text'
 
 /* Platser och kö: p-platser, garage, förråd och annat som föreningen fördelar. Platserna ritas som de ligger, sedda uppifrån.

@@ -12,7 +12,7 @@ import { MANADER } from './bilder'
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { pappersark, skrivUtPapper } from './papper'
 import { datumIhop, datumMedAr, felText, gemen, kr } from './text'
-import { tal } from './lan'
+import { krTal as tal } from './belopp'
 
 /* Budget och årsavgift. Överst står svaret: går året ihop, och vad behöver avgiften vara om det inte gör det.
    Under svaret går det att prova en annan avgift och en annan ränta. Avgiften kan sparas, räntan är bara ett prov. */

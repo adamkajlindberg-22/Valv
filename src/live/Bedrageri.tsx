@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp } from '../ui'
 import {
-  angeGrund, hamtaAvtal, lokalIdag, hamtaBeslut, hamtaStyrelsen, misstanktBedrageri, STYRELSEROLLER,
+  angeGrund, hamtaAvtal, lokalIdag, hamtaBeslut, hamtaStyrelsen, avvisaFaktura, misstanktBedrageri, STYRELSEROLLER,
   type GrundSvar, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Ledamot,
 } from './data'
 import { bestridandeBrev, RAD_VID_BEDRAGERI, type Grund, type Tecken } from './bedrageri'
@@ -168,17 +168,56 @@ export function FalskFaktura({ f, klar, avbryt }: { f: LiveFaktura; klar: () => 
   }
   return (
     <form noValidate className="mt-3 kort space-y-4 rounded-card border border-err/60 bg-card p-4" onSubmit={spara}>
-      <p>Fakturan avvisas och attesteras inte. {f.leverantor} spärras, så att nästa faktura från dem också stoppas. Har någon använt ett okänt bankgiro i en känd leverantörs namn spärras bara det bankgirot.</p>
+      <p>{f.betald ? 'Ring banken först, om det inte redan är gjort. Fakturan står kvar som betald och märks som misstänkt bedrägeri.' : f.status === 'attesterad' ? 'Fakturan avvisas och ska inte betalas, fast den är attesterad.' : 'Fakturan avvisas och attesteras inte.'} {f.leverantor} spärras, så att nästa faktura från dem också stoppas. Har någon använt ett okänt bankgiro i en känd leverantörs namn spärras bara det bankgirot.</p>
       <Falt etikett="Varför tror ni att den är falsk?" hjalp="Till exempel att ingen har beställt det, att arbetet aldrig gjordes eller att leverantören säger att den inte är från dem.">
         <input required minLength={3} value={skal} onChange={(e) => setSkal(e.target.value)} maxLength={300} autoComplete="off" className={inmatning} />
       </Falt>
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Knapp type="submit" disabled={sparar}>Avvisa som misstänkt bedrägeri</Knapp>
+        <Knapp type="submit" disabled={sparar}>{f.betald ? 'Märk som misstänkt bedrägeri' : 'Avvisa som misstänkt bedrägeri'}</Knapp>
         <Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp>
       </div>
     </form>
   )
+}
+
+// En faktura som redan är attesterad eller betald, men där något visar sig vara fel.
+export function StoppaFaktura({ f, farAvvisa, avvisad, falsk }: { f: LiveFaktura; farAvvisa: boolean; avvisad: (ratta: boolean) => void; falsk: () => void }) {
+  const [vad, setVad] = useState<'' | 'val' | 'fel' | 'falsk'>('')
+  const [orsak, setOrsak] = useState('')
+  const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  const avvisa = async (ratta: boolean) => {
+    if (orsak.trim().length < 3) { setFel('Skriv varför fakturan avvisas, till exempel fel belopp eller redan betald.'); return }
+    setFel(''); setSparar(true)
+    try { await avvisaFaktura(f.id, orsak); avvisad(ratta) } catch (e) { setFel(`Fakturan avvisades inte. ${felText(e)}`); setSparar(false) }
+  }
+  const kanFel = farAvvisa && !f.betald
+  if (vad === 'falsk') return <FalskFaktura f={f} klar={falsk} avbryt={() => setVad('')} />
+  if (vad === 'fel') return (
+    <form noValidate className="mt-3 kort space-y-4 rounded-card border border-ink bg-card p-4" onSubmit={(e) => { e.preventDefault(); void avvisa(false) }}>
+      <Falt etikett="Varför avvisas fakturan?" hjalp="Fakturan ska inte betalas, fast den är attesterad. Skälet sparas och syns för revisorn.">
+        <input required value={orsak} onChange={(e) => setOrsak(e.target.value)} maxLength={300} autoComplete="off" className={inmatning} />
+      </Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Knapp type="submit" disabled={sparar}>Avvisa fakturan</Knapp>
+        <Knapp variant="lank" disabled={sparar} onClick={() => void avvisa(true)}>Avvisa och lägg in en rättad faktura</Knapp>
+        <Knapp variant="lank" onClick={() => setVad('')}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+  if (vad === 'val') return (
+    <div className="mt-2 rounded-card border border-line bg-bg px-4 py-2" data-test="stoppa-val">
+      <p className="pt-1 text-help text-muted">Vad stämmer inte?</p>
+      <div className="flex flex-wrap gap-x-6">
+        <Knapp variant="lank" onClick={() => setVad('fel')}>Fakturan är fel</Knapp>
+        <Knapp variant="lank" onClick={() => setVad('falsk')}>Jag tror att fakturan är falsk</Knapp>
+        <Knapp variant="lank" onClick={() => setVad('')}>Avbryt</Knapp>
+      </div>
+    </div>
+  )
+  return <Knapp variant="lank" onClick={() => setVad(kanFel ? 'val' : 'falsk')}>{kanFel ? 'Något stämmer inte' : f.betald ? 'Fakturan var falsk' : 'Jag tror att fakturan är falsk'}<span className="sr-only">, fakturan från {f.leverantor}</span></Knapp>
 }
 
 const POPUP = 'Webbläsaren stoppade fönstret med brevet. Tillåt fönster från Styrsam och försök igen.'

@@ -67,11 +67,98 @@ const DELAR = {
     if (await ut.count()) { await ut.click(); await s.vanta(500); ok(await s.p.locator('main h1').isVisible() && /Beslut/.test(await s.main.innerText()), 'Logga ut i sidomenyn lämnar inte sidan utan att fråga') }
     await s.slut('Logga ut')
   },
+  async pengar(b) {
+    const fil = require('path').join(__dirname, 'filer', 'faktura.pdf'), tom = { name: 'annan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') }
+    // Fakturan: utkastet ligger kvar, en annan fil tar bort det avlästa, och punkt som tusental tolkas rätt.
+    let s = await sida(b, { hash: 'ekonomi' }); await s.som('p3', 'ekonomi')
+    await s.knapp('Lägg in en faktura').click()
+    const falt = (n) => s.main.locator(`[data-falt="${n}"]`)
+    await s.p.locator('input[type=file]').first().setInputFiles(fil)
+    await s.main.getByText(/Styrsam har fyllt i/).waitFor({ timeout: 30000 })
+    ok(await falt('belopp').inputValue() !== '' && await falt('bankgiro').inputValue() !== '', 'fakturan läses av')
+    await falt('fakturanummer').fill('EGET-1')
+    await s.p.locator('input[type=file]').first().setInputFiles(tom); await s.vanta(1500)
+    ok(await falt('belopp').inputValue() === '' && await falt('bankgiro').inputValue() === '' && await falt('fakturanummer').inputValue() === 'EGET-1', 'en annan fil tar bort det som lästes av från den förra, men inte det man skrev själv')
+    await falt('leverantor').fill('Lyftkraft Hiss AB'); await falt('belopp').fill('12.450,50'); await falt('bankgiro').fill('55120937')
+    await falt('forfaller').fill(await s.p.evaluate(() => new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10))); await s.vanta(600)
+    await s.till('meny'); await s.till('ekonomi')
+    await s.knapp('Fortsätt med fakturan du började på').click(); await s.vanta(300)
+    ok(await falt('belopp').inputValue() === '12.450,50' && await falt('leverantor').inputValue() === 'Lyftkraft Hiss AB' && await s.p.locator('[data-test=utkast-rad]').isVisible(), 'det som var ifyllt finns kvar om man lämnar sidan')
+    await s.p.locator('input[type=file]').first().setInputFiles(tom); await s.vanta(800)
+    const lagg = async () => { await s.main.locator('input[name^="grund"]').first().check(); await s.vanta(150); const v = s.main.locator('[data-falt="grund-val"]'); if (await v.count()) await v.selectOption({ index: 1 }); await s.knapp('Spara fakturan').click(); await s.vanta(1500) }
+    await lagg()
+    const kort = (nr) => s.main.locator('.ark > li').filter({ hasText: nr }).first()
+    ok(/12 450,50/.test(ren(await kort('EGET-1').innerText().catch(() => ''))), '12.450,50 blir 12 450,50 kronor')
+    ok(await s.main.getByRole('button', { name: 'Lägg in en faktura' }).isVisible(), 'och utkastet är borta när fakturan är sparad')
+    // Avvisas och läggs in igen med samma nummer.
+    await kort('EGET-1').getByRole('button', { name: /Något stämmer inte/ }).click(); await kort('EGET-1').getByRole('button', { name: /^Fakturan är fel/ }).click()
+    await kort('EGET-1').locator('input').first().fill('Fel belopp'); await kort('EGET-1').getByRole('button', { name: 'Avvisa och lägg in en rättad faktura' }).click(); await s.vanta(800)
+    await falt('belopp').fill('9 900'); await s.p.locator('input[type=file]').first().setInputFiles(tom); await s.vanta(800); await lagg()
+    ok(/9 900 kr/.test(ren(await kort('EGET-1').innerText().catch(() => ''))), 'en rättad faktura läggs in igen med samma nummer')
+    // En leverantör döms ut. Det som redan är attesterat ska inte betalas.
+    await s.som('p1', 'ekonomi')
+    await s.main.getByRole('tab', { name: /Att betala/ }).click(); await s.vanta(300)
+    ok(await s.p.locator('[data-test=betala-inte]').count() === 0, 'innan något är spärrat finns ingen varning')
+    await s.main.getByRole('tab', { name: /Att attestera/ }).click(); await s.vanta(200)
+    await kort('9930417').getByRole('button', { name: /Något stämmer inte/ }).click(); await kort('9930417').getByRole('button', { name: /tror att fakturan är falsk/ }).click()
+    await kort('9930417').locator('input').first().fill('Bolaget finns inte'); await kort('9930417').getByRole('button', { name: 'Avvisa som misstänkt bedrägeri' }).click(); await s.vanta(900)
+    await s.main.getByRole('tab', { name: /Att betala/ }).click(); await s.vanta(300)
+    const inte = s.p.locator('[data-test=betala-inte]')
+    ok(/9930388/.test(await inte.innerText()) && !(await inte.getByRole('button', { name: 'Markera som betald', exact: true }).count()), 'en attesterad faktura från en spärrad leverantör står under Betala inte')
+    await inte.getByRole('button', { name: /Något stämmer inte/ }).click(); await inte.getByRole('button', { name: 'Fakturan är fel' }).click(); await inte.locator('input').fill('Leverantören är spärrad'); await inte.getByRole('button', { name: 'Avvisa fakturan' }).click(); await s.vanta(900)
+    ok(await inte.count() === 0, 'och går att avvisa')
+    await s.main.getByRole('button', { name: /Visa (den betalda|\d+ betalda)/ }).click(); await s.vanta(200)
+    const betald = kort('24-1142'); await betald.getByRole('button', { name: /Fakturan var falsk/ }).click()
+    ok(/Ring banken först/.test(await betald.innerText()), 'är den redan betald står det att ringa banken'); await betald.getByRole('button', { name: 'Avbryt' }).click()
+    await s.slut('Fakturor')
+
+    // Leverantörer: numret följer med, uppgifterna går att rätta, och en som lades in av misstag går att ta bort.
+    s = await sida(b, { hash: 'leverantorer' })
+    await s.knapp('Lägg in en leverantör').click()
+    await s.main.getByLabel(/^Leverantör/).fill('Hisservise AB'); await s.main.getByLabel(/^Organisationsnummer/).fill('5566009901'); await s.main.getByLabel(/^Bankgiro/).fill('5555-0001'); await s.main.getByLabel(/^Telefonnummer/).fill('08-465 004 77')
+    await s.knapp('Spara leverantören').click(); await s.vanta(900)
+    ok(/Hisservise AB/.test(await s.main.innerText()), 'leverantören är inlagd')
+    const lev = (n) => s.main.locator('.ark > li').filter({ hasText: n }).first()
+    await lev('Hisservise AB').getByRole('button', { name: /Ta bort förslaget/ }).click(); await s.vanta(900)
+    await lev('Exempelregistret AB').getByRole('button', { name: /^Rätta/ }).click()
+    const form = s.p.locator('[data-test=ratta-leverantor]')
+    await form.locator('input').first().fill('Exempelregistret Sverige AB'); await form.locator('input').nth(1).fill('7696123456'); await form.getByRole('button', { name: 'Spara' }).click(); await s.vanta(500)
+    ok(/föreningens eget organisationsnummer/.test(await form.innerText()), 'föreningens eget nummer tas inte emot')
+    await form.locator('input').nth(1).fill('5566009902'); await form.getByRole('button', { name: 'Spara' }).click(); await s.vanta(800)
+    ok(/556600-9902/.test(await lev('Exempelregistret Sverige AB').innerText().catch(() => '')), 'namnet och numret går att rätta')
+    await lev('Exempelregistret Sverige AB').getByRole('button', { name: /^Rätta/ }).click(); await form.getByRole('button', { name: 'Ta bort leverantören' }).click(); await form.getByRole('button', { name: 'Ja, ta bort' }).click(); await s.vanta(500)
+    ok(/har fakturor i Styrsam/.test(await form.innerText()), 'en leverantör med fakturor tas inte bort, och det står varför')
+    await s.slut('Leverantörer')
+
+    // Underhållsplanen och beställningen tolkar belopp som alla andra.
+    s = await sida(b, { hash: 'underhall' })
+    await s.main.getByRole('button', { name: 'Lägg till ett arbete' }).click(); await s.vanta(200)
+    const f = s.main.locator('form').first(), inp = f.locator('input')
+    await inp.nth(0).fill('Provtak'); await inp.nth(1).fill('Läggs om'); await inp.nth(2).fill('2031'); await inp.nth(3).fill('250.000'); await f.locator('button[type=submit]').click(); await s.vanta(900)
+    ok(/250 000 kr/.test(ren(await s.main.innerText())), '250.000 i underhållsplanen blir 250 000 kronor')
+    await s.slut('Underhåll')
+
+    // Budgeten: det som är inskrivet om hur året har gått ligger kvar när budgeten öppnas och sparas igen.
+    s = await sida(b, { hash: 'budget' })
+    const fore = await s.p.evaluate(() => document.querySelector('[data-test=folj]')?.textContent ?? '')
+    await s.main.locator('.mer summary').first().click().catch(() => {})
+    const oppna = s.main.getByRole('button', { name: 'Öppna budgeten igen' })
+    if (await oppna.count()) {
+      await oppna.click(); await s.vanta(900)
+      await s.main.getByRole('button', { name: 'Ändra beloppen' }).click(); await s.vanta(400)
+      await s.main.locator('form button[type=submit]').first().click(); await s.vanta(900)
+      await s.main.getByRole('button', { name: 'Styrelsen har antagit budgeten' }).click(); await s.vanta(300)
+      await s.knapp('Spara att den är antagen').click(); await s.vanta(900)
+      const efter = await s.p.evaluate(() => document.querySelector('[data-test=folj]')?.textContent ?? '')
+      ok(fore !== '' && efter === fore, 'uppföljningen ligger kvar när budgeten öppnas och sparas igen')
+    } else ok(false, 'budgeten går att öppna igen')
+    await s.slut('Budget')
+  },
 }
 
 ;(async () => {
   const b = await chromium.launch()
   const val = process.env.KLAR ? process.env.KLAR.split(',') : Object.keys(DELAR)
-  for (const d of val) { console.log(`\n== ${d}`); try { await DELAR[d](b) } catch (e) { ok(false, `${d}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`) } }
+  for (const d of val) { console.log(`\n== ${d}`); try { await DELAR[d](b) } catch (e) { ok(false, `${d}: ${String(e.message).split('\n').slice(0, 6).join(' ')}`) } }
   await b.close(); console.log(`\n${n - fail} av ${n} gick igenom`); process.exit(fail ? 1 : 0)
 })()

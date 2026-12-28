@@ -21,7 +21,7 @@ const kronor = (n: number) => `${n.toLocaleString('sv-SE', Number.isInteger(n) ?
 export function kommande(k: Kallor, idag: string): Handelse[] {
   const ut: Handelse[] = []
   for (const x of k.f) {
-    if (x.betald || x.status === 'avvisad') continue
+    if (x.betald || x.status === 'avvisad' || (x.status === 'attesterad' && x.blockerad)) continue
     // Betalar förvaltaren markeras fakturan aldrig som betald här. Då vet Styrsam inte om den är sen, och säger det inte.
     if (x.status === 'attesterad' && k.sjalv !== true && x.forfaller < idag) continue
     ut.push({ id: x.id, slag: 'faktura', sida: 'ekonomi', datum: x.forfaller, titel: `${x.leverantor}, ${kronor(x.belopp)}`,

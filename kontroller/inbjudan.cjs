@@ -16,8 +16,8 @@ const NY = 'd'.repeat(64);
   const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
   let far = true; let harPerson = true; let funktion = 'ok'; let tackaSvar = null;
   const inbjudningar = [
-    { id: 'i1', roll: 'ledamot', epost: null, giltig_till: '2026-12-20T10:00:00Z', skapad: new Date(Date.now() - 864e5).toISOString() },
-    { id: 'i2', roll: 'suppleant', epost: 'ny@exempel.se', giltig_till: '2026-12-21T10:00:00Z', skapad: new Date(Date.now() - 5 * 864e5).toISOString() },
+    { id: 'i1', roll: 'ledamot', epost: null, giltig_till: new Date(Date.now() + 9 * 864e5).toISOString(), skapad: new Date(Date.now() - 864e5).toISOString() },
+    { id: 'i2', roll: 'suppleant', epost: 'ny@exempel.se', giltig_till: new Date(Date.now() + 9 * 864e5).toISOString(), skapad: new Date(Date.now() - 5 * 864e5).toISOString() },
   ];
 
   const hanterare = async (route) => {
@@ -46,7 +46,7 @@ const NY = 'd'.repeat(64);
     if (u.pathname === '/rest/v1/rpc/forny_inbjudan') return svara(route, 200, 'f'.repeat(64));
     if (u.pathname === '/rest/v1/rpc/inbjudan_info') {
       const k = JSON.parse(req.postData()).p_nyckel;
-      return svara(route, 200, k === INB ? [{ forening: 'Brf Testlinden', roll: 'ledamot', giltig_till: '2026-12-20T10:00:00Z', inbjuden_av: 'Olle Provsson' }] : []);
+      return svara(route, 200, k === INB ? [{ forening: 'Brf Testlinden', roll: 'ledamot', giltig_till: new Date(Date.now() + 9 * 864e5).toISOString(), inbjuden_av: 'Olle Provsson' }] : []);
     }
     if (u.pathname === '/functions/v1/ta-emot-inbjudan') {
       if (funktion === 'last') return svara(route, 410, { fel: 'Inbjudan gäller inte längre, eller är redan använd med en annan e-postadress. Be den som bjöd in dig om en ny.' });
@@ -140,7 +140,7 @@ const NY = 'd'.repeat(64);
   const q = await ny();
   await q.goto(B + '?inbjudan=' + INB); await q.waitForTimeout(1000);
   ok(await q.getByRole('heading', { name: 'Välkommen till styrelsen i Brf Testlinden' }).isVisible(), 'inbjudan visar föreningen');
-  ok(await q.getByText(/Olle Provsson har bjudit in dig som ledamot\. Inbjudan gäller till 20 december/).isVisible(), 'inbjudan visar vem som bjöd in, roll och sista dag');
+  ok(await q.getByText(/Olle Provsson har bjudit in dig som ledamot\. Inbjudan gäller till \d{1,2} [a-zåäö]+/).isVisible(), 'inbjudan visar vem som bjöd in, roll och sista dag');
   await q.getByRole('button', { name: 'Skicka kod' }).click(); await q.waitForTimeout(300);
   ok(!anrop.some((a) => a.includes('ta-emot-inbjudan')), 'tomt formulär skickas inte');
   await q.getByLabel('Ditt namn').fill('Nyfiken Testare');

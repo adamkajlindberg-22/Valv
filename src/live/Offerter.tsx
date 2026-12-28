@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Markning, Mer, Sidhuvud, Skelett, Stampel, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, sparaUtkast, useUtkast } from '../utkast'
 import {
-  hamtaArbeten, hamtaBudgetgrund, hamtaDokument, hamtaJav, hamtaLeverantorer, hamtaNamn, hamtaUnderhall, laddaUpp, lokalIdag, sparaArbete, sparaDokument, sparaOffert, sparaUnderhall, taBortArbete, taBortFil, taBortOffert, valjOffert,
+  hamtaArbeten, hamtaBudgetgrund, hamtaDokument, hamtaJav, hamtaLeverantorer, hamtaNamn, hamtaUnderhall, kryssaOffert, laddaUpp, lokalIdag, sparaArbete, sparaDokument, sparaOffert, sparaUnderhall, taBortArbete, taBortFil, taBortOffert, valjOffert,
   type Dok, type Mig, type Underhall,
 } from './data'
 import { anmarkningar, bakgrund, beslutstext, forfraganText, jamfor, kontrollerat, medMoms, nejTackText, PRISFORM, prisText, rubrikFranPlan, type Arbete, type Jamford, type Kanner, type Koppling, type NyOffert, type NyttArbete, type Offert } from './offert'
@@ -10,7 +10,7 @@ import { Filval, harVal, tomtVal, valFel, valTillFil } from './Filval'
 import { oppnaFil } from './hjalp'
 import { FRAGA_FORSLAG, OFFERT_FRAN } from './nyhetforslag'
 import { FelRad } from './FelRad'
-import { tal } from './lan'
+import { krTal as tal } from './belopp'
 import { dagarText, dagarTill, datumIhop, felText, gemen, kr } from './text'
 
 /* Jämför offerter: en förfrågan som går att skicka som den är, offerterna sida vid sida med priset räknat på samma sätt,
@@ -162,7 +162,7 @@ function Ett({ a, allt, mig, foreningNamn, foreningId, far, valjer, gor, tillbak
             <ul className="offerter" data-test="offerter" style={{ '--rader': a.prisPer === 'totalt' ? 6 : 5 } as React.CSSProperties}>
               {j.map((x) => (
                 <Offertkort key={x.offert.id} x={x} a={a} vald={a.valdId === x.offert.id} noter={noter.get(x.offert.id) ?? []} dok={allt.dok.find((d) => d.id === x.offert.dokumentId) ?? null} far={far && !vald}
-                  kryssa={(falt, pa) => { void gor(() => sparaOffert(foreningId, a.id, x.offert.id, { ...x.offert, [falt]: pa }), 'Sparat.') }}>
+                  kryssa={(falt, pa) => { void gor(() => kryssaOffert(x.offert.id, falt, pa), 'Sparat.') }}>
                   {far && !vald && (tarBort === x.offert.id
                     ? <div className="flex flex-wrap items-center gap-x-6 gap-y-2"><span className="font-bold">Ta bort offerten?</span><Knapp onClick={() => gor(() => taBortOffert(x.offert.id), `Offerten från ${x.offert.firma} är borttagen.`, 'Den togs inte bort.')}>Ja, ta bort</Knapp><Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp></div>
                     : valjs === x.offert.id

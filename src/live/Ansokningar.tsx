@@ -14,7 +14,7 @@ import { oppnaFil } from './hjalp'
 import { ANSOKAN_FRAN, FRAGA_FORSLAG, useHitta, visaPlats } from './nyhetforslag'
 import { lagenhetensPlatser, platsnamn, type Allt as Platser } from './platser'
 import { pappersark, skrivUtPapper, skydda } from './papper'
-import { tal } from './lan'
+import { krTal as tal } from './belopp'
 import { dagarTill, dagIhop, datumIhop, datumMedAr, felText, gemen, kr } from './text'
 
 /* Ansökningar om andrahand, ombyggnad och medlemskap, från att de kommer in till att uthyrningen är slut eller intyget är

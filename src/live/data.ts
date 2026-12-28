@@ -46,6 +46,10 @@ export type LiveFaktura = {
   betaldAv: string | null
   betaldMarkerad: string | null
   inkom: string
+  // Märkt som misstänkt bedrägeri, också när den redan är betald.
+  misstankt: boolean
+  // Styrelsen har spärrat leverantören. Då ska inget mer betalas till den.
+  blockerad: boolean
   // Vad fakturan gäller: ett avtal, ett beslut, någon i styrelsen som beställde, eller att ingen vet.
   grund: Grund | null
   grundAvtal: string | null
@@ -179,7 +183,7 @@ async function helaListan<T>(sida: (fran: number, till: number) => PromiseLike<{
 
 export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> {
   const data = await helaListan((fran, till) => supabase.from('fakturor')
-    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, inkom, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, leverantorer(namn), attester(person_id, attesterad)')
+    .select('id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, inkom, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, misstankt, leverantorer(namn, blockerad), attester(person_id, attesterad)')
     .eq('forening_id', foreningId)
     .in('status', ['sparrad', 'att_attestera', 'attesterad'])
     // Betalda fakturor visas i tre månader. Sedan finns de kvar i Sök och i attestlistan som går att ta ut.
@@ -205,6 +209,8 @@ export async function hamtaFakturor(foreningId: string): Promise<LiveFaktura[]> 
     betaldAv: f.betald_av ?? null,
     betaldMarkerad: f.betald_markerad ?? null,
     inkom: f.inkom ?? '',
+    misstankt: f.misstankt === true,
+    blockerad: !!(f.leverantorer as unknown as { blockerad?: string | null } | null)?.blockerad,
     grund: f.grund ?? null,
     grundAvtal: f.grund_avtal ?? null,
     grundBeslut: f.grund_beslut ?? null,
@@ -271,6 +277,17 @@ export async function avvisaFaktura(id: string, orsak: string) {
   kasta(error)
 }
 
+// Föreningens eget organisationsnummer, så att avläsningen aldrig tar det för leverantörens.
+export async function hamtaEgetOrgnr(foreningId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('foreningar').select('orgnr').eq('id', foreningId).maybeSingle()
+  kasta(error)
+  return data?.orgnr ?? null
+}
+// "5566000001" och "16556600-0001" blir 556600-0001. Allt annat lämnas som det skrevs, så att databasen säger till.
+export const orgnrForm = (v: string) => {
+  const s = v.replace(/\D/g, '').replace(/^(16|19|20)(?=\d{10}$)/, '')
+  return s.length === 10 ? `${s.slice(0, 6)}-${s.slice(6)}` : v.trim()
+}
 // Styrelsen lägger in en faktura själv. Databasen granskar bankgirot och sparar vem som lade in den.
 export type GrundSvar = { grund: Grund; avtal?: string | null; beslut?: string | null; bestallare?: string | null }
 const grundParametrar = (g: GrundSvar) => ({
@@ -281,7 +298,7 @@ const grundParametrar = (g: GrundSvar) => ({
 })
 export async function laggInFaktura(foreningId: string, d: { leverantor: string; orgnr: string; fakturanummer: string; belopp: number; bankgiro: string; forfaller: string; underlag: string | null; ocr?: string; grund: GrundSvar }): Promise<string> {
   const { data, error } = await supabase.rpc('lagg_in_faktura', {
-    p_forening: foreningId, p_leverantor: d.leverantor.trim(), p_orgnr: d.orgnr.trim() || null, p_fakturanummer: d.fakturanummer.trim(),
+    p_forening: foreningId, p_leverantor: d.leverantor.trim(), p_orgnr: orgnrForm(d.orgnr) || null, p_fakturanummer: d.fakturanummer.trim(),
     p_belopp: d.belopp, p_bankgiro: d.bankgiro.trim(), p_forfaller: d.forfaller, p_underlag: d.underlag, p_ocr: d.ocr?.trim() || null,
     ...grundParametrar(d.grund),
   })
@@ -863,11 +880,18 @@ export async function lasRutin(foreningId: string, version: string) {
   kasta((await supabase.rpc('las_rutin', { p_forening: foreningId, p_version: version })).error)
 }
 // Bankgirot gäller först när en annan ledamot har godkänt det.
-export async function foreslaLeverantor(foreningId: string, d: { namn: string; orgnr: string; bankgiro: string }) {
-  const { error } = await supabase.rpc('foresla_leverantor', {
-    p_forening: foreningId, p_namn: d.namn.trim(), p_orgnr: d.orgnr.trim() || null, p_bankgiro: d.bankgiro.trim(),
+export async function foreslaLeverantor(foreningId: string, d: { namn: string; orgnr: string; bankgiro: string }): Promise<string> {
+  const { data, error } = await supabase.rpc('foresla_leverantor', {
+    p_forening: foreningId, p_namn: d.namn.trim(), p_orgnr: orgnrForm(d.orgnr) || null, p_bankgiro: d.bankgiro.trim(),
   })
   kasta(error)
+  return data as string
+}
+export async function andraLeverantor(id: string, d: { namn: string; orgnr: string }) {
+  kasta((await supabase.rpc('andra_leverantor', { p_leverantor: id, p_namn: d.namn.trim(), p_orgnr: orgnrForm(d.orgnr) || null })).error)
+}
+export async function taBortLeverantor(id: string) {
+  kasta((await supabase.rpc('ta_bort_leverantor', { p_leverantor: id })).error)
 }
 export async function godkannLeverantor(id: string) {
   const { error } = await supabase.rpc('godkann_leverantor', { p_leverantor: id })
@@ -2044,8 +2068,13 @@ async function andraBudgeten(id: string, sedan: string, d: { rader?: Rad[]; hojn
   kasta(error)
   if (!data?.length) throw new Fel('Någon annan har ändrat budgeten medan du hade den öppen. Ladda om sidan och gör din ändring igen.')
 }
+// Det som är inskrivet om hur året har gått ligger kvar när raderna ändras. Bara en borttagen rads belopp försvinner.
+const kvarvarandeUtfall = (b: Budget, rader: Budgetrad[]) => {
+  const utfall = Object.fromEntries(Object.entries(b.utfall).filter(([id]) => rader.some((r) => r.id === id)))
+  return { utfall, utfall_till: Object.keys(utfall).length ? b.utfallTill : null }
+}
 export const sparaBudget = (b: Budget, d: { rader?: Budgetrad[]; hojning?: number; franManad?: number }) =>
-  andraBudgeten(b.id, b.andrad, { ...(d.rader ? { rader: budgetrader(d.rader), utfall: {}, utfall_till: null } : {}), ...(d.hojning != null ? { hojning: d.hojning } : {}), ...(d.franManad != null ? { fran_manad: d.franManad } : {}) })
+  andraBudgeten(b.id, b.andrad, { ...(d.rader ? { rader: budgetrader(d.rader), ...kvarvarandeUtfall(b, d.rader) } : {}), ...(d.hojning != null ? { hojning: d.hojning } : {}), ...(d.franManad != null ? { fran_manad: d.franManad } : {}) })
 export const antaBudget = (b: Budget, dag: string | null) => andraBudgeten(b.id, b.andrad, { antagen: dag })
 export const sparaUtfall = (b: Budget, till: string | null, utfall: Record<string, number>) => andraBudgeten(b.id, b.andrad, { utfall, utfall_till: till })
 export async function taBortBudget(id: string) {
@@ -2250,6 +2279,10 @@ export async function taBortArbete(id: string) {
   const { data, error } = await supabase.from('offertforfragningar').delete().eq('id', id).select('id')
   kasta(error)
   if (!data?.length) throw new Fel('Styrelsen har valt en offert. Ångra valet först, om arbetet ska tas bort.')
+}
+// Bara rutan som kryssades. Annars skrivs det någon annan har ändrat i samma offert över.
+export async function kryssaOffert(id: string, falt: 'fskatt' | 'forsakring' | 'referenser', pa: boolean) {
+  kasta((await supabase.from('offerter').update({ [falt]: pa }).eq('id', id)).error)
 }
 export async function sparaOffert(foreningId: string, arbeteId: string, id: string | null, d: NyOffert) {
   const rad = {

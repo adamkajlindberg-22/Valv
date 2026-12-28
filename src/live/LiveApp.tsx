@@ -67,7 +67,7 @@ import {
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaEgetOrgnr, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
@@ -92,6 +92,7 @@ import { arStyrsamAdmin, forvaldFelsida, lyssnaEfterFel, sattFelsida } from './d
 // Fel som uppstår i appen skickas till Styrsam, tvättade från e-post, id, nycklar och siffror.
 lyssnaEfterFel()
 import { boendeLank, formularLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
+import { krTal } from './belopp'
 import { FalskFaktura, GrundSvarFormular, GrundVal, grundSaknas, grundText, RadVidBedrageri, skrivUtBestridande, useGrundListor, Varningstecken } from './Bedrageri'
 import styrelserum from './rum/styrelserum.webp'
 import { REGISTERNAMN, varningstecken, type Tecken } from './bedrageri'
@@ -920,7 +921,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     })
     // Betalar styrelsen själv får kassören och ordföranden veta vad som är attesterat och ska betalas.
     const attBetala = data.sjalv === true && farBetala && harRoll(mig, 'kassor', 'ordforande')
-      ? data.f.filter((f) => f.status === 'attesterad' && !f.betald) : []
+      ? data.f.filter((f) => f.status === 'attesterad' && !f.betald && !f.blockerad) : []
     if (attBetala.length > 0) {
       const sen = dagarTill(attBetala[0].forfaller) < 0
       uppgifter.push({
@@ -1424,7 +1425,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         </>} />
       {farSkriva && fakturor && (ny
         ? <NyFaktura key={rattas?.id ?? 'ny'} foreningId={foreningId} fran={rattas} klar={(text) => { setNy(false); setRattas(null); if (text) { setFlik('attestera'); meddela(text); ladda() } }} />
-        : <div className="mb-8"><Knapp ikon="dokument" onClick={() => setNy(true)}>Lägg in en faktura</Knapp></div>)}
+        : <div className="mb-8"><Knapp ikon="dokument" onClick={() => setNy(true)}>{hamtaUtkast(`faktura:${foreningId}`) ? 'Fortsätt med fakturan du började på' : 'Lägg in en faktura'}</Knapp></div>)}
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p></Kort>}
       {misstankt && (
         <div className="mb-8">
@@ -1440,7 +1441,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
             const nasta: Flik = flik === 'attestera' ? 'betala' : 'attestera'
             setFlik(nasta); document.getElementById('flik-' + nasta)?.focus()
           }}>
-          {([['attestera', 'Att attestera', synas.length], ['betala', sjalv === false ? 'Attesterade' : 'Att betala', attBetala.length]] as const).map(([id, text, antal]) => (
+          {([['attestera', 'Att attestera', synas.length], ['betala', sjalv === false ? 'Attesterade' : 'Att betala', attBetala.filter((f) => !f.blockerad).length]] as const).map(([id, text, antal]) => (
             <button key={id} id={'flik-' + id} role="tab" type="button" aria-selected={flik === id} aria-controls="flikpanel" tabIndex={flik === id ? 0 : -1}
               onClick={() => setFlik(id)} className="flik">{text}<span className="antal">{antal}</span></button>
           ))}
@@ -1619,6 +1620,18 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
       {flik === 'betala' && fakturor && (
         <AttBetala visa={sokt} fakturor={attBetala} betalda={betalda} sjalv={sjalv} satSjalv={setSjalv} namn={namn} mig={mig} foreningId={foreningId} foreningNamn={mig.forening?.namn ?? ''}
           farBetala={farBetala} farSkriva={farSkriva} vantar={vantar} ladda={ladda}
+          farAvvisa={(f) => farAttestera || f.inlagdAv === mig.personId}
+          avvisad={(f, ratta) => {
+            if (ratta) { setRattas(f); setNy(true); window.scrollTo({ top: 0 }) }
+            meddela(ratta ? `Fakturan från ${f.leverantor} är avvisad. Rätta uppgifterna och spara, så läggs den in igen.` : `Fakturan från ${f.leverantor} är avvisad och ska inte betalas. Skälet står i kontrollrapporten.`)
+            ladda()
+          }}
+          falsk={(f) => {
+            setMisstankt(f)
+            meddela(f.betald ? `Fakturan från ${f.leverantor} är märkt som misstänkt bedrägeri. Ring banken direkt. Läs vad ni gör nu, överst på sidan.` : `Fakturan från ${f.leverantor} är avvisad som misstänkt bedrägeri. Läs vad ni gör nu, överst på sidan.`)
+            window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+            ladda()
+          }}
           markera={(f) => borja(f, 'betald', `Fakturan från ${f.leverantor} på ${kr(f.belopp)} markeras som betald om ${angraTid()}.`)} />
       )}
       </div>
@@ -1626,11 +1639,8 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
   )
 }
 
-// Kronor med högst två decimaler, som 12 450 eller 1 234,50. Allt annat blir NaN och avvisas.
-const beloppTal = (v: string) => {
-  const t = v.replace(/kr/gi, '').replace(/[\s\u00a0]/g, '').replace(/\.$/, '')
-  return /^\d{1,9}([.,]\d{1,2})?$/.test(t) ? Number(t.replace(',', '.')) : NaN
-}
+// Kronor med högst två decimaler, som 12 450, 12.450 eller 1 234,50. Allt annat blir NaN och avvisas.
+const beloppTal = (v: string) => krTal(v) ?? NaN
 
 const FALT = ['leverantor', 'orgnr', 'fakturanummer', 'belopp', 'bankgiro', 'ocr', 'forfaller'] as const
 type Falt = typeof FALT[number]
@@ -1639,9 +1649,12 @@ type Falt = typeof FALT[number]
 function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text: string) => void; fran?: LiveFaktura | null }) {
   const [val, setVal] = useState<Val>(tomtVal)
   // En avvisad faktura som ska läggas in igen börjar med de gamla uppgifterna. Bilden väljs på nytt.
+  const utkast = `faktura:${foreningId}`
+  const [forra, setForra] = useState(() => (fran ? null : hamtaUtkast<{ f: Record<Falt, string>; avlast: Falt[]; grund: GrundSvar | null }>(utkast)))
+  const tom = { leverantor: '', orgnr: '', fakturanummer: '', belopp: '', bankgiro: '', forfaller: '', ocr: '' }
   const [f, setF] = useState(() => fran
     ? { leverantor: fran.leverantor, orgnr: '', fakturanummer: fran.fakturanummer, belopp: String(fran.belopp).replace('.', ','), bankgiro: fran.bankgiro, forfaller: fran.forfaller, ocr: fran.ocr ?? '' }
-    : { leverantor: '', orgnr: '', fakturanummer: '', belopp: '', bankgiro: '', forfaller: '', ocr: '' })
+    : { ...tom, ...forra?.f })
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   // Avläsningen: Styrsam läser fakturan i webbläsaren och föreslår vad som ska stå i de tomma fälten.
@@ -1649,10 +1662,12 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   const formRef = useRef<HTMLFormElement>(null)
   const [felfalt, setFelfalt] = useState<Falt | 'grund' | null>(null)
   const felVid = (k: Falt | 'grund') => (felfalt === k ? fel : '')
-  const [avlast, setAvlast] = useState<Set<Falt>>(new Set())
+  const [avlast, setAvlast] = useState<Set<Falt>>(() => new Set(forra?.avlast))
   // Vad fakturan gäller, och ord i fakturans text som tyder på ett erbjudande i stället för en skuld.
   const listor = useGrundListor(foreningId)
-  const [grund, setGrund] = useState<GrundSvar | null>(null)
+  const [grund, setGrund] = useState<GrundSvar | null>(forra?.grund ?? null)
+  // Det som är ifyllt ligger kvar om telefonen ringer eller sidan laddas om. Bilden väljs om, den sparas aldrig på enheten.
+  const slang = useUtkast(utkast, { f, avlast: [...avlast], grund }, !fran && (Object.values(f).some((v) => v.trim() !== '') || grund !== null))
   const [ord, setOrd] = useState<string[]>([])
   const satt = (k: Falt) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setF((nu) => ({ ...nu, [k]: e.target.value }))
@@ -1664,15 +1679,27 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   senasteVal.current = val
   const senasteF = useRef(f)
   senasteF.current = f
+  const avlasta = useRef(avlast)
+  avlasta.current = avlast
+  const forstaFil = useRef(true)
   useEffect(() => {
+    // En annan fil är en annan faktura. Det som lästes av från den förra tas bort, det ledamoten själv har skrivit står kvar.
+    if (forstaFil.current) forstaFil.current = false
+    else if (avlasta.current.size > 0) {
+      const bort = Object.fromEntries([...avlasta.current].map((k) => [k, '']))
+      senasteF.current = { ...senasteF.current, ...bort }
+      setF((nu) => ({ ...nu, ...bort })); setAvlast(new Set())
+    }
     if (!filnyckel || valFel(senasteVal.current)) { setAvlasning('vilar'); setOrd([]); return }
     let avbruten = false
     setAvlasning('laser')
-    Promise.all([import('./avlas/las'), hamtaLeverantorer(foreningId).catch(() => [])]).then(async ([las, kanda]) => {
-      const ut = await las.lasFaktura(senasteVal.current, {}, () => avbruten)
+    Promise.all([import('./avlas/las'), hamtaLeverantorer(foreningId).catch(() => []), hamtaEgetOrgnr(foreningId).catch(() => null)]).then(async ([las, kanda, eget]) => {
+      const ut = await las.lasFaktura(senasteVal.current, { orgnr: eget }, () => avbruten)
       if (avbruten) return
       // En leverantör som styrelsen redan har lagt in känns igen på bankgirot eller organisationsnumret.
-      const kand = kanda.find((l) => (!!ut.bankgiro && l.bankgiro === ut.bankgiro) || (!!ut.orgnr && l.orgnr === ut.orgnr))
+      // Pekar de på olika leverantörer gissar Styrsam inte. Då står namnet som på fakturan.
+      const paNummer = ut.orgnr ? kanda.find((l) => l.orgnr === ut.orgnr) : undefined, paGiro = ut.bankgiro ? kanda.find((l) => l.bankgiro === ut.bankgiro) : undefined
+      const kand = paNummer && paGiro && paNummer.id !== paGiro.id ? undefined : paNummer ?? paGiro
       if (kand) ut.leverantor = kand.namn
       // Bara tomma fält fylls i. Det ledamoten själv har skrivit rörs aldrig.
       const fyllda = FALT.filter((k) => !!ut[k] && !senasteF.current[k].trim())
@@ -1713,12 +1740,13 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
       vag = await laddaUpp(foreningId, 'fakturor', await valTillFil(val))
       const id = await laggInFaktura(foreningId, { ...f, belopp, bankgiro: bankgiroForm(f.bankgiro), underlag: vag, grund: grund! })
       vag = ''
+      slang()
       const lage = await fakturaStatus(id).catch(() => null)
       const vem = f.leverantor.trim()
       klar(lage?.status !== 'sparrad' ? `Fakturan från ${vem} är sparad. En annan ledamot än du attesterar den.`
         : lage.sparrTyp === 'okand_grund' ? `Fakturan från ${vem} är sparad men spärrad, eftersom ingen har sagt vad den gäller. Den släpps när någon i styrelsen svarar på det under Fakturor.`
         : lage.sparrTyp === 'blockerad' ? `Fakturan från ${vem} är sparad men spärrad, eftersom styrelsen har spärrat leverantören som misstänkt bedrägeri. Betala inte.`
-        : lage.sparrTyp === 'varnat_bankgiro' ? `Fakturan från ${vem} är sparad men spärrad. Bankgirot har stoppats som misstänkt bedrägeri i en annan förening. Ring leverantören på numret i avtalet.`
+        : lage.sparrTyp === 'varnat_bankgiro' ? `Fakturan från ${vem} är sparad men spärrad. Bankgirot har stoppats som misstänkt bedrägeri tidigare. Ring leverantören på numret i avtalet.`
         : `Fakturan från ${vem} är sparad men spärrad, eftersom bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet. Sedan behövs två attester.`)
     } catch (err) {
       if (vag) await taBortFil(vag)
@@ -1729,6 +1757,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
   return (
     <form ref={formRef} onSubmit={spara} noValidate className="mb-10 space-y-5 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Lägg in en faktura</h2>
+      {forra && <UtkastRad borjaOm={() => { slang(); setF(tom); setAvlast(new Set()); setGrund(null); setForra(null) }}>Det du fyllde i förra gången finns kvar. Välj fakturans foto eller pdf igen.</UtkastRad>}
       <p className="text-muted">Välj fakturan först, så läser Styrsam av det den kan. Styrsam jämför bankgirot med det leverantören hade förut, och ett nytt bankgiro spärras tills någon har ringt.</p>
       <Filval etikett="Foto eller pdf av fakturan" val={val} satt={setVal}
         hjalp="På telefonen kan du fotografera direkt. Har fakturan flera sidor, ta ett foto av varje. De blir en pdf. Högst 20 MB." />
@@ -1762,7 +1791,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
       <FelRad text={felfalt ? '' : fel} />
       <div className="flex flex-wrap items-center gap-4">
         <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar fakturan' : 'Spara fakturan'}</Knapp>
-        <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
+        <Knapp variant="lank" onClick={() => { slang(); klar('') }}>Avbryt</Knapp>
       </div>
     </form>
   )

@@ -1,11 +1,12 @@
 import { FRAGA_OM } from './genvag'
 import { useMemo, useState } from 'react'
-import { DelaKnapp, Falt, Ikon, Knapp, Kort, Stampel, inmatning, useApp, useFler } from '../ui'
+import { DelaKnapp, Falt, Ikon, Knapp, Kort, Markning, Stampel, inmatning, useApp, useFler } from '../ui'
 import { ANGRA_BETALD_DAGAR, arOrdinarie, fakturaInteBetald, lokalIdag, sparaVemBetalar, type LiveFaktura, type Mig } from './data'
 import { forsta, listpapper, listtext, summa, URVAL, valj, type Urval } from './forvaltarlista.ts'
 import { skrivUtPapper } from './papper.ts'
 import { dag, dagarTill, felText, kr } from './text'
 import { oppnaFil } from './hjalp'
+import { StoppaFaktura } from './Bedrageri'
 
 // Revisorn frågar styrelsen om en faktura. Sidan Revisorns frågor öppnas med fakturan vald.
 
@@ -74,12 +75,15 @@ function TillForvaltaren({ fakturor, namn, forening }: { fakturor: LiveFaktura[]
 }
 
 // Det som är attesterat och inte betalt. Styrsam flyttar aldrig pengar: den som har betalat i banken säger till här.
-export function AttBetala({ visa, fakturor, betalda, sjalv, satSjalv, namn, mig, foreningId, foreningNamn, farBetala, farSkriva, vantar, markera, ladda }: {
+export function AttBetala({ visa, fakturor: attesterade, betalda, sjalv, satSjalv, namn, mig, foreningId, foreningNamn, farBetala, farSkriva, vantar, markera, ladda, farAvvisa, avvisad, falsk }: {
   visa: string; fakturor: LiveFaktura[]; betalda: LiveFaktura[]; sjalv: boolean | null; satSjalv: (s: boolean) => void
   namn: Record<string, string>; mig: Mig; foreningId: string; foreningNamn: string; farBetala: boolean; farSkriva: boolean
   vantar: Record<string, string>; markera: (f: LiveFaktura) => void; ladda: () => void
+  farAvvisa: (f: LiveFaktura) => boolean; avvisad: (f: LiveFaktura, ratta: boolean) => void; falsk: (f: LiveFaktura) => void
 }) {
   const { ga, meddela, meddelaFel } = useApp()
+  // Attesterade innan leverantören spärrades. De ska inte betalas och står för sig.
+  const fakturor = attesterade.filter((f) => !f.blockerad), stoppade = attesterade.filter((f) => f.blockerad)
   // visa: fakturan man valde i Sök. Listan öppnas så långt att den är med.
   const plats = (l: LiveFaktura[]) => l.findIndex((f) => f.id === visa) + 1
   const [visarBetalda, setVisarBetalda] = useState(() => plats(betalda) > 0)
@@ -102,9 +106,33 @@ export function AttBetala({ visa, fakturor, betalda, sjalv, satSjalv, namn, mig,
   const farAngra = (f: LiveFaktura) => farBetala && f.betaldAv === mig.personId && !!f.betaldMarkerad
     && Date.now() - new Date(f.betaldMarkerad).getTime() < ANGRA_BETALD_DAGAR * 864e5
 
+  const stoppa = (f: LiveFaktura) => farSkriva && !f.misstankt && <StoppaFaktura f={f} farAvvisa={farAvvisa(f)} avvisad={(ratta) => avvisad(f, ratta)} falsk={() => falsk(f)} />
+
   return (
     <>
-      {fakturor.length === 0 && (
+      {stoppade.length > 0 && (
+        <section aria-labelledby="betala-inte" className="mb-10" data-test="betala-inte">
+          <h2 id="betala-inte" className="flex items-center gap-2 text-h3 text-err"><Ikon namn="varning" className="size-6 shrink-0" />Betala inte</h2>
+          <p className="mt-1 max-w-prose text-muted">De här var redan attesterade när styrelsen spärrade leverantören som misstänkt bedrägeri.{sjalv === false ? ' Säg till förvaltaren direkt, om listan redan är lämnad.' : ''}</p>
+          <ul className="mt-4 ark">
+            {stoppade.map((f) => (
+              <li key={f.id} id={'faktura-' + f.id} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span className="font-bold">{f.leverantor}</span>
+                  <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
+                </div>
+                <p className="text-muted">Faktura {f.fakturanummer}. Bankgiro <span className="whitespace-nowrap tabular-nums">{f.bankgiro}</span>.</p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  {stoppa(f)}
+                  {sjalv !== false && farBetala && vantar[f.id] !== 'betald' && <Knapp variant="lank" onClick={() => markera(f)}>Den är redan betald</Knapp>}
+                  {f.underlag && <Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {fakturor.length === 0 && stoppade.length === 0 && (
         <p className="flex items-center gap-2 py-4 font-bold"><Ikon namn="klar" className="size-5 text-ok" />{sjalv === false ? 'Inga attesterade fakturor väntar' : 'Inget att betala just nu'}</p>
       )}
       {fakturor.length > 0 && (
@@ -150,6 +178,7 @@ export function AttBetala({ visa, fakturor, betalda, sjalv, satSjalv, namn, mig,
                       : farBetala ? <Knapp onClick={() => markera(f)}>Markera som betald</Knapp> : null)}
                     {f.underlag && <Knapp variant="lank" onClick={() => oppnaFil(f.underlag!, meddela)}>Visa fakturan</Knapp>}
                     {mig.roll === 'revisor' && <Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp>}
+                    {!vantar[f.id] && stoppa(f)}
                   </div>
                 </li>
               )
@@ -173,8 +202,12 @@ export function AttBetala({ visa, fakturor, betalda, sjalv, satSjalv, namn, mig,
                       <span className="font-serif text-h4 font-semibold tabular-nums">{kr(f.belopp)}</span>
                     </div>
                     <p className="text-muted">Faktura {f.fakturanummer}. Markerad som betald {dag(f.betald!)} av {f.betaldAv === mig.personId ? 'dig' : fornamn(namn, f.betaldAv)}.</p>
+                    {f.misstankt && <p className="mt-1"><Markning>Misstänkt bedrägeri</Markning></p>}
+                    <div className="flex flex-wrap items-center gap-x-6">
                     {farAngra(f) && <Knapp variant="lank" disabled={angrar === f.id} onClick={() => inteBetald(f)}>Den är inte betald<span className="sr-only">, fakturan från {f.leverantor}</span></Knapp>}
                     {mig.roll === 'revisor' && <Knapp variant="lank" onClick={() => fragaOm(f.id)}>Fråga styrelsen om fakturan<span className="sr-only"> från {f.leverantor}</span></Knapp>}
+                    {stoppa(f)}
+                    </div>
                   </li>
                 ))}
               </ul>

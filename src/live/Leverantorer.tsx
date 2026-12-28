@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import { useHitta } from './nyhetforslag'
-import { sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, hamtaStyrelsen, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
+import { andraLeverantor, taBortLeverantor, sattLeverantorTelefon, arOrdinarie, avvisaLeverantor, bekraftaBedrageri, foreslaLeverantor, godkannLeverantor, hamtaLeverantorer, hamtaNamn, hamtaRapporter, hamtaStyrelsen, havBlockering, type Leverantor, type Mig, type Rapport } from './data'
 import { skrivUtBestridande } from './Bedrageri'
 import { dagIhop as dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
@@ -190,13 +190,14 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
             : (
               <ul className="mt-4 ark">
                 {kanda.slice(0, visade.visas).map((l) => (
-                  <li key={l.id} data-traff={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <span className="min-w-0">
+                  <li key={l.id} data-traff={l.id} className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                    <span className="mr-auto min-w-0">
                       <span className="block font-bold">{l.namn}</span>
                       {l.orgnr && <span className="block text-help text-muted">Organisationsnummer {l.orgnr}</span>}
                     </span>
                     <span className="whitespace-nowrap tabular-nums">Bankgiro <span className="font-bold">{l.bankgiro}</span></span>
                     <TelefonRad l={l} farSkriva={farSkriva} vem={vem} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
+                    {farSkriva && <Ratta l={l} ordinarie={ordinarie} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />}
                   </li>
                 ))}
               </ul>
@@ -208,9 +209,16 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
       {utan.length > 0 && (
         <section aria-labelledby="utan" className="mt-12">
           <h2 id="utan" className="text-h3">Utan bekräftat bankgiro</h2>
-          <p className="mt-1 text-muted">Leverantörer som har en spärrad faktura. Bankgirot bekräftas under Fakturor när någon har ringt leverantören.</p>
+          <p className="mt-1 max-w-prose text-muted">Nästa faktura från dem spärras tills någon har ringt leverantören. Spara numret från avtalet, så står det på fakturan när det är dags att ringa.</p>
           <ul className="mt-4 ark">
-            {utan.map((l) => <li key={l.id} data-traff={l.id} className="font-bold">{l.namn}</li>)}
+            {utan.map((l) => (
+              <li key={l.id} data-traff={l.id} className="flex flex-wrap items-baseline gap-x-6">
+                <span className="block w-full font-bold">{l.namn}</span>
+                {l.orgnr && <span className="block w-full text-help text-muted">Organisationsnummer {l.orgnr}</span>}
+                <TelefonRad l={l} farSkriva={farSkriva} vem={vem} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />
+                {farSkriva && <Ratta l={l} ordinarie={ordinarie} klar={(text) => { meddela(text); setVersion((v) => v + 1) }} />}
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -219,7 +227,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
 }
 
 function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: string) => void }) {
-  const [f, setF] = useState({ namn: '', orgnr: '', bankgiro: '' })
+  const [f, setF] = useState({ namn: '', orgnr: '', bankgiro: '', telefon: '' })
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const satt = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
@@ -228,10 +236,12 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
     if (f.namn.trim().length < 2) { setFel('Skriv leverantörens namn.'); return }
     const bg = bankgiroForm(f.bankgiro)
     if (!/^\d{3,4}-\d{4}$/.test(bg)) { setFel('Skriv bankgirot med sju eller åtta siffror, till exempel 5512-0937.'); return }
+    if (f.telefon.trim() && !TELEFON.test(f.telefon.trim())) { setFel('Skriv telefonnumret med siffror, eller lämna fältet tomt.'); return }
     setFel(''); setSparar(true)
     try {
-      await foreslaLeverantor(foreningId, { ...f, bankgiro: bg })
-      klar(`${f.namn.trim()} är inlagd med bankgiro ${bg}. Det gäller när en annan ledamot har godkänt det. Den ledamoten ser det på Idag.`)
+      const id = await foreslaLeverantor(foreningId, { ...f, bankgiro: bg })
+      const utanNummer = f.telefon.trim() !== '' && !(await sattLeverantorTelefon(id, f.telefon).then(() => true, () => false))
+      klar(`${utanNummer ? 'Telefonnumret sparades inte, försök igen vid leverantören. ' : ''}${f.namn.trim()} är inlagd med bankgiro ${bg}. Det gäller när en annan ledamot har godkänt det. Den ledamoten ser det på Idag.`)
     } catch (err) {
       setFel(`Leverantören sparades inte. ${felText(err)}`)
       setSparar(false)
@@ -246,12 +256,50 @@ function NyLeverantor({ foreningId, klar }: { foreningId: string; klar: (text: s
         <input value={f.orgnr} onChange={satt('orgnr')} maxLength={11} inputMode="numeric" autoComplete="off" className={inmatning} />
       </Falt>
       <Falt etikett="Bankgiro"><input required value={f.bankgiro} onChange={satt('bankgiro')} inputMode="numeric" maxLength={9} autoComplete="off" className={inmatning} /></Falt>
+      <Falt etikett="Telefonnummer från avtalet" hjalp="Frivilligt. Det visas när en faktura är spärrad och någon ska ringa. Ta det aldrig från en faktura.">
+        <input type="tel" inputMode="tel" value={f.telefon} onChange={satt('telefon')} maxLength={20} autoComplete="off" className={inmatning} />
+      </Falt>
       <p className="flex items-start gap-2 text-muted"><Ikon namn="profil" className="mt-0.5 size-5 shrink-0" />En annan ledamot godkänner bankgirot innan det gäller.</p>
       <FelRad text={fel} />
       <div className="flex flex-wrap items-center gap-4">
         <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar leverantören' : 'Spara leverantören'}</Knapp>
         <Knapp variant="lank" onClick={() => klar('')}>Avbryt</Knapp>
       </div>
+    </form>
+  )
+}
+
+const TELEFON = /^[0-9+][0-9 ()-]{5,19}$/
+
+// Namnet eller numret blev fel. Bankgirot ändras aldrig här, det går bara med ett samtal och två ledamöter.
+function Ratta({ l, ordinarie, klar }: { l: Leverantor; ordinarie: boolean; klar: (text: string) => void }) {
+  const [oppen, setOppen] = useState<'' | 'ratta' | 'bort'>('')
+  const [namn, setNamn] = useState(l.namn), [orgnr, setOrgnr] = useState(l.orgnr ?? '')
+  const [fel, setFel] = useState(''), [sparar, setSparar] = useState(false)
+  const gor = async (vad: () => Promise<void>, text: string) => {
+    setFel(''); setSparar(true)
+    try { await vad(); setOppen(''); klar(text) } catch (e) { setFel(felText(e)) }
+    setSparar(false)
+  }
+  if (oppen === '') return <Knapp variant="lank" onClick={() => { setNamn(l.namn); setOrgnr(l.orgnr ?? ''); setFel(''); setOppen('ratta') }}>Rätta<span className="sr-only"> uppgifterna om {l.namn}</span></Knapp>
+  return (
+    <form noValidate className="mt-2 w-full space-y-4" data-test="ratta-leverantor" onSubmit={(e) => { e.preventDefault(); if (namn.trim().length < 2) { setFel('Skriv leverantörens namn.'); return } void gor(() => andraLeverantor(l.id, { namn, orgnr }), `Uppgifterna om ${namn.trim()} är rättade.`) }}>
+      <Falt etikett="Leverantör"><input required className={inmatning} value={namn} maxLength={200} autoComplete="off" onChange={(e) => setNamn(e.target.value)} /></Falt>
+      <Falt etikett="Organisationsnummer" hjalp="Frivilligt."><input className={inmatning} value={orgnr} maxLength={13} inputMode="numeric" autoComplete="off" onChange={(e) => setOrgnr(e.target.value)} /></Falt>
+      <FelRad text={fel} />
+      {oppen === 'bort' ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <span className="font-bold">Ta bort {l.namn}?</span>
+          <Knapp disabled={sparar} onClick={() => void gor(() => taBortLeverantor(l.id), `${l.namn} är borttagen.`)}>Ja, ta bort</Knapp>
+          <Knapp variant="lank" onClick={() => setOppen('ratta')}>Nej</Knapp>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Knapp type="submit" disabled={sparar}>Spara</Knapp>
+          <Knapp variant="lank" onClick={() => setOppen('')}>Avbryt</Knapp>
+          {ordinarie && <Knapp variant="lank" onClick={() => { setFel(''); setOppen('bort') }}>Ta bort leverantören</Knapp>}
+        </div>
+      )}
     </form>
   )
 }
@@ -284,11 +332,13 @@ function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boo
     </form>
   )
   return (
+    <>
     <span className="block w-full text-help text-muted" data-test="telefon">
       {l.telefon
         ? <>Telefon <a href={`tel:${l.telefon.replace(/[^0-9+]/g, '')}`} className="py-3 font-bold text-ink underline">{l.telefon}</a>, från avtalet{l.telefonAv ? `, sparat av ${vem(l.telefonAv).toLowerCase() === 'du' ? 'dig' : vem(l.telefonAv)}` : ''}. </>
         : 'Inget telefonnummer sparat. '}
-      {farSkriva && <span className="block"><Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp></span>}
     </span>
+    {farSkriva && <Knapp variant="lank" onClick={() => setOppen(true)}>{l.telefon ? 'Ändra numret' : 'Lägg in numret från avtalet'}<span className="sr-only"> till {l.namn}</span></Knapp>}
+    </>
   )
 }

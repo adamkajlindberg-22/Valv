@@ -4,7 +4,7 @@ import { hamtaUtkast, useUtkast } from '../utkast'
 import { sattKostnadsslag, sparaBudget, sparaUtfall } from './data'
 import { arIn, arsnamn, FAKTURASLAG, IN, period, radnamn, rakna, slagFor, SLAGNAMN, summaPerSlag, tips, UT, type Budget, type Budgetrad, type Grund, type Slag } from './budget'
 import { FelRad } from './FelRad'
-import { tal } from './lan'
+import { krTal as tal } from './belopp'
 import { datumIhop, felText, kr } from './text'
 
 /* Beloppen i budgeten och utfallet under året. Där Styrsam redan vet något står det under fältet, med en knapp som fyller i det. */
