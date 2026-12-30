@@ -26,6 +26,7 @@ Attesterna och loggen är räkenskapsinformation när de är föreningens attest
 - Att radera för gott kräver att två i styrelsen säger ja. Ett ja gäller i 30 dagar.
 - Protokoll, stadgar och årsredovisningar sparas för gott. Ett som lades in av misstag kan läggas i papperskorgen det första dygnet, men inte senare.
 - Bilden av en faktura kan inte tas bort så länge fakturan finns.
+- När föreningen har slutat med Styrsam finns allt kvar i tolv månader. Begär styrelsen att allt raderas tidigare väntar Styrsam ändå en månad. Alla i styrelsen får besked, och en ordinarie ledamot kan stoppa det.
 
 Skyddet sitter i databasen, så det gäller även om någon försöker gå runt appen.
 

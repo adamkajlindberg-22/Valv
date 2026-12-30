@@ -6651,4 +6651,96 @@ do $$ declare fo uuid := (select f from ab87); d date; begin
 end $$;
 do $$ begin raise notice 'ok 87: beställa, ändra fakturauppgifter, fakturera, betala, säga upp, ångra och beställa igen'; end $$;
 
+-- ---------------------------------------------------------------------------
+-- 88. När en förening har slutat: besked, ånger och radering av allt, men aldrig för en förening som använder Styrsam
+-- ---------------------------------------------------------------------------
+create temp table ra88 (f uuid, annan uuid); insert into ra88 values ('20000000-0000-0000-0000-000000000083', '20000000-0000-0000-0000-000000000082');
+grant select on ra88 to authenticated;
+delete from public.abonnemang where forening_id = (select f from ra88);
+insert into public.abonnemang (forening_id, prov_till) select f, current_date + 20 from ra88;
+-- En person som bara finns i den här föreningen, och lite av det som brukar vara låst.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000088', 'ensam88@exempel.se');
+insert into public.personer (id, auth_user_id, namn, epost) values ('10000000-0000-0000-0000-000000000088', '00000000-0000-0000-0000-000000000088', 'Ensam Ek', 'ensam88@exempel.se');
+insert into public.roller (forening_id, person_id, roll, mandat_fran) select f, '10000000-0000-0000-0000-000000000088', 'ledamot', current_date - 10 from ra88;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000088"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ra88); begin
+  perform pg_temp.nekas(format('select public.begar_radering(%L)', fo), 'en ledamot begärde radering utan styrelsebeslut');
+  if public.raderas_den(fo) is not null then raise exception 'FEL: en förening som provar har en raderingsdag'; end if;
+  if public.begar_radering(fo, 'Styrelsemöte 3, paragraf 4') <> current_date + 30 then raise exception 'FEL: raderingen ska ske om 30 dagar'; end if;
+  perform pg_temp.nekas(format('select public.begar_radering(%L, ''Styrelsemöte 3'')', fo), 'radering begärdes två gånger');
+  perform pg_temp.nekas(format('select public.admin_radera_forening(%L, ''Brf'')', fo), 'en ledamot raderade föreningen');
+  perform pg_temp.nekas(format('select public.admin_besked_lamnat(%L)', fo), 'en ledamot markerade beskedet som lämnat');
+  perform pg_temp.nekas('select * from public.admin_raderade()', 'en ledamot såg kvittona');
+  perform pg_temp.nekas(format('select public.skicka_raderingsbesked(%L)', fo), 'en ledamot skickade beskedet för hand');
+  perform public.angra_radering(fo);
+  if public.raderas_den(fo) is not null then raise exception 'FEL: begäran togs inte tillbaka'; end if;
+  perform pg_temp.nekas(format('select public.angra_radering(%L)', fo), 'en begäran som inte finns togs tillbaka');
+  perform public.begar_radering(fo, 'Styrelsemöte 3, paragraf 4');
+end $$;
+-- Den som inte är med i föreningen får inget veta, och den andra föreningen använder Styrsam.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ra88); begin
+  if public.raderas_den(fo) is not null then raise exception 'FEL: en utomstående såg raderingsdagen'; end if;
+  perform pg_temp.nekas(format('select public.angra_radering(%L)', fo), 'en utomstående tog tillbaka begäran');
+end $$;
+reset role; update public.abonnemang set radering_besked = null where forening_id = (select f from ra88); set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ra88); an uuid := (select annan from ra88); n text; r record; begin
+  select x.namn into n from public.admin_abonnemang() x where x.forening_id = fo;
+  select * into r from public.admin_abonnemang() x where x.forening_id = fo;
+  if r.gor <> 'besked' or r.kontakt is null or r.radering_begard_av_namn <> 'Ensam Ek' then raise exception 'FEL: beskedet som inte gick iväg syns inte: %', r; end if;
+  perform pg_temp.nekas(format('select public.admin_radera_forening(%L, %L)', fo, n), 'föreningen raderades utan besked');
+  if public.admin_besked_lamnat(fo) <> current_date + 30 then raise exception 'FEL: 30 dagar från beskedet'; end if;
+  perform pg_temp.nekas(format('select public.admin_besked_lamnat(%L)', fo), 'beskedet lämnades två gånger');
+  perform pg_temp.nekas(format('select public.admin_radera_forening(%L, %L)', fo, n), 'föreningen raderades innan månaden gått');
+  select x.namn into n from public.admin_abonnemang() x where x.forening_id = an;
+  perform pg_temp.nekas(format('select public.admin_radera_forening(%L, %L)', an, n), 'en förening som använder Styrsam raderades');
+  perform pg_temp.nekas(format('select public.admin_besked_lamnat(%L)', an), 'besked om radering till en förening som använder Styrsam');
+  if public.overgiven_fil(fo || '/protokoll.pdf') then raise exception 'FEL: driften kommer åt filer från en förening som finns'; end if;
+end $$;
+-- En beställning stoppar raderingen, liksom ett längre prov.
+reset role;
+do $$ declare fo uuid := (select f from ra88); begin
+  update public.abonnemang set prov_till = prov_till + 1 where forening_id = fo;
+  if (select radering_begard is not null or radering_besked is not null from public.abonnemang where forening_id = fo) then raise exception 'FEL: ett längre prov stoppade inte raderingen'; end if;
+  -- Tolv månader efter att provet tog slut, med en månad kvar: natten skickar beskedet när mejlen är på.
+  update public.abonnemang set prov_till = (current_date + 20 - interval '12 months')::date where forening_id = fo;
+  if public.radering_av_datum(fo) <> current_date + 20 then raise exception 'FEL: tolv månader räknas fel: %', public.radering_av_datum(fo); end if;
+  perform public.varna_om_radering();
+  update public.abonnemang set radering_besked = now() - interval '40 days', prov_till = prov_till where forening_id = fo;
+  update public.abonnemang set prov_till = (current_date - interval '12 months')::date where forening_id = fo;
+  update public.abonnemang set radering_besked = now() - interval '31 days' where forening_id = fo;
+end $$;
+insert into public.offertforfragningar (id, forening_id, rubrik) select '88000000-0000-0000-0000-000000000001', f, 'Tak' from ra88;
+insert into public.offerter (id, forening_id, forfragan_id, anbudsgivare, pris) select '88000000-0000-0000-0000-000000000002', f, '88000000-0000-0000-0000-000000000001', 'Takfirman', 1000 from ra88;
+update public.offertforfragningar set vald_offert = '88000000-0000-0000-0000-000000000002' where id = '88000000-0000-0000-0000-000000000001';
+set local role authenticated;
+do $$ declare fo uuid := (select f from ra88); r record; k int; begin
+  select * into r from public.admin_abonnemang() x where x.forening_id = fo;
+  if r.gor <> 'radera' then raise exception 'FEL: raderingen syns inte: %', r; end if;
+  perform pg_temp.nekas(format('select public.admin_radera_forening(%L, ''Fel namn'')', fo), 'raderades med fel namn');
+  perform public.admin_radera_forening(fo, upper(r.namn));
+  if not public.overgiven_fil(fo || '/protokoll.pdf') then raise exception 'FEL: filerna går inte att ta bort efteråt'; end if;
+  if public.overgiven_fil((select annan from ra88) || '/protokoll.pdf') then raise exception 'FEL: driften kommer åt en annan förenings filer'; end if;
+  select konton into k from public.admin_raderade() where id = fo;
+  if k is distinct from 1 then raise exception 'FEL: bara den som inte har något annat uppdrag ska tas bort: %', k; end if;
+  perform public.admin_filer_borta(fo);
+  if (select filer_borta from public.admin_raderade() where id = fo) is null then raise exception 'FEL: kvittot saknas'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$ begin if public.overgiven_fil((select f from ra88) || '/protokoll.pdf') then raise exception 'FEL: en ordförande kommer åt en raderad förenings filer'; end if; end $$;
+reset role;
+do $$ declare fo uuid := (select f from ra88); t record; n bigint; begin
+  for t in select c.table_name from information_schema.columns c join information_schema.tables b using (table_schema, table_name)
+           where c.table_schema = 'public' and c.column_name = 'forening_id' and b.table_type = 'BASE TABLE' loop
+    execute format('select count(*) from public.%I where forening_id = $1', t.table_name) into n using fo;
+    if n > 0 then raise exception 'FEL: % rader är kvar i % efter raderingen', n, t.table_name; end if;
+  end loop;
+  if exists (select 1 from public.foreningar where id = fo) or exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000088')
+     or exists (select 1 from public.personer where id = '10000000-0000-0000-0000-000000000088') then raise exception 'FEL: föreningen eller kontot är kvar'; end if;
+  if not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000091') then raise exception 'FEL: en person med uppdrag i en annan förening togs bort'; end if;
+end $$;
+do $$ begin raise notice 'ok 88: besked, ånger och radering när en förening har slutat, och aldrig annars'; end $$;
+
 rollback;

@@ -426,11 +426,13 @@ function Huvudmeny({ plats }: { plats: 'uppe' | 'nere' }) {
 export function LiveFormular({ nyckel, oppnaArende, vill = new URLSearchParams(location.search).get('vill') ?? undefined }: { nyckel: string; oppnaArende?: (nyckel: string) => void; vill?: string }) {
   const [info, setInfo] = useState<{ namn: string; samfallighet: boolean; jour: string | null; svarar: boolean } | null | undefined>(undefined)
   const [fel, setFel] = useState('')
-  useEffect(() => { formularForening(nyckel).then(setInfo, (e) => setFel(felText(e))) }, [nyckel])
+  const hamta = useCallback(() => { setFel(''); formularForening(nyckel).then(setInfo, (e) => setFel(felText(e))) }, [nyckel])
+  useEffect(() => { hamta() }, [hamta])
   if (fel || info === null) {
     return (
       <Ram>
         <Sidhuvud titel={fel ? 'Formuläret kunde inte öppnas' : 'Formuläret hittades inte'} ingress={fel || 'Länken kan vara felskriven eller gammal. Skanna QR-koden på anslagstavlan igen, eller lägg en lapp i styrelsens brevlåda.'} />
+        {fel && <Knapp variant="primar" onClick={hamta}>Försök igen</Knapp>}
       </Ram>
     )
   }

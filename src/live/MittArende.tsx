@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, Stampel } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { boendeFel as felText, Boenderam as Sida, Mejlval, NY_LANK } from './Boendeband'
+import { boendeFel as felText, Boenderam as Sida, Laddfel, Mejlval, NY_LANK } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
 import { dagOchTid } from './text'
 
@@ -28,10 +28,9 @@ export function MittArende({ nyckel }: { nyckel: string }) {
 
   if (fel && !a) {
     return (
-      <Sida forening="" titel="Länken fungerar inte">
-        <p className="mt-4">{fel}</p>
-        <p className="mt-4">Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte kan du skriva ett nytt ärende med QR-koden på anslagstavlan, eller lägga en lapp i styrelsens brevlåda.</p>
-      </Sida>
+      <Laddfel fel={fel} titel="Länken fungerar inte" igen={hamta}>
+        Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte kan du skriva ett nytt ärende med QR-koden på anslagstavlan, eller lägga en lapp i styrelsens brevlåda.
+      </Laddfel>
     )
   }
   if (!a) return <Sida forening=""><p className="text-muted" role="status">Hämtar ditt ärende</p></Sida>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { DelaKnapp, inmatning, Knapp, LANK_SOM_KNAPP, Logo } from '../ui'
 import trapphus from './rum/trapphus.webp'
+import { felText, INGET_SVAR } from './text'
 
 // Överst på sidorna som boende når utan konto: trapphuset ur Styrsams hus, föreningens namn och rubriken.
 // Samma rum som på hemsidan och över styrelsens sida Ärenden.
@@ -33,11 +34,21 @@ export function Boenderam({ forening, titel, under, children }: { forening: stri
   )
 }
 
-// Felen från databasen är skrivna för människor. Allt annat är oftast att uppkopplingen brast.
 // När föreningen har bytt länken till formuläret får den som har en gammal länk inte den nya här.
 export const NY_LANK = 'Skanna QR-koden på anslaget där du bor, eller fråga styrelsen efter den nya länken.'
 
-export const boendeFel = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
+export const boendeFel = felText
+
+// En länk som inte finns och ett nät som brast är två olika saker. Den som bara tappat nätet ska inte leta efter en ny länk.
+export function Laddfel({ fel, titel, igen, children }: { fel: string; titel: string; igen: () => void; children: ReactNode }) {
+  const nat = fel === INGET_SVAR
+  return (
+    <Boenderam forening="" titel={nat ? 'Sidan gick inte att hämta' : titel}>
+      <p>{fel}</p>
+      {nat ? <div className="mt-5" data-test="laddfel-igen"><Knapp variant="primar" onClick={igen}>Försök igen</Knapp></div> : <p className="mt-4">{children}</p>}
+    </Boenderam>
+  )
+}
 
 // Den boendes egen länk. Visas en gång, här, och går att spara innan sidan stängs.
 export function EgenLank({ over, rubrik, text, lank, knapp, titel, mejladTill, tappad = 'styrelsen kan inte se den', slut, oppna }: { over?: string; rubrik: string; text: string; lank: string; knapp: string; titel: string; mejladTill: string; tappad?: string; slut: string; oppna?: (lank: string) => void }) {

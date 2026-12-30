@@ -1,6 +1,6 @@
 import { krTal } from './belopp'
 import { useEffect, useRef, useState } from 'react'
-import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, useFler, Vaxel, UtkastRad } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, Falt, Ikon, Installningar, inmatning, Knapp, Kort, Lankkort, Markning, Mer, Sidhuvud, Skelett, useApp, useFler, useOsparat, Vaxel, UtkastRad } from '../ui'
 import { useHitta } from './nyhetforslag'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
@@ -287,6 +287,7 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
   const [utkast, setUtkast] = useState<Foreningsuppgifter | null>(null)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
+  useOsparat(!!u && !!utkast && JSON.stringify(u) !== JSON.stringify(utkast))
   useEffect(() => { hamtaForeningsuppgifter(foreningId).then(setU, (e) => setFel(felText(e))) }, [foreningId])
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -408,15 +408,17 @@ export function DriftPaIdag() {
   const { ga } = useApp()
   const [antal, setAntal] = useState(0)
   const [fakturor, setFakturor] = useState(0)
+  const [radering, setRadering] = useState(0)
   useEffect(() => {
     let borta = false
     hamtaDriftlage().then((l) => { if (!borta) setAntal(l.registreringar) }, () => {})
-    hamtaAbonnemangslista().then((l) => { if (!borta) setFakturor(l.filter((a) => a.gor === 'fakturera').length) }, () => {})
+    hamtaAbonnemangslista().then((l) => { if (!borta) { setFakturor(l.filter((a) => a.gor === 'fakturera').length); setRadering(l.filter((a) => a.gor === 'besked' || a.gor === 'radera').length) } }, () => {})
     return () => { borta = true }
   }, [])
-  if (!antal && !fakturor) return null
+  if (!antal && !fakturor && !radering) return null
   const rader = [antal === 1 ? 'En förening har registrerat sig och väntar på svar.' : antal > 1 ? `${antal} föreningar har registrerat sig och väntar på svar.` : '',
-    fakturor === 1 ? 'En förening ska få sin faktura.' : fakturor > 1 ? `${fakturor} föreningar ska få sin faktura.` : ''].filter(Boolean)
+    fakturor === 1 ? 'En förening ska få sin faktura.' : fakturor > 1 ? `${fakturor} föreningar ska få sin faktura.` : '',
+    radering === 1 ? 'En förening har slutat och ska raderas.' : radering > 1 ? `${radering} föreningar har slutat och ska raderas.` : ''].filter(Boolean)
   return (
     <div className="mb-6" data-test="drift-idag">
       <Lankkort ikon="verktyg" titel="Styrsams drift" onClick={() => ga('drift')}

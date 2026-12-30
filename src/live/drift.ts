@@ -174,7 +174,8 @@ export type AdminAbonnemang = {
   leverans: 'peppol' | 'pdf' | null; mottagare: string | null; fakturaadress: string | null; referens: string | null
   bestalld: string | null; bestalldAv: string | null; bestalltEnligt: string | null; villkor: string | null
   fakturaNummer: string | null; fakturaBelopp: number | null; fakturaSkickad: string | null; fakturaForfaller: string | null
-  betaldTill: string | null; uppsagd: string | null; uppsagdAv: string | null; slutar: string | null; senasteBesok: string | null; gor: 'fakturera' | 'paminn' | null
+  betaldTill: string | null; uppsagd: string | null; uppsagdAv: string | null; slutar: string | null; senasteBesok: string | null; gor: 'fakturera' | 'paminn' | 'besked' | 'radera' | null
+  raderas: string | null; raderingBegard: string | null; raderingBegardAv: string | null; raderingBesked: string | null; kontakt: string | null
 }
 export async function hamtaAbonnemangslista(): Promise<AdminAbonnemang[]> {
   const { data, error } = await supabase.rpc('admin_abonnemang')
@@ -186,6 +187,7 @@ export async function hamtaAbonnemangslista(): Promise<AdminAbonnemang[]> {
     bestalld: r.bestalld, bestalldAv: r.bestalld_av_namn, bestalltEnligt: r.bestallt_enligt, villkor: r.villkor_version,
     fakturaNummer: r.faktura_nummer, fakturaBelopp: tal(r.faktura_belopp), fakturaSkickad: r.faktura_skickad, fakturaForfaller: r.faktura_forfaller,
     betaldTill: r.betald_till, uppsagd: r.uppsagd, uppsagdAv: r.uppsagd_av_namn, slutar: r.slutar, senasteBesok: r.senaste_besok, gor: r.gor as AdminAbonnemang['gor'],
+    raderas: r.raderas ?? null, raderingBegard: r.radering_begard ?? null, raderingBegardAv: r.radering_begard_av_namn ?? null, raderingBesked: r.radering_besked ?? null, kontakt: r.kontakt ?? null,
   }))
 }
 export async function adminFakturerad(foreningId: string, d: { nummer: string; skickad: string; forfaller: string; hushall: number | null }): Promise<number> {
@@ -200,5 +202,51 @@ export async function adminBetald(foreningId: string): Promise<string> {
 }
 export async function adminForlangProv(foreningId: string, till: string): Promise<void> {
   const { error } = await supabase.rpc('admin_forlang_prov', { p_forening: foreningId, p_till: till })
+  kasta(error)
+}
+
+/* ---------------------------------------------------------------- när en förening har slutat */
+
+export async function adminBeskedLamnat(foreningId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('admin_besked_lamnat', { p_forening: foreningId })
+  kasta(error)
+  return data as string
+}
+export type Raderad = { id: string; raderad: string; begard: boolean; konton: number; filerBorta: string | null }
+export async function hamtaRaderade(): Promise<Raderad[]> {
+  const { data, error } = await supabase.rpc('admin_raderade')
+  kasta(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ id: r.id as string, raderad: r.raderad as string, begard: !!r.begard, konton: Number(r.konton), filerBorta: (r.filer_borta as string | null) ?? null }))
+}
+
+// Filerna ligger i mappar under föreningens id. Lagringen listar en mapp i taget och tar bort högst tusen filer åt gången.
+async function filerUnder(hink: string, mapp: string): Promise<string[]> {
+  const alla: string[] = []
+  for (let fran = 0; ; fran += 1000) {
+    const { data, error } = await supabase.storage.from(hink).list(mapp, { limit: 1000, offset: fran })
+    if (error) throw new Error(error.message)
+    // En mapp har inget id, en fil har det.
+    for (const x of data ?? []) { if (x.id) alla.push(`${mapp}/${x.name}`); else alla.push(...await filerUnder(hink, `${mapp}/${x.name}`)) }
+    if ((data ?? []).length < 1000) return alla
+  }
+}
+// Tar bort filerna efter en raderad förening och kvitterar först när lagringen är tom.
+export async function stadaFiler(foreningId: string): Promise<number> {
+  let antal = 0
+  for (const hink of ['dokument', 'inspelningar']) {
+    const vagar = await filerUnder(hink, foreningId)
+    for (let i = 0; i < vagar.length; i += 200) {
+      const { error } = await supabase.storage.from(hink).remove(vagar.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+    }
+    if (vagar.length && (await filerUnder(hink, foreningId)).length) throw new Error('Filer är kvar')
+    antal += vagar.length
+  }
+  const { error } = await supabase.rpc('admin_filer_borta', { p_forening: foreningId })
+  kasta(error)
+  return antal
+}
+export async function adminRadera(foreningId: string, namn: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_radera_forening', { p_forening: foreningId, p_namn: namn })
   kasta(error)
 }

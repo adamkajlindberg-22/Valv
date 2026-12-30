@@ -44,7 +44,18 @@ En månad innan året är slut får föreningen märket **Skicka fakturan** igen
 
 Föreningen säger upp i appen, under Abonnemang. Det syns i listan med datum, vem som sade upp och vilken dag det slutar. Säger någon upp på telefon eller i mejl: be en ordförande eller firmatecknare göra det i appen, så att det blir rätt person och rätt dag. Kan de inte logga in: svara på mejlet med vilken dag abonnemanget slutar och hjälp dem in.
 
-Efter sista dagen är Styrsam i läsläge. Föreningen kan läsa och ta ut allt, och beställa igen.
+Efter sista dagen är Styrsam i läsläge. Föreningen kan läsa och ta ut allt i tolv månader, och beställa igen.
+
+## Radering
+
+Tolv månader efter att Styrsam har slutat ska allt raderas, eller tidigare om styrelsen har begärt det. Styrsam raderar aldrig något av sig självt. Det gör du på sidan Drift, och bara när databasen släpper fram det:
+
+1. En månad innan mejlar Styrsam alla i styrelsen. Gick mejlet inte iväg får föreningen märket **Lämna besked**. Mejla eller ring då ordföranden och tryck på Jag har lämnat besked.
+2. När dagen har kommit får föreningen märket **Ska raderas**. Tryck på Radera föreningen och skriv föreningens namn.
+3. Styrsam tar bort allt som hör till föreningen, filerna, och kontona för dem som inte har uppdrag i en annan förening. Blir någon fil kvar står det under Raderade föreningar, med en knapp för att försöka igen.
+4. Fakturorna som du har skickat till föreningen finns kvar i fakturaprogrammet. De är Styrsams egen bokföring och sparas i sju år.
+
+En förening som provar eller betalar går inte att radera. Beställer föreningen igen, eller ångrar uppsägningen, stoppas raderingen.
 
 ## Pilotens måndagslista
 

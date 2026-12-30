@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Etikett, Ikon, inmatning, Knapp, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
+import { Etikett, Ikon, inmatning, Knapp, useApp, useOsparat, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import { bjudIn } from './data'
 import { felText } from './text'
 
@@ -39,6 +39,7 @@ export function BjudInStyrelsen({ samf, foreningId, finns, klar }: { samf: boole
 
   const andra = (id: number, del: Partial<Rad>) => setRader((rs) => rs.map((r) => r.id === id ? { ...r, ...del } : r))
   const ifyllda = rader.filter((r) => r.epost.trim())
+  useOsparat(ifyllda.length > 0)
 
   const skapa = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -77,7 +78,7 @@ export function BjudInStyrelsen({ samf, foreningId, finns, klar }: { samf: boole
       setRader(kvar)
       meddelaFel(klara.length > 0
         ? `${klara.length === 1 ? 'En inbjudan är skapad' : `${klara.length} inbjudningar är skapade`}, men ${kvar.length === 1 ? 'en gick' : `${kvar.length} gick`} inte. ${kvar.length === 1 ? 'Den står' : 'De står'} kvar i formuläret.`
-        : 'Inbjudningarna kunde inte skapas. Försök igen om en stund.')
+        : 'Inbjudningarna kunde inte skapas. Skälet står vid varje person.')
     }
     if (klara.length > 0) klar(klara)
   }

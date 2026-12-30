@@ -554,6 +554,13 @@ function kravBestallare(pid: string | null, beslut: unknown, vad: string): Svar 
   if (!ordinarieNu().includes(pid ?? '')) return fel(`Bara ordinarie ledamöter i styrelsen kan ${vad}`, '42501')
   return String(beslut ?? '').trim().length < 3 ? fel('Skriv vilket styrelsebeslut det bygger på, till exempel protokoll och paragraf', '22023') : null
 }
+const raderasDen = (): string | null => {
+  const a = db.abonnemang[0]
+  if (a.radering_begard) return dagStr(new Date(new Date((a.radering_begard as string).slice(0, 10) + 'T12:00:00').getTime() + 30 * 864e5))
+  if (abonnemangLage() !== 'slut') return null
+  const d = (a.slutar ?? a.prov_till) as string
+  return `${Number(d.slice(0, 4)) + 1}${d.slice(4)}`
+}
 const respitTill = () => abonnemangLage() === 'slut' ? dagStr(new Date(new Date((db.abonnemang[0].slutar ?? db.abonnemang[0].prov_till) + 'T12:00:00').getTime() + 30 * 864e5)) : null
 const lasLage = () => ['slut', 'last'].includes(abonnemangLage())
 const iRespit = () => { const r = respitTill(); return !!r && r >= idag() }
@@ -1219,6 +1226,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
   switch (namn) {
     case 'abonnemang_lage': return ok(harRoll(pid) ? abonnemangLage() : null)
     case 'respit_till': return ok(respitTill())
+    case 'raderas_den': return ok(harRoll(pid) ? raderasDen() : null)
     case 'far_hantera_roller': return ok(farHantera(pid))
     case 'registrera_besok': return ok(undefined, 204)
 
@@ -2475,7 +2483,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       const pris = prisniva(String(db.foreningar[0].typ ?? 'brf'), hushall).exklMoms
       const jag = db.personer.find((p) => p.id === pid)
       Object.assign(ab, { hushall, fakturaadress: t(a.p_fakturaadress), leverans: a.p_leverans, mottagare: m, pris_per_ar: pris, bestalld: nu(), bestalld_av_namn: jag?.namn ?? null, bestallt_enligt: t(a.p_beslut) || null, referens: t(a.p_referens) || null,
-        uppsagd: null, uppsagd_av_namn: null, slutar: null, betald_till: null, faktura_belopp: null, faktura_forfaller: null, faktura_betald: null })
+        uppsagd: null, uppsagd_av_namn: null, slutar: null, radering_begard: null, radering_begard_av_namn: null, betald_till: null, faktura_belopp: null, faktura_forfaller: null, faktura_betald: null })
       return ok(pris)
     }
     case 'andra_fakturauppgifter': {
@@ -2498,13 +2506,29 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       Object.assign(ab, { uppsagd: nu(), uppsagd_av_namn: db.personer.find((p) => p.id === pid)?.namn ?? null, slutar })
       return ok(slutar)
     }
+    case 'begar_radering': {
+      const nej = kravBestallare(pid, a.p_beslut, 'begära att allt raderas')
+      if (nej) return nej
+      const ab = db.abonnemang[0]
+      if (ab.radering_begard) return fel('Det är redan begärt att allt ska raderas', '22023')
+      if (!['prov', 'slut', 'last'].includes(abonnemangLage()) && !ab.uppsagd) return fel('Säg upp Styrsam först. Sedan går det att begära att allt raderas', '22023')
+      Object.assign(ab, { radering_begard: nu(), radering_begard_av_namn: db.personer.find((p) => p.id === pid)?.namn ?? null })
+      return ok(raderasDen())
+    }
+    case 'angra_radering': {
+      if (!ordinarieNu().includes(pid ?? '') && !farHantera(pid)) return fel('Bara ordinarie ledamöter i styrelsen kan ta tillbaka begäran', '42501')
+      const ab = db.abonnemang[0]
+      if (!ab.radering_begard) return fel('Ingen har begärt att allt ska raderas', '22023')
+      Object.assign(ab, { radering_begard: null, radering_begard_av_namn: null })
+      return ok(undefined, 204)
+    }
     case 'angra_uppsagning': {
       const nej = kravBestallare(pid, a.p_beslut, 'ångra uppsägningen')
       if (nej) return nej
       const ab = db.abonnemang[0]
       if (!ab.uppsagd) return fel('Styrsam är inte uppsagt', '22023')
       if (ab.slutar && (ab.slutar as string) < idag()) return fel('Abonnemanget har tagit slut. Beställ Styrsam på nytt', '22023')
-      Object.assign(ab, { uppsagd: null, uppsagd_av_namn: null, slutar: null })
+      Object.assign(ab, { uppsagd: null, uppsagd_av_namn: null, slutar: null, radering_begard: null, radering_begard_av_namn: null })
       return ok(undefined, 204)
     }
   }

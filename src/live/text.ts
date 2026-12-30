@@ -13,7 +13,8 @@ export const dagIhop = (iso: string) => dag(iso).replace(' ', '\u00a0')
 export const datumIhop = (iso: string) => datumMedAr(iso).replace(' ', '\u00a0')
 // En tidpunkt som ÅÅÅÅ-MM-DD i Sverige, för att räkna dagar.
 export const svDatum = (iso: string) => iso.length > 10 ? new Date(iso).toLocaleDateString('sv-SE', sv) : iso
-export const felText = (e: unknown) => e instanceof Fel ? e.message : 'Styrsam fick inget svar. Kontrollera att du är uppkopplad och försök igen.'
+export const INGET_SVAR = 'Styrsam fick inget svar. Kontrollera att du är uppkopplad och försök igen.'
+export const felText = (e: unknown) => e instanceof Fel ? e.message : INGET_SVAR
 // Hela dagar från i dag till ett datum. Samma dag är 0.
 export const dagarTill = (iso: string) => {
   const idag = new Date(lokalIdag() + 'T12:00:00').getTime()

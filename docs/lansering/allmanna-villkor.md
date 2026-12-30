@@ -39,7 +39,7 @@ Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga 
 
 - Uppgifterna tillhör föreningen. Styrsam behandlar dem bara för föreningens räkning, enligt personuppgiftsbiträdesavtalet.
 - Föreningen kan när som helst ta ut alla sina uppgifter, utan kostnad.
-- När avtalet slutar kan styrelsen läsa och ta ut uppgifterna i tolv månader. Därefter raderas de, och föreningen får besked en månad innan.
+- När avtalet slutar kan styrelsen läsa och ta ut uppgifterna i tolv månader. Därefter raderas de, och alla i styrelsen får besked en månad innan. Föreningen kan också begära i appen att allt raderas tidigare. Då raderas uppgifterna tidigast en månad efter begäran, och till dess kan en ordinarie ledamot ta tillbaka den.
 
 ## 7. Om Styrsam slutar
 

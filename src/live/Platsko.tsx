@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Lgh } from './lgh'
 import { Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Stampel, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { boendeFel, Boenderam, EgenLank, Mejlval, NY_LANK } from './Boendeband'
+import { boendeFel, Boenderam, Laddfel, EgenLank, Mejlval, NY_LANK } from './Boendeband'
 import { andraPlatsmejl, formularForening, hamtaMinKoplats, hamtaPlatskoer, lamnaPlatsko, stallIKo, svaraOmPlats, type MinKoplats, type Platskoer } from './data'
 import { antalPlatser, krText, SLAG, type Slag } from './platser'
 import { datumIhop, gemen } from './text'
@@ -30,7 +30,7 @@ type Fel = Partial<Record<'slag' | 'lgh' | 'namn' | 'kontakt' | 'server', string
 
 export function StallIKo({ nyckel, slag, oppna, hem }: { nyckel: string; slag?: string; oppna?: (nyckel: string) => void; hem?: () => void }) {
   const [info, setInfo] = useState<{ namn: string; samfallighet: boolean } & Platskoer>()
-  const [laddfel, setLaddfel] = useState('')
+  const [laddfel, setLaddfel] = useState(''), [forsok, setForsok] = useState(0)
   const utkast = `platsko:${nyckel}`, borjan: Falten = { slag: '', lgh: '', namn: '', laddning: false, onskemal: '', kontakt: '' }
   const [forra, setForra] = useState(() => hamtaUtkast<Falten>(utkast))
   const [d, setD] = useState<Falten>({ ...borjan, ...forra, ...(slag && slag in SLAG ? { slag: slag as Slag } : {}) })
@@ -42,10 +42,10 @@ export function StallIKo({ nyckel, slag, oppna, hem }: { nyckel: string; slag?: 
     let borta = false
     Promise.all([formularForening(nyckel), hamtaPlatskoer(nyckel)]).then(([f, k]) => { if (borta) return; if (f) setInfo({ namn: f.namn, samfallighet: f.samfallighet, ...k }); else setLaddfel('Länken kan vara felskriven eller gammal.') }, (e) => { if (!borta) setLaddfel(boendeFel(e)) })
     return () => { borta = true }
-  }, [nyckel])
+  }, [nyckel, forsok])
   useEffect(() => { if (info) document.title = `Ställ dig i kö · ${info.namn}` }, [info])
 
-  if (laddfel) return <Boenderam forening="" titel="Sidan hittades inte"><p>{laddfel}</p><p className="mt-4">Skanna QR-koden på anslaget i trapphuset igen, eller fråga styrelsen.</p></Boenderam>
+  if (laddfel) return <Laddfel fel={laddfel} titel="Sidan hittades inte" igen={() => { setLaddfel(''); setForsok((n) => n + 1) }}>Skanna QR-koden på anslaget i trapphuset igen, eller fråga styrelsen.</Laddfel>
   if (!info) return <Boenderam forening=""><p className="text-muted" role="status">Hämtar sidan</p></Boenderam>
   const tillbaka = hem ? <Knapp variant="lank" onClick={hem}>Till sidan från styrelsen</Knapp> : <a href={`?boende=${nyckel}`} className="inline-flex min-h-12 items-center font-bold underline decoration-brass decoration-1 underline-offset-[5px]">Till sidan från styrelsen</a>
   if (!info.koer.length) return <Boenderam forening={info.namn} titel="Ställ dig i kö"><p>Det går inte att ställa sig i kö här just nu. Fråga styrelsen om du behöver en plats.</p><div className="mt-4">{tillbaka}</div></Boenderam>
@@ -140,7 +140,7 @@ export function MinPlatsko({ nyckel, omigen }: { nyckel: string; omigen?: () => 
     return () => document.removeEventListener('visibilitychange', igen)
   }, [hamta])
   useEffect(() => { if (k) document.title = `Din plats i kön · ${k.forening}` }, [k])
-  if (fel && !k) return <Boenderam forening="" titel="Länken fungerar inte"><p>{fel}</p><p className="mt-4">Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte frågar du styrelsen.</p></Boenderam>
+  if (fel && !k) return <Laddfel fel={fel} titel="Länken fungerar inte" igen={hamta}>Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte frågar du styrelsen.</Laddfel>
   if (!k) return <Boenderam forening=""><p className="text-muted" role="status">Hämtar din plats i kön</p></Boenderam>
 
   const s = SLAG[k.slag], p = k.plats, platsen = p ? `${s.nr} ${p.beteckning}` : '', ute = k.status === 'erbjuden' && !!k.svaraSenast && k.svaraSenast < new Date().toLocaleDateString('sv-SE')

@@ -534,6 +534,35 @@ const DELAR = {
     await s.slut('Platser och kö')
   },
 
+  // Nyheter till de boende: avbryt går att ångra, ett mejl går att stoppa i tid, och ett nät som brast kallas inte för en trasig länk.
+  async nyheter(b) {
+    let s = await sida(b, { hash: 'nyheter' })
+    await s.knapp('Skriv en nyhet').click(); await s.vanta(200)
+    const form = s.p.locator('[data-test=skriv-nyhet]')
+    await form.getByLabel('Rubrik', { exact: true }).fill('Städdag i april'); await form.getByRole('textbox', { name: /^Text/ }).fill('Vi ses på gården klockan tio.')
+    await form.getByRole('button', { name: 'Avbryt' }).click(); await s.vanta(300)
+    await s.p.getByRole('button', { name: 'Ångra' }).first().click(); await s.vanta(300)
+    ok((await form.getByRole('textbox', { name: /^Text/ }).inputValue()) === 'Vi ses på gården klockan tio.', 'Avbryt går att ångra, och texten kommer tillbaka')
+    await form.getByLabel(/Mejla nyheten till/).check()
+    await form.getByRole('button', { name: 'Publicera och mejla' }).click(); await s.vanta(300)
+    ok(/mejlas till .* boende om tio sekunder/.test(await s.besked()), 'med mejl står det hur många som får det, och att det går att ångra')
+    await s.p.getByRole('button', { name: 'Ångra' }).first().click(); await s.vanta(400)
+    ok(await form.count() === 1 && !/Städdag i april/.test(await s.p.locator('[data-test=nyhet]').allInnerTexts().then((x) => x.join(' '))), 'en ångrad nyhet skickas inte, och texten finns kvar')
+    await form.getByLabel(/Mejla nyheten till/).uncheck(); await form.getByRole('button', { name: 'Publicera', exact: true }).click(); await s.vanta(900)
+    ok(/Städdag i april/.test(await s.main.innerText()), 'utan mejl syns nyheten direkt')
+    await s.slut('Från styrelsen')
+    // Den boende med dåligt nät får försöka igen, i stället för att leta efter en ny länk.
+    const nyckel = 'a'.repeat(32)
+    for (const [adress, vad] of [[`?boende=${nyckel}`, 'sidan'], [`?arende=${nyckel}`, 'ärendet'], [`?formular=${nyckel}`, 'formuläret'], [`?ko=${nyckel}`, 'kön'], [`?plats=${nyckel}`, 'platsen'], [`?nyheter=${nyckel}`, 'mejlen']]) {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE' }), p = await c.newPage()
+      await p.route('https://valv.test/**', (r) => r.abort())
+      await p.goto(B.replace('?visning', '') + adress); await p.waitForTimeout(1500)
+      const t = await p.locator('main, body').first().innerText()
+      ok(/Styrsam fick inget svar/.test(t) && !/hittades inte|Länken fungerar inte|fetch/i.test(t) && await p.getByRole('button', { name: 'Försök igen' }).count() > 0, `utan nät säger ${vad} att nätet brast, och erbjuder ett nytt försök`)
+      await c.close()
+    }
+  },
+
   // Abonnemanget hela vägen: fakturauppgifterna ändras, föreningen säger upp och ångrar sig. Överlämningen har det som ligger utanför Styrsam.
   async abonnemang(b) {
     let s = await sida(b, { hash: 'abonnemang' })
@@ -549,6 +578,18 @@ const DELAR = {
     ok(/Ta gärna ut föreningens uppgifter först/.test(await upp.innerText()), 'uppsägningen frågar en gång till och säger vad som händer med uppgifterna')
     await upp.getByRole('button', { name: /^Säg upp Styrsam för/ }).click(); await s.vanta(900)
     ok(/Uppsagt .* av Birgitta Holm\. Styrsam fungerar som vanligt till /.test(await s.main.innerText()), 'det står när och av vem, och till vilken dag Styrsam fungerar')
+    // Radera allt: en begäran som alla ser och som går att ta tillbaka.
+    const rad = s.p.locator('[data-test=radera-allt]')
+    await rad.getByRole('button', { name: 'Begär att allt raderas' }).click(); await s.vanta(200)
+    ok(/för gott efter en månad/.test(await rad.innerText()) && /ta tillbaka begäran/.test(await rad.innerText()), 'innan allt raderas står det vad som försvinner, när, och att det går att stoppa')
+    await rad.getByRole('button', { name: /^Begär att allt om/ }).click(); await s.vanta(900)
+    ok(/Birgitta Holm begärde/.test(await rad.innerText()), 'begäran säger vem och när')
+    await s.som('p6'); await s.till('idag')
+    ok(/Allt om föreningen ska raderas/.test(await s.p.locator('body').innerText()), 'alla i styrelsen ser det på varje sida, också en suppleant')
+    await s.som('p4'); await s.till('abonnemang')
+    await rad.getByRole('button', { name: 'Ta tillbaka begäran' }).click(); await s.vanta(900)
+    ok(!/Allt om föreningen ska raderas/.test(await s.p.locator('body').innerText()) && await rad.getByRole('button', { name: 'Begär att allt raderas' }).isVisible(), 'en annan ledamot kan stoppa det')
+    await s.som('p1'); await s.till('abonnemang')
     await upp.getByRole('button', { name: 'Ta tillbaka uppsägningen' }).click(); await s.vanta(900)
     ok(!/Uppsagt /.test(await s.main.innerText()) && await upp.getByRole('button', { name: 'Säg upp', exact: true }).isVisible(), 'och den går att ta tillbaka')
     // En ledamot behöver ett styrelsebeslut, en suppleant kan ingenting ändra.

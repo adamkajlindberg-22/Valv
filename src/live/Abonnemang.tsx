@@ -4,7 +4,7 @@ import { horAvDig } from './Kontakt'
 import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Punktlista, Sidhuvud, Skelett, useApp } from '../ui'
 import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from '../pris'
 import {
-  andraFakturauppgifter, angraUppsagning, bestall, sagUppAbonnemang, type Fakturauppgifter, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
+  andraFakturauppgifter, angraRadering, angraUppsagning, arLasLage, begarRadering, bestall, sagUppAbonnemang, type Fakturauppgifter, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaStyrelsen,
   type Abonnemang, type Ledamot, type LiveArende, type LiveFaktura,
   hamtaAnsokningar, hamtaPlatser, hamtaAvtal, hamtaBeslut, lokalIdag, type LiveAvtal, type LiveBeslut, hamtaAret, hamtaVemBetalar, type Arsuppgift,
   BEHORIGHET, hamtaBehorigheter, hamtaBesiktningar, hamtaLan, hamtaNamn, type Behorighet, type BehorighetTyp, type Besiktning, type Lan,
@@ -25,7 +25,7 @@ import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText,
 const harSlutat = (ab: Abonnemang) => ab.lage === 'slut' && !!ab.uppsagd
 
 function lageText(ab: Abonnemang): string {
-  if (harSlutat(ab)) return `Föreningen sade upp Styrsam, och abonnemanget tog slut ${dag(ab.slutar ?? '')}. Styrsam är i läsläge. Allt finns kvar, och ni kan beställa igen när ni vill.`
+  if (harSlutat(ab)) return `Föreningen sade upp Styrsam, och abonnemanget tog slut ${dag(ab.slutar ?? '')}. Styrsam är i läsläge. ${ab.raderas ? `Allt finns kvar till ${datumMedAr(ab.raderas)}` : 'Allt finns kvar'}, och ni kan beställa igen när ni vill.`
   // Uppsägningen syns överst så länge den gäller, så att alla i styrelsen vet.
   if (ab.uppsagd && (ab.lage === 'aktiv' || ab.lage === 'bestalld')) {
     const vem = `Uppsagt ${datumMedAr(ab.uppsagd.slice(0, 10))}${ab.uppsagdAv ? ` av ${ab.uppsagdAv}` : ''}.`
@@ -35,7 +35,7 @@ function lageText(ab: Abonnemang): string {
   const n = dagarTill(ab.provTill)
   switch (ab.lage) {
     case 'prov': return `Ni provar Styrsam gratis till ${dag(ab.provTill)}, ${dagarText(Math.max(0, n))} kvar. Inget betalas om ni inte beställer.`
-    case 'slut': return `Provperioden slutade ${dag(ab.provTill)}. Styrsam är i läsläge tills föreningen har beställt. Allt finns kvar.`
+    case 'slut': return `Provperioden slutade ${dag(ab.provTill)}. Styrsam är i läsläge tills föreningen har beställt. Allt finns kvar${ab.raderas ? ` till ${datumMedAr(ab.raderas)}` : ''}.`
     case 'bestalld': return ab.betaldTill
       ? `Styrsam var betalt till ${dag(ab.betaldTill)}. Fakturan för nästa år kommer inom en vecka.`
       : `Beställt ${dag(ab.bestalld ?? '')}${ab.bestalldAv ? ` av ${ab.bestalldAv}` : ''}. Fakturan på ${kr(inklMoms(ab.prisPerAr ?? 0))} med moms kommer inom en vecka.`
@@ -154,7 +154,7 @@ function SagUpp({ ab, bestallRatt, foreningNamn, klar }: { ab: Abonnemang; besta
             : iTid ? `Säger ni upp nu slutar Styrsam ${datumMedAr(ab.betaldTill)}.` : `Det nya året börjar om mindre än en månad, så säger ni upp nu slutar Styrsam ${datumMedAr(aretEfter)}.`}</p>
           {oppen && (
             <>
-              <p>Ta gärna ut föreningens uppgifter först, under Meny, Föreningen. De finns kvar att läsa och ta ut också efteråt, utan kostnad.</p>
+              <p>Ta gärna ut föreningens uppgifter först, under Meny, Föreningen. De finns kvar att läsa och ta ut i tolv månader efteråt, utan kostnad.</p>
               {beslutsfalt}
             </>
           )}
@@ -167,6 +167,65 @@ function SagUpp({ ab, bestallRatt, foreningNamn, klar }: { ab: Abonnemang; besta
           </div>
         </div>
       )}
+    </section>
+  )
+}
+
+// Allt om föreningen raderas på begäran, tidigast om en månad. Alla i styrelsen får veta det, och vem som helst av de ordinarie kan stoppa det.
+function RaderaAllt({ ab, bestallRatt, foreningNamn, klar }: { ab: Abonnemang; bestallRatt: BestallRatt; foreningNamn: string; klar: (text: string) => void }) {
+  const { ga } = useApp()
+  const [oppen, setOppen] = useState(false)
+  const [beslut, setBeslut] = useState('')
+  const [fel, setFel] = useState('')
+  const [jobbar, setJobbar] = useState(false)
+  const gor = async (vad: () => Promise<string>) => {
+    setFel(''); setJobbar(true)
+    try { klar(await vad()); setOppen(false); setBeslut('') } catch (f) { setFel(felText(f)) }
+    setJobbar(false)
+  }
+  const begar = () => {
+    if (bestallRatt === 'beslut' && beslut.trim().length < 3) { setFel('Skriv vilket styrelsebeslut det bygger på.'); return }
+    void gor(async () => { const d = await begarRadering(ab.foreningId, beslut); return `Allt om ${foreningNamn} raderas tidigast ${datumMedAr(d)}. Till dess kan ni ta tillbaka begäran.` })
+  }
+  return (
+    <section aria-labelledby="radera-allt" className="mt-12 border-t border-line pt-8" data-test="radera-allt">
+      <h2 id="radera-allt" className="text-h3">{ab.raderingBegard ? 'Allt ska raderas' : 'När Styrsam har slutat'}</h2>
+      <div className="mt-2 max-w-prose space-y-4">
+        {ab.raderingBegard ? (
+          <>
+            <p>{ab.raderingBegardAv ?? 'Någon i styrelsen'} begärde {datumMedAr(ab.raderingBegard.slice(0, 10))} att allt om {foreningNamn} raderas. Det sker tidigast {datumMedAr(ab.raderas ?? '')}. Ladda ner det ni vill spara innan dess. Sedan går inget att få tillbaka.</p>
+            <FelRad text={fel} />
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <Knapp variant="primar" disabled={jobbar} onClick={() => gor(async () => { await angraRadering(ab.foreningId); return 'Begäran är tillbakatagen. Ingenting raderas.' })}>{jobbar ? 'Sparar' : 'Ta tillbaka begäran'}</Knapp>
+              <Knapp variant="lank" onClick={() => ga('foreningen')}>Ladda ner uppgifterna</Knapp>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{ab.raderas ? `Ni kan läsa och ta ut allt till ${datumMedAr(ab.raderas)}. Sedan raderas uppgifterna. Alla i styrelsen får ett mejl en månad innan.`
+              : 'Efteråt kan ni läsa och ta ut allt i tolv månader. Sedan raderas uppgifterna, och alla i styrelsen får ett mejl en månad innan.'} Vill ni att det sker tidigare kan ni begära det.</p>
+            {oppen && (
+              <>
+                <p>Fakturor, protokoll, ärenden, avtal och dokument raderas för gott efter en månad. Alla i styrelsen får veta det, och till dess kan vem som helst av de ordinarie ledamöterna ta tillbaka begäran. Fakturorna och attesterna ska sparas i sju år, så ladda ner dem först.</p>
+                {bestallRatt === 'beslut' && (
+                  <label className="block max-w-md">
+                    <span className="block font-bold">Styrelsebeslutet</span>
+                    <input value={beslut} onChange={(e) => setBeslut(e.target.value)} maxLength={200} className={FALT} />
+                    <span className="mt-2 block text-help text-muted">Till exempel: Styrelsemöte 12 januari 2027, paragraf 5.</span>
+                  </label>
+                )}
+              </>
+            )}
+            <FelRad text={fel} />
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              {oppen
+                ? <><Knapp variant="fara" disabled={jobbar} onClick={begar}>{jobbar ? 'Sparar' : `Begär att allt om ${foreningNamn} raderas`}</Knapp>
+                  <Knapp variant="lank" onClick={() => { setOppen(false); setFel('') }}>Avbryt</Knapp></>
+                : <Knapp onClick={() => setOppen(true)}>Begär att allt raderas</Knapp>}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   )
 }
@@ -302,11 +361,13 @@ export function AbonnemangSida({ ab, bestallRatt, foreningNamn, uppdatera }: { a
 
       {harBestallt && farBestalla && <SagUpp ab={ab} bestallRatt={bestallRatt} foreningNamn={foreningNamn} klar={(text) => { meddela(text); uppdatera() }} />}
 
+      {farBestalla && (ab.raderingBegard || ab.uppsagd || ab.lage === 'prov' || arLasLage(ab.lage)) && <RaderaAllt ab={ab} bestallRatt={bestallRatt} foreningNamn={foreningNamn} klar={(text) => { meddela(text); uppdatera() }} />}
+
       {!harBestallt && !farBestalla && (
         <div className="mt-10"><Etikett>En ordinarie ledamot i styrelsen beställer Styrsam för styrelsens räkning.</Etikett></div>
       )}
       {!harBestallt && !harSlutat(ab) && (
-        <p className="mt-10 max-w-prose text-help text-muted">Vill ni inte fortsätta behöver ni inte göra något. Efter provperioden kan ni fortfarande läsa och ta ut allt, men inte lägga till något nytt.</p>
+        <p className="mt-10 max-w-prose text-help text-muted">Vill ni inte fortsätta behöver ni inte göra något. Efter provperioden kan ni läsa och ta ut allt i tolv månader, men inte lägga till något nytt.</p>
       )}
     </div>
   )

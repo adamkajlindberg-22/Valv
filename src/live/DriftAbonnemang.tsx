@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { angraTid, avbrytUppskjutet, Falt, inmatning, Knapp, Kort, Markning, Mer, skjutUpp, useApp } from '../ui'
 import { inklMoms } from '../pris'
-import { adminBetald, adminFakturerad, adminForlangProv, hamtaAbonnemangslista, type AdminAbonnemang } from './drift'
+import { adminBeskedLamnat, adminBetald, adminFakturerad, adminForlangProv, adminRadera, hamtaAbonnemangslista, hamtaRaderade, stadaFiler, type AdminAbonnemang, type Raderad } from './drift'
 import { lokalIdag, type Lage } from './data'
 import { FelRad } from './FelRad'
 import { dag, dagarText, dagarTill, datumMedAr, felText, kr } from './text'
@@ -65,9 +65,37 @@ function Fakturan({ a, klar }: { a: AdminAbonnemang; klar: (text?: string) => vo
   )
 }
 
+const GOR: Record<NonNullable<AdminAbonnemang['gor']>, string> = { fakturera: 'Skicka fakturan', paminn: 'Obetald', besked: 'Lämna besked', radera: 'Ska raderas' }
+
+// Raderar allt om en förening som har slutat. Databasen säger nej om föreningen använder Styrsam eller inte har fått sitt besked.
+function Radera({ a, klar }: { a: AdminAbonnemang; klar: (text?: string) => void }) {
+  const [namn, setNamn] = useState('')
+  const [fel, setFel] = useState('')
+  const [jobbar, setJobbar] = useState(false)
+  const radera = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (namn.trim().toLowerCase() !== a.namn.toLowerCase()) { setFel('Skriv föreningens namn precis som det står.'); return }
+    setFel(''); setJobbar(true)
+    try { await adminRadera(a.foreningId, namn.trim()) } catch (f) { setFel(felText(f)); setJobbar(false); return }
+    try { const n = await stadaFiler(a.foreningId); klar(`${a.namn} är raderad, med ${n === 1 ? 'en fil' : `${n} filer`}.`) }
+    catch { klar(`${a.namn} är raderad, men några filer är kvar. Ta bort dem under Raderade föreningar.`) }
+  }
+  return (
+    <form noValidate onSubmit={radera} className="mt-4 max-w-md space-y-4" data-test="drift-radera">
+      <p>Fakturor, protokoll, ärenden, dokument och filer försvinner. Personer som inte har något uppdrag i en annan förening tas också bort, med sina konton. Det går inte att ångra.</p>
+      <Falt etikett={`Skriv ${a.namn} för att bekräfta`}><input value={namn} autoComplete="off" onChange={(e) => setNamn(e.target.value)} className={inmatning} /></Falt>
+      <FelRad text={fel} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Knapp type="submit" variant="fara" disabled={jobbar}>{jobbar ? 'Raderar' : 'Radera allt för gott'}</Knapp>
+        <Knapp variant="lank" onClick={() => klar()}>Avbryt</Knapp>
+      </div>
+    </form>
+  )
+}
+
 function Rad({ a, uppdatera }: { a: AdminAbonnemang; uppdatera: () => void }) {
   const { meddela, meddelaFel } = useApp()
-  const [oppen, setOppen] = useState<'' | 'faktura' | 'prov'>('')
+  const [oppen, setOppen] = useState<'' | 'faktura' | 'prov' | 'radera'>('')
   const [till, setTill] = useState(a.provTill)
   const [vantar, setVantar] = useState(false)
   const obetald = a.lage === 'fakturerad' || a.lage === 'obetald' || a.lage === 'last'
@@ -82,6 +110,11 @@ function Rad({ a, uppdatera }: { a: AdminAbonnemang; uppdatera: () => void }) {
     })
     meddela(`Fakturan till ${a.namn} markeras som betald om ${angraTid()}.`, () => { if (kvar === null) { meddela('Betalningen är redan sparad.'); return false } avbrytUppskjutet(kvar); kvar = null; setVantar(false) })
   }
+  const lamnat = async () => {
+    setVantar(true)
+    try { const d = await adminBeskedLamnat(a.foreningId); meddela(`Beskedet till ${a.namn} är markerat. Raderas tidigast ${datumMedAr(d)}.`); uppdatera() } catch (e) { meddelaFel(felText(e)) }
+    setVantar(false)
+  }
   const forlang = async () => {
     try { await adminForlangProv(a.foreningId, till); klar(`${a.namn} provar till ${datumMedAr(till)}.`) } catch (e) { meddelaFel(felText(e)) }
   }
@@ -89,11 +122,17 @@ function Rad({ a, uppdatera }: { a: AdminAbonnemang; uppdatera: () => void }) {
     <li data-test="drift-forening">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="min-w-0 font-bold">{a.namn}</span>
-        {a.gor ? <Markning ton="varning">{a.gor === 'fakturera' ? 'Skicka fakturan' : 'Obetald'}</Markning> : <span className="text-help text-muted">{LAGE[a.lage]}</span>}
+        {a.gor ? <Markning ton="varning">{GOR[a.gor]}</Markning> : <span className="text-help text-muted">{LAGE[a.lage]}</span>}
       </div>
       <p className="mt-1 max-w-prose">{lagetext(a)}</p>
       {a.gor === 'fakturera' && <p className="mt-1 max-w-prose">Skicka {kr(inklMoms(a.prisPerAr ?? 0))} med moms ({kr(a.prisPerAr ?? 0)} utan) {a.leverans === 'peppol' ? 'som e-faktura till' : 'som PDF till'} <strong className="[overflow-wrap:anywhere]">{a.mottagare}</strong> från fakturaprogrammet, och markera den sedan här.</p>}
       {a.gor === 'paminn' && <p className="mt-1 max-w-prose">{paminnText(a)}</p>}
+      {a.raderas && <p className="mt-1 max-w-prose">{a.raderingBegard ? `${a.raderingBegardAv ?? 'Någon i styrelsen'} begärde ${datumMedAr(a.raderingBegard.slice(0, 10))} att allt raderas. ` : ''}
+        {a.raderingBesked ? `Styrelsen fick besked ${datumMedAr(a.raderingBesked.slice(0, 10))}. ` : ''}Raderas tidigast {datumMedAr(a.raderas)}.</p>}
+      {a.gor === 'besked' && <p className="mt-1 max-w-prose">Mejlet till styrelsen har inte gått iväg. Styrsam försöker igen varje natt. Du kan också mejla eller ringa själv och markera det här. Raderingen sker tidigast 30 dagar efter beskedet.</p>}
+      {a.kontakt && a.gor !== 'fakturera' && <p className="mt-1 max-w-prose whitespace-pre-line [overflow-wrap:anywhere]"><span className="text-muted">Ordförande: </span>{a.kontakt}</p>}
+      {a.gor === 'besked' && <div className="mt-3"><Knapp disabled={vantar} onClick={lamnat}>{vantar ? 'Sparar' : 'Jag har lämnat besked'}</Knapp></div>}
+      {a.gor === 'radera' && (oppen === 'radera' ? <Radera a={a} klar={klar} /> : <div className="mt-3"><Knapp onClick={() => setOppen('radera')}>Radera föreningen</Knapp></div>)}
       {(a.gor === 'fakturera' || obetald) && oppen === '' && (
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           {obetald ? <><Knapp disabled={vantar} onClick={betald}>{vantar ? 'Markeras som betald' : 'Betalningen har kommit'}</Knapp><Knapp variant="lank" onClick={() => setOppen('faktura')}>Rätta fakturan</Knapp></>
@@ -123,10 +162,41 @@ function Rad({ a, uppdatera }: { a: AdminAbonnemang; uppdatera: () => void }) {
   )
 }
 
+// Kvittona på det som är raderat. Är filer kvar går det att försöka igen här.
+function Raderade({ lista, uppdatera }: { lista: Raderad[]; uppdatera: () => void }) {
+  const { meddela, meddelaFel } = useApp()
+  const [jobbar, setJobbar] = useState('')
+  const stada = async (r: Raderad) => {
+    setJobbar(r.id)
+    try { const n = await stadaFiler(r.id); meddela(n === 0 ? 'Det fanns inga filer kvar.' : `${n === 1 ? 'En fil' : `${n} filer`} är borttagna.`); uppdatera() } catch { meddelaFel('Filerna gick inte att ta bort. Försök igen om en stund.') }
+    setJobbar('')
+  }
+  if (lista.length === 0) return null
+  const kvar = lista.filter((r) => !r.filerBorta)
+  return (
+    <div className="mt-6" data-test="drift-raderade">
+      {kvar.map((r) => (
+        <Kort key={r.id} ton="varning" className="mb-4">
+          <p className="font-bold">Filer kan vara kvar efter en raderad förening</p>
+          <p className="mt-1">Föreningen raderades {datumMedAr(r.raderad.slice(0, 10))}.</p>
+          <div className="mt-4"><Knapp disabled={jobbar !== ''} onClick={() => stada(r)}>{jobbar === r.id ? 'Tar bort' : 'Ta bort filerna'}</Knapp></div>
+        </Kort>
+      ))}
+      <Mer om="raderade föreningar">
+        <p className="text-muted">Bara dagen sparas, inte vilken förening det var.</p>
+        <ul className="ark mt-3">{lista.map((r) => <li key={r.id}>{datumMedAr(r.raderad.slice(0, 10))}, {r.begard ? 'på begäran' : 'tolv månader efter avslut'}. {r.konton === 1 ? 'Ett konto' : `${r.konton} konton`} togs bort. {r.filerBorta ? 'Filerna är borta.' : 'Filer kan vara kvar.'}</li>)}</ul>
+      </Mer>
+    </div>
+  )
+}
+
 export function DriftAbonnemang() {
   const [lista, setLista] = useState<AdminAbonnemang[] | null>(null)
+  const [raderade, setRaderade] = useState<Raderad[]>([])
   const [fel, setFel] = useState('')
-  const lasIn = useCallback(() => { hamtaAbonnemangslista().then((l) => { setLista(l); setFel('') }, (e) => setFel(felText(e))) }, [])
+  const lasIn = useCallback(() => {
+    Promise.all([hamtaAbonnemangslista(), hamtaRaderade()]).then(([l, r]) => { setLista(l); setRaderade(r); setFel('') }, (e) => setFel(felText(e)))
+  }, [])
   useEffect(() => { lasIn() }, [lasIn])
   // Det som ska göras först, sedan det som snart tar slut.
   const ordnad = lista && [...lista].sort((a, b) => Number(!!b.gor) - Number(!!a.gor) || (a.lage === 'prov' && b.lage === 'prov' ? a.provTill.localeCompare(b.provTill) : 0) || a.namn.localeCompare(b.namn, 'sv'))
@@ -139,7 +209,8 @@ export function DriftAbonnemang() {
         : !ordnad ? null
         : ordnad.length === 0 ? <p>Inga föreningar ännu.</p>
         : <>{attGora > 0 && <p className="mb-3 font-bold">{attGora === 1 ? 'En förening väntar på att du gör något.' : `${attGora} föreningar väntar på att du gör något.`}</p>}
-          <ul className="ark">{ordnad.map((a) => <Rad key={`${a.foreningId}-${a.lage}-${a.provTill}`} a={a} uppdatera={lasIn} />)}</ul></>}
+          <ul className="ark">{ordnad.map((a) => <Rad key={`${a.foreningId}-${a.lage}-${a.provTill}-${a.gor ?? ''}`} a={a} uppdatera={lasIn} />)}</ul></>}
+      {!fel && <Raderade lista={raderade} uppdatera={lasIn} />}
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import { Ikon, Knapp, Kort, useApp } from '../ui'
 import { arLasLage, iRespit, type Abonnemang } from './data'
-import { dagIhop as dag, dagarText, dagarTill, kr } from './text'
+import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, kr } from './text'
 
 // Det som abonnemanget visar på andra sidor än sin egen: rutan vid läsläge och kortet på Idag.
 
@@ -13,6 +13,15 @@ export type BestallRatt = 'fri' | 'beslut' | 'nej'
 export function LasRuta({ ab, bestallRatt }: { ab: Abonnemang; bestallRatt: BestallRatt }) {
   const farBestalla = bestallRatt !== 'nej'
   const { ga, sida } = useApp()
+  // En begäran om att allt raderas ska alla i styrelsen se, på varje sida, tills den är genomförd eller tillbakatagen.
+  if (ab.raderingBegard) return (
+    <Kort ton="varning" className="mb-8">
+      <p className="flex items-center gap-2 font-bold text-err"><Ikon namn="varning" className="size-5" />Allt om föreningen ska raderas</p>
+      <p className="mt-2">{ab.raderingBegardAv ?? 'Någon i styrelsen'} har begärt att allt raderas ur Styrsam. Det sker tidigast {datumMedAr(ab.raderas ?? '')}, och sedan går inget att få tillbaka.</p>
+      <p className="mt-2 text-muted">Ladda ner det ni vill spara under Meny, Föreningen. {farBestalla ? 'Ska uppgifterna vara kvar tar du tillbaka begäran.' : 'Ska uppgifterna vara kvar tar en ordinarie ledamot tillbaka begäran.'}</p>
+      {sida !== 'abonnemang' && farBestalla && <div className="mt-4"><Knapp onClick={() => ga('abonnemang')}>Se begäran</Knapp></div>}
+    </Kort>
+  )
   if (!arLasLage(ab.lage)) return null
   const fakturan = ab.lage === 'last'
   return (
@@ -22,7 +31,7 @@ export function LasRuta({ ab, bestallRatt }: { ab: Abonnemang; bestallRatt: Best
         {fakturan
           ? `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? ab.provTill)} och är inte betald. `
           : ab.slutar ? `Föreningen sade upp Styrsam, och abonnemanget tog slut ${dag(ab.slutar)}. ` : `Provperioden slutade ${dag(ab.provTill)}. `}
-        Ni kan läsa och ta ut allt som finns här, men inte lägga till något nytt. Ingenting har raderats.
+        Ni kan läsa och ta ut allt som finns här, men inte lägga till något nytt. {ab.raderas ? `Uppgifterna finns kvar till ${datumMedAr(ab.raderas)}.` : 'Ingenting har raderats.'}
       </p>
       {iRespit(ab) && ab.respitTill && (
         <p className="mt-2">Fakturor som väntar kan attesteras, och medlemmar kan få svar, till och med {dag(ab.respitTill)}.</p>

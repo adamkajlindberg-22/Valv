@@ -1,6 +1,6 @@
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useOsparat, DelaKnapp, UtkastRad } from '../ui'
+import { angraTid, avbrytUppskjutet, Falt, Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Markning, Sidhuvud, skjutUpp, useApp, useFler, useOsparat, DelaKnapp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   andraNyhet, antalNyhetsmejl, bekraftaNyhetsmejl, filLank, hamtaBoendesidan, hamtaDokument, hamtaFormularNyckel, hamtaMejllage, hamtaNyheter, hamtaPlatskoer, lokalIdag,
@@ -8,8 +8,7 @@ import {
 } from './data'
 import { SLAG, type Slag as Platsslag } from './platser'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
-import { FelRad } from './FelRad'
-import { boendeFel as lokalFel, Boenderam as Sida } from './Boendeband'
+import { boendeFel as lokalFel, Boenderam as Sida, Laddfel } from './Boendeband'
 import { datumIhop as datumMedAr, felText } from './text'
 
 // Från styrelsen: styrelsen skriver nyheter till de boende och väljer vilka dokument de ser.
@@ -74,24 +73,27 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
 
   const idag = lokalIdag()
   const synliga = (nyheter ?? []).filter((n) => !borttagna.has(n.id))
+  // Sidan för de boende visar de 30 senaste som gäller, så att den går att läsa också efter flera år.
+  const aktuella = new Set(synliga.filter((n) => !n.visasTill || n.visasTill >= idag).slice(0, 30).map((n) => n.id))
+  const fler = useFler(synliga.length, 10)
 
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Från styrelsen"
         ingress="Nyheter och dokument till de boende. De läser på en egen sida, utan att logga in."
         forklaring={<p className="max-w-prose">Allt här kan läsas av den som har länken till sidan, även den som inte bor i föreningen. Skriv därför aldrig namn på boende eller något som rör en enskild lägenhet. De boende kan inte svara här. Vill de skriva till styrelsen gör de det i formuläret, och det blir ett ärende.</p>} />
-      {fel && <FelRad text={fel} />}
+      {fel && <Kort ton="varning" className="mb-8"><p className="font-bold">Nyheterna och dokumenten gick inte att hämta</p><p className="mt-1">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
 
       {farSkriva && <SkrivNyhet foreningId={foreningId} antal={antal} klar={() => setVersion((v) => v + 1)} />}
 
-      <section aria-labelledby="nyheterna">
+      {!(fel && nyheter === null) && <section aria-labelledby="nyheterna">
         <h2 id="nyheterna" className="text-h3">Nyheterna</h2>
         {nyheter === null && !fel ? <p className="mt-3 text-muted" role="status">Hämtar nyheterna</p>
           : synliga.length === 0 ? <p className="mt-3 max-w-prose text-muted">Styrelsen har inte skrivit något till de boende än.{farSkriva ? ' Skriv den första nyheten, till exempel om nästa städdag eller när vattnet stängs av.' : ''}</p>
           : (
             <ul className="mt-4 space-y-4">
-              {synliga.map((n) => {
-                const syns = !n.visasTill || n.visasTill >= idag
+              {synliga.slice(0, fler.visas).map((n) => {
+                const syns = aktuella.has(n.id)
                 return (
                   <li key={n.id} className="kort rounded-card border border-line bg-card p-5" data-test="nyhet">
                     {andrar === n.id ? (
@@ -103,7 +105,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
                         <div className="mt-2 flex flex-wrap gap-2">
                           {syns
                             ? <Markning ton="mässing">{n.visasTill ? `Syns till och med ${datumMedAr(n.visasTill)}` : 'Syns för de boende'}</Markning>
-                            : <Markning>Syns inte längre</Markning>}
+                            : <Markning>{!n.visasTill || n.visasTill >= idag ? 'Syns inte längre, 30 nyare finns' : 'Syns inte längre'}</Markning>}
                           {n.mejlad && <Markning>{mejlText(n, mejllage[n.id])}</Markning>}
                         </div>
                         <p className="mt-3 max-w-prose whitespace-pre-line break-words">{n.text}</p>
@@ -120,7 +122,8 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
               })}
             </ul>
           )}
-      </section>
+        {fler.knapp}
+      </section>}
 
       {nyckel && (
         <Kort className="mt-10">
@@ -142,7 +145,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
         </Kort>
       )}
 
-      <section aria-labelledby="boendedok" className="mt-10">
+      {!(fel && nyheter === null) && <section aria-labelledby="boendedok" className="mt-10">
         <h2 id="boendedok" className="text-h3">Dokument för de boende</h2>
         {dokument.length === 0
           ? <p className="mt-3 max-w-prose text-muted">Inga dokument syns för de boende än. Under Dokument väljer ni vilka som ska synas, till exempel stadgarna, ordningsreglerna och årsredovisningen.</p>
@@ -152,18 +155,20 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
             </ul>
           )}
         <div className="mt-3"><Knapp variant="lank" onClick={() => ga('dokument')}>Välj dokument under Dokument</Knapp></div>
-      </section>
+      </section>}
     </div>
   )
 }
 
 function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: number; klar: () => void }) {
-  const { meddela } = useApp()
+  const { meddela, meddelaFel } = useApp()
   // Ett förslag från Styrelsens år öppnar formuläret ifyllt. Det läses en gång och försvinner sedan.
   const [forslag] = useState<{ rubrik: string; text: string } | null>(() => {
     try { const f = sessionStorage.getItem(NYHET_FORSLAG); return f ? JSON.parse(f) : null } catch { return null }
   })
   useEffect(() => { try { sessionStorage.removeItem(NYHET_FORSLAG) } catch { /* inget att städa */ } }, [])
+  // Fanns det redan ett utkast när förslaget kom ligger det kvar, så att ingen text försvinner för att någon ville berätta om året.
+  const [undan, setUndan] = useState(() => (forslag ? hamtaUtkast<{ rubrik: string; text: string; visasTill: string }>(`nyhet:${foreningId}`) : null))
   const [forra, setForra] = useState(() => (forslag ? null : hamtaUtkast<{ rubrik: string; text: string; visasTill: string }>(`nyhet:${foreningId}`)))
   const [oppen, setOppen] = useState(!!forslag || !!forra)
   const [rubrik, setRubrik] = useState(forslag?.rubrik.slice(0, RUBRIK_MAX) ?? forra?.rubrik ?? '')
@@ -180,25 +185,43 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
     if (rubrik.trim().length < 2) { setFel('Skriv en rubrik.'); return }
     if (!text.trim()) { setFel('Skriv vad de boende behöver veta.'); return }
     if (visasTill && visasTill < lokalIdag()) { setFel('Datumet har redan varit. Välj ett senare datum, eller lämna fältet tomt.'); return }
+    const d = { rubrik, text, visasTill: visasTill || null, mejla: mejla && antal > 0 }
     setFel(''); setSparar(true)
+    // Ett mejl går inte att ta tillbaka. Då går det att ångra innan det skickas. Utan mejl publiceras nyheten direkt, och kan ändras eller tas bort.
+    if (!d.mejla) { await publicera(d); return }
+    let vantar: number | null = skjutUpp(() => { vantar = null; return publicera(d) })
+    meddela(`Nyheten publiceras och mejlas till ${antal === 1 ? 'en boende' : `${antal} boende`} om ${angraTid()}.`, () => {
+      if (vantar === null) { meddela('Nyheten är redan skickad.'); return false }
+      avbrytUppskjutet(vantar); vantar = null; setSparar(false)
+    })
+  }
+  const publicera = async (d: { rubrik: string; text: string; visasTill: string | null; mejla: boolean }) => {
     try {
-      const r = await publiceraNyhet(foreningId, { rubrik, text, visasTill: visasTill || null, mejla: mejla && antal > 0 })
+      const r = await publiceraNyhet(foreningId, d)
       slang()
       setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setOppen(false); setForra(null)
-      meddela(!mejla || antal === 0 ? 'Nyheten syns nu på sidan för de boende.'
+      meddela(!d.mejla ? 'Nyheten syns nu på sidan för de boende.'
         : r.mejlade > 0 ? `Nyheten syns nu på sidan för de boende. ${r.mejlade === 1 ? 'Ett mejl är på väg.' : (r.dagar ?? 1) > 1 ? `${r.mejlade} mejl skickas under ${r.dagar} dagar, eftersom Styrsam har en gräns för hur många mejl som går iväg varje dag. Är det bråttom sätter ni också upp ett anslag.` : `${r.mejlade} mejl är på väg.`}`
         : 'Nyheten syns nu på sidan för de boende. Inget mejl gick iväg, eftersom e-posten från Styrsam inte är inställd än.')
       klar()
-    } catch (x) { setFel(`${felText(x)} Det du skrev finns kvar.`) }
+    } catch (x) { const varfor = `Nyheten publicerades inte. ${felText(x)} Det du skrev finns kvar.`; setFel(varfor); if (d.mejla) meddelaFel(varfor) }
     setSparar(false)
+  }
+  const tom = () => { setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setFel(''); setForra(null) }
+  const avbryt = () => {
+    const v = { rubrik, text, visasTill, mejla }
+    tom(); setOppen(false)
+    if (v.rubrik.trim() || v.text.trim()) meddela('Texten är borttagen.', () => { setRubrik(v.rubrik); setText(v.text); setVisasTill(v.visasTill); setMejla(v.mejla); setOppen(true) })
   }
   if (!oppen) return <div className="mb-10"><Knapp variant="primar" onClick={() => setOppen(true)}>Skriv en nyhet</Knapp></div>
   return (
     <Kort className="mb-10">
-      <form onSubmit={skicka} noValidate className="max-w-xl space-y-5" data-test="skriv-nyhet">
+      <form onSubmit={skicka} noValidate data-test="skriv-nyhet">
+        <fieldset disabled={sparar} className="max-w-xl space-y-5">
         <h2 className="text-h3">Skriv en nyhet</h2>
         {forra && <UtkastRad borjaOm={() => { slang(); setRubrik(''); setText(''); setVisasTill(''); setForra(null) }} />}
         {forslag && text === forslag.text && <p className="text-muted">Ett förslag från Styrsam. Läs igenom och ändra så att det låter som ni.</p>}
+        {undan && (undan.rubrik.trim() || undan.text.trim()) && <p>Du höll redan på med en annan nyhet{undan.rubrik.trim() ? `, ${undan.rubrik.trim()}` : ''}. <Knapp variant="lank" onClick={() => { setRubrik(undan.rubrik); setText(undan.text); setVisasTill(undan.visasTill); setUndan(null) }}>Hämta tillbaka den</Knapp></p>}
         <Falt etikett="Rubrik">
           <input className={inmatning} required minLength={2} value={rubrik} maxLength={RUBRIK_MAX} onChange={(e) => setRubrik(e.target.value)} />
         </Falt>
@@ -217,9 +240,10 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
         ) : <p className="text-help text-muted">Ingen har bett om mejl än, så nyheten syns bara på sidan.</p>}
         {fel && <p className="flex items-start gap-2 font-bold text-err" role="alert"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Publicerar' : 'Publicera'}</Knapp>
-          {!sparar && <Knapp variant="lank" onClick={() => { setRubrik(''); setText(''); setVisasTill(''); setMejla(false); setFel(''); setOppen(false) }}>Avbryt</Knapp>}
+          <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Publiceras' : mejla && antal > 0 ? 'Publicera och mejla' : 'Publicera'}</Knapp>
+          {!sparar && <Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp>}
         </div>
+        </fieldset>
       </form>
     </Kort>
   )
@@ -231,13 +255,16 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
   const [text, setText] = useState(n.text)
   const [visasTill, setVisasTill] = useState(n.visasTill ?? '')
   const [fel, setFel] = useState('')
+  const [sparar, setSparar] = useState(false)
+  useOsparat(rubrik !== n.rubrik || text !== n.text || visasTill !== (n.visasTill ?? ''))
   const spara = async (e: FormEvent) => {
     e.preventDefault()
     if (rubrik.trim().length < 2 || !text.trim()) { setFel('Rubriken och texten får inte vara tomma.'); return }
     const gammal = !!visasTill && visasTill < lokalIdag()
     if (gammal && visasTill !== (n.visasTill ?? '')) { setFel('Datumet har redan varit. Välj i dag eller senare, eller ta bort nyheten om den inte ska synas.'); return }
+    setSparar(true)
     try { await andraNyhet(n.id, { rubrik, text, visasTill: visasTill || null }); meddela(gammal ? 'Ändringen är sparad. Nyheten syns inte för de boende, eftersom datumet har passerat.' : 'Ändringen syns nu för de boende. Den som redan har fått nyheten med mejl får inget nytt mejl.'); klar() }
-    catch (x) { setFel(felText(x)) }
+    catch (x) { setFel(felText(x)); setSparar(false) }
   }
   return (
     <form onSubmit={spara} noValidate className="max-w-xl space-y-4">
@@ -245,7 +272,7 @@ function AndraNyhet({ n, klar, avbryt }: { n: Nyhet; klar: () => void; avbryt: (
       <Falt etikett="Text"><textarea rows={6} className={inmatning} required maxLength={TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} /></Falt>
       <Falt etikett="Visas till och med (frivilligt)"><input type="date" className={inmatning} value={visasTill} onChange={(e) => setVisasTill(e.target.value)} /></Falt>
       {fel && <p className="font-bold text-err" role="alert">{fel}</p>}
-      <div className="flex flex-wrap gap-3"><Knapp type="submit">Spara ändringen</Knapp><Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp></div>
+      <div className="flex flex-wrap gap-3"><Knapp type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara ändringen'}</Knapp><Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp></div>
     </form>
   )
 }
@@ -266,10 +293,9 @@ export function Boendesidan({ nyckel, skriv, tillKon }: { nyckel: string; skriv?
 
   if (fel && !s) {
     return (
-      <Sida forening="" titel="Sidan hittades inte">
-        <p className="mt-4">{fel}</p>
-        <p className="mt-4">Kontrollera att hela länken kom med. Den finns också som QR-kod på anslaget i trapphuset. Styrelsen kan ha bytt länken, och då sätter de upp ett nytt anslag.</p>
-      </Sida>
+      <Laddfel fel={fel} titel="Sidan hittades inte" igen={hamta}>
+        Kontrollera att hela länken kom med. Den finns också som QR-kod på anslaget i trapphuset. Styrelsen kan ha bytt länken, och då sätter de upp ett nytt anslag.
+      </Laddfel>
     )
   }
   if (!s) return <Sida forening=""><p className="text-muted" role="status">Hämtar sidan</p></Sida>
@@ -408,15 +434,15 @@ export function Nyhetsmejl({ nyckel }: { nyckel: string }) {
   const [fel, setFel] = useState('')
   const [slutat, setSlutat] = useState(false)
   const [status, setStatus] = useState('')
-  useEffect(() => { nyhetsmejlStatus(nyckel).then(setS, (e) => setFel(lokalFel(e))) }, [nyckel])
+  const hamta = useCallback(() => { setFel(''); nyhetsmejlStatus(nyckel).then(setS, (e) => setFel(lokalFel(e))) }, [nyckel])
+  useEffect(() => { hamta() }, [hamta])
   useEffect(() => { document.title = 'Mejl från styrelsen' }, [])
 
   if (fel && !s) {
     return (
-      <Sida forening="" titel="Länken fungerar inte">
-        <p className="mt-4">{fel}</p>
-        <p className="mt-4">Vill du ha mejl kan du anmäla dig igen på sidan Från styrelsen. Länken finns som QR-kod på anslaget i trapphuset.</p>
-      </Sida>
+      <Laddfel fel={fel} titel="Länken fungerar inte" igen={hamta}>
+        Vill du ha mejl kan du anmäla dig igen på sidan Från styrelsen. Länken finns som QR-kod på anslaget i trapphuset.
+      </Laddfel>
     )
   }
   if (!s) return <Sida forening=""><p className="text-muted" role="status">Hämtar</p></Sida>

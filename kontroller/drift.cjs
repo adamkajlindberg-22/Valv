@@ -27,7 +27,10 @@ const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', 
       { ...ab, forening_id: 'f1', namn: 'Brf Testlinden', lage: 'bestalld', gor: 'fakturera' },
       { ...ab, forening_id: 'f2', namn: 'Brf Björken', lage: 'obetald', gor: 'paminn', faktura_nummer: '1000', faktura_belopp: 5000, faktura_forfaller: dag(-12) },
       { ...ab, forening_id: 'f3', namn: 'Brf Eken', lage: 'prov', gor: null, bestalld: null, prov_till: dag(20), hushall: null, pris_per_ar: null, mottagare: null },
+      { ...ab, forening_id: 'f4', namn: 'Brf Alen', lage: 'slut', gor: 'radera', uppsagd: dagar(400), slutar: dag(-370), raderas: dag(-1), radering_besked: dagar(35), kontakt: 'Alva Alm, alva@exempel.se, 070-174 06 11' },
+      { ...ab, forening_id: 'f5', namn: 'Brf Granen', lage: 'slut', gor: 'besked', bestalld: null, prov_till: dag(-300), raderas: dag(30), radering_begard: dagar(1), radering_begard_av_namn: 'Gun Gran', kontakt: 'Gun Gran, gun@exempel.se' },
     ];
+    const raderade = [], filer = { 'dokument/f4': ['a.pdf', 'b.pdf'], 'inspelningar/f4': [] };
     p.on('pageerror', (e) => fel.push(e.message));
     const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
     await p.route('https://valv.test/**', async (route) => {
@@ -65,6 +68,14 @@ const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', 
       if (u.pathname === '/rest/v1/rpc/admin_abonnemang') return svara(route, 200, abonnemang);
       if (u.pathname === '/rest/v1/rpc/admin_fakturerad') { Object.assign(abonnemang[0], { lage: 'fakturerad', gor: null, faktura_nummer: '1001', faktura_belopp: 5000, faktura_forfaller: dag(30) }); return svara(route, 200, 5000); }
       if (u.pathname === '/rest/v1/rpc/admin_betald') { Object.assign(abonnemang[1], { lage: 'aktiv', gor: null, betald_till: dag(365) }); return svara(route, 200, dag(365)); }
+      if (u.pathname === '/rest/v1/rpc/admin_besked_lamnat') { Object.assign(abonnemang[4], { gor: null, radering_besked: dagar(0) }); return svara(route, 200, dag(30)); }
+      if (u.pathname === '/rest/v1/rpc/admin_radera_forening') { abonnemang.splice(3, 1); raderade.push({ id: 'f4', raderad: dagar(0), begard: false, konton: 3, filer_borta: null }); return svara(route, 204); }
+      if (u.pathname === '/rest/v1/rpc/admin_raderade') return svara(route, 200, raderade);
+      if (u.pathname === '/rest/v1/rpc/admin_filer_borta') { raderade[0].filer_borta = dagar(0); return svara(route, 204); }
+      // Lagringen: en mapp i mappen, och första försöket att ta bort misslyckas.
+      const lista = u.pathname.match(/^\/storage\/v1\/object\/list\/(\w+)$/);
+      if (lista) { const pre = JSON.parse(kropp).prefix, alla = filer[`${lista[1]}/f4`]; return svara(route, 200, pre === 'f4' ? (alla.length ? [{ name: 'mapp', id: null }] : []) : alla.map((n) => ({ name: n, id: 'x' + n }))); }
+      if (m === 'DELETE' && u.pathname === '/storage/v1/object/dokument') { if (over.lagring !== 'ok') { over.lagring = 'ok'; return svara(route, 500, { message: 'fel' }); } filer['dokument/f4'] = []; return svara(route, 200, []); }
       if (u.pathname === '/rest/v1/rpc/admin_ny_forsta_lank') return svara(route, 200, [{ forening_id: 'f10', inbjudan: 'm'.repeat(64), epost: 'ratt@exempel.se', mejl: 'Hej Dag,\n\n' + B + '?inbjudan=' + 'm'.repeat(64) }]);
       if (u.pathname === '/rest/v1/rpc/admin_godkann_anmalan') return svara(route, 200, [{ forening_id: 'f8', inbjudan: 'n'.repeat(64), epost: 'ada@exempel.se', mejl: 'Hej Ada,\n\nTack för registreringen. Brf Lönnen är nu upplagd i Styrsam.\n\n' + B + '?inbjudan=' + 'n'.repeat(64) + '\n\nHälsningar\nStyrsam' }]);
       if (u.pathname === '/rest/v1/rpc/admin_avsla_anmalan') return svara(route, 204);
@@ -138,7 +149,7 @@ const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', 
 
     // Abonnemangen: fakturan som ska skickas, betalningen som är sen och den som provar.
     const ab = p.locator('[data-test=drift-abonnemang]'), rad = (namn) => ab.locator('[data-test=drift-forening]').filter({ hasText: namn });
-    ok(/2 föreningar väntar på att du gör något/.test(await ab.innerText()) && /Skicka 5\s000\skr med moms/.test(await rad('Brf Testlinden').innerText()) && /faktura@exempel\.se/.test(await rad('Brf Testlinden').innerText()), 'beställningen visar vad fakturan ska vara på och vart den ska');
+    ok(/4 föreningar väntar på att du gör något/.test(await ab.innerText()) && /Skicka 5\s000\skr med moms/.test(await rad('Brf Testlinden').innerText()) && /faktura@exempel\.se/.test(await rad('Brf Testlinden').innerText()), 'beställningen visar vad fakturan ska vara på och vart den ska');
     ok(/12 dagar sedan/.test(await rad('Brf Björken').innerText()) && /Skicka en påminnelse/.test(await rad('Brf Björken').innerText()), 'en sen betalning säger hur sen den är och vad som ska göras');
     ok(/Provar till/.test(await rad('Brf Eken').innerText()) && !await rad('Brf Eken').getByRole('button', { name: 'Fakturan är skickad' }).count(), 'den som provar ska inte faktureras');
     await rad('Brf Testlinden').getByRole('button', { name: 'Fakturan är skickad' }).click(); await vanta(p, 300);
@@ -151,6 +162,18 @@ const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', 
     await p.waitForFunction(() => /Betalt till/.test(document.querySelector('[data-test=drift-abonnemang]').textContent), null, { timeout: 14000 }).catch(() => {});
     ok(anrop.some((a) => a.startsWith('POST /rest/v1/rpc/admin_betald') && a.includes('"p_forening":"f2"')) && /Betalt till/.test(await rad('Brf Björken').innerText()), 'betalningen sparas för rätt förening');
     await ab.screenshot({ path: `${process.env.KONTROLL_UT || '.'}/drift-abonnemang.png` });
+
+    // Den som har slutat: besked först, sedan radering med namnet som bekräftelse, och filerna sist.
+    ok(/Gun Gran begärde .* att allt raderas/.test(await rad('Brf Granen').innerText()) && /gun@exempel\.se/.test(await rad('Brf Granen').innerText()) && !await rad('Brf Granen').getByRole('button', { name: 'Radera föreningen' }).count(), 'ett besked som inte gått iväg säger vem man når, och föreningen går inte att radera än');
+    await rad('Brf Granen').getByRole('button', { name: 'Jag har lämnat besked' }).click(); await vanta(p, 700);
+    ok(/Styrelsen fick besked/.test(await rad('Brf Granen').innerText()), 'beskedet markeras som lämnat');
+    await rad('Brf Alen').getByRole('button', { name: 'Radera föreningen' }).click(); await vanta(p, 200);
+    await p.locator('[data-test=drift-radera]').getByRole('textbox').fill('Brf Al'); await p.getByRole('button', { name: 'Radera allt för gott' }).click(); await vanta(p, 300);
+    ok(/precis som det står/.test(await rad('Brf Alen').innerText()) && !anrop.some((a) => a.includes('admin_radera_forening')), 'fel namn raderar ingenting');
+    await p.locator('[data-test=drift-radera]').getByRole('textbox').fill('Brf Alen'); await p.getByRole('button', { name: 'Radera allt för gott' }).click(); await vanta(p, 1200);
+    ok(await rad('Brf Alen').count() === 0 && /Filer kan vara kvar efter en raderad förening/.test(await ab.innerText()) && !anrop.some((a) => a.includes('admin_filer_borta')), 'föreningen är borta, och att filerna är kvar göms inte');
+    await ab.getByRole('button', { name: 'Ta bort filerna' }).click(); await vanta(p, 1000);
+    ok(anrop.some((a) => a.startsWith('DELETE /storage/v1/object/dokument') && a.includes('f4/mapp/a.pdf') && a.includes('f4/mapp/b.pdf')) && anrop.some((a) => a.includes('admin_filer_borta')) && !await ab.getByRole('button', { name: 'Ta bort filerna' }).count(), 'filerna tas bort vid nästa försök, också de som ligger i mappar');
 
     // Felen och synpunkterna.
     const felen = await p.locator('[data-test=drift-fel]').innerText();

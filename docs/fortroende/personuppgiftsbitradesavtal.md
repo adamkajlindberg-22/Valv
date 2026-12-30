@@ -71,7 +71,7 @@ Uppgifterna lagras i Stockholm. Vissa underbiträden är amerikanska bolag eller
 
 ## 6. När avtalet upphör
 
-Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Därefter raderar Styrsam dem, utom det som lag kräver att Styrsam sparar. Säkerhetskopior hos Hetzner i Helsingfors raderas inom 90 dagar. Det gäller också uppgifter som föreningen själv har raderat.
+Föreningen kan ta ut alla sina uppgifter när som helst, utan kostnad, se [Export och kontinuitet](export-och-kontinuitet.md). När avtalet upphör kan föreningen läsa och ta ut uppgifterna i tolv månader, och får besked en månad innan de raderas. Föreningen kan begära i appen att allt raderas tidigare, och då sker det tidigast en månad efter begäran. Därefter raderar Styrsam uppgifterna, filerna och kontona för dem som inte har uppdrag i en annan förening, utom det som lag kräver att Styrsam sparar. Säkerhetskopior hos Hetzner i Helsingfors raderas inom 90 dagar. Det gäller också uppgifter som föreningen själv har raderat.
 
 ## 7. Ansvar
 

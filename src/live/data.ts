@@ -1070,7 +1070,7 @@ export async function lamnaArende(nyckel: string, d: { lgh: string; namn: string
   })
   kasta(error)
   const r = (data as { kod: string; lank: string; mejlad: boolean }[] | null)?.[0]
-  if (!r) throw new Error('Meddelandet kom inte fram. Försök igen')
+  if (!r) throw new Fel('Meddelandet kom inte fram. Försök igen.')
   return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
 }
 
@@ -1082,7 +1082,7 @@ export async function skickaAnsokan(nyckel: string, d: { lgh: string; namn: stri
   })
   kasta(error)
   const r = (data as { kod: string; lank: string; mejlad: boolean }[] | null)?.[0]
-  if (!r) throw new Error('Ansökan kom inte fram. Försök igen')
+  if (!r) throw new Fel('Ansökan kom inte fram. Försök igen.')
   return { kod: r.kod, lank: r.lank, mejlad: !!r.mejlad }
 }
 
@@ -1100,7 +1100,7 @@ export async function stallIKo(nyckel: string, d: { slag: Platsslag; lgh: string
   })
   kasta(error)
   const r = (data as { lank: string; nummer: number; mejlad: boolean }[] | null)?.[0]
-  if (!r) throw new Error('Anmälan kom inte fram. Försök igen')
+  if (!r) throw new Fel('Anmälan kom inte fram. Försök igen.')
   return { lank: r.lank, nummer: r.nummer, mejlad: !!r.mejlad }
 }
 // Den boendes egen rad i kön, läst med den egna länken.
@@ -1348,10 +1348,10 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     // Protokollen som de skrevs i Styrsam, med vem som har justerat dem. Mötenas utskrifter ligger bland dokumenten.
     tillRapport ? inget : allaRader('protokoll', 'id, mote_id, status, innehall, text, signaturer, justerat_tid, underskrivet, skapad, andrad, skapad_av', foreningId, 'skapad'),
     tillRapport ? inget : allaRader('motesinspelningar', 'id, mote_id, satt, startad, startad_av, samtycke, avslutad, utskrift_dokument, forslag_dokument, anvant', foreningId, 'startad'),
-    tillRapport ? inget : allaRader('abonnemang', 'prov_till, hushall, fakturaadress, leverans, mottagare, referens, pris_per_ar, villkor_version, bestalld, bestalld_av, betald_till', foreningId, 'prov_till'),
+    tillRapport ? inget : allaRader('abonnemang', 'prov_till, hushall, fakturaadress, leverans, mottagare, referens, pris_per_ar, villkor_version, bestalld, bestalld_av, bestallt_enligt, faktura_nummer, faktura_belopp, faktura_skickad, faktura_forfaller, faktura_betald, betald_till, uppsagd, uppsagd_av, uppsagd_enligt, slutar', foreningId, 'prov_till'),
   ])
   kasta(f.error)
-  const ids = [...styrelsen, ...attester, ...logg, ...protokoll.map((x) => ({ person_id: x.skapad_av })), ...inspelningar.map((x) => ({ person_id: x.startad_av })), ...bestallning.map((x) => ({ person_id: x.bestalld_av })), ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
+  const ids = [...styrelsen, ...attester, ...logg, ...protokoll.map((x) => ({ person_id: x.skapad_av })), ...inspelningar.map((x) => ({ person_id: x.startad_av })), ...bestallning.flatMap((x) => [{ person_id: x.bestalld_av }, { person_id: x.uppsagd_av }]), ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
     ...rapporter.flatMap((x) => [{ person_id: x.rapporterad_av }, { person_id: x.bekraftad_av }]),
     ...behorigheter.flatMap((x) => [{ person_id: x.person_id }, { person_id: x.tillagd_av }, { person_id: x.borttagen_av }]),
     ...jav, ...javsdeklarationer, ...rutin, ...leverantorer.map((x) => ({ person_id: x.telefon_av })),
@@ -1432,6 +1432,10 @@ export type Abonnemang = {
   uppsagd: string | null
   uppsagdAv: string | null
   slutar: string | null
+  // Dagen då allt om föreningen tidigast raderas: tolv månader efter att Styrsam har slutat, eller en månad efter en begäran.
+  raderas: string | null
+  raderingBegard: string | null
+  raderingBegardAv: string | null
 }
 
 // I läsläge fungerar attest och svar till medlemmar 30 dagar till, så att inget fastnar.
@@ -1441,13 +1445,14 @@ export const iRespit = (ab: Abonnemang | null) => !!ab && arLasLage(ab.lage) && 
 export const arLasLage = (l: Lage) => l === 'slut' || l === 'last'
 
 export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
-  const [a, l, f, rt] = await Promise.all([
+  const [a, l, f, rt, ra] = await Promise.all([
     supabase.from('abonnemang')
-      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, bestallt_enligt, referens, faktura_belopp, faktura_forfaller, betald_till, uppsagd, uppsagd_av_namn, slutar')
+      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, bestallt_enligt, referens, faktura_belopp, faktura_forfaller, betald_till, uppsagd, uppsagd_av_namn, slutar, radering_begard, radering_begard_av_namn')
       .eq('forening_id', foreningId).maybeSingle(),
     supabase.rpc('abonnemang_lage', { f: foreningId }),
     supabase.from('foreningar').select('typ').eq('id', foreningId).maybeSingle(),
     supabase.rpc('respit_till', { f: foreningId }),
+    supabase.rpc('raderas_den', { f: foreningId }),
   ])
   // Respiten är en extra uppgift: går den inte att hämta visas ingen respit, och databasen avgör ändå vad som går.
   kasta(a.error); kasta(l.error); kasta(f.error)
@@ -1470,6 +1475,7 @@ export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
     respitTill: rt.error ? null : (rt.data as string | null) ?? null,
     bestalltEnligt: r?.bestallt_enligt ?? null,
     referens: r?.referens ?? null, uppsagd: r?.uppsagd ?? null, uppsagdAv: r?.uppsagd_av_namn ?? null, slutar: r?.slutar ?? null,
+    raderas: !ra.error && typeof ra.data === 'string' ? ra.data : null, raderingBegard: r?.radering_begard ?? null, raderingBegardAv: r?.radering_begard_av_namn ?? null,
   }
 }
 
@@ -1485,6 +1491,16 @@ export async function sagUppAbonnemang(foreningId: string, beslut: string): Prom
   const { data, error } = await supabase.rpc('sag_upp_abonnemang', { p_forening: foreningId, p_beslut: beslut.trim() || null })
   kasta(error)
   return (data as string | null) ?? null
+}
+// Svaret är dagen då allt tidigast raderas. Alla i styrelsen får besked, och vem som helst av de ordinarie kan ta tillbaka det.
+export async function begarRadering(foreningId: string, beslut: string): Promise<string> {
+  const { data, error } = await supabase.rpc('begar_radering', { p_forening: foreningId, p_beslut: beslut.trim() || null })
+  kasta(error)
+  return data as string
+}
+export async function angraRadering(foreningId: string): Promise<void> {
+  const { error } = await supabase.rpc('angra_radering', { p_forening: foreningId })
+  kasta(error)
 }
 export async function angraUppsagning(foreningId: string, beslut: string): Promise<void> {
   const { error } = await supabase.rpc('angra_uppsagning', { p_forening: foreningId, p_beslut: beslut.trim() || null })
