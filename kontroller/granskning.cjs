@@ -75,6 +75,7 @@ const S = UT;
     if (p.startsWith('/storage/v1/object/sign/dokument/')) { kropp(); return svara(route, 200, { signedURL: '/object/sign/dokument/' + p.slice('/storage/v1/object/sign/dokument/'.length) + '?token=tillfallig' }); }
     if (p.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, contentType: 'text/plain', body: 'filen' });
     if (p.startsWith('/storage/v1/object/dokument/') && m === 'POST') { kropp(); return svara(route, 200, { Key: 'dokument/' + p.split('/dokument/')[1], Id: 'x' }); }
+    if (/^\/rest\/v1\/(behorigheter|besiktningar|besiktningsanmarkningar|ansokningar|platser|platsinnehav|platsko|platsregler|arshjul)$/.test(p) || (p === '/rest/v1/lan' && !global.UTAN_LAN)) return svara(route, 200, []);
     return svara(route, 404, { message: 'okänt' });
   };
 
@@ -139,7 +140,12 @@ const S = UT;
 
   // 3. Överlämningen: obesvarade och besvarade för sig, beslut och avtal med, och rätt väg till uppgifterna.
   p = await ny(390);
-  await p.evaluate(() => { location.hash = 'overlamning'; }); await p.waitForTimeout(1200);
+  global.UTAN_LAN = true;
+  await p.evaluate(() => { location.hash = 'overlamning'; });
+  await p.getByText('Överlämningen gick inte att hämta').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await p.getByText('Överlämningen gick inte att hämta').isVisible() && !(await p.getByText('Det som väntar').count()), 'går något inte att hämta visas ingen överlämning där något saknas');
+  global.UTAN_LAN = false;
+  await p.getByRole('button', { name: 'Försök igen' }).click(); await p.getByText('Det som väntar').waitFor({ timeout: 8000 }).catch(() => {});
   const t = await p.locator('main').innerText();
   ok(/ärenden från medlemmarna väntar på svar/.test(t) && /besvarat men inte avslutat|besvarade men inte avslutade/.test(t), 'överlämningen skiljer obesvarade från besvarade ärenden');
   ok(t.includes('Byta lås till cykelrummet') && t.includes('Testsopor AB, säg upp senast'), 'överlämningen tar med beslut och avtal');
