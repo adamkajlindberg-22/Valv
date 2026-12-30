@@ -105,6 +105,12 @@ export function forMangaBorta(borta, iKopian) {
   return borta > 10 && borta > iKopian * 0.2
 }
 
+// Filer från en förening som driften har raderat för gott ska försvinna. De räknas inte när vi letar efter ett fel.
+// Filen ligger i föreningens mapp: filer/dokument/<föreningens id>/...
+export function utanRaderade(borta, prefix, raderade) {
+  return borta.filter((o) => !raderade.has(o.Key.slice(prefix.length).split('/')[0]))
+}
+
 // Vilka versioner som får tas bort för gott. En version räknas som gammal från när den slutade gälla,
 // alltså när en nyare version eller en borttagen-markering kom, inte från när den laddades upp.
 // Databaskopiorna har ett eget namn per dag och räknas från när de sparades.
@@ -139,7 +145,7 @@ export function attRensa(versioner, nu, dagar) {
   return ut
 }
 
-export async function kopiera({ kalla, kopia, bucket, lagringsplatser, dumpFil, dagar, nu = new Date(), tillatMangaBorta = false, logg = () => {} }) {
+export async function kopiera({ kalla, kopia, bucket, lagringsplatser, dumpFil, dagar, nu = new Date(), tillatMangaBorta = false, raderade = new Set(), logg = () => {} }) {
   const s = { nya: 0, andrade: 0, borta: 0, byte: 0, databas: 0, rensade: 0, lasta: 0 }
 
   // Låsningen måste finnas. Den går inte att slå på i efterhand hos de flesta leverantörer.
@@ -173,8 +179,9 @@ export async function kopiera({ kalla, kopia, bucket, lagringsplatser, dumpFil, 
     s.nya += nya.length
     s.andrade += andrade.length
 
-    if (borta.length && forMangaBorta(borta.length, iKopian.length) && !tillatMangaBorta) {
-      throw new Error(`${borta.length} av ${iKopian.length} filer i ${plats} verkar ha försvunnit ur Styrsam. Inget har markerats som borttaget. Kontrollera inställningarna innan nästa körning.`)
+    const oforklarade = utanRaderade(borta, prefix, raderade)
+    if (forMangaBorta(oforklarade.length, iKopian.length - (borta.length - oforklarade.length)) && !tillatMangaBorta) {
+      throw new Error(`${oforklarade.length} av ${iKopian.length} filer i ${plats} verkar ha försvunnit ur Styrsam. Inget har markerats som borttaget. Kontrollera inställningarna innan nästa körning.`)
     }
     for (const o of borta) {
       // Lås den sista versionen i SPARA_DAGAR dagar från i dag, innan den slutar gälla.
@@ -258,6 +265,7 @@ async function main() {
     dumpFil: process.env.DUMP_FIL || null,
     nu: process.env.TEST_NU ? new Date(process.env.TEST_NU) : new Date(),
     tillatMangaBorta: process.env.TILLAT_MANGA_BORTA === '1',
+    raderade: new Set((process.env.RADERADE_FORENINGAR ?? '').split(',').map((x) => x.trim()).filter(Boolean)),
     logg: (t) => console.log(t),
   })
   const text = sammanfattning(s)

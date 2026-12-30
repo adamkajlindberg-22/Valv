@@ -16,7 +16,8 @@ Varför det behövs:
 - `scripts/sakerhetskopia.mjs` kopierar nya och ändrade filer och sparar databasen som `databas/<datum>.dump`.
 - En fil som har raderats i Styrsam markeras som borttagen i kopian. Den gamla versionen låses i 90 dagar från raderingen, så att den går att få tillbaka.
 - Efter 90 dagar tas gamla versioner och databaskopior bort för gott, så att personuppgifter inte sparas längre än så.
-- Om mer än en femtedel av filerna verkar ha försvunnit på en natt markeras inget som borttaget, och körningen slutar med fel. Det är troligare att något är fel inställt än att föreningarna har raderat allt.
+- Om mer än en femtedel av filerna verkar ha försvunnit på en natt markeras inget som borttaget, och körningen slutar med fel. Det är troligare att något är fel inställt än att föreningarna har raderat allt. Filer från en förening som har raderats på sidan Styrsams drift räknas inte dit: de markeras som borttagna och försvinner efter 90 dagar.
+- Mejl som väntar på att skickas tas inte med. De innehåller privata länkar, och efter en återställning skulle de annars gå iväg en gång till.
 - Om körningen misslyckas skickar GitHub ett mejl till den som senast ändrade filen med körschemat.
 - Inga filnamn och inget innehåll skrivs i loggen, bara antal.
 - När kopian har lyckats sparas ett kvitto i databasen (`notera_sakerhetskopia`). Sidan Styrsams drift i appen visar när den senaste kopian lyckades, och blir röd om det gått mer än ett och ett halvt dygn. Misslyckas en körning efter att databasen gick att nå sparas det också.
@@ -90,11 +91,15 @@ Utan datum hämtas det senaste. Med datum hämtas varje fil som den var vid slut
 1. Skapa ett nytt projekt i Supabase i Stockholm och kör migreringarna, se README.
 2. Lägg tillbaka uppgifterna från databaskopian:
    ```
-   pg_restore --data-only --disable-triggers -d "<adressen till det nya projektet>" \
-     --schema=public --schema=auth kopia/databas/<datum>.dump
+   scripts/aterstall-databas.sh kopia/databas/<datum>.dump "<adressen till det nya projektet>"
    ```
+   Adressen är den under Connect och Session pooler, med det nya projektets lösenord. Allt läggs in i en enda omgång, så går något fel ändras ingenting. Skriptet rör aldrig ett projekt som redan har föreningar. Det behöver Postgres 17 på datorn (`pg_restore` och `psql`).
 3. Ladda upp filerna till lagringsplatsen `dokument` med samma sökvägar, till exempel med `aws s3 sync kopia/filer/dokument s3://dokument --endpoint-url https://<nytt-projekt>.storage.supabase.co/storage/v1/s3`.
-4. Byt adress och publik nyckel i `.env.live` och lägg upp appen igen.
+4. Lägg in Brevos nyckel i Vault och Bergets nyckel bland funktionernas hemligheter igen, och driftsätt funktionerna, se README. Nycklar följer aldrig med i kopian.
+5. Byt adress och publik nyckel i `.env.live` och lägg upp appen igen.
+6. Titta under Raderade föreningar på sidan Styrsams drift. Har en förening raderats efter kopians dag är den tillbaka och ska raderas igen.
+
+Alla loggar in en gång till. De privata länkarna till ärenden, boendesidan och kön fungerar som förut. Mejl som väntade när kopian togs skickas inte.
 
 ## Prova en gång i kvartalet
 
@@ -102,12 +107,12 @@ En kopia som aldrig har provats är ingen kopia. En gång i kvartalet:
 
 1. Hämta kopian från förra veckan med `aterstall-kopia.mjs`.
 2. Kontrollera att antalet filer stämmer ungefär med Styrsam och att några slumpvis valda pdf:er går att öppna.
-3. Läs in databaskopian i en tom Postgres 17 och räkna raderna i `dokument` och `fakturor`.
+3. Läs in databaskopian med `aterstall-databas.sh` i ett tomt testprojekt. Skriptet säger hur många föreningar, dokument och fakturor som kom tillbaka.
 4. Skriv datum och resultat här nedan.
 
 | Datum | Vem | Resultat |
 | --- | --- | --- |
-| | | Inte provad ännu |
+| 30 december 2026 | Claude | Databasdelen provad med påhittade uppgifter, från kopia till ny databas: 2 294 rader i 82 tabeller kom tillbaka precis som de var. Filerna och den riktiga kopian är inte provade än. |
 
 ## Kostnad
 

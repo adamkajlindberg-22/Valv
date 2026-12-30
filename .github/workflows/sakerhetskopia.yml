@@ -66,9 +66,11 @@ jobs:
         run: |
           umask 077
           # Inloggningar och engångskoder tas inte med: de behövs inte för att återställa och ska inte ligga kvar i 90 dagar.
+          # Inte heller mejlen som väntar. De innehåller privata länkar, och efter en återställning skulle de skickas en gång till.
           /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --schema=public --schema=auth --schema=storage \
             --exclude-table-data=auth.sessions --exclude-table-data=auth.refresh_tokens \
             --exclude-table-data=auth.one_time_tokens --exclude-table-data=auth.flow_state \
+            --exclude-table-data=public.mejlko \
             -f "$RUNNER_TEMP/styrsam.dump"
           # Kontrollera att filen går att läsa och att det viktigaste finns med.
           /usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/styrsam.dump" > "$RUNNER_TEMP/innehall.txt"
@@ -77,7 +79,10 @@ jobs:
           done
 
       - name: Kopiera filerna och spara databasen
-        run: node scripts/sakerhetskopia.mjs
+        run: |
+          # Filerna från en förening som har raderats i Styrsam ska försvinna också ur kopian, efter 90 dagar.
+          export RADERADE_FORENINGAR="$(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select coalesce(string_agg(id::text, ','), '') from public.raderade_foreningar")"
+          node scripts/sakerhetskopia.mjs
         env:
           DUMP_FIL: ${{ runner.temp }}/styrsam.dump
 

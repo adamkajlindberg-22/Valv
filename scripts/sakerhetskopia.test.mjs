@@ -3,7 +3,7 @@
 // se docs/drift/sakerhetskopia.md.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attRensa, felText, forMangaBorta, jamfor, md5, sammanfattning } from './sakerhetskopia.mjs'
+import { attRensa, felText, forMangaBorta, jamfor, md5, sammanfattning, utanRaderade } from './sakerhetskopia.mjs'
 
 const DAG = 864e5
 const nu = new Date(Date.UTC(2026, 6, 1))
@@ -94,4 +94,12 @@ test('återställningen väljer filerna som de var en viss dag, även sådana so
   const idag = valjVersioner(versioner, t(30))
   assert.deepEqual(idag.filer.map((v) => v.VersionId).sort(), ['b2', 'c1'])
   assert.equal(idag.databas.VersionId, 'd9')
+})
+
+test('en förening som driften har raderat räknas inte som ett fel', () => {
+  const o = (id, n) => Array.from({ length: n }, (_, i) => ({ Key: `filer/dokument/${id}/${i}.pdf` }))
+  const borta = [...o('raderad', 40), ...o('kvar', 2)]
+  assert.equal(utanRaderade(borta, 'filer/dokument/', new Set(['raderad'])).length, 2)
+  assert.equal(utanRaderade(borta, 'filer/dokument/', new Set()).length, 42)
+  assert.equal(utanRaderade([{ Key: 'filer/dokument/raderad2/1.pdf' }], 'filer/dokument/', new Set(['raderad'])).length, 1)
 })
