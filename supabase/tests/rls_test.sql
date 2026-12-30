@@ -6582,4 +6582,73 @@ do $$ begin
 end $$;
 do $$ begin raise notice 'ok 86: namnet rättas av personen själv och hamnar i loggen, adressen följer inloggningen, föreningen kryssar för firmatecknarna'; end $$;
 
+-- ---------------------------------------------------------------------------
+-- 87. Abonnemanget hela vägen: beställa, ändra fakturauppgifterna, fakturan skickad och betald, säga upp, ångra och beställa igen
+-- ---------------------------------------------------------------------------
+create temp table ab87 (f uuid); insert into ab87 values ('20000000-0000-0000-0000-000000000082'); grant select on ab87 to authenticated;
+delete from public.abonnemang where forening_id = (select f from ab87);
+insert into public.abonnemang (forening_id, prov_till) select f, current_date + 20 from ab87;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ab87); begin
+  perform pg_temp.nekas(format('select public.sag_upp_abonnemang(%L)', fo), 'en förening som inte har beställt sade upp');
+  perform pg_temp.nekas(format('select public.andra_fakturauppgifter(%L, ''Brf Klubban, Box 1'', ''pdf'', ''a@b.se'', null)', fo), 'fakturauppgifter ändrades utan beställning');
+  perform public.bestall(fo, 40, 'Brf Klubban, Box 1, 123 45 Ort', 'pdf', 'kassor@klubban.se', null, 'v1');
+  perform pg_temp.nekas(format('select public.bestall(%L, 40, ''Brf Klubban, Box 1, 123 45 Ort'', ''pdf'', ''kassor@klubban.se'', null, ''v1'')', fo), 'föreningen beställde två gånger');
+  perform pg_temp.nekas('select * from public.admin_abonnemang()', 'en ordförande såg alla abonnemang');
+  perform pg_temp.nekas(format('select public.admin_betald(%L)', fo), 'en ordförande markerade sin egen faktura som betald');
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''1'', current_date, current_date + 30)', fo), 'en ordförande markerade fakturan som skickad');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ab87); begin
+  perform pg_temp.nekas(format('select public.andra_fakturauppgifter(%L, ''Revisorns väg 1'', ''pdf'', ''r@r.se'', null)', fo), 'revisorn ändrade fakturauppgifterna');
+  perform pg_temp.nekas(format('select public.sag_upp_abonnemang(%L, ''Beslut 1'')', fo), 'revisorn sade upp Styrsam');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ab87); begin
+  perform public.andra_fakturauppgifter(fo, ' Brf Klubban, Nya vägen 2 ', 'pdf', ' Ny.Kassor@Klubban.se ', 'Karin');
+  if (select mottagare || fakturaadress || referens from public.abonnemang where forening_id = fo) <> 'ny.kassor@klubban.seBrf Klubban, Nya vägen 2Karin' then raise exception 'FEL: fakturauppgifterna sparades inte'; end if;
+  perform pg_temp.nekas(format('select public.andra_fakturauppgifter(%L, ''Brf Klubban, Nya vägen 2'', ''pdf'', ''halv'', null)', fo), 'en halv adress sparades');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ad"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ab87); r record; begin
+  select * into r from public.admin_abonnemang() x where x.forening_id = fo;
+  if r.gor is distinct from 'fakturera' or r.lage <> 'bestalld' or r.mottagare <> 'ny.kassor@klubban.se' then raise exception 'FEL: beställningen syns inte för den som driver Styrsam: %', r; end if;
+  if public.far_skriva(fo) then raise exception 'FEL: den som driver Styrsam får skriva i föreningen'; end if;
+  perform pg_temp.nekas(format('select public.admin_betald(%L)', fo), 'en betalning utan faktura');
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-1'', current_date, current_date + 2)', fo), 'två dagars betalningstid');
+  if public.admin_fakturerad(fo, 'S-1', current_date, current_date + 30) <> 5000 then raise exception 'FEL: fakturans belopp'; end if;
+  if public.admin_fakturerad(fo, 'S-2', current_date, current_date + 30, 60) <> 7000 then raise exception 'FEL: rättad faktura med nytt antal'; end if;
+  if (select x.gor from public.admin_abonnemang() x where x.forening_id = fo) is not null then raise exception 'FEL: inget ska göras medan fakturan väntar'; end if;
+  if public.admin_betald(fo) <> (current_date + 30 + interval '1 year')::date then raise exception 'FEL: året räknas inte från förfallodagen'; end if;
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-3'', current_date, current_date + 30)', fo), 'nästa år fakturerades ett år för tidigt');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$ declare fo uuid := (select f from ab87); d date; begin
+  d := public.sag_upp_abonnemang(fo);
+  if d <> (select betald_till from public.abonnemang where forening_id = fo) or public.abonnemang_lage(fo) <> 'aktiv' then raise exception 'FEL: uppsägningen gäller inte från årets slut'; end if;
+  perform pg_temp.nekas(format('select public.sag_upp_abonnemang(%L)', fo), 'Styrsam sades upp två gånger');
+  perform public.angra_uppsagning(fo);
+  if (select uppsagd is not null or slutar is not null from public.abonnemang where forening_id = fo) then raise exception 'FEL: uppsägningen ångrades inte'; end if;
+end $$;
+reset role; update public.abonnemang set betald_till = current_date + 10 where forening_id = (select f from ab87); set local role authenticated;
+do $$ declare fo uuid := (select f from ab87); begin
+  if public.sag_upp_abonnemang(fo) <> (current_date + 10 + interval '1 year')::date then raise exception 'FEL: en sen uppsägning ska gälla ett år till'; end if;
+end $$;
+reset role; update public.abonnemang set betald_till = current_date - 5, slutar = current_date - 5 where forening_id = (select f from ab87); set local role authenticated;
+do $$ declare fo uuid := (select f from ab87); begin
+  if public.abonnemang_lage(fo) <> 'slut' or public.far_skriva(fo) or public.respit_till(fo) <> current_date + 25 then raise exception 'FEL: Styrsam slutade inte dagen efter uppsägningen'; end if;
+  perform pg_temp.nekas(format('select public.angra_uppsagning(%L)', fo), 'en uppsägning ångrades efter att året tagit slut');
+  perform public.bestall(fo, 60, 'Brf Klubban, Nya vägen 2', 'pdf', 'ny.kassor@klubban.se', null, 'v1');
+  if public.abonnemang_lage(fo) <> 'bestalld' or not public.far_skriva(fo) then raise exception 'FEL: en ny beställning öppnade inte Styrsam'; end if;
+  -- Uppsagt innan det första året är betalt: året gäller ändå, och sedan är det slut.
+  if public.sag_upp_abonnemang(fo) is not null then raise exception 'FEL: sista dagen är inte känd innan året är betalt'; end if;
+end $$;
+reset role;
+do $$ declare fo uuid := (select f from ab87); d date; begin
+  perform public.markera_fakturerad(fo, 'S-9', 7000, current_date, current_date + 30); d := public.markera_betald(fo);
+  if (select slutar from public.abonnemang where forening_id = fo) <> d then raise exception 'FEL: sista dagen sattes inte när året betalades'; end if;
+end $$;
+do $$ begin raise notice 'ok 87: beställa, ändra fakturauppgifter, fakturera, betala, säga upp, ångra och beställa igen'; end $$;
+
 rollback;
