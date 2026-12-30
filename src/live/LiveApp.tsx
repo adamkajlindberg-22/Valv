@@ -67,7 +67,7 @@ import {
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
-  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, skickaAnsokan, hamtaBudgetlage, hamtaStamma, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaEgetOrgnr, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
+  hamtaForeningsuppgifter, hamtaHandelseuppgifter, hamtaLan, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, skickaAnsokan, hamtaBudgetlage, hamtaStammor, type Lan, type Stamma, hamtaDokument, type Dok, inbjudanInfo, lamnaArende, hamtaArendemeddelanden, skrivTillMedlem, nyMedlemslank, ARENDEN_TAK, type Arendemeddelande, tackaJa, fakturaBetald, hamtaVemBetalar, hamtaLeverantorer, hamtaEgetOrgnr, hamtaAret, type Leverantor, type Arsuppgift, type Inbjudan, type Ledamot, type LiveArende, type LiveFaktura, type Mig, lokalIdag, hamtaRapporter, type Rapport, hamtaJav, hamtaBehorigheter, hamtaUppdrag, hamtaRutinLasningar, harUppdragIdag, type Behorighet, type Uppdrag, type Jav, type Javsdeklaration, type RutinLasning,
 } from './data'
 import { Kontakt } from './Kontakt'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
@@ -733,7 +733,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
         : sida === 'styrelsen' ? <StyrelseSida mig={mig} foreningId={forening.id} foreningNamn={forening.namn} />
         : sida === 'foreningen' ? <Foreningen foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} mig={mig} />
         : sida === 'abonnemang' ? <AbonnemangSida ab={ab} bestallRatt={bestallRatt} foreningNamn={forening.namn} uppdatera={() => setAbVersion((v) => v + 1)} />
-        : sida === 'stamma' ? <StammaSida foreningId={forening.id} foreningNamn={forening.namn} farSkriva={farSkriva} />
+        : sida === 'stamma' ? <StammaSida foreningId={forening.id} foreningNamn={forening.namn} samfallighet={!!forening.samfallighet} farSkriva={farSkriva} />
         : sida === 'behorigheter' ? <BehorighetSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'jav' ? <JavSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'protokoll' ? <ProtokollSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
@@ -778,7 +778,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
   const [data, setData] = useState<{ f: LiveFaktura[]; a: LiveArende[]; b: LiveBeslut[]; av: LiveAvtal[]; d: Dok[]; sjalv: boolean | null; lev: Leverantor[]; ar: Arsuppgift[]; rap: Rapport[]
     beh: Behorighet[]; upp: Uppdrag[]; jav: { jav: Jav[]; deklarationer: Javsdeklaration[] } | null; rut: RutinLasning[] | null; regler: { grans: number; suppleanter: boolean } | null; inb: Inbjudan[] | null; mo: Mote[]
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
-    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma | null; of: Arbete[]; ans: Ansokan[]; pl: Platser | null; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
+    ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma[]; of: Arbete[]; ans: Ansokan[]; pl: Platser | null; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
   const [fel, setFel] = useState('')
   // Appen kan ligga öppen i flera dagar på en telefon. När den tas fram igen läses Idag om, i tysthet.
   const [version, setVersion] = useState(0)
@@ -801,7 +801,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       hamtaInforMotet(foreningId).catch(() => null), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[]), hamtaRevisorsfragor(foreningId).catch(() => [] as Revisorsfraga[]),
       // Inspelade möten: förslag som väntar på att användas, och utskrifter som kan tas bort. Bara styrelsen får några svar.
       hamtaOanvandaForslag(foreningId).catch(() => [] as { moteId: string }[]), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[]),
-      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStamma(foreningId).catch(() => null), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaPlatser(foreningId).catch(() => null)])
+      hamtaLan(foreningId).catch(() => [] as Lan[]), hamtaStammor(foreningId).catch(() => [] as Stamma[]), hamtaArbeten(foreningId).catch(() => [] as Arbete[]), hamtaBudgetlage(foreningId).catch(() => null), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaPlatser(foreningId).catch(() => null)])
       .then(([f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl]) => { if (!borta) { setFel(''); setData({ f, a, b, av, d, sjalv, lev, ar, rap, beh, upp, jav, rut, regler, inb, mo, fs, bes, bank, infor, sty, rf, ofo, mtb, lan, st, of, bu, ans, pl }) } },
         // Det som redan visas står kvar om omläsningen inte gick.
         (e) => { if (!borta) setData((d) => { if (!d) setFel(felText(e)); return d }) })

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat, Mer, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
-  STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaInforMotet, hamtaProtokoll, hamtaStyrelsen, kopplaUnderskrivet, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
+  STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaAllaUppdrag, hamtaInforMotet, hamtaInspelningar, hamtaMoten, hamtaProtokoll, kopplaUnderskrivet, pagarDen, protokollForMote, type Mote, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
   type Dok, type Forslag, type InforMotet, type Ledamot, type Mig, type Protokoll, type ProtokollBeslut, type ProtokollInnehall, type ProtokollPunkt,
 } from './data'
 import { oppnaFil } from './hjalp'
@@ -63,7 +63,13 @@ ${paragrafer.slice(0, -1).join('')}
 export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Protokoll[] | null>(null)
-  const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
+  // Alla som har eller har haft ett uppdrag, så att namnen i äldre protokoll finns kvar.
+  const [alla, setAlla] = useState<Ledamot[]>([])
+  const styrelsen = alla.filter((l) => pagarDen(l, lokalIdag()))
+  const [moten, setMoten] = useState<Mote[]>([])
+  // Mötena vars inspelning finns kvar som text. När protokollet är klart kan den tas bort härifrån.
+  const [inspelade, setInspelade] = useState<Set<string>>(new Set())
+  const [tarBort, setTarBort] = useState('')
   const [dok, setDok] = useState<Dok[]>([])
   const [oanmalda, setOanmalda] = useState<Forslag[]>([])
   const [fel, setFel] = useState('')
@@ -74,11 +80,12 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
 
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaProtokoll(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[])])
-      .then(([p, s, d, fo]) => { if (!borta) { setLista(p); setStyrelsen(s); setDok(d.filter((x) => x.typ === 'protokoll' && !x.borttagen)); setOanmalda(attAnmala(fo)); setFel('') } },
+    Promise.all([hamtaProtokoll(foreningId), hamtaAllaUppdrag(foreningId), hamtaDokument(foreningId), hamtaForslag(foreningId).catch(() => [] as Forslag[]), hamtaMoten(foreningId).catch(() => [] as Mote[])])
+      .then(([p, s, d, fo, mo]) => { if (!borta) { setLista(p); setAlla(s); setMoten(mo); setDok(d.filter((x) => x.typ === 'protokoll' && !x.borttagen)); setOanmalda(attAnmala(fo)); setFel('') } },
         (e) => { if (!borta) setFel(felText(e)) })
+    if (farSkriva) hamtaInspelningar(foreningId).then((l) => { if (!borta) setInspelade(new Set(l.map((x) => x.moteId))) }, () => {})
     return () => { borta = true }
-  }, [foreningId, version])
+  }, [foreningId, version, farSkriva])
 
   // Kommer man från ett möte öppnas utkastet som mötet skapade, med dagordningens punkter.
   useEffect(() => {
@@ -89,11 +96,11 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
     if (p) setRedigerar(p)
   }, [lista, farSkriva])
 
-  const namn = (id?: string | null) => (!id ? '' : styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
+  const namn = (id?: string | null) => (!id ? '' : alla.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
   const forening = mig.forening?.namn ?? 'Föreningen'
 
   if (redigerar) {
-    return <Skrivare mig={mig} foreningId={foreningId} senastePlats={(lista ?? []).find((p) => p.plats)?.plats ?? ''} styrelsen={styrelsen} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
+    return <Skrivare mig={mig} foreningId={foreningId} senastePlats={(lista ?? []).find((p) => p.plats)?.plats ?? ''} styrelsen={styrelsen} alla={alla} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
       klar={(text) => { setRedigerar(null); setVersion((v) => v + 1); if (text) meddela(text) }} skrivUt={(p) => skrivUt(p, forening, namn, meddela)} />
   }
 
@@ -112,9 +119,22 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
     } catch (e) { meddelaFel(`Utkastet öppnades inte. ${felText(e)}`) }
     setArbetar('')
   }
+  // Ett möte som var bestämt i förväg och saknar protokoll. Då börjar protokollet med mötets egen dagordning.
+  const utanProtokoll = moten.filter((m) => m.planerat && !m.protokollId && dagarTill(m.datum) <= 0 && dagarTill(m.datum) >= -60).reverse()
+  const franMote = async (m: Mote) => {
+    setArbetar(m.id)
+    try {
+      const id = await protokollForMote(m.id)
+      const l = await hamtaProtokoll(foreningId)
+      setLista(l)
+      const p = l.find((x) => x.id === id && x.status === 'utkast')
+      if (p) setRedigerar(p); else setVersion((v) => v + 1)
+    } catch (e) { meddelaFel(`Protokollet gick inte att börja på. ${felText(e)}`) }
+    setArbetar('')
+  }
   const taBort = async (p: Protokoll) => {
     setArbetar(p.id)
-    try { await taBortProtokollutkast(p.id); meddela(`Utkastet från ${dag(p.datum)} är borttaget.`); setVersion((v) => v + 1) }
+    try { await taBortProtokollutkast(p.id); setTarBort(''); meddela(`Utkastet från ${dag(p.datum)} är borttaget.`); setVersion((v) => v + 1) }
     catch (e) { meddelaFel(`Det togs inte bort. ${felText(e)}`) }
     setArbetar('')
   }
@@ -143,7 +163,14 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
       {!lista && !fel && <Skelett rader={3} />}
       {lista && (
         <div className="space-y-10">
-          {farSkriva && <Knapp variant="primar" onClick={() => setRedigerar('ny')}>Skriv ett nytt protokoll</Knapp>}
+          {farSkriva && (utanProtokoll.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3" data-test="protokoll-fran-mote">
+              {utanProtokoll.slice(0, 3).map((m, i) => (
+                <Knapp key={m.id} variant={i === 0 ? 'primar' : 'sekundar'} disabled={arbetar === m.id} onClick={() => franMote(m)}>Skriv protokollet från mötet {dag(m.datum)}</Knapp>
+              ))}
+              <Knapp variant="lank" onClick={() => setRedigerar('ny')}>Skriv ett protokoll från ett annat möte</Knapp>
+            </div>
+          ) : <Knapp variant="primar" onClick={() => setRedigerar('ny')}>Skriv ett nytt protokoll</Knapp>)}
 
           {utkast.length > 0 && (
             <section aria-labelledby="p-utkast">
@@ -153,10 +180,20 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                   <li key={p.id} data-traff={p.id} className="p-5 sm:p-6" data-test="protokoll-utkast">
                     <p className="font-bold">{rubrik(p)}</p>
                     <p className="mt-1 text-help text-muted">Utkast med {p.innehall.punkter.length === 1 ? 'en punkt' : `${p.innehall.punkter.length} punkter`} och {antalBeslut(p) === 1 ? 'ett beslut' : `${antalBeslut(p)} beslut`}. Ändrat {dag(p.andrad)}.</p>
-                    {farSkriva && (
+                    {tarBort === p.id && (
+                      <div className="mt-4 border-t border-line pt-4" role="alert">
+                        <p className="flex items-start gap-2 font-bold"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Ta bort utkastet från {dag(p.datum)}?</p>
+                        <p className="mt-1 max-w-prose text-muted">Det som är skrivet går inte att få tillbaka.{moten.some((m) => m.id === p.moteId && m.planerat) ? ' Mötet med dagordningen finns kvar.' : ' Är mötet inspelat tas inspelningen och det som är nedskrivet också bort.'}</p>
+                        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                          <Knapp disabled={arbetar === p.id} onClick={() => taBort(p)}>Ja, ta bort utkastet</Knapp>
+                          <Knapp variant="lank" onClick={() => setTarBort('')}>Avbryt</Knapp>
+                        </div>
+                      </div>
+                    )}
+                    {farSkriva && tarBort !== p.id && (
                       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Knapp disabled={arbetar === p.id} onClick={() => fortsatt(p)}>Fortsätt skriva<span className="sr-only"> protokollet från {dag(p.datum)}</span></Knapp>
-                        <Mer om={`utkastet från ${dag(p.datum)}`}><Knapp variant="lank" disabled={arbetar === p.id} onClick={() => taBort(p)}>Ta bort utkastet</Knapp></Mer>
+                        <Mer om={`utkastet från ${dag(p.datum)}`}><Knapp variant="lank" disabled={arbetar === p.id} onClick={() => setTarBort(p.id)}>Ta bort utkastet</Knapp></Mer>
                       </div>
                     )}
                   </li>
@@ -176,6 +213,9 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                     <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                       <Knapp ikon="dokument" onClick={() => skrivUt(p, forening, namn, meddela)}>Skriv ut protokollet<span className="sr-only"> från {dag(p.datum)}</span></Knapp>
                     </div>
+                    {farSkriva && p.moteId && inspelade.has(p.moteId) && (
+                      <MotetsInspelning jag={mig.personId} namn={namn} mote={{ id: p.moteId, datum: p.datum, foreningId, foreningNamn: forening }} kanSpelaInNu={false} protokollKlart anvant={() => {}} />
+                    )}
                     {farSkriva && (
                       <div className="mt-5 border-t border-line pt-4">
                         {dok.length === 0 ? (
@@ -209,7 +249,8 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                 {klara.map((p) => {
                   const d = dok.find((x) => x.id === p.underskrivet)
                   return (
-                    <li key={p.id} data-traff={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5 sm:p-6" data-test="protokoll-klart">
+                    <li key={p.id} data-traff={p.id} className="p-5 sm:p-6" data-test="protokoll-klart">
+                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                       <span className="min-w-0">
                         <span className="block font-bold">{rubrik(p)}</span>
                         <span className="mt-1 block text-help text-muted">{antalBeslut(p) === 1 ? 'Ett beslut' : `${antalBeslut(p)} beslut`}. {p.status === 'justerat' ? 'Justerat.' : 'Underskrivet.'}</span>
@@ -218,6 +259,10 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
                         {d && <Knapp onClick={() => oppnaFil(d.filvag, meddela)}>Öppna det underskrivna<span className="sr-only"> från {dag(p.datum)}</span></Knapp>}
                         <Knapp variant="lank" onClick={() => skrivUt(p, forening, namn, meddela)}>Skriv ut</Knapp>
                       </span>
+                      </div>
+                      {farSkriva && p.moteId && inspelade.has(p.moteId) && (
+                        <MotetsInspelning jag={mig.personId} namn={namn} mote={{ id: p.moteId, datum: p.datum, foreningId, foreningNamn: forening }} kanSpelaInNu={false} protokollKlart anvant={() => {}} />
+                      )}
                     </li>
                   )
                 })}
@@ -238,8 +283,8 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
 }
 
 // ---------------------------------------------------------------- att skriva protokollet
-function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokoll, klar, skrivUt: skrivUtP }: {
-  mig: Mig; foreningId: string; senastePlats: string; styrelsen: Ledamot[]; oanmalda: Forslag[]; protokoll: Protokoll | null
+function Skrivare({ mig, foreningId, senastePlats, styrelsen, alla, oanmalda, protokoll, klar, skrivUt: skrivUtP }: {
+  mig: Mig; foreningId: string; senastePlats: string; styrelsen: Ledamot[]; alla: Ledamot[]; oanmalda: Forslag[]; protokoll: Protokoll | null
   klar: (text?: string) => void; skrivUt: (p: Protokoll) => void
 }) {
   const { meddelaFel } = useApp()
@@ -297,11 +342,15 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
   const satt = (f: (i: ProtokollInnehall) => ProtokollInnehall) => { setInn((i) => f(i)); setAndrat(true) }
   const punkt = (n: number, f: (p: ProtokollPunkt) => ProtokollPunkt) => satt((i) => ({ ...i, punkter: i.punkter.map((p, k) => (k === n ? f(p) : p)) }))
   const beslutet = (n: number, b: number, f: (x: ProtokollBeslut) => ProtokollBeslut) => punkt(n, (p) => ({ ...p, beslut: p.beslut.map((x, k) => (k === b ? f(x) : x)) }))
-  const narvarande = styrelsen.filter((l) => inn.narvarande.includes(l.personId))
+  // De som satt i styrelsen på mötesdagen, de som sitter nu och de som redan står som närvarande. Var och en en gång.
+  const valjbara = alla.filter((l) => pagarDen(l, datum || lokalIdag()) || pagarDen(l, lokalIdag()) || inn.narvarande.includes(l.personId))
+    .filter((l, i, a) => a.findIndex((x) => x.personId === l.personId) === i)
+  const namnet = (id: string | null) => alla.find((l) => l.personId === id)?.namn ?? 'en ledamot'
+  const narvarande = valjbara.filter((l) => inn.narvarande.includes(l.personId))
   const valbara = narvarande.length ? narvarande : ledamoter
   const antal = inn.punkter.reduce((n, p) => n + p.beslut.length, 0)
 
-  const spara = async (): Promise<string | null> => {
+  const spara = async (): Promise<{ id: string; ren: ProtokollInnehall } | null> => {
     setSparar(true)
     try {
       // Ett beslut som lades till men aldrig skrevs tas bort innan det sparas.
@@ -322,16 +371,16 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
       setInn(ren)
       setId(nytt); setAndrat(false); setAnnans(null); setSparar(false)
       if (!moteId) hamtaProtokoll(foreningId).then((l) => setMoteId(l.find((x) => x.id === nytt)?.moteId ?? null), () => {})
-      return nytt
+      return { id: nytt, ren }
     } catch (e) { meddelaFel(`Utkastet sparades inte. ${felText(e)}`); setSparar(false); return null }
   }
   const gorKlart = async () => {
-    const pid = await spara()
-    if (!pid) return
+    const s = await spara()
+    if (!s) return
     setSparar(true)
     try {
-      const n = await protokollKlart(pid)
-      setKlartMed({ p: { id: pid, datum, plats, status: 'for_justering', innehall: inn, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId, moteId }, antal: n })
+      const n = await protokollKlart(s.id)
+      setKlartMed({ p: { id: s.id, datum, plats, status: 'for_justering', innehall: s.ren, underskrivet: null, andrad: new Date().toISOString(), skapadAv: mig.personId, moteId }, antal: n })
     } catch (e) { meddelaFel(`Protokollet blev inte klart. ${felText(e)}`) }
     setSparar(false); setFraga(false)
   }
@@ -395,7 +444,7 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
         )}
         {moteId && (
           <Kort>
-            <MotetsInspelning forst mote={{ id: moteId, datum, foreningId, foreningNamn: mig.forening?.namn ?? 'Föreningen' }}
+            <MotetsInspelning forst jag={mig.personId} namn={namnet} mote={{ id: moteId, datum, foreningId, foreningNamn: mig.forening?.namn ?? 'Föreningen' }}
               kanSpelaInNu={dagarTill(datum) >= -1 || arVisning} protokollKlart={false}
               fore={async () => (andrat ? !!(await spara()) : true)} anvant={(pid) => void efterForslag(pid)} />
           </Kort>
@@ -408,7 +457,7 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
           <fieldset className="mt-6">
             <legend className="mb-2 font-bold">Närvarande</legend>
             <div className="grid gap-x-6 sm:grid-cols-2">
-              {styrelsen.map((l) => (
+              {valjbara.map((l) => (
                 <label key={l.personId} className="flex min-h-12 items-center gap-3">
                   <input type="checkbox" className="size-5 accent-[var(--c-ink)]" checked={inn.narvarande.includes(l.personId)}
                     onChange={(e) => satt((i) => ({ ...i, narvarande: e.target.checked ? [...i.narvarande, l.personId] : i.narvarande.filter((x) => x !== l.personId) }))} />
@@ -433,13 +482,13 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, oanmalda, protokol
           const kvar = oanmalda.filter((x) => !(inn.anmalda ?? []).includes(x.id))
           if (kvar.length === 0) return null
           const laggTill = () => satt((i) => {
-            const alla = oanmalda
-            const ny = { rubrik: ANMALAN, text: anmalanText(alla, (id) => styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot'), beslut: [] }
+            const attAnm = oanmalda
+            const ny = { rubrik: ANMALAN, text: anmalanText(attAnm, namnet), beslut: [] }
             const finns = i.punkter.findIndex((p) => arAnmalan(p.rubrik))
             const sista = i.punkter.length - 1
             const punkter = finns >= 0 ? i.punkter.map((p, k) => (k === finns ? { ...p, text: ny.text } : p))
               : sista >= 0 && /avslut/i.test(i.punkter[sista].rubrik) ? [...i.punkter.slice(0, sista), ny, i.punkter[sista]] : [...i.punkter, ny]
-            return { ...i, punkter, anmalda: alla.map((x) => x.id) }
+            return { ...i, punkter, anmalda: attAnm.map((x) => x.id) }
           })
           return (
             <Kort ton="varning">

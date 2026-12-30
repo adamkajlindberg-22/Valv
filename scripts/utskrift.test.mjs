@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { klockslag, lasUtskrift, rensaForslag, helaUtskriften, meddelanden, SCHEMA } from '../supabase/functions/motesutskrift/logik.ts'
+import { klockslag, lasUtskrift, rensaForslag, helaUtskriften, instruktion, lasSvaret, meddelanden, SCHEMA } from '../supabase/functions/motesutskrift/logik.ts'
 
 // Mötet börjar 18.00 svensk vintertid.
 const start = new Date('2026-12-17T17:00:00Z')
@@ -72,7 +72,7 @@ test('högst 40 punkter', () => {
 })
 
 test('språkmodellen får dagordningen, styrelsen och utskriften, och reglerna om att inte hitta på', () => {
-  const m = meddelanden({ forening: 'Brf Linden', datum: '17 december 2026', plats: 'Lokalen', dagordning: ['Ekonomi', 'Taket'], styrelsen: ['Birgitta Holm (ordförande)'], utskrift: '[18.00] Hej' })
+  const m = meddelanden({ typ: 'brf', forening: 'Brf Linden', datum: '17 december 2026', plats: 'Lokalen', dagordning: ['Ekonomi', 'Taket'], styrelsen: ['Birgitta Holm (ordförande)'], utskrift: '[18.00] Hej' })
   assert.equal(m[0].role, 'system')
   assert.match(m[0].content, /Hitta aldrig på/)
   assert.match(m[0].content, /oklart/)
@@ -80,4 +80,23 @@ test('språkmodellen får dagordningen, styrelsen och utskriften, och reglerna o
   assert.match(m[1].content, /Birgitta Holm \(ordförande\)/)
   assert.match(m[1].content, /\[18\.00\] Hej$/)
   assert.equal(SCHEMA.schema.required.join(), 'punkter,oklart')
+})
+
+test('ett svar som tog slut mitt i eller inte går att läsa blir inget förslag', () => {
+  const svar = (content, finish_reason = 'stop') => ({ choices: [{ finish_reason, message: { content } }] })
+  const bra = '{"punkter":[{"rubrik":"Taket","text":"Diskuterades.","beslut":[]}],"oklart":[]}'
+  assert.equal(lasSvaret(svar(bra)).punkter.length, 1)
+  assert.equal(lasSvaret(svar('```json\n' + bra + '\n```')).punkter.length, 1)
+  assert.equal(lasSvaret(svar(bra, 'length')), null)
+  assert.equal(lasSvaret(svar('{"punkter":[{"rubrik":"Tak')), null)
+  assert.equal(lasSvaret(svar('{"punkter":[],"oklart":[]}')), null)
+  assert.equal(lasSvaret(svar(null)), null)
+  assert.equal(lasSvaret({}), null)
+  assert.equal(lasSvaret(null), null)
+})
+
+test('samfälligheten kallas samfällighet, och inte bostadsrättsförening', () => {
+  assert.match(instruktion('brf'), /svensk bostadsrättsförening/)
+  assert.match(instruktion('samfallighet'), /svensk samfällighetsförening/)
+  assert.doesNotMatch(instruktion('samfallighet'), /bostadsrätt|lägenhet/)
 })

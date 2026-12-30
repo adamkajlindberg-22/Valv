@@ -77,6 +77,11 @@ function nycklar(kalla, x, plats) {
       const val = inre.startsWith('(') ? [...inre.matchAll(/\{[^{}]*\}/g)].flatMap((m) => nycklar(kalla, m[0], plats) ?? []) : nycklar(kalla, inre, plats)
       if (!val) return null
       ut.push(...val)
+    } else if (/^\[(\w+)\]/.test(d)) {
+      // { [falt]: … } där falt är ett argument som bara kan vara några namn: 'a' | 'b'.
+      const namn = /^\[(\w+)\]/.exec(d)[1], typ = [...kalla.slice(0, plats).matchAll(new RegExp(`\\b${namn}: ((?:'\\w+'(?: \\| )?)+)`, 'g'))].at(-1)?.[1]
+      if (!typ) return null
+      ut.push(...typ.match(/\w+/g))
     } else ut.push(d.split(':')[0].trim())
   }
   return ut

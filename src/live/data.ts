@@ -470,16 +470,19 @@ export async function avtalUppsagt(id: string) {
 /* ---------------------------------------------------------------- beslut att följa upp */
 
 export type Reservation = { namn: string; skal: string | null }
-export type LiveBeslut = { id: string; text: string; ansvarigId: string | null; uppfoljning: string | null; status: string; dokumentId: string | null; paragraf: string | null; reservationer?: Reservation[] }
+export type LiveBeslut = { id: string; text: string; ansvarigId: string | null; uppfoljning: string | null; status: string; dokumentId: string | null; paragraf: string | null; reservationer?: Reservation[]
+  // Fattat i ett klart protokoll eller mellan möten. Då står texten kvar som den skrevs.
+  fast?: boolean }
+const arFast = (b: { mote_id?: string | null; paragraf: string | null }) => !!b.mote_id || b.paragraf === 'Mellan möten'
 const reservationer = (x: unknown): Reservation[] => (Array.isArray(x) ? x : []).map((r) => ({ namn: String((r as Rad).namn ?? 'En ledamot'), skal: typeof (r as Rad).skal === 'string' ? String((r as Rad).skal) : null }))
 
 export async function hamtaBeslut(foreningId: string): Promise<LiveBeslut[]> {
   const data = await helaListan((fran, till) => supabase.from('beslut')
-    .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf, reservationer')
+    .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf, reservationer, mote_id')
     .eq('forening_id', foreningId).in('status', ['beslutat', 'pagar']).order('uppfoljning', { ascending: true, nullsFirst: false }).order('id').range(fran, till))
   return data.map((b) => ({
     id: b.id, text: b.beslutstext, ansvarigId: b.ansvarig_person_id, uppfoljning: b.uppfoljning, status: b.status,
-    dokumentId: b.dokument_id, paragraf: b.paragraf, reservationer: reservationer(b.reservationer),
+    dokumentId: b.dokument_id, paragraf: b.paragraf, reservationer: reservationer(b.reservationer), fast: arFast(b),
   }))
 }
 
@@ -502,24 +505,34 @@ export async function finnsAvslutat(tabell: 'beslut' | 'arenden', foreningId: st
 
 export async function hamtaGenomfordaBeslut(foreningId: string): Promise<LiveBeslut[]> {
   const data = await helaListan((fran, till) => supabase.from('beslut')
-    .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf')
+    .select('id, beslutstext, ansvarig_person_id, uppfoljning, status, dokument_id, paragraf, mote_id')
     .eq('forening_id', foreningId).in('status', ['genomfort', 'avbrutet']).order('uppfoljning', { ascending: false, nullsFirst: false }).order('id').range(fran, till))
   return data.map((b) => ({
     id: b.id, text: b.beslutstext, ansvarigId: b.ansvarig_person_id, uppfoljning: b.uppfoljning, status: b.status,
-    dokumentId: b.dokument_id, paragraf: b.paragraf,
+    dokumentId: b.dokument_id, paragraf: b.paragraf, fast: arFast(b),
   }))
 }
 
 // Ett beslut kan få ny ansvarig, nytt datum eller rättad text. Databasen godtar bara ansvariga som sitter i styrelsen.
-export async function andraBeslut(id: string, d: { text: string; ansvarigId: string | null; uppfoljning: string | null }) {
-  const { error } = await supabase.from('beslut')
-    .update({ beslutstext: d.text.trim(), ansvarig_person_id: d.ansvarigId, uppfoljning: d.uppfoljning || null }).eq('id', id)
-  kasta(error)
+// Text är null när beslutet står i ett klart protokoll. Då ändras bara vem som ansvarar och när det följs upp.
+export async function andraBeslut(id: string, d: { text: string | null; ansvarigId: string | null; uppfoljning: string | null }) {
+  const rad = { ansvarig_person_id: d.ansvarigId, uppfoljning: d.uppfoljning || null }
+  kasta(d.text === null
+    ? (await supabase.from('beslut').update(rad).eq('id', id)).error
+    : (await supabase.from('beslut').update({ ...rad, beslutstext: d.text.trim() }).eq('id', id)).error)
 }
 
 export async function beslutGenomfort(id: string) {
   const { error } = await supabase.from('beslut').update({ status: 'genomfort' }).eq('id', id)
   kasta(error)
+}
+// Avbrutet är ett beslut som inte gäller längre. Beslutat lägger tillbaka det i listan.
+export async function sattBeslutsstatus(id: string, status: 'avbrutet' | 'beslutat') {
+  kasta((await supabase.from('beslut').update({ status }).eq('id', id)).error)
+}
+// Ett beslut som skrevs in av misstag. Det som står i ett klart protokoll går inte att ta bort.
+export async function taBortBeslut(id: string) {
+  kasta((await supabase.from('beslut').delete().eq('id', id)).error)
 }
 
 /* ---------------------------------------------------------------- ärenden */
@@ -944,80 +957,71 @@ export async function arsuppgiftKlar(id: string): Promise<string | null> {
 
 /* ---------------------------------------------------------------- stämman */
 
-export type Motion = { id: string; rubrik: string; text: string; inlamnadAv: string | null; inkom: string; yttrande: string | null }
+export type Motion = { id: string; rubrik: string; text: string; inlamnadAv: string | null; inkom: string; yttrande: string | null; beslut: 'bifall' | 'avslag' | 'besvarad' | null }
 export type Stamma = {
-  id: string; moteId: string; datum: string; tid: string; plats: string | null
-  kallelseVeckor: number; motionSistaDag: string | null; kallelseSkickad: string | null
+  id: string; moteId: string; extra: boolean; datum: string; tid: string; plats: string | null
+  kallelseVeckor: number; motionSistaDag: string | null; kallelseSkickad: string | null; andratEfterKallelse: boolean
   dagordning: string[]; motioner: Motion[]
 }
 const tidSv = (ts: string) => new Date(ts).toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' })
 const datumSv = (ts: string) => new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 
-// Den stämma som är planerad, eller den som var för högst fem veckor sedan: efter stämman finns fristerna
-// för protokollet och Bolagsverket kvar.
-export async function hamtaStamma(foreningId: string): Promise<Stamma | null> {
-  const { data, error } = await supabase.from('stammor')
-    .select('id, mote_id, motion_sista_dag, kallelse_skickad, kallelse_veckor, moten(datum, plats, dagordning)')
-    .eq('forening_id', foreningId)
-  kasta(error)
-  const grans = dagarFran(-35)
-  type Rad = { id: string; mote_id: string | null; motion_sista_dag: string | null; kallelse_skickad: string | null; kallelse_veckor: number | null
-    moten: { datum: string; plats: string | null; dagordning: unknown } | { datum: string; plats: string | null; dagordning: unknown }[] | null }
-  const rader = ((data ?? []) as Rad[])
-    .map((r) => ({ r, m: Array.isArray(r.moten) ? r.moten[0] : r.moten }))
-    .filter((x) => x.m && datumSv(x.m.datum) >= grans)
-    .sort((a, b) => a.m!.datum.localeCompare(b.m!.datum))
-  // Den närmaste som inte har varit, annars den som var senast.
-  const idag = lokalIdag()
-  const valt = rader.find((x) => datumSv(x.m!.datum) >= idag) ?? rader[rader.length - 1]
-  if (!valt || !valt.m) return null
-  const { data: mot, error: e2 } = await supabase.from('motioner')
-    .select('id, rubrik, text, inlamnad_av, inkom, styrelsens_yttrande').eq('stamma_id', valt.r.id).order('inkom')
-  kasta(e2)
-  return {
-    id: valt.r.id, moteId: valt.r.mote_id ?? '', datum: datumSv(valt.m.datum), tid: tidSv(valt.m.datum), plats: valt.m.plats,
-    kallelseVeckor: valt.r.kallelse_veckor ?? 2, motionSistaDag: valt.r.motion_sista_dag, kallelseSkickad: valt.r.kallelse_skickad,
-    dagordning: Array.isArray(valt.m.dagordning) ? (valt.m.dagordning as unknown[]).map(String) : [],
-    motioner: ((mot ?? []) as { id: string; rubrik: string; text: string; inlamnad_av: string | null; inkom: string; styrelsens_yttrande: string | null }[])
-      .map((m) => ({ id: m.id, rubrik: m.rubrik, text: m.text, inlamnadAv: m.inlamnad_av, inkom: m.inkom, yttrande: m.styrelsens_yttrande })),
-  }
+// Alla stämmor, den som ligger längst fram i tiden sist.
+export async function hamtaStammor(foreningId: string): Promise<Stamma[]> {
+  const [s, mo] = await Promise.all([
+    supabase.from('stammor').select('id, mote_id, motion_sista_dag, kallelse_skickad, kallelse_veckor, moten(typ, datum, plats, dagordning, andrad)').eq('forening_id', foreningId),
+    supabase.from('motioner').select('id, stamma_id, rubrik, text, inlamnad_av, inkom, styrelsens_yttrande, beslut').eq('forening_id', foreningId).order('inkom'),
+  ])
+  kasta(s.error); kasta(mo.error)
+  type M = { typ: string; datum: string; plats: string | null; dagordning: unknown; andrad: string | null }
+  type Rad = { id: string; mote_id: string | null; motion_sista_dag: string | null; kallelse_skickad: string | null; kallelse_veckor: number | null; moten: M | M[] | null }
+  const motioner = (mo.data ?? []) as { id: string; stamma_id: string; rubrik: string; text: string; inlamnad_av: string | null; inkom: string; styrelsens_yttrande: string | null; beslut: Motion['beslut'] }[]
+  return ((s.data ?? []) as unknown as Rad[]).flatMap((r) => {
+    const m = Array.isArray(r.moten) ? r.moten[0] : r.moten
+    if (!m) return []
+    return [{
+      id: r.id, moteId: r.mote_id ?? '', extra: m.typ === 'extrastamma', datum: datumSv(m.datum), tid: tidSv(m.datum), plats: m.plats,
+      kallelseVeckor: r.kallelse_veckor ?? 4, motionSistaDag: r.motion_sista_dag, kallelseSkickad: r.kallelse_skickad,
+      andratEfterKallelse: !!r.kallelse_skickad && !!m.andrad && m.andrad > r.kallelse_skickad,
+      dagordning: Array.isArray(m.dagordning) ? (m.dagordning as unknown[]).map(String) : [],
+      motioner: motioner.filter((x) => x.stamma_id === r.id).map((x) => ({ id: x.id, rubrik: x.rubrik, text: x.text, inlamnadAv: x.inlamnad_av, inkom: x.inkom, yttrande: x.styrelsens_yttrande, beslut: x.beslut })),
+    }]
+  }).sort((a, b) => a.datum.localeCompare(b.datum) || a.tid.localeCompare(b.tid))
 }
 
-// Svensk tid till en tidpunkt med rätt tidszon, även när sommartiden börjar eller slutar.
-const svenskTidpunkt = (datum: string, tid: string) => {
-  const gissning = new Date(`${datum}T${tid}:00Z`)
-  const visad = new Date(gissning.toLocaleString('en-US', { timeZone: 'Europe/Stockholm' }))
-  const utc = new Date(gissning.toLocaleString('en-US', { timeZone: 'UTC' }))
-  return new Date(gissning.getTime() - (visad.getTime() - utc.getTime())).toISOString()
-}
-
-export type NyStamma = { datum: string; tid: string; plats: string; kallelseVeckor: number; motionSistaDag: string | null; dagordning: string[] }
-// Mötet och stämman sparas, och fristerna läggs in i Årets uppgifter så att de syns på Idag.
-export async function planeraStamma(foreningId: string, d: NyStamma, frister: { text: string; datum: string; typ: string }[]) {
-  const { data: mote, error } = await supabase.from('moten')
-    .insert({ forening_id: foreningId, typ: 'stamma', datum: svenskTidpunkt(d.datum, d.tid), plats: d.plats.trim() || null, dagordning: d.dagordning })
-    .select('id').single()
-  kasta(error)
-  const { error: e2 } = await supabase.from('stammor')
-    .insert({ forening_id: foreningId, mote_id: (mote as { id: string }).id, motion_sista_dag: d.motionSistaDag, kallelse_veckor: d.kallelseVeckor })
-  kasta(e2)
-  const idag = lokalIdag()
-  const kommande = frister.filter((f) => f.datum >= idag)
-  if (kommande.length) await sparaArsuppgifter(foreningId, kommande.map((f) => ({ text: f.text, datum: f.datum, upprepning: 'ingen', typ: f.typ, ansvarigId: null })))
-}
-export async function kallelsenSkickad(stammaId: string) {
-  const { error } = await supabase.from('stammor').update({ kallelse_skickad: new Date().toISOString() }).eq('id', stammaId)
-  kasta(error)
-}
-export async function sparaMotion(foreningId: string, stammaId: string, m: { rubrik: string; text: string; inlamnadAv: string; inkom: string }) {
-  const { error } = await supabase.from('motioner').insert({
-    forening_id: foreningId, stamma_id: stammaId, rubrik: m.rubrik.trim(), text: m.text.trim(), inlamnad_av: m.inlamnadAv.trim() || null, inkom: m.inkom,
+export type NyStamma = { extra: boolean; datum: string; tid: string; plats: string; kallelseVeckor: number; motionSistaDag: string | null; dagordning: string[] }
+// Mötet, stämman och fristerna i Årets uppgifter sparas i ett svep. Ändras stämman följer fristerna med.
+export async function planeraStamma(foreningId: string, id: string | null, d: NyStamma, frister: { text: string; datum: string; typ: string }[]): Promise<string> {
+  const { data, error } = await supabase.rpc('planera_stamma', {
+    p_forening: foreningId, p_stamma: id, p_slag: d.extra ? 'extrastamma' : 'stamma', p_datum: d.datum, p_tid: d.tid, p_plats: d.plats, p_dagordning: d.dagordning,
+    p_kallelse_veckor: d.kallelseVeckor, p_motion_sista_dag: d.motionSistaDag, p_frister: frister,
   })
   kasta(error)
+  return data as string
+}
+export async function taBortStamma(id: string) {
+  kasta((await supabase.rpc('ta_bort_stamma', { p_stamma: id })).error)
+}
+export async function kallelsenSkickad(stammaId: string, skickad: boolean) {
+  kasta((await supabase.rpc('stammans_kallelse', { p_stamma: stammaId, p_skickad: skickad })).error)
+}
+export type NyMotion = { rubrik: string; text: string; inlamnadAv: string; inkom: string }
+export async function sparaMotion(foreningId: string, stammaId: string, id: string | null, m: NyMotion) {
+  const rad = { rubrik: m.rubrik.trim(), text: m.text.trim(), inlamnad_av: m.inlamnadAv.trim() || null, inkom: m.inkom }
+  kasta(id
+    ? (await supabase.from('motioner').update(rad).eq('id', id)).error
+    : (await supabase.from('motioner').insert({ ...rad, forening_id: foreningId, stamma_id: stammaId })).error)
+}
+export async function taBortMotion(id: string) {
+  kasta((await supabase.from('motioner').delete().eq('id', id)).error)
 }
 export async function sparaYttrande(motionId: string, yttrande: string) {
   const { error } = await supabase.from('motioner').update({ styrelsens_yttrande: yttrande.trim() || null }).eq('id', motionId)
   kasta(error)
+}
+// Vad stämman beslutade om motionen.
+export async function sparaMotionsbeslut(motionId: string, beslut: Motion['beslut']) {
+  kasta((await supabase.from('motioner').update({ beslut }).eq('id', motionId)).error)
 }
 
 /* ---------------------------------------------------------------- kom igång */
@@ -1106,13 +1110,17 @@ export type Inbjudan = { id: string; roll: string; epost: string | null; giltigT
 
 // Alla med en pågående roll i föreningen, ordföranden först.
 export async function hamtaStyrelsen(foreningId: string): Promise<Ledamot[]> {
+  return (await hamtaAllaUppdrag(foreningId)).filter((r) => pagarDen(r, lokalIdag()))
+}
+export const pagarDen = (r: Ledamot, dag: string) => r.mandatFran <= dag && (!r.mandatTill || r.mandatTill >= dag)
+// Alla som har eller har haft ett uppdrag. Namnen behövs i protokoll och beslut också efter att någon har slutat.
+export async function hamtaAllaUppdrag(foreningId: string): Promise<Ledamot[]> {
   const { data, error } = await supabase.from('roller')
     .select('id, person_id, roll, firmatecknare, mandat_fran, mandat_till, personer(namn)')
     .eq('forening_id', foreningId)
   kasta(error)
-  const idag = lokalIdag()
   return (data ?? [])
-    .filter((r) => r.roll !== 'boende' && r.mandat_fran <= idag && (!r.mandat_till || r.mandat_till >= idag))
+    .filter((r) => r.roll !== 'boende')
     .map((r) => ({
       rollId: r.id, personId: r.person_id, roll: r.roll, firmatecknare: !!r.firmatecknare, mandatFran: r.mandat_fran, mandatTill: r.mandat_till,
       namn: (r.personer as unknown as { namn: string } | null)?.namn ?? 'Okänd',
@@ -1513,8 +1521,11 @@ export async function protokollKlart(id: string): Promise<number> {
   kasta(error)
   return Number(data ?? 0)
 }
+// Fanns mötet bara för protokollets skull försvinner det med sin inspelning, och ljudet tas bort ur lagringen.
 export async function taBortProtokollutkast(id: string) {
-  kasta((await supabase.rpc('ta_bort_protokollutkast', { p_protokoll: id })).error)
+  const { data, error } = await supabase.rpc('ta_bort_protokollutkast', { p_protokoll: id })
+  kasta(error)
+  await taBortLjud(data)
 }
 export async function kopplaUnderskrivet(id: string, dokumentId: string) {
   kasta((await supabase.rpc('koppla_underskrivet', { p_protokoll: id, p_dokument: dokumentId })).error)
@@ -1563,7 +1574,9 @@ export async function markeraKallelse(id: string) {
   kasta((await supabase.rpc('markera_kallelse', { p_mote: id })).error)
 }
 export async function taBortMote(id: string) {
-  kasta((await supabase.rpc('ta_bort_mote', { p_mote: id })).error)
+  const { data, error } = await supabase.rpc('ta_bort_mote', { p_mote: id })
+  kasta(error)
+  await taBortLjud(data)
 }
 // Protokollet för mötet börjar med dagordningens punkter. Finns det redan ett utkast lämnas det tillbaka.
 export async function protokollForMote(id: string): Promise<string> {
@@ -1868,21 +1881,25 @@ export type Inspelning = {
   antalDelar: number | null; forslag: ForslagTillProtokoll | null; utskriftDokument: string | null; forslagDokument: string | null; delar: Inspelningsdel[]
   // När förslaget fördes in i protokollet.
   anvant: string | null
+  // Någon enhet spelar in just nu, eller gjorde det för högst tio minuter sedan.
+  pagar: boolean
 }
 export const LJUDTYPER = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/x-m4a', 'audio/m4a']
 export const LJUD_MAX = 24 * 1024 * 1024
 
 export async function hamtaInspelningar(foreningId: string): Promise<Inspelning[]> {
   const [i, d] = await Promise.all([
-    supabase.from('motesinspelningar').select('id, mote_id, satt, startad, startad_av, avslutad, antal_delar, forslag, utskrift_dokument, forslag_dokument, anvant').eq('forening_id', foreningId),
-    supabase.from('inspelningsdelar').select('inspelning_id, nr, status, sekunder, start_sekund, text, fel').eq('forening_id', foreningId),
+    supabase.from('motesinspelningar').select('id, mote_id, satt, startad, startad_av, avslutad, antal_delar, senast_liv, forslag, utskrift_dokument, forslag_dokument, anvant').eq('forening_id', foreningId),
+    supabase.from('inspelningsdelar').select('inspelning_id, nr, status, sekunder, start_sekund, text, fel, skapad').eq('forening_id', foreningId),
   ])
   kasta(i.error); kasta(d.error)
-  type DelRad = { inspelning_id: string; nr: number; status: Inspelningsdel['status']; sekunder: number; start_sekund: number; text: string | null; fel: string | null }
+  type DelRad = { inspelning_id: string; nr: number; status: Inspelningsdel['status']; sekunder: number; start_sekund: number; text: string | null; fel: string | null; skapad: string }
   const delar = (d.data ?? []) as DelRad[]
+  const nyss = (t: string | null | undefined) => !!t && Date.now() - new Date(t).getTime() < 600e3
   return (i.data ?? []).map((r) => ({
     id: r.id, moteId: r.mote_id, satt: r.satt, startad: r.startad, startadAv: r.startad_av, avslutad: r.avslutad, antalDelar: r.antal_delar,
     forslag: (r.forslag as ForslagTillProtokoll | null) ?? null, utskriftDokument: r.utskrift_dokument, forslagDokument: r.forslag_dokument, anvant: r.anvant ?? null,
+    pagar: !r.avslutad && (nyss(r.senast_liv) || delar.some((x) => x.inspelning_id === r.id && nyss(x.skapad))),
     delar: delar.filter((x) => x.inspelning_id === r.id).sort((a, b) => a.nr - b.nr)
       .map((x) => ({ nr: x.nr, status: x.status, sekunder: x.sekunder, startSekund: x.start_sekund, text: x.text, fel: x.fel })),
   })).sort((a, b) => b.startad.localeCompare(a.startad))
@@ -1962,11 +1979,18 @@ export async function sparaMotesdokument(foreningId: string, inspelningId: strin
   }
   return data as string
 }
-export async function taBortInspelning(id: string) {
-  const { data, error } = await supabase.rpc('ta_bort_inspelning', { p_inspelning: id })
+// Med dokument läggs också utskriften och förslaget under Dokument i papperskorgen.
+export async function taBortInspelning(id: string, dokument: boolean) {
+  const { data, error } = await supabase.rpc('ta_bort_inspelning', { p_inspelning: id, p_dokument: dokument })
   kasta(error)
-  const filer = (data ?? []) as string[]
-  if (filer.length) { try { await supabase.storage.from('inspelningar').remove(filer) } catch { /* ljudet utan rad nås inte av någon */ } }
+  await taBortLjud(data)
+}
+async function taBortLjud(filer: unknown) {
+  if (Array.isArray(filer) && filer.length) { try { await supabase.storage.from('inspelningar').remove(filer as string[]) } catch { /* ljudet utan rad nås inte av någon */ } }
+}
+// Enheten som spelar in säger till med några minuters mellanrum. Då kan ingen annan avsluta inspelningen under mötet.
+export async function inspelningLever(id: string) {
+  await supabase.rpc('inspelning_lever', { p_inspelning: id })
 }
 
 /* ---------------------------------------------------------------- föreningens lån */

@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
+import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Markning, Mer, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { hamtaStamma, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaYttrande, type Motion, type Stamma } from './data'
+import {
+  dagarFran, hamtaStammor, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaMotionsbeslut, sparaYttrande, taBortMotion, taBortStamma,
+  type Motion, type NyMotion as MotionsData, type NyStamma, type Stamma,
+} from './data'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, klockan } from './text'
-import { DAGORDNING, stammansFrister, type Frist } from './stamma'
+import { andrarStadgar, dagordningFor, handlingarnaText, harEgenPunkt, kallelseText, kravsFyra, stammansFrister, stammansNamn, vanligaVeckor, veckorText, type Frist } from './stamma'
+import { Dagordningsfalt } from './Dagordningsfalt'
 import { FelRad } from './FelRad'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
-const VECKOR: [number, string][] = [[2, 'Två veckor före'], [3, 'Tre veckor före'], [4, 'Fyra veckor före'], [6, 'Sex veckor före']]
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const POPUP = 'Webbläsaren stoppade fönstret med kallelsen. Tillåt fönster från Styrsam och försök igen.'
+const BESLUT: Record<NonNullable<Motion['beslut']>, string> = { bifall: 'Motionen bifölls', avslag: 'Motionen avslogs', besvarad: 'Motionen ansågs besvarad' }
+const stor = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
 
 const narText = (datum: string) => {
   const d = dagarTill(datum)
@@ -20,108 +25,191 @@ const narText = (datum: string) => {
 
 /* Stämman: dagen, fristerna som följer av den, kallelsen och motionerna. Styrsam skickar inget och röstar inte:
    kallelsen skrivs ut eller mejlas av styrelsen, och stämman hålls som föreningen brukar. */
-export function StammaSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
+export function StammaSida({ foreningId, foreningNamn, samfallighet, farSkriva }: { foreningId: string; foreningNamn: string; samfallighet: boolean; farSkriva: boolean }) {
   const { meddela, ga } = useApp()
-  const [stamma, setStamma] = useState<Stamma | null | undefined>(undefined)
+  const [stammor, setStammor] = useState<Stamma[] | null>(null)
   const [fel, setFel] = useState('')
-  const [ny, setNy] = useState(false)
+  const [form, setForm] = useState<'ny' | Stamma | null>(null)
+  const [vald, setVald] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
     let borta = false
-    hamtaStamma(foreningId).then((s) => { if (!borta) { setStamma(s); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
+    hamtaStammor(foreningId).then((s) => { if (!borta) { setStammor(s); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
 
-  const forbi = stamma ? dagarTill(stamma.datum) < 0 : false
+  // De som kommer, och den som nyss var: fristerna för protokollet och anmälningarna löper fem veckor efter stämman.
+  const idag = lokalIdag(), grans = dagarFran(-35)
+  const kommande = (stammor ?? []).filter((s) => s.datum >= idag)
+  const nyss = (stammor ?? []).filter((s) => s.datum < idag && s.datum >= grans)
+  const aktuella = [...nyss, ...kommande]
+  const tidigare = (stammor ?? []).filter((s) => s.datum < idag).reverse()
+  const visad = aktuella.find((s) => s.id === vald) ?? kommande[0] ?? nyss[nyss.length - 1] ?? null
+
+  if (form && farSkriva) {
+    const s = form === 'ny' ? null : form
+    return <Planera stamma={s} samfallighet={samfallighet} harOrdinarie={kommande.some((x) => !x.extra)} avbryt={() => setForm(null)} spara={async (d, frister) => {
+      const id = await planeraStamma(foreningId, s?.id ?? null, d, frister)
+      meddela(s ? `Stämman ${datumMedAr(d.datum)} är ändrad. Fristerna i Årets uppgifter har följt med.` : `Stämman ${datumMedAr(d.datum)} är sparad. Fristerna ligger i Årets uppgifter och syns på Idag en månad före.`)
+      setVald(id); setForm(null); setVersion((v) => v + 1)
+    }} />
+  }
   return (
     <>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Stämman" ingress="Dagen, fristerna, kallelsen och motionerna."
-        forklaring={<>
+        forklaring={samfallighet ? <>
+          <p>När ni har bestämt dagen räknar Styrsam ut när handlingarna ska till revisorerna, när kallelsen ska ut och när protokollet ska vara klart efter stämman. Fristerna läggs i Årets uppgifter och syns på Idag.</p>
+          <p className="mt-3">I en samfällighetsförening står kallelsetiden och sista dag för motioner i stadgarna, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
+        </> : <>
           <p>När ni har bestämt dagen räknar Styrsam ut när årsredovisningen ska till revisorn, när kallelsen ska ut och när protokollet och årsredovisningen ska vara klara efter stämman. Fristerna läggs i Årets uppgifter och syns på Idag.</p>
-          <p className="mt-3">Fristerna i lagen gäller alla bostadsrättsföreningar. Kallelsen till en ordinarie stämma ska enligt lagen ut tidigast sex och senast två veckor före stämman. Den exakta kallelsetiden och sista dag för motioner står i era stadgar, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
+          <p className="mt-3">Kallelsen till en ordinarie stämma ska enligt lagen ut tidigast sex och senast fyra veckor före stämman. Stadgarna får tillåta kortare tid, men minst två veckor. Till en extra stämma räcker två veckor, utom när stadgarna ska ändras. Sista dag för motioner står i era stadgar, så jämför med dem. Styrsam skickar inget: ni skriver ut kallelsen eller mejlar den själva.</p>
         </>} />
-      {fel && <Kort ton="varning"><p>Stämman gick inte att hämta. {fel}</p></Kort>}
-      {!fel && stamma === undefined && <Skelett />}
-      {stamma === null && !ny && (
+      {fel && <Kort ton="varning"><p>Stämman gick inte att hämta. {fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
+      {!fel && !stammor && <Skelett />}
+      {stammor && !visad && (
         <Kort>
           <h2 className="text-h3">Ingen stämma är planerad</h2>
           <p className="mt-2 text-muted">{farSkriva ? 'Skriv in dagen, så räknar Styrsam ut fristerna före och efter.' : 'Styrelsen har inte lagt in nästa stämma än.'}</p>
-          {farSkriva && <div className="mt-5"><Knapp variant="primar" onClick={() => setNy(true)}>Planera stämman</Knapp></div>}
+          {farSkriva && <div className="mt-5"><Knapp variant="primar" onClick={() => setForm('ny')}>Planera stämman</Knapp></div>}
         </Kort>
       )}
-      {ny && farSkriva && (
-        <Planera avbryt={() => setNy(false)} spara={async (d, frister) => {
-          await planeraStamma(foreningId, d, frister)
-          meddela(`Stämman ${datumMedAr(d.datum)} är sparad. Fristerna ligger i Årets uppgifter och syns på Idag en månad före.`)
-          setNy(false); setVersion((v) => v + 1)
-        }} />
+      {aktuella.length > 1 && (
+        <div role="group" aria-label="Välj stämma" className="mb-6 flex flex-wrap gap-3">
+          {aktuella.map((s) => (
+            <button key={s.id} type="button" aria-pressed={s.id === visad?.id} onClick={() => setVald(s.id)} data-test="stamma-val"
+              className={`min-h-12 rounded-full border px-5 ${s.id === visad?.id ? 'border-ink bg-card font-bold' : 'border-line'}`}>{s.extra ? 'Extra stämma' : 'Ordinarie stämma'} {datumMedAr(s.datum)}</button>
+          ))}
+        </div>
       )}
-      {stamma && !ny && (
-        <Planerad stamma={stamma} foreningId={foreningId} foreningNamn={foreningNamn} farSkriva={farSkriva}
-          uppdatera={() => setVersion((v) => v + 1)} />
+      {visad && (
+        <Planerad key={visad.id} stamma={visad} foreningId={foreningId} foreningNamn={foreningNamn} samfallighet={samfallighet} farSkriva={farSkriva}
+          andra={() => setForm(visad)} uppdatera={() => setVersion((v) => v + 1)} />
       )}
-      {stamma && forbi && farSkriva && !ny && (
-        <div className="mt-8"><Knapp variant="lank" onClick={() => setNy(true)}>Planera nästa stämma</Knapp></div>
+      {visad && farSkriva && (
+        <div className="mt-8"><Knapp variant="lank" onClick={() => setForm('ny')}>{kommande.length ? 'Planera en stämma till' : 'Planera nästa stämma'}</Knapp></div>
+      )}
+      {tidigare.length > 0 && (
+        <details className="mer mt-8" data-test="tidigare-stammor">
+          <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Tidigare stämmor, {tidigare.length}</summary>
+          <ul className="ark mt-3">{tidigare.map((s) => (
+            <li key={s.id} className="py-4">
+              <p className="font-bold">{s.extra ? 'Extra stämma' : 'Ordinarie stämma'} {datumMedAr(s.datum)}</p>
+              {s.motioner.length === 0 ? <p className="text-help text-muted">Inga motioner.</p>
+                : <ul className="mt-1">{s.motioner.map((m) => <li key={m.id}>{m.rubrik}. <span className="text-muted">{m.beslut ? `${BESLUT[m.beslut]}.` : 'Stämmans beslut är inte inlagt.'}</span></li>)}</ul>}
+            </li>
+          ))}</ul>
+        </details>
       )}
     </>
   )
 }
 
-function Planera({ spara, avbryt }: {
-  spara: (d: { datum: string; tid: string; plats: string; kallelseVeckor: number; motionSistaDag: string | null; dagordning: string[] }, frister: { text: string; datum: string; typ: string }[]) => Promise<void>
+// Att planera eller ändra en stämma.
+function Planera({ stamma, samfallighet, harOrdinarie, spara, avbryt }: {
+  stamma: Stamma | null; samfallighet: boolean; harOrdinarie: boolean
+  spara: (d: NyStamma, frister: { text: string; datum: string; typ: string }[]) => Promise<void>
   avbryt: () => void
 }) {
-  const [datum, setDatum] = useState('')
-  const [tid, setTid] = useState('18:30')
-  const [plats, setPlats] = useState('')
-  const [veckor, setVeckor] = useState(2)
-  const [motion, setMotion] = useState('')
+  // Är nästa ordinarie stämma redan bestämd är det en extra stämma som ska planeras.
+  const [extra, setExtra] = useState(stamma?.extra ?? harOrdinarie)
+  const [datum, setDatum] = useState(stamma?.datum ?? '')
+  const [tid, setTid] = useState(stamma?.tid ?? '18:30')
+  const [plats, setPlats] = useState(stamma?.plats ?? '')
+  const [punkter, setPunkter] = useState<string[]>(stamma?.dagordning.length ? stamma.dagordning : dagordningFor({ extra: stamma?.extra ?? harOrdinarie, samfallighet }))
+  const [egnaPunkter, setEgnaPunkter] = useState(!!stamma?.dagordning.length)
+  const slag = { extra, samfallighet, dagordning: punkter }
+  // Tiden följer vad stämman gäller tills styrelsen har valt själv.
+  const [egnaVeckor, setEgnaVeckor] = useState<number | null>(stamma?.kallelseVeckor ?? null)
+  const veckor = egnaVeckor ?? vanligaVeckor(slag)
+  const [motion, setMotion] = useState(stamma?.motionSistaDag ?? '')
+  const [visaDagordning, setVisaDagordning] = useState(extra)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
-  const frister = /^\d{4}-\d{2}-\d{2}$/.test(datum) ? stammansFrister(datum, veckor, motion || null) : []
+  const frister = /^\d{4}-\d{2}-\d{2}$/.test(datum) ? stammansFrister(datum, veckor, extra ? null : motion || null, slag) : []
+  const kallelse = frister.find((f) => f.id === 'kallelse')
+  const val = [...new Set([...(samfallighet ? [1, 2, 3, 4] : [2, 3, 4, 6]), veckor])].sort((a, b) => a - b)
 
+  const bytSlag = (e: boolean) => {
+    setExtra(e); setVisaDagordning(e)
+    if (!egnaPunkter) setPunkter(dagordningFor({ extra: e, samfallighet }))
+  }
   const skicka = async (e: React.FormEvent) => {
     e.preventDefault()
+    const rena = punkter.map((p) => p.trim()).filter(Boolean)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) { setFel('Skriv stämmans dag.'); return }
     if (datum < lokalIdag()) { setFel('Dagen har redan varit. Skriv dagen för nästa stämma.'); return }
-    if (!/^\d{2}:\d{2}$/.test(tid)) { setFel('Skriv när stämman börjar, till exempel 18.30.'); return }
-    if (motion && motion >= datum) { setFel('Sista dag för motioner måste vara före stämman.'); return }
+    if (!/^\d{2}:\d{2}/.test(tid)) { setFel('Skriv när stämman börjar, till exempel 18.30.'); return }
+    if (!extra && motion && motion >= datum) { setFel('Sista dag för motioner måste vara före stämman.'); return }
+    if (rena.length === 0) { setVisaDagordning(true); setFel('Dagordningen behöver minst en punkt.'); return }
+    if (extra && !harEgenPunkt(rena)) { setVisaDagordning(true); setFel('Skriv vad den extra stämman ska besluta om. Bara det som står i kallelsen får beslutas.'); return }
     setFel(''); setSparar(true)
     try {
-      await spara({ datum, tid, plats, kallelseVeckor: veckor, motionSistaDag: motion || null, dagordning: DAGORDNING },
-        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `Föreningsstämma ${klockan(tid)}${plats.trim() ? `, ${plats.trim()}` : ''}` : f.text, datum: f.datum, typ: f.typ })))
+      await spara({ extra, datum, tid: tid.slice(0, 5), plats, kallelseVeckor: veckor, motionSistaDag: extra ? null : motion || null, dagordning: rena },
+        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `${f.text} ${klockan(tid.slice(0, 5))}${plats.trim() ? `, ${plats.trim()}` : ''}`.slice(0, 200) : f.text, datum: f.datum, typ: f.typ })))
     } catch (err) { setFel(`Stämman sparades inte. ${felText(err)}`); setSparar(false) }
   }
 
   return (
-    <form onSubmit={skicka} className="kort rounded-card border border-ink bg-card p-5 sm:p-6" noValidate>
-      <h2 className="text-h3">Planera stämman</h2>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Falt etikett="Dag"><input type="date" required min={lokalIdag()} value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
-        <Falt etikett="Klockan"><input type="time" required value={tid} onChange={(e) => setTid(e.target.value)} className={inmatning} /></Falt>
-      </div>
-      <div className="mt-5"><Falt etikett="Plats" hjalp="Till exempel föreningslokalen eller en adress."><input value={plats} onChange={(e) => setPlats(e.target.value)} maxLength={200} className={inmatning} /></Falt></div>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Falt etikett="Kallelsen ska ut senast" hjalp="Står i stadgarna. Normalstadgarna säger två veckor.">
-          <select value={veckor} onChange={(e) => setVeckor(Number(e.target.value))} className={inmatning}>
-            {VECKOR.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-          </select>
-        </Falt>
-        <Falt etikett="Sista dag för motioner" hjalp="Står ofta i stadgarna. Lämna tomt om de inte säger något.">
-          <input type="date" value={motion} onChange={(e) => setMotion(e.target.value)} className={inmatning} />
-        </Falt>
-      </div>
-      {frister.length > 0 && (
-        <section className="mt-6" aria-live="polite">
-          <h3 className="text-h4">Fristerna blir</h3>
-          <FristLista frister={frister} />
+    <form onSubmit={skicka} noValidate data-test="stamma-form">
+      <Sidhuvud tillbaka={avbryt} titel={stamma ? 'Ändra stämman' : 'Planera stämman'}
+        ingress={stamma?.kallelseSkickad ? 'Kallelsen är redan skickad. Ändrar du dagen, tiden, platsen eller dagordningen behöver den skickas igen.' : 'Dag, tid, plats och dagordning. Fristerna räknas ut medan du skriver.'} />
+      <div className="space-y-8">
+        <Kort>
+          <fieldset>
+            <legend className="font-bold">Vilken stämma</legend>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {([[false, 'Ordinarie stämma', 'Den som hålls varje år.'], [true, 'Extra stämma', 'När medlemmarna måste besluta om något före nästa ordinarie.']] as const).map(([v, namn, text]) => (
+                <label key={namn} className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-card border bg-card p-4 ${extra === v ? 'border-ink' : 'border-kontroll'}`}>
+                  <input type="radio" name="stamma-slag" checked={extra === v} onChange={() => bytSlag(v)} className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" />
+                  <span><span className="block font-bold">{namn}</span><span className="block text-help text-muted">{text}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <Falt etikett="Dag"><input type="date" required min={lokalIdag()} value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
+            <Falt etikett="Klockan"><input type="time" required value={tid} onChange={(e) => setTid(e.target.value)} className={inmatning} /></Falt>
+          </div>
+          <div className="mt-5"><Falt etikett="Plats" hjalp="Till exempel föreningslokalen eller en adress."><input value={plats} onChange={(e) => setPlats(e.target.value)} maxLength={200} className={inmatning} /></Falt></div>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <Falt etikett="Kallelsen ska ut senast" hjalp={samfallighet ? 'Står i era stadgar. Många har två veckor.'
+              : extra ? 'I lagen är det två veckor för en extra stämma, och fyra om stadgarna ska ändras.' : 'I lagen är det fyra veckor. Stadgarna får säga kortare tid, men minst två veckor.'}>
+              <select value={veckor} onChange={(e) => setEgnaVeckor(Number(e.target.value))} className={inmatning}>
+                {val.map((v) => <option key={v} value={v}>{stor(veckorText(v))} före</option>)}
+              </select>
+            </Falt>
+            {!extra && <Falt etikett="Sista dag för motioner" hjalp="Står ofta i stadgarna. Lämna tomt om de inte säger något.">
+              <input type="date" value={motion} onChange={(e) => setMotion(e.target.value)} className={inmatning} />
+            </Falt>}
+          </div>
+          <div aria-live="polite">
+            {kravsFyra(slag) && veckor < 4 && <p className="mt-4 flex max-w-prose items-start gap-2 font-bold" data-test="stamma-fyra"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{andrarStadgar(punkter) ? 'Stadgarna ska ändras.' : 'Stämman gäller föreningens framtid.'} Då är tiden fyra veckor, om inte era stadgar tillåter två.</p>}
+            {kallelse && kallelse.datum < lokalIdag() && !stamma?.kallelseSkickad && <p className="mt-4 flex max-w-prose items-start gap-2 font-bold" data-test="stamma-sent"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Kallelsen skulle ha skickats {datumMedAr(kallelse.datum)}. Välj en senare dag, eller se vad stadgarna säger om kallelsetiden.</p>}
+          </div>
+        </Kort>
+
+        <section aria-labelledby="stamma-dagordning">
+          <h2 id="stamma-dagordning" className="text-h3">Dagordning</h2>
+          <p className="mt-1 max-w-prose text-muted">{extra ? 'På en extra stämma beslutas bara det som står i kallelsen. Skriv in frågan på den tomma raden.' : `${samfallighet ? 'Efter normalstadgarna för samfällighetsföreningar.' : 'Efter normalstadgarna.'} Jämför med era egna stadgar.`}</p>
+          {visaDagordning
+            ? <Dagordningsfalt punkter={punkter} andra={(p) => { setPunkter(p); setEgnaPunkter(true) }} fore={/avslutande/i} tips="Vad stämman ska besluta om" />
+            : <div className="mt-3"><Knapp onClick={() => setVisaDagordning(true)}>Ändra dagordningen, {punkter.length} punkter</Knapp></div>}
         </section>
-      )}
-      <FelRad text={fel} />
-      <div className="mt-6 flex flex-wrap items-center gap-4">
-        <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara stämman'}</Knapp>
-        <Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp>
+
+        {frister.length > 0 && (
+          <section aria-live="polite">
+            <h2 className="text-h3">Fristerna blir</h2>
+            <FristLista frister={frister} />
+          </section>
+        )}
+        <Kort>
+          <FelRad text={fel} />
+          <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 ${fel ? 'mt-4' : ''}`}>
+            <Knapp variant="primar" type="submit" disabled={sparar}>{sparar ? 'Sparar' : stamma ? 'Spara ändringarna' : 'Spara stämman'}</Knapp>
+            <Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp>
+          </div>
+        </Kort>
       </div>
     </form>
   )
@@ -163,16 +251,28 @@ function FristLista({ frister, skickad, kort, resten }: { frister: Frist[]; skic
   )
 }
 
-function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
-  stamma: Stamma; foreningId: string; foreningNamn: string; farSkriva: boolean; uppdatera: () => void
+function Planerad({ stamma, foreningId, foreningNamn, samfallighet, farSkriva, andra, uppdatera }: {
+  stamma: Stamma; foreningId: string; foreningNamn: string; samfallighet: boolean; farSkriva: boolean; andra: () => void; uppdatera: () => void
 }) {
-  const { meddela, meddelaFel } = useApp()
-  const frister = stammansFrister(stamma.datum, stamma.kallelseVeckor, stamma.motionSistaDag)
+  const { ga, meddela, meddelaFel } = useApp()
+  const slag = { extra: stamma.extra, samfallighet, dagordning: stamma.dagordning }
+  const dagordning = stamma.dagordning.length ? stamma.dagordning : dagordningFor(slag).filter(Boolean)
+  const frister = stammansFrister(stamma.datum, stamma.kallelseVeckor, stamma.motionSistaDag, slag)
   const kallelse = frister.find((f) => f.id === 'kallelse')!
-  const handlingar = frister.find((f) => f.id === 'handlingar')!
+  const tidigast = frister.find((f) => f.id === 'kallelse-tidigast')
+  const handlingar = handlingarnaText(slag, datumMedAr(frister.find((f) => f.id === 'handlingar')!.datum))
+  const nar = `${datumMedAr(stamma.datum)} klockan ${klockan(stamma.tid)}`
+  const forbi = dagarTill(stamma.datum) < 0, idagEllerForbi = dagarTill(stamma.datum) <= 0
   const [ny, setNy] = useState(false)
-  const dagordning = stamma.dagordning.length ? stamma.dagordning : DAGORDNING
+  const [tarBort, setTarBort] = useState(false)
+  const [arbetar, setArbetar] = useState(false)
+  const text = kallelseText({ ...slag, forening: foreningNamn, nar, plats: stamma.plats, dagordning, motioner: stamma.motioner, handlingar })
 
+  const gor = async (vad: () => Promise<unknown>, klart: string, inte: string) => {
+    setArbetar(true)
+    try { await vad(); meddela(klart); uppdatera() } catch (e) { meddelaFel(`${inte} ${felText(e)}`) }
+    setArbetar(false)
+  }
   const skrivUt = () => {
     const flik = window.open('', '_blank')
     if (!flik) { meddela(POPUP); return }
@@ -182,80 +282,115 @@ function Planerad({ stamma, foreningId, foreningNamn, farSkriva, uppdatera }: {
     skrivUtPapper(flik, pappersark({
       titel: 'Kallelse till föreningsstämma', forening: foreningNamn, hoger: 'Kallelse',
       extra: `.nar{border:.8pt solid #A8853F;border-radius:2mm;padding:5mm 6mm;margin:0 0 4mm}.nar b{display:block;font:300 18pt/1.25 "Jost Variable",Jost,sans-serif}ol{columns:1}ol>li::marker{color:#555}`,
-      kropp: `<h1>Kallelse till ordinarie föreningsstämma</h1>
+      kropp: `<h1>Kallelse till ${stammansNamn(slag)}</h1>
 <p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma.</p>
-<p class="nar"><b>${skydda(datumMedAr(stamma.datum))} klockan ${skydda(klockan(stamma.tid))}</b>${stamma.plats ? skydda(stamma.plats) : ''}</p>
+<p class="nar"><b>${skydda(nar)}</b>${stamma.plats ? skydda(stamma.plats) : ''}</p>
 <h2>Dagordning</h2><ol>${punkter}</ol>
-<div class="ihop"><p>Årsredovisningen och revisionsberättelsen finns hos styrelsen senast ${skydda(datumMedAr(handlingar.datum))}.</p>
+<div class="ihop"><p>${skydda(handlingar)}</p>
 <p>Styrelsen i ${skydda(foreningNamn)}</p></div>`,
     }))
+  }
+  const kopiera = async () => {
+    try { await navigator.clipboard.writeText(text); meddela('Kallelsen är kopierad. Klistra in den i ett mejl.') } catch { meddelaFel('Det gick inte att kopiera. Skriv ut kallelsen i stället.') }
   }
 
   return (
     <div className="grid gap-10">
       <Kort>
-        <p className="text-help text-muted">Nästa stämma</p>
-        <p className="mt-1 font-serif text-h3">{datumMedAr(stamma.datum)} klockan {klockan(stamma.tid)}</p>
+        <p className="text-help text-muted">{forbi ? 'Senaste stämman' : stamma.extra ? 'Extra stämma' : 'Nästa stämma'}</p>
+        <p className="mt-1 font-serif text-h3">{nar}</p>
         {stamma.plats && <p className="mt-1">{stamma.plats}</p>}
-        <p className="mt-2 text-muted">{dagarTill(stamma.datum) < 0 ? `Stämman var ${narText(stamma.datum)}.` : `Stämman är ${narText(stamma.datum)}.`}</p>
+        <p className="mt-2 text-muted">Stämman {forbi ? 'var' : 'är'} {narText(stamma.datum)}.</p>
+        {farSkriva && !forbi && !tarBort && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Knapp variant="lank" onClick={andra}>Ändra stämman</Knapp>
+            <Knapp variant="lank" onClick={() => setTarBort(true)}>Ta bort</Knapp>
+          </div>
+        )}
+        {tarBort && (
+          <div className="mt-5 border-t border-line pt-5" role="alert">
+            <p className="flex items-start gap-2 font-bold"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Ta bort stämman {datumMedAr(stamma.datum)}?</p>
+            <p className="mt-1 max-w-prose text-muted">Fristerna i Årets uppgifter tas bort{stamma.motioner.length ? `, och ${stamma.motioner.length === 1 ? 'motionen som är inlagd' : `de ${stamma.motioner.length} motionerna som är inlagda`}` : ''}. {stamma.kallelseSkickad ? 'Kallelsen är redan skickad, så säg till medlemmarna att stämman är inställd.' : 'Ska den bara flyttas är det bättre att ändra dagen.'}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Knapp disabled={arbetar} onClick={() => gor(() => taBortStamma(stamma.id), 'Stämman är borttagen.', 'Stämman togs inte bort.')}>Ja, ta bort stämman</Knapp>
+              <Knapp variant="lank" onClick={() => setTarBort(false)}>Avbryt</Knapp>
+            </div>
+          </div>
+        )}
       </Kort>
 
       <section>
         <h2 className="text-h3">Frister</h2>
         <FristLista frister={frister} skickad={stamma.kallelseSkickad} kort />
+        {forbi && farSkriva && <p className="mt-3 max-w-prose text-muted">När stämmoprotokollet är underskrivet lägger ni in det under Dokument. <button className="min-h-12 font-bold text-ink underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('dokument')}>Gå till Dokument</button></p>}
       </section>
 
       <section>
         <h2 className="text-h3">Kallelsen</h2>
-        <p className="mt-1 text-muted">
+        {stamma.andratEfterKallelse && !forbi && <p className="mt-2 flex max-w-prose items-start gap-2 font-bold" data-test="stamma-andrad"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Stämman är ändrad efter att kallelsen skickades. Skicka den igen, så att medlemmarna får rätt uppgifter.</p>}
+        <p className="mt-1 max-w-prose text-muted">
           {stamma.kallelseSkickad
-            ? `Kallelsen skickades ${datumMedAr(stamma.kallelseSkickad.slice(0, 10))}.`
-            : `Ska ut senast ${datumMedAr(kallelse.datum)}, och tidigast ${datumMedAr(frister.find((f) => f.id === 'kallelse-tidigast')!.datum)}. Kallelsen har dagordningen och motionerna.`}
+            ? `Kallelsen skickades ${datumMedAr(new Date(stamma.kallelseSkickad).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }))}.`
+            : `${forbi ? 'Skulle ut' : 'Ska ut'} senast ${datumMedAr(kallelse.datum)}${tidigast ? `, och tidigast ${datumMedAr(tidigast.datum)}` : ''}. Kallelsen har dagordningen och motionerna.`}
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-4">
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Knapp onClick={skrivUt}>Skriv ut kallelsen</Knapp>
-          {farSkriva && !stamma.kallelseSkickad && (
-            <Knapp variant="lank" onClick={async () => {
-              try { await kallelsenSkickad(stamma.id); meddela('Det är sparat att kallelsen är skickad i dag.'); uppdatera() } catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`) }
-            }}>Kallelsen är skickad</Knapp>
-          )}
+          {!forbi && <DelaKnapp variant="lank" etikett="Dela kallelsen" titel={`Kallelse till ${stammansNamn(slag)}`} text={text} />}
+          {!forbi && <Knapp variant="lank" onClick={kopiera}>Kopiera texten</Knapp>}
         </div>
+        {farSkriva && (!stamma.kallelseSkickad || !forbi) && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+            {(!stamma.kallelseSkickad || stamma.andratEfterKallelse) && (
+              <Knapp variant="lank" disabled={arbetar} onClick={() => gor(() => kallelsenSkickad(stamma.id, true), 'Det är sparat att kallelsen är skickad i dag.', 'Det sparades inte.')}>{stamma.kallelseSkickad ? 'Den nya kallelsen är skickad' : 'Kallelsen är skickad'}</Knapp>
+            )}
+            {stamma.kallelseSkickad && !stamma.andratEfterKallelse && (
+              <Knapp variant="lank" disabled={arbetar} onClick={() => gor(() => kallelsenSkickad(stamma.id, false), 'Ändrat. Kallelsen står nu som inte skickad.', 'Det sparades inte.')}>Ångra, den är inte skickad</Knapp>
+            )}
+          </div>
+        )}
         <details className="mer mt-4">
           <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Dagordningen, {dagordning.length === 1 ? 'en punkt' : `${dagordning.length} punkter`}</summary>
-          <ol className="mt-2 list-decimal pl-6">{dagordning.map((p) => <li key={p} className="py-1">{p}</li>)}</ol>
-          <p className="mt-2 text-help text-muted">Efter normalstadgarna. Jämför med era egna stadgar.</p>
+          <ol className="mt-2 list-decimal pl-6">{dagordning.map((p, i) => <li key={i} className="py-1">{p}</li>)}</ol>
+          {!stamma.extra && <p className="mt-2 text-help text-muted">Jämför med era egna stadgar.</p>}
         </details>
       </section>
 
-      <section>
+      {(!stamma.extra || stamma.motioner.length > 0) && <section>
         <h2 className="text-h3">Motioner</h2>
         <p className="mt-1 text-muted">
           {stamma.motionSistaDag ? `Sista dag för motioner ${dagarTill(stamma.motionSistaDag) < 0 ? 'var' : 'är'} ${datumMedAr(stamma.motionSistaDag)}. ` : ''}
-          {stamma.motioner.length === 0 ? 'Inga motioner är inlagda.' : `${stamma.motioner.length === 1 ? 'En motion' : `${stamma.motioner.length} motioner`}. Styrelsen skriver ett yttrande till varje.`}
+          {stamma.motioner.length === 0 ? 'Inga motioner är inlagda.' : `${stamma.motioner.length === 1 ? 'En motion' : `${stamma.motioner.length} motioner`}. ${forbi ? 'Lägg in vad stämman beslutade om varje.' : 'Styrelsen skriver ett yttrande till varje.'}`}
         </p>
         {stamma.motioner.length > 0 && (
-          <ul className="ark mt-3">{stamma.motioner.map((m) => <MotionRad key={m.id} m={m} farSkriva={farSkriva} uppdatera={uppdatera} />)}</ul>
+          <ul className="ark mt-3">{stamma.motioner.map((m) => <MotionRad key={m.id} m={m} foreningId={foreningId} stammaId={stamma.id} farSkriva={farSkriva} forbi={forbi} idagEllerForbi={idagEllerForbi} uppdatera={uppdatera} />)}</ul>
         )}
-        {farSkriva && !ny && <div className="mt-4"><Knapp variant="lank" onClick={() => setNy(true)}>Lägg in en motion</Knapp></div>}
+        {farSkriva && !ny && !forbi && <div className="mt-4"><Knapp variant="lank" onClick={() => setNy(true)}>Lägg in en motion</Knapp></div>}
         {farSkriva && ny && (
-          <NyMotion avbryt={() => setNy(false)} spara={async (m) => {
-            await sparaMotion(foreningId, stamma.id, m); meddela(`Motionen ”${m.rubrik.trim()}” är inlagd.`); setNy(false); uppdatera()
-          }} />
+          <MotionForm utkast={`motion:${stamma.id}`} avbryt={() => setNy(false)} spara={(m) => sparaMotion(foreningId, stamma.id, null, m)}
+            klar={(m) => { meddela(`Motionen ”${m.rubrik.trim()}” är inlagd.`); setNy(false); uppdatera() }} />
         )}
-      </section>
+      </section>}
     </div>
   )
 }
 
-function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean; uppdatera: () => void }) {
-  const { meddela } = useApp()
+function MotionRad({ m, foreningId, stammaId, farSkriva, forbi, idagEllerForbi, uppdatera }: { m: Motion; foreningId: string; stammaId: string; farSkriva: boolean; forbi: boolean; idagEllerForbi: boolean; uppdatera: () => void }) {
+  const { meddela, meddelaFel } = useApp()
+  const [andrar, setAndrar] = useState(false)
+  const [tarBort, setTarBort] = useState(false)
   const [skriver, setSkriver] = useState(false)
   const [forra, setForra] = useState(() => hamtaUtkast<{ text: string }>(`yttrande:${m.id}`))
   const [text, setText] = useState(forra?.text ?? m.yttrande ?? '')
   const slang = useUtkast(`yttrande:${m.id}`, { text }, text.trim() !== '' && text !== (m.yttrande ?? ''))
   const [fel, setFel] = useState('')
-  return (
+  if (andrar) return (
     <li className="py-4">
+      <MotionForm motion={m} avbryt={() => setAndrar(false)} spara={(d) => sparaMotion(foreningId, stammaId, m.id, d)}
+        klar={() => { meddela('Motionen är ändrad.'); setAndrar(false); uppdatera() }} />
+    </li>
+  )
+  return (
+    <li className="py-4" data-test="motion">
       <p className="font-bold">{m.rubrik}</p>
       <p className="text-help text-muted">{m.inlamnadAv ? `Från ${m.inlamnadAv}, ` : ''}kom in {datumMedAr(m.inkom)}</p>
       <details className="mer mt-1">
@@ -264,9 +399,38 @@ function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean;
       </details>
       {!skriver && (m.yttrande
         ? <div className="mt-2"><p className="text-help text-muted">Styrelsens yttrande</p><p className="whitespace-pre-line">{m.yttrande}</p></div>
-        : <p className="mt-2"><Markning>Yttrande saknas</Markning></p>)}
-      {farSkriva && !skriver && (
-        <div className="mt-2"><Knapp variant="lank" onClick={() => setSkriver(true)}>{m.yttrande ? 'Ändra yttrandet' : 'Skriv styrelsens yttrande'}</Knapp></div>
+        : !forbi && <p className="mt-2"><Markning>Yttrande saknas</Markning></p>)}
+      {m.beslut && !(farSkriva && idagEllerForbi) && <p className="mt-2 font-bold">{BESLUT[m.beslut]}.</p>}
+      {farSkriva && idagEllerForbi && !skriver && (
+        <div className="mt-3 max-w-sm">
+          <Falt etikett="Stämmans beslut">
+            <select className={inmatning} value={m.beslut ?? ''} onChange={async (e) => {
+              const v = (e.target.value || null) as Motion['beslut']
+              try { await sparaMotionsbeslut(m.id, v); meddela(v ? `Sparat: ${BESLUT[v].toLowerCase()}.` : 'Beslutet är borttaget.'); uppdatera() } catch (err) { meddelaFel(`Det sparades inte. ${felText(err)}`) }
+            }}>
+              <option value="">Inte inlagt</option>
+              {(Object.keys(BESLUT) as NonNullable<Motion['beslut']>[]).map((k) => <option key={k} value={k}>{BESLUT[k]}</option>)}
+            </select>
+          </Falt>
+        </div>
+      )}
+      {farSkriva && !skriver && !forbi && !tarBort && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+          <Knapp variant="lank" onClick={() => setSkriver(true)}>{m.yttrande ? 'Ändra yttrandet' : 'Skriv styrelsens yttrande'}</Knapp>
+          <Mer om={`motionen ${m.rubrik}`}>
+            <Knapp variant="lank" onClick={() => setAndrar(true)}>Ändra motionen</Knapp>
+            <Knapp variant="lank" onClick={() => setTarBort(true)}>Ta bort motionen</Knapp>
+          </Mer>
+        </div>
+      )}
+      {tarBort && (
+        <div className="mt-3" role="alert">
+          <p className="font-bold">Ta bort motionen ”{m.rubrik}”{m.yttrande ? ' och styrelsens yttrande' : ''}?</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Knapp onClick={async () => { try { await taBortMotion(m.id); meddela('Motionen är borttagen.'); uppdatera() } catch (err) { meddelaFel(`Motionen togs inte bort. ${felText(err)}`) } }}>Ja, ta bort motionen</Knapp>
+            <Knapp variant="lank" onClick={() => setTarBort(false)}>Avbryt</Knapp>
+          </div>
+        </div>
       )}
       {skriver && (
         <form noValidate className="mt-3" onSubmit={async (e) => {
@@ -287,35 +451,39 @@ function MotionRad({ m, farSkriva, uppdatera }: { m: Motion; farSkriva: boolean;
   )
 }
 
-function NyMotion({ spara, avbryt }: { spara: (m: { rubrik: string; text: string; inlamnadAv: string; inkom: string }) => Promise<void>; avbryt: () => void }) {
-  const [rubrik, setRubrik] = useState('')
-  const [text, setText] = useState('')
-  const [av, setAv] = useState('')
-  const [inkom, setInkom] = useState(lokalIdag())
+// Att lägga in eller ändra en motion. Det man har skrivit finns kvar om sidan stängs.
+function MotionForm({ motion, utkast, spara, klar, avbryt }: { motion?: Motion; utkast?: string; spara: (m: MotionsData) => Promise<void>; klar: (m: MotionsData) => void; avbryt: () => void }) {
+  const nyckel = utkast ?? `motion:${motion!.id}`
+  const fran: MotionsData = { rubrik: motion?.rubrik ?? '', text: motion?.text ?? '', inlamnadAv: motion?.inlamnadAv ?? '', inkom: motion?.inkom ?? lokalIdag() }
+  const [forra, setForra] = useState(() => hamtaUtkast<MotionsData>(nyckel))
+  const [d, setD] = useState<MotionsData>(forra ?? fran)
+  const slang = useUtkast(nyckel, d, d.rubrik !== fran.rubrik || d.text !== fran.text || d.inlamnadAv !== fran.inlamnadAv)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
+  const satt = (x: Partial<MotionsData>) => setD((v) => ({ ...v, ...x }))
   return (
     <form className="kort mt-4 rounded-card border border-line bg-card p-5 sm:p-6" noValidate onSubmit={async (e) => {
       e.preventDefault()
-      if (rubrik.trim().length < 3) { setFel('Skriv vad motionen handlar om.'); return }
-      if (text.trim().length < 3) { setFel('Skriv av motionen eller det viktigaste i den.'); return }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(inkom)) { setFel('Skriv dagen motionen kom in.'); return }
+      if (d.rubrik.trim().length < 3) { setFel('Skriv vad motionen handlar om.'); return }
+      if (d.text.trim().length < 3) { setFel('Skriv av motionen eller det viktigaste i den.'); return }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.inkom)) { setFel('Skriv dagen motionen kom in.'); return }
       setFel(''); setSparar(true)
-      try { await spara({ rubrik, text, inlamnadAv: av, inkom }) } catch (err) { setFel(`Motionen sparades inte. ${felText(err)}`); setSparar(false) }
+      try { await spara(d); slang(); klar(d) } catch (err) { setFel(`Motionen sparades inte. ${felText(err)}`); setSparar(false) }
     }}>
-      <h3 className="text-h4">Lägg in en motion</h3>
+      <h3 className="text-h4">{motion ? 'Ändra motionen' : 'Lägg in en motion'}</h3>
+      {forra && <div className="mt-4"><UtkastRad borjaOm={() => { slang(); setD(fran); setForra(null) }} /></div>}
       <div className="mt-4 grid gap-5">
-        <Falt etikett="Vad den handlar om"><input required minLength={3} value={rubrik} onChange={(e) => setRubrik(e.target.value)} maxLength={200} className={inmatning} /></Falt>
-        <Falt etikett="Motionen"><textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={10000} className={inmatning} /></Falt>
+        <Falt etikett="Vad den handlar om"><input required minLength={3} value={d.rubrik} onChange={(e) => satt({ rubrik: e.target.value })} maxLength={200} className={inmatning} /></Falt>
+        <Falt etikett="Motionen"><textarea required minLength={3} value={d.text} onChange={(e) => satt({ text: e.target.value })} rows={5} maxLength={10000} className={inmatning} /></Falt>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Falt etikett="Från" hjalp="Namn och lägenhet, om medlemmen har skrivit det."><input value={av} onChange={(e) => setAv(e.target.value)} maxLength={200} className={inmatning} /></Falt>
-          <Falt etikett="Kom in"><input type="date" required value={inkom} onChange={(e) => setInkom(e.target.value)} className={inmatning} /></Falt>
+          <Falt etikett="Från" hjalp="Namn och lägenhet, om medlemmen har skrivit det."><input value={d.inlamnadAv} onChange={(e) => satt({ inlamnadAv: e.target.value })} maxLength={200} className={inmatning} /></Falt>
+          <Falt etikett="Kom in"><input type="date" required value={d.inkom} onChange={(e) => satt({ inkom: e.target.value })} className={inmatning} /></Falt>
         </div>
       </div>
       <FelRad text={fel} />
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <Knapp type="submit" disabled={sparar}>{sparar ? 'Sparar' : 'Spara motionen'}</Knapp>
-        <Knapp variant="lank" onClick={avbryt}>Avbryt</Knapp>
+        <Knapp variant="lank" onClick={() => { slang(); avbryt() }}>Avbryt</Knapp>
       </div>
     </form>
   )

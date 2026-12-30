@@ -5,7 +5,7 @@ import { useHitta } from './nyhetforslag'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   visaForBoende,
-  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
+  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllaUppdrag, pagarDen, sattBeslutsstatus, taBortBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, hamtaMotesdokumentAttTaBort, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
@@ -791,7 +791,9 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
 export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [beslut, setBeslut] = useState<LiveBeslut[] | null>(null)
-  const [ledamoter, setLedamoter] = useState<Ledamot[]>([])
+  // Också de som har slutat, så att namnen finns kvar. Bara de som sitter nu kan väljas som ansvariga.
+  const [alla, setAlla] = useState<Ledamot[]>([])
+  const ledamoter = alla.filter((l) => STYRELSEROLLER.includes(l.roll) && pagarDen(l, lokalIdag()))
   const [dok, setDok] = useState<Dok[]>([])
   const [fel, setFel] = useState('')
   // Kommer man från ett protokoll öppnas formuläret med protokollet valt.
@@ -799,6 +801,8 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   const [ny, setNy] = useState(farSkriva && !!fran)
   const [klara, setKlara] = useState<Set<string>>(new Set())
   const [andras, setAndras] = useState('')
+  // Beslutet som ska tas bort, efter en fråga.
+  const [fragar, setFragar] = useState('')
   const [gjorda, setGjorda] = useState<LiveBeslut[] | null>(null)
   const timers = useRef(new Map<string, number>())
   const [version, setVersion] = useState(0)
@@ -817,10 +821,10 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
 
   useEffect(() => {
     let slut = false
-    Promise.all([hamtaBeslut(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [])])
+    Promise.all([hamtaBeslut(foreningId), hamtaAllaUppdrag(foreningId), hamtaDokument(foreningId).catch(() => [])])
       .then(([b, l, d]) => {
         if (slut) return
-        setBeslut(b); setLedamoter(l.filter((x) => STYRELSEROLLER.includes(x.roll))); setDok(d); setFel('')
+        setBeslut(b); setAlla(l); setDok(d); setFel('')
         // Kommer man från Sök till ett genomfört beslut fälls den listan ut.
         const sokt = traffVantar()
         if (sokt && !b.some((x) => x.id === sokt)) void hamtaGenomfordaBeslut(foreningId).then((g) => { if (!slut && g.some((x) => x.id === sokt)) setGjorda(g) }, () => {})
@@ -831,7 +835,10 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
 
   const protokoll = dok.filter((d) => !d.borttagen && d.typ === 'protokoll')
     .sort((a, b) => (b.datum ?? b.uppladdad).localeCompare(a.datum ?? a.uppladdad))
-  const namn = (id: string | null) => (id ? ledamoter.find((l) => l.personId === id)?.namn ?? 'en tidigare ledamot' : null)
+  const namn = (id: string | null) => (id ? alla.find((l) => l.personId === id)?.namn ?? 'en tidigare ledamot' : null)
+  const ettSteg = async (vad: () => Promise<unknown>, klart: string) => {
+    try { await vad(); meddela(klart); setFragar(''); setVersion((v) => v + 1); if (gjorda) setGjorda(await hamtaGenomfordaBeslut(foreningId)) } catch (e) { meddelaFel(`Det gick inte att spara. ${felText(e)}`) }
+  }
   const genomfort = (b: LiveBeslut) => {
     setKlara((k) => new Set(k).add(b.id))
     const ta = () => setKlara((k) => { const n = new Set(k); n.delete(b.id); return n })
@@ -887,9 +894,21 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                     {farSkriva && !klara.has(b.id) ? (
                       <Mer om={b.text}>
                         <Knapp variant="lank" onClick={() => setAndras(b.id)}>Ändra<span className="sr-only"> beslutet</span></Knapp>
+                        {ordinarie && <Knapp variant="lank" onClick={() => void ettSteg(() => sattBeslutsstatus(b.id, 'avbrutet'), 'Beslutet är märkt som avbrutet. Det finns kvar bland genomförda beslut.')}>Det gäller inte längre</Knapp>}
+                        {!b.fast && <Knapp variant="lank" onClick={() => setFragar(b.id)}>Ta bort</Knapp>}
                         {prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
                       </Mer>
                     ) : prot && <Knapp variant="lank" onClick={() => oppnaFil(prot.filvag, meddela)}>Öppna protokollet</Knapp>}
+                  </div>
+                )}
+                {fragar === b.id && (
+                  <div className="mt-3 border-t border-line pt-4" role="alert">
+                    <p className="font-bold">Ta bort beslutet?</p>
+                    <p className="mt-1 max-w-prose text-muted">Gör det om det skrevs in av misstag. Är det genomfört eller inte gäller längre är det bättre att märka det så, för då finns det kvar.</p>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                      <Knapp onClick={() => void ettSteg(() => taBortBeslut(b.id), 'Beslutet är borttaget.')}>Ja, ta bort beslutet</Knapp>
+                      <Knapp variant="lank" onClick={() => setFragar('')}>Avbryt</Knapp>
+                    </div>
                   </div>
                 )}
                 {/* Samma två veckor som på Idag. Innan dess finns det inget att påminna om. */}
@@ -913,6 +932,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
                   <li key={b.id} data-traff={b.id}>
                     <p className="max-w-prose">{b.text}</p>
                     <p className="mt-1 text-help text-muted">{b.status === 'avbrutet' ? 'Avbrutet' : 'Genomfört'}{namn(b.ansvarigId) ? `. ${namn(b.ansvarigId)} var ansvarig` : ''}{b.uppfoljning ? `. Skulle följas upp ${dag(b.uppfoljning)} ${b.uppfoljning.slice(0, 4)}` : ''}.</p>
+                    {farSkriva && ordinarie && <Knapp variant="lank" onClick={() => void ettSteg(() => sattBeslutsstatus(b.id, 'beslutat'), 'Beslutet är tillbaka i listan att följa upp.')}>Lägg tillbaka i listan<span className="sr-only">: {b.text}</span></Knapp>}
                   </li>
                 ))}
               </ul>
@@ -935,7 +955,7 @@ function AndraBeslut({ b, ledamoter, mig, klar }: { b: LiveBeslut; ledamoter: Le
     if (text.trim().length < 3) { setFel('Skriv vad styrelsen beslutade.'); return }
     setFel(''); setSparar(true)
     try {
-      await andraBeslut(b.id, { text, ansvarigId: ansvarig || null, uppfoljning: datum || null })
+      await andraBeslut(b.id, { text: b.fast ? null : text, ansvarigId: ansvarig || null, uppfoljning: datum || null })
       klar('Beslutet är ändrat.')
     } catch (err) {
       setFel(`Ändringen sparades inte. ${felText(err)}`); setSparar(false)
@@ -943,9 +963,14 @@ function AndraBeslut({ b, ledamoter, mig, klar }: { b: LiveBeslut; ledamoter: Le
   }
   return (
     <form onSubmit={spara} noValidate className="mt-3 space-y-5 kort rounded-card border border-ink bg-card p-4">
-      <Falt etikett="Vad styrelsen beslutade">
+      {b.fast ? (
+        <div>
+          <p className="font-bold">{b.text}</p>
+          <p className="mt-1 text-help text-muted">{b.paragraf === 'Mellan möten' ? 'Alla ordinarie ledamöter har svarat på frågan som den var skriven, så texten går inte att ändra.' : 'Beslutet står i ett klart protokoll, så texten går inte att ändra.'} Behöver det ändras fattar styrelsen ett nytt beslut.</p>
+        </div>
+      ) : <Falt etikett="Vad styrelsen beslutade">
         <textarea required minLength={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} className={inmatning} />
-      </Falt>
+      </Falt>}
       <Falt etikett="Vem som ser till att det blir gjort">
         <select value={ansvarig} onChange={(e) => setAnsvarig(e.target.value)} className={inmatning}>
           {b.ansvarigId && !personer.some(([id]) => id === b.ansvarigId) && <option value={b.ansvarigId}>En tidigare ledamot</option>}

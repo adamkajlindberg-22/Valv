@@ -5,7 +5,7 @@ import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveF
 
 // Allt i Styrsam som har ett datum, samlat i en lista. Inget nytt sparas: varje rad kommer från sin egen sida,
 // och ändras den där ändras den här. Kalenderfilen följer RFC 5545 och öppnas i telefonens eller datorns kalender.
-export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma | null; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]; ans?: Ansokan[]; pl?: Platser | null
+export type Kallor = { f: LiveFaktura[]; b: LiveBeslut[]; av: LiveAvtal[]; ar: Arsuppgift[]; mo: Mote[]; st: Stamma[]; bes: Besiktning[]; fs: Forslag[]; lan: Lan[]; of: Arbete[]; ans?: Ansokan[]; pl?: Platser | null
   // Betalar styrelsen själv? Null betyder att ingen har svarat.
   sjalv?: boolean | null }
 export type Slag = 'faktura' | 'beslut' | 'avtal' | 'aret' | 'mote' | 'stamma' | 'besiktning' | 'forslag' | 'lan' | 'offert' | 'ansokan' | 'plats'
@@ -32,11 +32,11 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   for (const x of k.av) if (x.sagUppSenast && x.sagUppSenast >= idag) ut.push({ id: x.id, slag: 'avtal', sida: 'dokument', datum: x.sagUppSenast, titel: `Avtalet med ${x.motpart}`, text: 'Sista dagen att säga upp avtalet.' })
   for (const x of k.ar) {
     // Stämman har en egen rad med klockslag och plats.
-    if (k.st && x.datum === k.st.datum && /stämma/i.test(x.text)) continue
+    if (/stämma/i.test(x.text) && k.st.some((s) => s.datum === x.datum)) continue
     ut.push({ id: x.id, slag: 'aret', sida: 'aret', datum: x.datum, titel: x.text, text: 'Ska vara klart.', ansvarigId: x.ansvarigId })
   }
   for (const x of k.mo) if (x.planerat && x.datum >= idag) ut.push({ id: x.id, slag: 'mote', sida: 'moten', datum: x.datum, tid: x.tid, plats: x.plats || undefined, titel: 'Styrelsemöte', text: x.kallelseSkickad ? 'Kallelsen är skickad.' : 'Kallelsen är inte skickad än.' })
-  if (k.st && k.st.datum >= idag) ut.push({ id: k.st.id, slag: 'stamma', sida: 'stamma', datum: k.st.datum, tid: k.st.tid, plats: k.st.plats ?? undefined, titel: 'Föreningsstämma', text: k.st.kallelseSkickad ? 'Kallelsen är skickad.' : 'Kallelsen är inte skickad än.' })
+  for (const x of k.st) if (x.datum >= idag) ut.push({ id: x.id, slag: 'stamma', sida: 'stamma', datum: x.datum, tid: x.tid, plats: x.plats ?? undefined, titel: x.extra ? 'Extra föreningsstämma' : 'Föreningsstämma', text: x.kallelseSkickad ? 'Kallelsen är skickad.' : 'Kallelsen är inte skickad än.' })
   for (const x of k.bes) if (x.nasta) ut.push({ id: x.id, slag: 'besiktning', sida: 'besiktningar', datum: x.nasta, titel: x.namn, text: 'Nästa besiktning senast den här dagen.' })
   for (const x of k.fs) if (x.status === 'oppet') ut.push({ id: x.id, slag: 'forslag', sida: 'forslag', datum: x.svaraSenast, titel: x.text, text: 'Sista dagen att svara på frågan.' })
   for (const x of k.lan) if (x.bundenTill) ut.push({ id: x.id, slag: 'lan', sida: 'lan', datum: x.bundenTill, titel: `${x.namn}, ${kronor(x.belopp)}`, text: 'Räntan är bunden till den här dagen.' })

@@ -26,15 +26,51 @@ export class Inspelare {
   private timer: number | null = null
   private nr = 0
   private borjan = Date.now()
-  private sluta: (() => void) | null = null
+  // Går igenom när delen som spelas in nu är lämnad, också om den stoppades av sig själv.
+  private delKlar: Promise<void> = Promise.resolve()
+  private andrat: () => void
   pausad = false
   stoppad = false
+  // Mikrofonen är borta: urdragen, avstängd eller tagen av ett annat program. Inget spelas in förrän den är tillbaka.
+  bruten = false
+  // Mikrofonen finns men ger inget ljud, till exempel under ett telefonsamtal.
+  tyst = false
 
-  constructor(o: { strom: MediaStream; delSekunder?: number; ny: (d: NyDel) => void }) {
+  constructor(o: { strom: MediaStream; delSekunder?: number; ny: (d: NyDel) => void; andrat?: () => void }) {
     this.strom = o.strom
     this.typ = ljudtyp()
     this.delSekunder = o.delSekunder ?? DEL_SEKUNDER
     this.ny = o.ny
+    this.andrat = o.andrat ?? (() => {})
+    this.lyssna()
+  }
+
+  private lyssna() {
+    for (const t of this.strom.getAudioTracks()) {
+      t.onended = () => this.bryt()
+      t.onmute = () => { this.tyst = true; this.andrat() }
+      t.onunmute = () => { this.tyst = false; this.andrat() }
+    }
+  }
+  private bryt() {
+    if (this.stoppad || this.bruten) return
+    this.bruten = true
+    if (this.timer) { clearTimeout(this.timer); this.timer = null }
+    const r = this.inspelare
+    if (r && r.state !== 'inactive') { try { r.stop() } catch { /* redan stoppad */ } }
+    this.andrat()
+  }
+  // En ny mikrofon, eller samma igen. Det som redan är inspelat finns kvar som egna delar.
+  async nyMikrofon(strom: MediaStream) {
+    for (const t of this.strom.getAudioTracks()) { t.onended = t.onmute = t.onunmute = null }
+    this.bruten = true
+    await this.avslutaDel()
+    this.strom.getTracks().forEach((t) => t.stop())
+    this.strom = strom
+    this.bruten = false; this.tyst = false
+    this.lyssna()
+    this.nyDel()
+    this.andrat()
   }
 
   // Sekunder sedan inspelningen startade, pauserna medräknade, så att klockslagen i utskriften blir rätt.
@@ -46,10 +82,14 @@ export class Inspelare {
   }
 
   private nyDel() {
-    if (this.stoppad || this.pausad) return
+    if (this.stoppad || this.pausad || this.bruten) return
+    if (!this.strom.getAudioTracks().some((t) => t.readyState === 'live')) { this.bryt(); return }
     this.bitar = []
     this.delStart = Date.now()
-    const r = new MediaRecorder(this.strom, { ...(this.typ ? { mimeType: this.typ } : {}), audioBitsPerSecond: 32000 })
+    let r: MediaRecorder
+    try { r = new MediaRecorder(this.strom, { ...(this.typ ? { mimeType: this.typ } : {}), audioBitsPerSecond: 32000 }) }
+    catch { this.bryt(); return }
+    r.onerror = () => this.bryt()
     r.ondataavailable = (e) => { if (e.data && e.data.size > 0) this.bitar.push(e.data) }
     r.onstop = () => {
       const sekunder = Math.max(1, Math.round((Date.now() - this.delStart) / 1000))
@@ -58,19 +98,21 @@ export class Inspelare {
         this.nr += 1
         this.ny({ nr: this.nr, ljud, startSekund: Math.round((this.delStart - this.borjan) / 1000), sekunder })
       }
-      if (this.sluta) { const s = this.sluta; this.sluta = null; s() }
-      else this.nyDel()
+      lamnad()
+      this.nyDel()
     }
+    let lamnad = () => {}
+    try { r.start(10000) } catch { this.bryt(); return }
     this.inspelare = r
-    r.start(10000)
+    this.delKlar = new Promise((klar) => { lamnad = klar })
     this.timer = window.setTimeout(() => { if (r.state !== 'inactive') r.stop() }, this.delSekunder * 1000)
   }
 
   private avslutaDel(): Promise<void> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null }
     const r = this.inspelare
-    if (!r || r.state === 'inactive') return Promise.resolve()
-    return new Promise((klar) => { this.sluta = klar; r.stop() })
+    if (r && r.state !== 'inactive') r.stop()
+    return this.delKlar
   }
 
   async paus() {

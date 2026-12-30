@@ -170,7 +170,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   select id into p from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a';
-  perform public.skicka_for_justering(p);
+  begin
+    perform public.skicka_for_justering(p);
+    raise exception 'FEL: en ledamot kunde göra protokollet klart utan att besluten lades in';
+  exception when insufficient_privilege then null;
+  end;
   begin
     perform public.registrera_justering(p, '[{"a":1},{"b":2}]');
     raise exception 'FEL: en ledamot kunde registrera signaturer själv';
@@ -178,6 +182,7 @@ begin
   end;
 end $$;
 reset role;
+select public.skicka_for_justering(id) from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a' \g /dev/null
 select public.registrera_justering(id, '[{"namn":"Erik"},{"namn":"Anna"}]') from public.protokoll where forening_id = '20000000-0000-0000-0000-00000000000a' \g /dev/null
 set local role authenticated;
 do $$
@@ -5947,6 +5952,210 @@ reset role;
 do $$ begin
   if exists (select 1 from public.varnade_bankgiron where bankgiro = '666-0001') then raise exception 'FEL: andra föreningar varnades innan någon hade bekräftat'; end if;
   raise notice 'ok 81: fakturor rättas och stoppas, den egna varningen gäller direkt och leverantörer går att rätta';
+end $$;
+
+-- ---------------------------------------------------------------- 82. Mötena
+-- En inspelning som pågår avslutas bara av den som spelar in, det som är klart står kvar som det skrevs,
+-- styrelsen läser sina möten också i läsläget, och stämman går att ändra, ställa in och kalla till på nytt.
+reset role;
+insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
+  ('20000000-0000-0000-0000-000000000082', 'Brf Klubban', '769600-8282', 'brf', now()),
+  ('20000000-0000-0000-0000-000000000083', 'Vägens samfällighetsförening', '717900-8383', 'samfallighet', now());
+insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran, mandat_till) values
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50, null),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50, null),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000093', 'ledamot', false, current_date - 50, current_date - 5),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000095', 'revisor', false, current_date - 50, null),
+  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50, null);
+create temp table p82 (namn text primary key, id uuid);
+grant all on p82 to authenticated;
+insert into p82 values ('idag', gen_random_uuid()), ('forut', gen_random_uuid());
+insert into public.moten (id, forening_id, typ, datum, dagordning, planerat_av)
+select id, '20000000-0000-0000-0000-000000000082', 'styrelsemote',
+       case namn when 'idag' then now() else ((current_date - 10) + time '18:30') at time zone 'Europe/Stockholm' end,
+       '["Mötets öppnande", "Anmälan av beslut mellan möten", "Taket", "Mötets avslutande"]', '10000000-0000-0000-0000-000000000091' from p82;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare i uuid := public.starta_inspelning((select id from p82 where namn = 'idag'), 'inspelning', true);
+begin
+  insert into p82 values ('insp', i);
+  if to_regclass('storage.objects') is null then
+    perform public.lagg_till_inspelningsdel(i, 1, '20000000-0000-0000-0000-000000000082/' || i || '/1.webm', 0, 300);
+  end if;
+end $$;
+reset role;
+insert into public.inspelningsdelar (forening_id, inspelning_id, nr, filvag, start_sekund, sekunder)
+select '20000000-0000-0000-0000-000000000082', id, 1, '20000000-0000-0000-0000-000000000082/' || id || '/1.webm', 0, 300 from p82 where namn = 'insp'
+on conflict do nothing;
+
+-- Kassören kan inte avsluta, ta bort eller ta bort mötet medan ordföranden spelar in.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare i uuid := (select id from p82 where namn = 'insp'); m uuid := (select id from p82 where namn = 'idag');
+begin
+  begin perform public.avsluta_inspelning(i, 1); raise exception 'FEL: en annan enhet avslutade inspelningen';
+  exception when invalid_parameter_value then if sqlerrm not like '%på en annan enhet%' then raise; end if; end;
+  begin perform public.ta_bort_inspelning(i); raise exception 'FEL: en annan enhet tog bort inspelningen';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.ta_bort_mote(m); raise exception 'FEL: mötet togs bort medan det spelades in';
+  exception when invalid_parameter_value then null; end;
+  perform public.inspelning_lever(i);
+end $$;
+reset role;
+update public.motesinspelningar set senast_liv = now() - interval '20 minutes' where id = (select id from p82 where namn = 'insp');
+update public.inspelningsdelar set skapad = now() - interval '20 minutes' where inspelning_id = (select id from p82 where namn = 'insp');
+set local role authenticated;
+do $$
+declare i uuid := (select id from p82 where namn = 'insp');
+begin
+  -- Kassören håller inte inspelningen vid liv. När den har varit tyst i tio minuter kan vem som helst i styrelsen avsluta den.
+  perform public.inspelning_lever(i);
+  if (select senast_liv from public.motesinspelningar where id = i) > now() - interval '15 minutes' then raise exception 'FEL: en annan enhet höll inspelningen vid liv'; end if;
+  perform public.avsluta_inspelning(i, 1);
+  perform public.spara_inspelningstext(i, 1, '[18.00] Vi tar taket.');
+  perform public.spara_protokollforslag(i, '{"punkter":[{"rubrik":"Mötets öppnande","text":"Ordföranden öppnade mötet.","beslut":[]},{"rubrik":"Taket","text":"Taket diskuterades.","beslut":[{"text":"Laga taket"}]}],"oklart":[]}');
+  insert into p82 values ('utskrift', public.spara_motesdokument(i, 'utskrift', '20000000-0000-0000-0000-000000000082/moten/u.pdf', 'Utskrift')),
+                         ('forslag', public.spara_motesdokument(i, 'forslag', '20000000-0000-0000-0000-000000000082/moten/f.pdf', 'Förslag'));
+end $$;
+
+-- En fråga som avgjordes mellan mötena anmäls i protokollet, och punkten står kvar när AI-förslaget läggs in.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; fr uuid; pr uuid; n int; p jsonb;
+begin
+  fr := public.foresla_beslut(f, 'Köpa en snöslunga', null, current_date + 3, null, null);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true);
+  perform public.svara_forslag(fr, 'ja', null);
+  if (select status from public.forslag where id = fr) <> 'beslutat' then raise exception 'FEL: frågan blev inte beslutad'; end if;
+  pr := public.anvand_protokollforslag((select id from p82 where namn = 'insp'), false);
+  insert into p82 values ('protokoll', pr);
+  select innehall -> 'punkter' into p from public.protokoll where id = pr;
+  if not exists (select 1 from jsonb_array_elements(p) x where x ->> 'rubrik' = 'Anmälan av beslut mellan möten' and x ->> 'text' like '%Köpa en snöslunga%') then
+    raise exception 'FEL: anmälan av beslut mellan möten försvann när förslaget lades in: %', p;
+  end if;
+  perform public.spara_protokoll(f, pr, current_date, 'Lokalen',
+    (select jsonb_set(jsonb_set(innehall, '{justerare}', '"10000000-0000-0000-0000-000000000092"'), '{ordforande}', '"10000000-0000-0000-0000-000000000091"') from public.protokoll where id = pr));
+  n := public.protokoll_klart(pr);
+  if n <> 1 then raise exception 'FEL: protokollet gav % beslut', n; end if;
+end $$;
+
+-- Beslutet står i ett klart protokoll. Ansvarig och uppföljning ändras, men inte texten, och det går inte att ta bort.
+do $$
+declare b uuid := (select id from public.beslut where forening_id = '20000000-0000-0000-0000-000000000082' and beslutstext = 'Laga taket');
+        s uuid := (select id from public.beslut where forening_id = '20000000-0000-0000-0000-000000000082' and beslutstext = 'Köpa en snöslunga'); eget uuid;
+begin
+  if b is null or s is null then raise exception 'FEL: besluten finns inte'; end if;
+  update public.beslut set ansvarig_person_id = '10000000-0000-0000-0000-000000000092', uppfoljning = current_date + 30 where id = b;
+  begin update public.beslut set beslutstext = 'Byta taket' where id = b; raise exception 'FEL: ett protokollfört beslut skrevs om';
+  exception when insufficient_privilege then null; end;
+  begin update public.beslut set beslutstext = 'Köpa två snöslungor' where id = s; raise exception 'FEL: ett beslut mellan möten skrevs om';
+  exception when insufficient_privilege then null; end;
+  begin delete from public.beslut where id = b; raise exception 'FEL: ett protokollfört beslut togs bort';
+  exception when insufficient_privilege then null; end;
+  begin update public.moten set datum = now() - interval '3 days' where id = (select id from p82 where namn = 'idag'); raise exception 'FEL: mötet flyttades efter att protokollet var klart';
+  exception when insufficient_privilege then null; end;
+  update public.beslut set status = 'avbrutet' where id = b;
+  update public.beslut set status = 'beslutat' where id = b;
+  insert into public.beslut (forening_id, beslutstext) values ('20000000-0000-0000-0000-000000000082', 'Skrevs in av misstag') returning id into eget;
+  update public.beslut set beslutstext = 'Skrevs in fel' where id = eget;
+  delete from public.beslut where id = eget;
+  if exists (select 1 from public.beslut where id = eget) then raise exception 'FEL: ett eget inskrivet beslut gick inte att ta bort'; end if;
+end $$;
+
+-- Protokollet från ett möte som har varit: de som satt då står som närvarande, svaren och klockslaget står kvar.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; m uuid := (select id from p82 where namn = 'forut'); pr uuid;
+begin
+  pr := public.protokoll_for_mote(m);
+  if not (select innehall -> 'narvarande' from public.protokoll where id = pr) ? '10000000-0000-0000-0000-000000000093' then
+    raise exception 'FEL: ledamoten som satt på mötesdagen står inte som närvarande';
+  end if;
+  perform public.spara_protokoll(f, pr, current_date - 10, 'Lokalen', (select innehall from public.protokoll where id = pr));
+  if (select (datum at time zone 'Europe/Stockholm')::time from public.moten where id = m) <> time '18:30' then raise exception 'FEL: mötets klockslag försvann när protokollet sparades'; end if;
+  perform public.spara_protokoll(f, pr, current_date - 11, 'Lokalen', (select innehall from public.protokoll where id = pr));
+  if (select (datum at time zone 'Europe/Stockholm') from public.moten where id = m) <> (current_date - 11) + time '18:30' then raise exception 'FEL: mötet flyttades fel'; end if;
+  if public.ta_bort_protokollutkast(pr) <> '{}' or not exists (select 1 from public.moten where id = m) then raise exception 'FEL: ett bestämt möte försvann med sitt utkast'; end if;
+end $$;
+
+-- Läsläget: styrelsen läser utkast, utskrifter och inspelningar men ändrar inget. Revisorn ser dem aldrig.
+reset role;
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-000000000082', current_date - 200)
+on conflict (forening_id) do update set prov_till = excluded.prov_till;
+do $$ begin if public.far_skriva('20000000-0000-0000-0000-000000000082') then raise exception 'FEL: provet kom inte i läsläget'; end if; end $$;
+set local role authenticated;
+do $$
+begin
+  if not exists (select 1 from public.motesinspelningar where id = (select id from p82 where namn = 'insp')) then raise exception 'FEL: styrelsen läser inte sin inspelning i läsläget'; end if;
+  if (select count(*) from public.dokument where id in (select id from p82 where namn in ('utskrift', 'forslag'))) <> 2 then raise exception 'FEL: styrelsen läser inte utskriften i läsläget'; end if;
+  begin perform public.ta_bort_inspelning((select id from p82 where namn = 'insp')); raise exception 'FEL: inspelningen togs bort i läsläget';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true);
+  if exists (select 1 from public.motesinspelningar where id = (select id from p82 where namn = 'insp'))
+     or exists (select 1 from public.dokument where id in (select id from p82 where namn in ('utskrift', 'forslag'))) then raise exception 'FEL: revisorn läser utskriften'; end if;
+end $$;
+reset role;
+update public.abonnemang set prov_till = current_date + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
+
+-- Texten från mötet går att ta bort också efter att protokollet är klart, med dokumenten i papperskorgen.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$ begin
+  perform public.ta_bort_inspelning((select id from p82 where namn = 'insp'), true);
+  if (select count(*) from public.dokument where id in (select id from p82 where namn in ('utskrift', 'forslag')) and borttagen is not null) <> 2 then raise exception 'FEL: utskriften och förslaget kom inte i papperskorgen'; end if;
+end $$;
+
+-- Stämman: planeras, ändras utan att bli två, kallas till, blir extra stämma och ställs in med sina frister.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; s uuid; s2 uuid; d jsonb := '["Stämmans öppnande", "Val av styrelse"]'; fr jsonb;
+begin
+  fr := jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', current_date + 30, 'typ', 'lag'),
+                          jsonb_build_object('text', 'En frist som har varit', 'datum', current_date - 1, 'typ', 'mote'));
+  s := public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', 'Lokalen', d, 4, current_date + 20, fr);
+  if (select count(*) from public.arshjul where stamma_id = s) <> 1 then raise exception 'FEL: stämmans frister blev fel'; end if;
+  if public.planera_stamma(f, s, 'stamma', current_date + 70, '19:00', 'Skolan', d, 4, current_date + 20,
+       jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', current_date + 40, 'typ', 'lag'))) <> s then raise exception 'FEL: ändringen gjorde en ny stämma'; end if;
+  if (select count(*) from public.stammor where forening_id = f) <> 1 or (select array_agg(datum) from public.arshjul where stamma_id = s) <> array[current_date + 40] then
+    raise exception 'FEL: fristerna flyttades inte med stämman';
+  end if;
+  perform public.stammans_kallelse(s, true);
+  if (select kallelse_skickad from public.stammor where id = s) is null then raise exception 'FEL: kallelsen blev inte skickad'; end if;
+  perform public.stammans_kallelse(s, false);
+  if (select kallelse_skickad from public.stammor where id = s) is not null then raise exception 'FEL: kallelsen gick inte att ångra'; end if;
+  s2 := public.planera_stamma(f, null, 'extrastamma', current_date + 30, '18:00', null, d, 2, null, '[]');
+  insert into public.motioner (forening_id, stamma_id, rubrik, text, inlamnad_av) values (f, s, 'Fler cykelställ', 'Gården behöver fler.', 'Kim Berg');
+  begin perform public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', null, d, 1, null, '[]'); raise exception 'FEL: kallelsen en vecka före gick igenom';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', null, d, 4, current_date + 60, '[]'); raise exception 'FEL: motioner efter stämman gick igenom';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.planera_stamma(f, null, 'styrelsemote', current_date + 60, '18:00', null, d, 4, null, '[]'); raise exception 'FEL: ett styrelsemöte blev stämma';
+  exception when invalid_parameter_value then null; end;
+  perform public.ta_bort_stamma(s);
+  if exists (select 1 from public.stammor where id = s) or exists (select 1 from public.arshjul where stamma_id = s) or exists (select 1 from public.motioner where stamma_id = s)
+     or (select count(*) from public.stammor where forening_id = f) <> 1 then raise exception 'FEL: stämman ställdes inte in helt'; end if;
+  -- En samfällighet kan ha en vecka i sina stadgar.
+  perform public.planera_stamma('20000000-0000-0000-0000-000000000083', null, 'stamma', current_date + 60, '18:00', null, d, 1, null, '[]');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$
+declare s uuid := (select id from public.stammor where forening_id = '20000000-0000-0000-0000-000000000082');
+begin
+  begin perform public.ta_bort_stamma(s); raise exception 'FEL: revisorn ställde in stämman'; exception when insufficient_privilege then null; end;
+  begin perform public.stammans_kallelse(s, true); raise exception 'FEL: revisorn märkte kallelsen som skickad'; exception when insufficient_privilege then null; end;
+  begin perform public.planera_stamma('20000000-0000-0000-0000-000000000082', null, 'stamma', current_date + 60, '18:00', null, '["A"]', 4, null, '[]'); raise exception 'FEL: revisorn planerade en stämma';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Raderas utskriften för gott försvinner också texten den gjordes av.
+insert into public.moten (id, forening_id, typ, datum) values ('30000000-0000-0000-0000-000000000082', '20000000-0000-0000-0000-000000000082', 'styrelsemote', now() - interval '40 days');
+insert into public.dokument (id, forening_id, filvag, typ, titel) values ('40000000-0000-0000-0000-000000000082', '20000000-0000-0000-0000-000000000082', '20000000-0000-0000-0000-000000000082/moten/x.pdf', 'motesutskrift', 'Utskrift');
+insert into public.motesinspelningar (forening_id, mote_id, satt, samtycke, avslutad, utskrift_dokument)
+values ('20000000-0000-0000-0000-000000000082', '30000000-0000-0000-0000-000000000082', 'inspelning', now(), now(), '40000000-0000-0000-0000-000000000082');
+delete from public.dokument where id = '40000000-0000-0000-0000-000000000082';
+do $$ begin
+  if exists (select 1 from public.motesinspelningar where mote_id = '30000000-0000-0000-0000-000000000082') then raise exception 'FEL: texten från mötet stod kvar när utskriften raderades'; end if;
+  raise notice 'ok 82: inspelningen skyddas, det klara står kvar, mötena läses i läsläget och stämman går att ändra och ställa in';
 end $$;
 
 rollback;

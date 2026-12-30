@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Knapp, useApp } from '../ui'
+import { Knapp, Mer, useApp } from '../ui'
 import { arVisning } from './klient'
 import {
-  Fel, LJUD_MAX, LJUDTYPER, anvandProtokollforslag, avslutaInspelning, hamtaDokument, hamtaInspelningar, laddaUppInspelningsdel, skapaProtokollforslag,
+  Fel, LJUD_MAX, LJUDTYPER, anvandProtokollforslag, avslutaInspelning, hamtaDokument, hamtaInspelningar, inspelningLever, kastaDokument, laddaUppInspelningsdel, skapaProtokollforslag,
   skrivUtDel, sparaMotesdokument, startaInspelning, taBortInspelning, utskriftPa, type Inspelning,
 } from './data'
 import { DEL_SEKUNDER, Inspelare, UPPLADD_DEL, delaLjudfil, kanSpelaIn, langd, pahittatLjud, type NyDel } from './inspelare'
@@ -21,6 +21,8 @@ export type Motet = { id: string; datum: string; foreningId: string; foreningNam
 type Live = {
   id: string; mote: Motet; inspelare: Inspelare; stang?: () => void
   ko: NyDel[]; skickade: number; vantarNat: boolean; gavUpp: boolean; avslutar: boolean
+  // Mötet är slut, men delar av ljudet har inte kommit fram.
+  kvar: boolean; puls?: number
 }
 // Per möte: vad Styrsam gör just nu, eller vad som gick fel, eller att det är klart.
 type Arbete = { text: string; fel: string; klart: boolean; mote: Motet; inspelning?: string }
@@ -47,7 +49,7 @@ const hallVaken = async () => {
 if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (live && document.visibilityState === 'visible') void hallVaken() })
   window.addEventListener('beforeunload', (e) => { if (live || arbetar()) { e.preventDefault(); e.returnValue = '' } })
-  window.addEventListener('online', () => { if (live?.ko.length) void skicka(live) })
+  window.addEventListener('online', () => { if (live?.ko.length && !live.kvar) { live.gavUpp = false; void skicka(live) } })
 }
 
 // Delarna skrivs ut medan mötet pågår, en i taget, så att det går fort när mötet är slut.
@@ -68,8 +70,9 @@ function skicka(l: Live): Promise<void> {
         skrivIBakgrunden(l.id, d.nr)
       } catch {
         forsok += 1; l.vantarNat = true; andrat()
-        // Efter en halvtimme utan att komma fram ger Styrsam upp. Det som kom fram skrivs ut.
-        if (forsok >= 60) { l.gavUpp = true; andrat(); break }
+        // Efter en halvtimme utan att komma fram slutar Styrsam försöka tills nätet är tillbaka eller mötet är slut.
+        // När mötet är slut räcker ett par minuter. Sedan får den som spelar in välja.
+        if (forsok >= (l.avslutar ? 8 : 60)) { l.gavUpp = true; andrat(); break }
         await vanta(Math.min(30000, 3000 * forsok))
       }
     }
@@ -78,20 +81,31 @@ function skicka(l: Live): Promise<void> {
 }
 async function skickaAllt(l: Live) { while (l.ko.length && !l.gavUpp) await skicka(l) }
 
+async function mikrofon(): Promise<{ strom: MediaStream; stang?: () => void }> {
+  if (arVisning) return pahittatLjud()
+  try { return { strom: await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) } }
+  catch { throw new Fel('Styrsam fick inte använda mikrofonen. Tillåt mikrofonen för sidan i webbläsarens inställningar och försök igen.') }
+}
+// Mikrofonen försvann under mötet. Inspelningen fortsätter med den som finns nu.
+async function nyMikrofon() {
+  const l = live
+  if (!l) return
+  const m = await mikrofon()
+  l.stang?.(); l.stang = m.stang
+  await l.inspelare.nyMikrofon(m.strom)
+}
+
 export async function spelaIn(mote: Motet) {
   if (live) throw new Fel('En annan inspelning pågår redan. Avsluta den först.')
-  let strom: MediaStream, stang: (() => void) | undefined
-  if (arVisning) ({ strom, stang } = pahittatLjud())
-  else {
-    try { strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) }
-    catch { throw new Fel('Styrsam fick inte använda mikrofonen. Tillåt mikrofonen för sidan i webbläsarens inställningar och försök igen.') }
-  }
+  const { strom, stang } = await mikrofon()
   let id: string
   try { id = await startaInspelning(mote.id, 'inspelning') }
   catch (e) { strom.getTracks().forEach((t) => t.stop()); stang?.(); throw e }
   // I Prova utan konto blir det en del var femtonde sekund, så att det syns hur delarna skickas.
-  const l: Live = { id, mote, stang, inspelare: null as unknown as Inspelare, ko: [], skickade: 0, vantarNat: false, gavUpp: false, avslutar: false }
-  l.inspelare = new Inspelare({ strom, delSekunder: arVisning ? 15 : DEL_SEKUNDER, ny: (d) => { l.ko.push(d); andrat(); void skicka(l) } })
+  const l: Live = { id, mote, stang, inspelare: null as unknown as Inspelare, ko: [], skickade: 0, vantarNat: false, gavUpp: false, avslutar: false, kvar: false }
+  l.inspelare = new Inspelare({ strom, delSekunder: arVisning ? 15 : DEL_SEKUNDER, ny: (d) => { l.ko.push(d); andrat(); void skicka(l) }, andrat })
+  // Så länge enheten hörs av kan ingen annan i styrelsen avsluta inspelningen, inte heller under en paus.
+  l.puls = window.setInterval(() => { inspelningLever(id).catch(() => {}) }, 240e3)
   arbeten.delete(mote.id)
   live = l
   l.inspelare.start()
@@ -101,18 +115,24 @@ export async function spelaIn(mote: Motet) {
 export async function pausa() { if (!live || live.avslutar) return; await live.inspelare.paus(); andrat() }
 export function fortsatt() { if (!live || live.avslutar) return; live.inspelare.fortsatt(); andrat() }
 
-export async function avsluta() {
+// Med hoppaOver skrivs bara det ut som har kommit fram. Annars väntar delarna kvar här tills de går att skicka.
+export async function avsluta(hoppaOver = false) {
   const l = live
   if (!l || l.avslutar) return
-  l.avslutar = true
-  satt(l.mote, { text: 'Den sista delen av ljudet skickas.', inspelning: l.id })
+  l.avslutar = true; l.kvar = false; andrat()
   await l.inspelare.stopp()
   l.stang?.()
+  if (hoppaOver) l.ko = []
+  // Ett försök kan redan vara i gång från mötet. Det får bli klart, och sedan försöks resten.
+  l.gavUpp = false
   await skickaAllt(l)
+  if (l.ko.length) { l.avslutar = false; l.kvar = true; andrat(); return }
+  if (l.puls) window.clearInterval(l.puls)
   try { await skarmlas?.release() } catch { /* redan släppt */ }
   skarmlas = null
   live = null
   if (l.skickade === 0) { satt(l.mote, { fel: 'Inget ljud kom fram. Ta bort inspelningen och börja om.', inspelning: l.id }); return }
+  satt(l.mote, { text: 'Inspelningen avslutas.', inspelning: l.id })
   try { await avslutaInspelning(l.id, l.skickade) }
   catch (e) { satt(l.mote, { fel: felText(e), inspelning: l.id }); return }
   await bearbeta(l.mote, l.id)
@@ -196,20 +216,35 @@ export async function bearbeta(mote: Motet, id: string) {
       satt(mote, { text: i.delar.length === 1 ? 'Styrsam skriver ner det som sades.' : `Styrsam skriver ner det som sades, del ${d.nr} av ${i.delar.length}.`, inspelning: id })
       try { await skrivUtDel(id, d.nr) } catch { await vanta(3000); await skrivUtDel(id, d.nr) }
     }
+    // Utskriften sparas först. Blir förslaget inte klart finns det som sades ändå under Dokument.
+    if (!i.utskriftDokument) {
+      satt(mote, { text: 'Utskriften sparas under Dokument.', inspelning: id })
+      i = await hamta(mote, id)
+      await sparaMotesdokument(mote.foreningId, id, 'utskrift', await utskriftPdf(mote, i), `Utskrift av styrelsemötet ${datumMedAr(mote.datum)}`)
+    }
     if (!i.forslag) {
       satt(mote, { text: 'Styrsam gör ett förslag till protokoll av det som sades.', inspelning: id })
       await skapaProtokollforslag(id)
     }
     i = await hamta(mote, id)
-    if (!i.utskriftDokument || !i.forslagDokument) {
-      satt(mote, { text: 'Utskriften och förslaget sparas under Dokument.', inspelning: id })
-      if (!i.utskriftDokument) await sparaMotesdokument(mote.foreningId, id, 'utskrift', await utskriftPdf(mote, i), `Utskrift av styrelsemötet ${datumMedAr(mote.datum)}`)
-      if (!i.forslagDokument) await sparaMotesdokument(mote.foreningId, id, 'forslag', await forslagPdf(mote, i), `Förslag till protokoll, styrelsemötet ${datumMedAr(mote.datum)}`)
+    if (!i.forslagDokument) {
+      satt(mote, { text: 'Förslaget sparas under Dokument.', inspelning: id })
+      await sparaMotesdokument(mote.foreningId, id, 'forslag', await forslagPdf(mote, i), `Förslag till protokoll, styrelsemötet ${datumMedAr(mote.datum)}`)
     }
     satt(mote, { klart: true, inspelning: id })
   } catch (e) {
     satt(mote, { fel: felText(e), inspelning: id })
   } finally { pagaende.delete(id) }
+}
+
+// Ett nytt förslag från samma utskrift. Det gamla förslaget under Dokument läggs i papperskorgen.
+async function nyttForslag(mote: Motet, i: Inspelning) {
+  satt(mote, { text: 'Styrsam gör ett nytt förslag till protokoll av det som sades.', inspelning: i.id })
+  try {
+    await skapaProtokollforslag(i.id)
+    if (i.forslagDokument) await kastaDokument(i.forslagDokument).catch(() => {})
+  } catch (e) { satt(mote, { fel: `Det nya förslaget blev inte klart. Det förra finns kvar. ${felText(e)}`, inspelning: i.id }); return }
+  await bearbeta(mote, i.id)
 }
 
 let pa: Promise<boolean> | null = null
@@ -229,35 +264,54 @@ const langdText = (sek: number) => {
 function Pagar({ l, kompakt }: { l: Live; kompakt?: boolean }) {
   const [, setTick] = useState(0)
   useEffect(() => { const t = window.setInterval(() => setTick((x) => x + 1), 1000); return () => window.clearInterval(t) }, [])
-  const pausad = l.inspelare.pausad
+  const { meddelaFel } = useApp()
+  const { pausad, bruten, tyst } = l.inspelare
   const sek = l.inspelare.sekunder
+  if (l.kvar) return (
+    <div data-test="inspelning-kvar">
+      <p className="font-bold" role="alert">{l.ko.length === 1 ? 'En del av ljudet har inte kommit fram' : `${l.ko.length} delar av ljudet har inte kommit fram`}</p>
+      <p className="mt-2 max-w-prose">Ljudet finns kvar här så länge sidan är öppen. Kontrollera internet och skicka igen.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Knapp variant="primar" onClick={() => void avsluta()}>Skicka igen</Knapp>
+        <Knapp variant="lank" onClick={() => { if (window.confirm(`Ljudet som inte har kommit fram försvinner. ${l.skickade > 0 ? 'Vill du skriva ut det som kom fram?' : 'Vill du avsluta ändå?'}`)) void avsluta(true) }}>{l.skickade > 0 ? 'Skriv ut det som kom fram' : 'Avsluta utan ljudet'}</Knapp>
+      </div>
+    </div>
+  )
   return (
     <div data-test="inspelning-pagar">
       <p className="flex items-center gap-3 font-bold">
-        <span aria-hidden="true" className={`inline-block size-3 shrink-0 rounded-full ${pausad ? 'bg-muted' : 'bg-err motion-safe:animate-pulse'}`} />
-        <span>{l.avslutar ? 'Inspelningen avslutas' : pausad ? 'Inspelningen är pausad' : 'Mötet spelas in'}</span>
+        <span aria-hidden="true" className={`inline-block size-3 shrink-0 rounded-full ${pausad || bruten || tyst ? 'bg-muted' : 'bg-err motion-safe:animate-pulse'}`} />
+        <span>{l.avslutar ? 'Inspelningen avslutas' : bruten ? 'Mikrofonen är borta, så inget spelas in' : pausad ? 'Inspelningen är pausad' : tyst ? 'Mikrofonen ger inget ljud' : 'Mötet spelas in'}</span>
         <span className="font-serif tabular-nums" aria-hidden="true">{klocka(sek)}</span>
       </p>
-      {!kompakt && (
+      {(bruten || (tyst && !pausad)) && !l.avslutar && (
+        <div className="mt-3 max-w-prose" role="alert" data-test="inspelning-mikrofon">
+          <p>{bruten ? 'Den kan vara urdragen eller tagen av ett annat program. Det som redan är inspelat finns kvar.' : 'Ett telefonsamtal eller ett annat program kan ha tagit den. Hörs inget ljud igen när samtalet är slut: starta mikrofonen här.'}</p>
+          <div className="mt-3"><Knapp onClick={() => { nyMikrofon().catch((e) => meddelaFel(felText(e))) }}>Starta mikrofonen igen</Knapp></div>
+        </div>
+      )}
+      {!kompakt && !bruten && (
         <div className="mt-2 max-w-prose space-y-2 text-help text-muted">
           <p>{l.skickade === 0 ? 'Ljudet skickas i delar om fem minuter medan mötet pågår.' : l.skickade === 1 ? 'En del av ljudet har skickats.' : `${l.skickade} delar av ljudet har skickats.`} Låt sidan vara öppen tills mötet är slut. Du kan gå till andra sidor i Styrsam.</p>
           {arVisning && <p>I Prova utan konto spelas inget riktigt ljud in. Det blir en del var femtonde sekund.</p>}
         </div>
       )}
-      {l.vantarNat && !l.gavUpp && <p className="mt-2 max-w-prose text-help" role="status">Ljudet väntar på internet. Det sparas här och skickas när nätet är tillbaka.</p>}
-      {l.gavUpp && <p className="mt-2 max-w-prose text-help text-err" role="alert">Ljudet har inte kommit fram på en halvtimme. Avsluta inspelningen, så skrivs det ut som kom fram.</p>}
+      {l.vantarNat && !l.gavUpp && !l.avslutar && <p className="mt-2 max-w-prose text-help" role="status">Ljudet väntar på internet. Det sparas här och skickas när nätet är tillbaka.</p>}
+      {l.gavUpp && <p className="mt-2 max-w-prose text-help text-err" role="alert">Ljudet har inte kommit fram på en halvtimme. Det finns kvar här. Låt sidan vara öppen och kontrollera internet.</p>}
       {!l.avslutar && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Knapp variant="primar" onClick={() => void avsluta()}>Avsluta inspelningen</Knapp>
-          {pausad ? <Knapp onClick={fortsatt}>Fortsätt spela in</Knapp> : <Knapp onClick={() => void pausa()}>Pausa</Knapp>}
+          {!bruten && (pausad ? <Knapp onClick={fortsatt}>Fortsätt spela in</Knapp> : <Knapp onClick={() => void pausa()}>Pausa</Knapp>)}
         </div>
       )}
     </div>
   )
 }
 
-export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anvant, forst, aviserad }: {
+export function MotetsInspelning({ mote, jag, namn, kanSpelaInNu, protokollKlart, fore, anvant, forst, aviserad }: {
   mote: Motet
+  jag: string
+  namn: (id: string | null) => string
   // Står överst i ett eget kort, utan linjen ovanför.
   forst?: boolean
   // Spela in går bara på mötesdagen. En inspelning från en annan app kan laddas upp efteråt.
@@ -277,6 +331,9 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
   const [samtycke, setSamtycke] = useState(false)
   const [igen, setIgen] = useState(false)
   const [upptagen, setUpptagen] = useState(false)
+  const [tarBort, setTarBort] = useState(false)
+  const [medDokument, setMedDokument] = useState(true)
+  const [puls, setPuls] = useState(0)
   const fil = useRef<HTMLInputElement>(null)
 
   const minLive = live?.mote.id === mote.id ? live : null
@@ -296,10 +353,18 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
       setFilvagar(Object.fromEntries(d.filter((x) => !x.borttagen).map((x) => [x.id, x.filvag])))
     }, () => { if (!borta) setLista([]) })
     return () => { borta = true }
-  }, [mote.foreningId, mote.id, signatur])
+  }, [mote.foreningId, mote.id, signatur, puls])
 
   const senaste = lista?.[0] ?? null
+  const oppna = (dok: string | null) => { const v = dok ? filvagar[dok] : undefined; if (v) void oppnaFil(v, meddelaFel); else meddelaFel('Dokumentet finns inte längre under Dokument.') }
   const klar = !!senaste?.avslutad && !!senaste.forslag && !!senaste.utskriftDokument && !!senaste.forslagDokument
+  // Spelar någon annan enhet in mötet tittar sidan efter var trettionde sekund om det är slut.
+  const annanEnhet = !minLive && !arbete && !!senaste?.pagar
+  useEffect(() => {
+    if (!annanEnhet) return
+    const t = window.setInterval(() => setPuls((x) => x + 1), 30e3)
+    return () => window.clearInterval(t)
+  }, [annanEnhet])
   const startaFel = (e: unknown) => meddelaFel(felText(e))
 
   const anvand = async (id: string) => {
@@ -315,13 +380,32 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
     } catch (e) { meddelaFel(`Förslaget kom inte in i protokollet. ${felText(e)}`) }
     setUpptagen(false)
   }
-  const taBort = async (id: string) => {
-    if (!window.confirm('Vill du ta bort inspelningen? Utskriften och förslaget under Dokument står kvar.')) return
+  const taBort = async (i: Inspelning) => {
     setUpptagen(true)
-    try { await taBortInspelning(id); arbeten.delete(mote.id); andrat(); meddela('Inspelningen är borttagen.') }
+    try { await taBortInspelning(i.id, medDokument && !!(i.utskriftDokument || i.forslagDokument)); arbeten.delete(mote.id); setTarBort(false); andrat(); setPuls((x) => x + 1); meddela('Inspelningen är borttagen.') }
     catch (e) { meddelaFel(`Den togs inte bort. ${felText(e)}`) }
     setUpptagen(false)
   }
+  const fragaBort = (i: Inspelning) => {
+    const dokument = [i.utskriftDokument, i.forslagDokument].filter((d) => d && filvagar[d]).length
+    return (
+      <div className="mt-5 max-w-prose border-t border-line pt-5" role="alert" data-test="inspelning-bort">
+        <p className="font-bold">{i.forslag ? 'Ta bort det som sades på mötet?' : 'Ta bort inspelningen?'}</p>
+        <p className="mt-1">{i.forslag || i.delar.some((d) => d.text) ? 'Texten och förslaget tas bort ur Styrsam och går inte att få tillbaka. Det som står i protokollet påverkas inte.' : 'Ljudet tas bort och går inte att få tillbaka.'}</p>
+        {dokument > 0 && (
+          <label className="mt-3 flex min-h-12 items-start gap-3">
+            <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--c-ink)]" checked={medDokument} onChange={(e) => setMedDokument(e.target.checked)} />
+            <span>Lägg också utskriften och förslaget under Dokument i papperskorgen</span>
+          </label>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Knapp disabled={upptagen} onClick={() => void taBort(i)}>Ja, ta bort</Knapp>
+          <Knapp variant="lank" onClick={() => setTarBort(false)}>Avbryt</Knapp>
+        </div>
+      </div>
+    )
+  }
+  const bortKnapp = <Knapp variant="lank" disabled={upptagen} onClick={() => setTarBort(true)}>Ta bort inspelningen</Knapp>
 
   const rubrik = <h3 className="font-serif text-h3">Inspelning av mötet</h3>
   const ram = forst ? '' : 'mt-6 border-t border-line pt-5'
@@ -343,16 +427,25 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
         <p role="alert" className="font-bold">{arbete.fel}</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {id && senaste?.id === id && senaste.avslutad && <Knapp variant="primar" disabled={upptagen} onClick={() => void bearbeta(mote, id)}>Försök igen</Knapp>}
-          {id && senaste?.id === id && <Knapp variant="lank" disabled={upptagen} onClick={() => void taBort(id)}>Ta bort inspelningen</Knapp>}
+          {id && senaste?.id === id && senaste.utskriftDokument && filvagar[senaste.utskriftDokument] && <Knapp variant="lank" onClick={() => oppna(senaste.utskriftDokument)}>Öppna utskriften</Knapp>}
+          {id && senaste?.id === id && bortKnapp}
           {(!id || senaste?.id !== id) && <Knapp variant="lank" onClick={() => { arbeten.delete(mote.id); andrat() }}>Börja om</Knapp>}
         </div>
+      </div>
+    )
+  } else if (senaste?.pagar && senaste.startadAv !== jag) {
+    innehall = (
+      <div className="mt-3 max-w-prose" data-test="inspelning-annan">
+        <p className="flex items-center gap-3 font-bold" role="status"><span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-full bg-err motion-safe:animate-pulse" />Mötet spelas in just nu av {namn(senaste.startadAv)}</p>
+        <p className="mt-2 text-muted">När inspelningen är avslutad skriver Styrsam ner det som sades, och utskriften och förslaget till protokoll visas här.</p>
       </div>
     )
   } else if (senaste && !senaste.avslutad && !igen) {
     const sek = senaste.delar.reduce((s, d) => s + d.sekunder, 0)
     innehall = (
       <div className="mt-3 max-w-prose" data-test="inspelning-avbruten">
-        <p className="font-bold">Inspelningen avbröts innan den avslutades</p>
+        <p className="font-bold">{senaste.pagar ? 'Du har en inspelning av mötet som inte är avslutad' : 'Inspelningen avbröts innan den avslutades'}</p>
+        {senaste.pagar && <p className="mt-2">Spelar du in i en annan flik eller på en annan enhet? Avsluta den där, så kommer allt med.</p>}
         <p className="mt-2">{senaste.delar.length === 0 ? 'Inget ljud kom fram.' : `Ljud från ${langdText(sek)} kom fram.`} Det kan hända om sidan stängdes eller telefonen gick i viloläge.</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           {senaste.delar.length > 0 && <Knapp variant="primar" disabled={upptagen} onClick={async () => {
@@ -360,7 +453,7 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
             try { await avslutaInspelning(senaste.id, senaste.delar.length); setUpptagen(false); await bearbeta(mote, senaste.id) }
             catch (e) { setUpptagen(false); meddelaFel(felText(e)) }
           }}>Skriv ut det som kom fram</Knapp>}
-          <Knapp variant="lank" disabled={upptagen} onClick={() => void taBort(senaste.id)}>Ta bort inspelningen</Knapp>
+          {bortKnapp}
         </div>
       </div>
     )
@@ -370,14 +463,13 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
         <p>Styrsam har inte skrivit ner hela inspelningen än.</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Knapp variant="primar" onClick={() => void bearbeta(mote, senaste.id)}>Skriv ut mötet</Knapp>
-          <Knapp variant="lank" disabled={upptagen} onClick={() => void taBort(senaste.id)}>Ta bort inspelningen</Knapp>
+          {bortKnapp}
         </div>
       </div>
     )
   } else if (senaste && klar && !igen) {
     const f = senaste.forslag!
     const beslut = f.punkter.reduce((n, p) => n + p.beslut.length, 0)
-    const oppna = (dok: string | null) => { const v = dok ? filvagar[dok] : undefined; if (v) void oppnaFil(v, meddelaFel); else meddelaFel('Dokumentet finns inte längre under Dokument.') }
     innehall = (
       <div className="mt-3" data-test="inspelning-klar">
         <p className="font-bold">Det som sades är nedskrivet</p>
@@ -398,8 +490,12 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
           {!protokollKlart && <Knapp variant="primar" disabled={upptagen} onClick={() => void anvand(senaste.id)}>Använd förslaget i protokollet</Knapp>}
-          <Knapp variant="lank" onClick={() => setIgen(true)}>Spela in eller ladda upp igen</Knapp>
+          {!protokollKlart && <Knapp variant="lank" onClick={() => setIgen(true)}>Spela in eller ladda upp igen</Knapp>}
         </div>
+        <div className="mt-2"><Mer om="inspelningen av mötet">
+          {!protokollKlart && aktiv && <Knapp variant="lank" disabled={upptagen} onClick={() => { if (window.confirm('Vill du göra ett nytt förslag från utskriften? Det gamla förslaget läggs i papperskorgen under Dokument.')) void nyttForslag(mote, senaste) }}>Gör förslaget på nytt</Knapp>}
+          {bortKnapp}
+        </Mer></div>
       </div>
     )
   } else if (!aktiv) {
@@ -431,7 +527,9 @@ export function MotetsInspelning({ mote, kanSpelaInNu, protokollKlart, fore, anv
       </div>
     )
   }
-  return <div className={ram} data-test="inspelning">{rubrik}{innehall}</div>
+  // Protokollet är klart och inget finns kvar från inspelningen.
+  if (protokollKlart && !senaste) return null
+  return <div className={ram} data-test="inspelning">{rubrik}{innehall}{tarBort && senaste && fragaBort(senaste)}</div>
 }
 
 /* ---------------------------------------------------------------- raden överst när man är på en annan sida */

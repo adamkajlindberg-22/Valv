@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import {
-  hamtaAnsokningar, hamtaPlatser, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStamma, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
+  hamtaAnsokningar, hamtaPlatser, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStammor, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
   type Mig,
 } from './data'
 import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
@@ -50,7 +50,7 @@ export async function hamtaKallor(f: string): Promise<{ k: Kallor; saknas: boole
   let saknas = false
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => { saknas = true; return [] as T[] })
   const [fakt, b, av, ar, mo, st, bes, fs, lan, of, ans, pl, sjalv] = await Promise.all([
-    tom(hamtaFakturor(f)), tom(hamtaBeslut(f)), tom(hamtaAvtal(f)), tom(hamtaAret(f)), tom(hamtaMoten(f)), hamtaStamma(f).catch(() => { saknas = true; return null }),
+    tom(hamtaFakturor(f)), tom(hamtaBeslut(f)), tom(hamtaAvtal(f)), tom(hamtaAret(f)), tom(hamtaMoten(f)), tom(hamtaStammor(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), tom(hamtaLan(f)), tom(hamtaArbeten(f)), tom(hamtaAnsokningar(f)), hamtaPlatser(f).catch(() => { saknas = true; return null }),
     hamtaVemBetalar(f).catch(() => null),
   ])

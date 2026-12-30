@@ -48,11 +48,12 @@ export function lasUtskrift(svar: unknown, startad: Date, delensStart: number): 
 }
 
 export type MotetForSprakmodellen = {
-  forening: string; datum: string; plats: string; dagordning: string[]; styrelsen: string[]; utskrift: string
+  // brf eller samfallighet. Samfälligheter har andra ord och andra lagar än bostadsrättsföreningar.
+  typ: string; forening: string; datum: string; plats: string; dagordning: string[]; styrelsen: string[]; utskrift: string
 }
 
-export const INSTRUKTION = [
-  'Du skriver ett förslag till protokoll från ett styrelsemöte i en svensk bostadsrättsförening.',
+export const instruktion = (typ: string) => [
+  `Du skriver ett förslag till protokoll från ett styrelsemöte i en svensk ${typ === 'samfallighet' ? 'samfällighetsförening' : 'bostadsrättsförening'}.`,
   'Du får dagordningen, vilka som sitter i styrelsen och en maskinell utskrift av vad som sades.',
   'Skriv på svenska, i protokollets vanliga form: kort, sakligt och i tredje person, till exempel "Kassören redogjorde för" och "Styrelsen diskuterade".',
   'Följ dagordningen. Ge varje punkt på dagordningen en egen punkt i samma ordning och med samma rubrik.',
@@ -62,7 +63,7 @@ export const INSTRUKTION = [
   'Där det inte blev något beslut står inget beslut. Skriv då vad som diskuterades, eller att punkten bordlades om det sades.',
   'Utskriften kan ha fel ord, särskilt namn, belopp och ord som låter lika. Skriv det som är osäkert under "oklart", så att sekreteraren kontrollerar det.',
   'Nämn personer med namn bara när namnet sägs i utskriften. Annars skriv "en ledamot" eller rollen, om rollen framgår.',
-  'Ta inte med personnummer, telefonnummer eller annat som pekar ut en enskild medlem. Skriv "en medlem". Skriv lägenhetens nummer bara om beslutet gäller just den lägenheten.',
+  `Ta inte med personnummer, telefonnummer eller annat som pekar ut en enskild medlem. Skriv "en medlem". Skriv ${typ === 'samfallighet' ? 'fastighetens beteckning bara om beslutet gäller just den fastigheten' : 'lägenhetens nummer bara om beslutet gäller just den lägenheten'}.`,
   'Svara bara med JSON enligt schemat.',
 ].join('\n')
 
@@ -104,9 +105,22 @@ export function meddelanden(m: MotetForSprakmodellen) {
     ...(m.dagordning.length ? m.dagordning.map((p, i) => `${i + 1}. ${p}`) : ['(ingen dagordning)']),
   ].filter((r, i, l) => r !== '' || l[i - 1] !== '').join('\n')
   return [
-    { role: 'system', content: INSTRUKTION },
+    { role: 'system', content: instruktion(m.typ) },
     { role: 'user', content: `${fakta}\n\nUtskrift av mötet, med klockslag:\n${m.utskrift}` },
   ]
+}
+
+// Svaret från språkmodellen. Null betyder att det inte går att använda: det tog slut mitt i, eller är inte JSON.
+// Då säger Styrsam det, i stället för att lämna ett förslag med tomma punkter som ser ut som om inget sades.
+export function lasSvaret(svar: unknown): { punkter: unknown[]; oklart?: unknown } | null {
+  const val = (svar as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] } | null)?.choices?.[0]
+  if (!val || val.finish_reason === 'length' || val.finish_reason === 'content_filter') return null
+  let data: unknown = val.message?.content
+  if (typeof data === 'string') {
+    try { data = JSON.parse(data.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')) } catch { return null }
+  }
+  const punkter = (data as { punkter?: unknown } | null)?.punkter
+  return Array.isArray(punkter) && punkter.length > 0 ? data as { punkter: unknown[]; oklart?: unknown } : null
 }
 
 const kort = (t: string, max: number) => {

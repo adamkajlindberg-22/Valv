@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, Mer, DelaKnapp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
-  arOrdinarie, avslutaForslag, dagarFran, foreslaBeslut, hamtaForslag, hamtaStyrelsen, hamtaStyrelsensEpost, lokalIdag, svaraForslag,
+  arOrdinarie, avslutaForslag, dagarFran, foreslaBeslut, hamtaAllaUppdrag, hamtaForslag, hamtaStyrelsensEpost, pagarDen, lokalIdag, svaraForslag,
   STYRELSEROLLER, type Forslag, type ForslagSvar, type Ledamot, type Mig,
 } from './data'
 import { Paminn } from './Paminn'
@@ -22,7 +22,8 @@ type Ifyllt = 'offert' | 'ansokan' | null
 export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Forslag[] | null>(null)
-  const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
+  // Också de som har slutat, så att namnen på dem som svarade finns kvar.
+  const [alla, setAlla] = useState<Ledamot[]>([])
   const [epost, setEpost] = useState<string[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
@@ -33,16 +34,17 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
 
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaForslag(foreningId), hamtaStyrelsen(foreningId), hamtaStyrelsensEpost(foreningId).catch(() => [])])
-      .then(([f, s, e]) => { if (!borta) { setLista(f); setStyrelsen(s); setEpost(e.map((x) => x.epost)); setFel('') } },
+    Promise.all([hamtaForslag(foreningId), hamtaAllaUppdrag(foreningId), hamtaStyrelsensEpost(foreningId).catch(() => [])])
+      .then(([f, s, e]) => { if (!borta) { setLista(f); setAlla(s); setEpost(e.map((x) => x.epost)); setFel('') } },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
 
+  const styrelsen = alla.filter((l) => pagarDen(l, lokalIdag()))
   const ordinarie = styrelsen.filter((l) => arOrdinarie(l.roll)).filter((l, i, a) => a.findIndex((x) => x.personId === l.personId) === i)
   const jagOrdinarie = farSkriva && ordinarie.some((l) => l.personId === mig.personId)
   const jagOrdforande = styrelsen.some((l) => l.personId === mig.personId && l.roll === 'ordforande')
-  const namn = (id: string | null) => (!id ? 'En ledamot' : styrelsen.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
+  const namn = (id: string | null) => (!id ? 'En ledamot' : alla.find((l) => l.personId === id)?.namn ?? 'En tidigare ledamot')
   const idag = lokalIdag()
 
   const oppna = (lista ?? []).filter((x) => x.status === 'oppet')
@@ -76,9 +78,11 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
     return <Bordet rubrik={nej > 0 ? `${ja} ja, ${nej} nej` : `${ja} ja`} under={ej === 0 ? 'alla har svarat' : ej === 1 ? 'en har inte svarat' : `${ej} har inte svarat`}
       stolar={ordinarie.map((l) => ({ id: l.personId, namn: l.namn, lage: svaret(l) === 'ja' ? 'ja' : svaret(l) === 'nej' ? 'nej' : svaret(l) ? 'utan' : 'vantar' }))} />
   }
+  // På en fråga som är avgjord visas de som svarade då. På en som väntar visas de som ska svara.
+  const svarande = (f: Forslag) => (f.status === 'oppet' ? ordinarie : f.svar.map((s) => ({ personId: s.personId, namn: namn(s.personId) })).sort((a, b) => a.namn.localeCompare(b.namn, 'sv')))
   const svarslista = (f: Forslag) => (
     <ul className="mt-3 space-y-1" aria-label="Svar från de ordinarie ledamöterna">
-      {ordinarie.map((l) => {
+      {svarande(f).map((l) => {
         const s = f.svar.find((x) => x.personId === l.personId)
         return (
           <li key={l.personId} className="flex flex-wrap items-baseline gap-x-3" data-test="forslag-svar">
@@ -207,10 +211,11 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
     e.preventDefault()
     if (!svar) return
     setSparar(true)
-    try { klar(await svaraForslag(f.id, svar, kommentar)) }
-    catch (err) { meddelaFel(`Svaret sparades inte. ${felText(err)}`); setSparar(false) }
+    try { const status = await svaraForslag(f.id, svar, kommentar); setOppen(false); setSvar(null); setKommentar(''); klar(status) }
+    catch (err) { meddelaFel(`Svaret sparades inte. ${felText(err)}`) }
+    setSparar(false)
   }
-  if (!oppen) return <div className="mt-4"><Knapp onClick={() => setOppen(true)}>Ändra mitt svar</Knapp></div>
+  if (!oppen) return <div className="mt-4"><Knapp onClick={() => { setSvar(mitt); setOppen(true) }}>Ändra mitt svar</Knapp></div>
   return (
     <form onSubmit={skicka} noValidate className="mt-4 rounded-card border border-kontroll p-4" data-test="forslag-svara">
       <fieldset>
@@ -231,7 +236,10 @@ function SvaraForm({ f, mitt, klar }: { f: Forslag; mitt: ForslagSvar['svar'] | 
           <input className={inmatning} maxLength={300} value={kommentar} onChange={(e) => setKommentar(e.target.value)} />
         </Falt>
       </div>
-      <div className="mt-5"><Knapp type="submit" disabled={!svar || sparar}>{sparar ? 'Sparar' : 'Skicka svaret'}</Knapp></div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Knapp type="submit" disabled={!svar || sparar}>{sparar ? 'Sparar' : 'Skicka svaret'}</Knapp>
+        {mitt != null && <Knapp variant="lank" onClick={() => setOppen(false)}>Avbryt</Knapp>}
+      </div>
     </form>
   )
 }

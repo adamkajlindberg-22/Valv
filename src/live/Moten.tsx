@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import {
   hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
-  attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaStyrelsen, type Dok, type Handling, type InforMotet, type Ledamot,
+  attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaAllaUppdrag, pagarDen, type Dok, type Handling, type InforMotet, type Ledamot,
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
 import { SLAG, vantar as vantarPaBeslut, type Ansokan } from './ansokan'
 import { dag, dagarText, dagarTill, felText, gemen, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
+import { Dagordningsfalt } from './Dagordningsfalt'
 import { MotetsInspelning } from './Inspelning'
 import { moteRubrik, OPPNA_PROTOKOLL, veckodag } from './genvag'
 
@@ -71,7 +72,10 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   const [vantar, setVantar] = useState<Vantar | null>(null)
   const [epost, setEpost] = useState<string[]>([])
   const [infor, setInfor] = useState<InforMotet | null>(null)
-  const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
+  // Också de som har slutat, så att namnen finns kvar.
+  const [alla, setAlla] = useState<Ledamot[]>([])
+  const styrelsen = alla.filter((l) => pagarDen(l, lokalIdag()))
+  const namn = (id: string | null) => alla.find((l) => l.personId === id)?.namn ?? 'en ledamot'
   const [dokument, setDokument] = useState<Dok[]>([])
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
@@ -88,8 +92,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
       .then(([f, a, b, av, ar, fs, ans]) => { if (!borta) setVantar({ f, a, b, av, ar, fs, ans }) }, () => {})
     if (farSkriva) hamtaStyrelsensEpost(foreningId).then((l) => { if (!borta) setEpost(l.map((x) => x.epost)) }, () => {})
     // Svar, handlingar och anteckningar. Går de inte att hämta visas mötet ändå, med bara dagordningen.
-    Promise.all([hamtaInforMotet(foreningId), hamtaStyrelsen(foreningId), hamtaDokument(foreningId).catch(() => [] as Dok[])])
-      .then(([i, s, d]) => { if (!borta) { setInfor(i); setStyrelsen(s); setDokument(d) } }, () => {})
+    Promise.all([hamtaInforMotet(foreningId), hamtaAllaUppdrag(foreningId), hamtaDokument(foreningId).catch(() => [] as Dok[])])
+      .then(([i, s, d]) => { if (!borta) { setInfor(i); setAlla(s); setDokument(d) } }, () => {})
     return () => { borta = true }
   }, [foreningId, version, farSkriva])
 
@@ -208,7 +212,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                   ) : tarBort === m.id ? (
                     <div className="mt-6 border-t border-line pt-5">
                       <p className="flex items-start gap-2 font-bold"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Ta bort mötet {dag(m.datum)}?</p>
-                      <p className="mt-1 text-muted">{m.kallelseSkickad ? 'Kallelsen är redan skickad. Säg till styrelsen att mötet är inställt.' : 'Dagordningen tas bort med mötet.'}</p>
+                      <p className="mt-1 text-muted">{m.kallelseSkickad ? 'Kallelsen är redan skickad. Säg till styrelsen att mötet är inställt.' : 'Dagordningen tas bort med mötet.'}{idagEllerSen ? ' Är mötet inspelat tas inspelningen och det som är nedskrivet också bort.' : ''}</p>
                       <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Knapp disabled={arbetar} onClick={() => bort(m)}>Ja, ta bort mötet</Knapp>
                         <Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp>
@@ -226,7 +230,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                   )}
                   {/* På mötesdagen spelas mötet in här. Utskriften och förslaget till protokoll kommer när mötet är slut. */}
                   {farSkriva && dagarTill(m.datum) === 0 && (
-                    <MotetsInspelning mote={{ id: m.id, datum: m.datum, foreningId, foreningNamn }} kanSpelaInNu protokollKlart={false} aviserad={m.spelasIn && !!m.kallelseSkickad}
+                    <MotetsInspelning jag={mig.personId} namn={namn} mote={{ id: m.id, datum: m.datum, foreningId, foreningNamn }} kanSpelaInNu protokollKlart={false} aviserad={m.spelasIn && !!m.kallelseSkickad}
                       anvant={(id) => { try { sessionStorage.setItem(OPPNA_PROTOKOLL, id) } catch { /* utan lagring öppnas listan */ } ga('protokoll') }} />
                   )}
                 </Kort>
@@ -262,19 +266,6 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   )
 }
 
-// En punkt kan vara lång. Fältet växer med texten, så att hela punkten syns också på en smal telefon.
-function Punktfalt({ varde, andra }: { varde: string; andra: (v: string) => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + 2}px`
-  }, [varde])
-  return <textarea ref={ref} rows={1} maxLength={200} className={`${inmatning} block resize-none overflow-hidden`} value={varde} placeholder="Vad som ska tas upp"
-    onChange={(e) => andra(e.target.value.replace(/\n/g, ' '))} />
-}
-
 // ---------------------------------------------------------------- att bestämma eller ändra ett möte
 function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
   foreningId: string; mote: Mote | null; plats: string; vantar: Vantar | null; klar: (text?: string) => void
@@ -290,16 +281,6 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
   const [sparar, setSparar] = useState(false)
   const idag = lokalIdag()
 
-  const laggTill = () => setPunkter((p) => {
-    const i = p.findIndex((x) => /^övriga frågor/i.test(x.trim()))
-    return i < 0 ? [...p, ''] : [...p.slice(0, i), '', ...p.slice(i)]
-  })
-  const flytta = (n: number, steg: number) => setPunkter((p) => {
-    const till = n + steg
-    if (till < 0 || till >= p.length) return p
-    const ny = [...p]; [ny[n], ny[till]] = [ny[till], ny[n]]
-    return ny
-  })
   const spara = async (e: React.FormEvent) => {
     e.preventDefault()
     const rena = punkter.map((p) => p.trim()).filter(Boolean)
@@ -343,22 +324,7 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
           {!mote && forslag.tillagt.length > 0 && (
             <p className="mt-2 max-w-prose text-muted" data-test="mote-forslag">Styrsam har lagt till {forslag.tillagt.length === 1 ? 'en punkt' : `${forslag.tillagt.length} punkter`} om det som väntar på styrelsen just nu, till exempel {forslag.tillagt[0].replace(/^./, (c) => c.toLowerCase())}. Ändra eller ta bort det som inte ska med.</p>
           )}
-          <ol className="mt-4 space-y-3">
-            {punkter.map((p, n) => (
-              <li key={n} className="flex items-start gap-2 sm:gap-3" data-test="mote-punkt">
-                <span className="mt-2.5 w-7 shrink-0 text-right font-serif text-h4 tabular-nums text-muted" aria-hidden="true">{n + 1}</span>
-                <label className="block min-w-0 flex-1">
-                  <span className="sr-only">Punkt {n + 1}</span>
-                  <Punktfalt varde={p} andra={(v) => setPunkter((l) => l.map((x, k) => (k === n ? v : x)))} />
-                </label>
-                <button type="button" disabled={n === 0} onClick={() => flytta(n, -1)} aria-label={`Flytta upp punkt ${n + 1}`}
-                  className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-card disabled:opacity-40"><Ikon namn="pil" className="size-5 -rotate-90" /></button>
-                <button type="button" onClick={() => setPunkter((l) => l.filter((_, k) => k !== n))} aria-label={`Ta bort punkt ${n + 1}`}
-                  className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-card"><Ikon namn="stang" className="size-5" /></button>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-4"><Knapp onClick={laggTill}>Lägg till en punkt</Knapp></div>
+          <Dagordningsfalt punkter={punkter} andra={setPunkter} fore={/^övriga frågor/i} />
         </section>
 
         <Kort>

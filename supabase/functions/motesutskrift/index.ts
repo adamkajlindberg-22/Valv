@@ -16,7 +16,7 @@
 //   BERGET_API_KEY   nyckeln till Berget AI
 //   BERGET_MODELL    valfri: språkmodellen för förslaget, annars google/gemma-4-31B-it
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { helaUtskriften, lasUtskrift, meddelanden, rensaForslag, SCHEMA } from './logik.ts'
+import { helaUtskriften, lasSvaret, lasUtskrift, meddelanden, rensaForslag, SCHEMA } from './logik.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -108,21 +108,26 @@ Deno.serve(async (req) => {
   // ---------------------------------------------------------------- förslaget
   if (kropp.steg === 'forslag') {
     if (!insp.avslutad) return svar(409, { fel: 'Avsluta inspelningen först.' })
-    const [delar, mote, forening, roller] = await Promise.all([
+    const [delar, mote, forening, roller, protokoll] = await Promise.all([
       db.from('inspelningsdelar').select('nr, text, sekunder, status').eq('inspelning_id', insp.id),
       db.from('moten').select('datum, plats, dagordning').eq('id', insp.mote_id).maybeSingle(),
-      db.from('foreningar').select('namn').eq('id', insp.forening_id).maybeSingle(),
+      db.from('foreningar').select('namn, typ').eq('id', insp.forening_id).maybeSingle(),
       db.from('roller').select('roll, mandat_fran, mandat_till, personer(namn)').eq('forening_id', insp.forening_id),
+      db.from('protokoll').select('innehall').eq('mote_id', insp.mote_id).order('skapad').limit(1).maybeSingle(),
     ])
     if (delar.error || mote.error || !mote.data) return svar(500, { fel: 'Styrsam kunde inte läsa mötet just nu. Försök igen om en stund.' })
     if ((delar.data ?? []).some((d) => d.status !== 'klar')) return svar(409, { fel: 'Hela mötet är inte utskrivet än.' })
 
-    const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    // De som satt i styrelsen på mötesdagen, också om styrelsen har bytts sedan dess.
+    const dagen = new Date(mote.data.datum).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
     const ROLL: Record<string, string> = { ordforande: 'ordförande', sekreterare: 'sekreterare', kassor: 'kassör', ledamot: 'ledamot', suppleant: 'suppleant' }
     const styrelsen = (roller.data ?? [])
-      .filter((r) => ROLL[r.roll] && r.mandat_fran <= idag && (!r.mandat_till || r.mandat_till >= idag))
+      .filter((r) => ROLL[r.roll] && r.mandat_fran <= dagen && (!r.mandat_till || r.mandat_till >= dagen))
       .map((r) => `${(r.personer as unknown as { namn: string } | null)?.namn ?? 'Okänd'} (${ROLL[r.roll]})`)
-    const dagordning = Array.isArray(mote.data.dagordning) ? (mote.data.dagordning as unknown[]).map(String) : []
+    // Ett möte som inte var bestämt i förväg har ingen dagordning. Då gäller rubrikerna i det påbörjade protokollet.
+    const bestamd = Array.isArray(mote.data.dagordning) ? (mote.data.dagordning as unknown[]).map(String) : []
+    const rubriker = ((protokoll.data?.innehall as { punkter?: { rubrik?: unknown }[] } | undefined)?.punkter ?? []).map((p) => String(p.rubrik ?? '')).filter(Boolean)
+    const dagordning = bestamd.length ? bestamd : rubriker
     const utskrift = helaUtskriften((delar.data ?? []).map((d) => ({ nr: d.nr, text: d.text, sekunder: d.sekunder })))
 
     let innehall: unknown
@@ -133,21 +138,21 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model: MODELL,
           temperature: 0.2,
-          max_tokens: 8000,
+          max_tokens: 12000,
           response_format: { type: 'json_schema', json_schema: SCHEMA },
           messages: meddelanden({
-            forening: forening.data?.namn ?? '', plats: mote.data.plats ?? '', dagordning, styrelsen, utskrift,
+            typ: forening.data?.typ ?? 'brf', forening: forening.data?.namn ?? '', plats: mote.data.plats ?? '', dagordning, styrelsen, utskrift,
             datum: new Date(mote.data.datum).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'long', year: 'numeric' }),
           }),
         }),
       }, 140)
       if (!r.ok) return svar(502, { fel: r.status === 401 || r.status === 403 ? EJ_PA : 'Förslaget kunde inte skrivas just nu. Utskriften finns kvar. Försök igen om en stund.' })
-      const j = await r.json() as { choices?: { message?: { content?: unknown } }[] }
-      innehall = j.choices?.[0]?.message?.content
+      innehall = lasSvaret(await r.json())
     } catch {
       return svar(504, { fel: 'Förslaget tog för lång tid. Utskriften finns kvar. Försök igen om en stund.' })
     }
 
+    if (!innehall) return svar(502, { fel: 'Förslaget blev inte helt. Utskriften finns kvar. Försök igen, eller skriv protokollet från utskriften.' })
     const forslag = rensaForslag(innehall, dagordning)
     const { error: e5 } = await db.rpc('spara_protokollforslag', { p_inspelning: insp.id, p_forslag: forslag })
     if (e5) return svar(500, { fel: 'Förslaget kunde inte sparas. Försök igen om en stund.' })
