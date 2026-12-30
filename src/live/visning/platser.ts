@@ -1,8 +1,9 @@
 // Platser och kö i visningsläget. Reglerna följer supabase/migrations/20270110100000_styrsam_platser.sql,
 // så att det som går att göra här också går i den riktiga appen, och tvärtom.
-import { paTur, plusDagar, SLAG, type Kopost, type Plats, type Slag } from '../platser'
+import { paTur, plusDagar, sammaLagenhet, SLAG, type Kopost, type Plats, type Slag } from '../platser'
 
 type Rad = Record<string, unknown>
+const EPOST = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 type Svar = { status: number; kropp?: unknown; typ?: string }
 export type Miljo = {
   db: Record<string, Rad[]>; forening: string; idag: () => string; nu: () => string; nyttId: () => string; ok: (kropp?: unknown, status?: number) => Svar; fel: (m: string, kod: string) => Svar
@@ -58,6 +59,9 @@ function brist(m: Miljo, tabell: string, ny: Rad, gammal: Rad | null, pid: strin
   }
   if (tabell === 'platsinnehav') {
     if (!text(ny.lagenhet) || !text(ny.namn) || (ny.fran && ny.till && String(ny.till) < String(ny.fran))) return check()
+    const p = m.db.platser.find((x) => x.id === ny.plats_id)
+    if (pid && arJag(m, pid, ny.namn) && (!gammal || !arJag(m, pid, gammal.namn)) && m.db.platsko.some((k) => k.slag === p?.slag && k.status === 'star' && !((k.nej_platser ?? []) as string[]).includes(String(p?.id)) && !arJag(m, pid, k.namn)))
+      return fel('Andra står i kö till platsen, så du kan inte skriva in dig själv. Be en annan i styrelsen', '42501')
     if (kollision(m, ny)) return fel('Någon annan har platsen under den tiden. Skriv först in när den lämnas', '22023')
   }
   if (tabell === 'platsko') {
@@ -69,6 +73,7 @@ function brist(m: Miljo, tabell: string, ny: Rad, gammal: Rad | null, pid: strin
         if (!((gammal.status === 'star' && ny.status === 'ute') || (gammal.status === 'ute' && ny.status === 'star'))) return fel('Det går inte att ändra så. Ta tillbaka erbjudandet först', '42501')
         ny.avslutad = ny.status === 'ute' ? m.idag() : null
       } else if (['klar', 'ute'].includes(String(gammal.status))) return fel('Den här raden är avslutad', '42501')
+      if (ny.namn !== gammal.namn && arJag(m, pid, ny.namn) && !arJag(m, pid, gammal.namn)) return fel('Du kan inte sätta ditt eget namn på någon annans plats i kön. Be en annan i styrelsen', '42501')
       if (ny.kodatum !== gammal.kodatum && (arJag(m, pid, gammal.namn) || arJag(m, pid, ny.namn))) return fel('Du kan inte ändra ditt eget ködatum. Be en annan i styrelsen', '42501')
       if (ny.svara_senast !== gammal.svara_senast && (gammal.status !== 'erbjuden' || !ny.svara_senast || String(ny.svara_senast) < m.idag())) return fel('Välj en dag från och med i dag', '22023')
     }
@@ -91,6 +96,8 @@ export function platsAndra(m: Miljo, tabell: string, rader: Rad[], kropp: Rad, p
   for (const r of rader) {
     const ny = { ...r, ...kropp }, fel = brist(m, tabell, ny, r, pid)
     if (fel) return fel
+    // Mejlen följer med när styrelsen rättar adressen de går till.
+    if (tabell === 'platsko' && ny.kontakt !== r.kontakt && r.avisera_epost && r.avisera_epost === text(r.kontakt).toLowerCase()) ny.avisera_epost = EPOST.test(text(ny.kontakt)) ? text(ny.kontakt).toLowerCase() : null
     Object.assign(r, ny); m.logga(tabell, r.id as string, 'update', pid)
   }
   return m.ok(rader.map((r) => ({ id: r.id, forening_id: r.forening_id })))
@@ -123,7 +130,7 @@ const nyckelFor = (m: Miljo, id: unknown) => {
   return l.nyckel as string
 }
 
-export const PLATSFUNKTIONER = new Set(['platskoer', 'stall_i_ko', 'min_koplats', 'svara_om_plats', 'lamna_platsko', 'andra_platsmejl', 'erbjud_plats', 'ta_tillbaka_erbjudande', 'skriv_in_platssvar', 'lamna_over_plats', 'platslank'])
+export const PLATSFUNKTIONER = new Set(['platskoer', 'stall_i_ko', 'min_koplats', 'svara_om_plats', 'lamna_platsko', 'andra_platsmejl', 'erbjud_plats', 'ta_tillbaka_erbjudande', 'skriv_in_platssvar', 'lamna_over_plats', 'platslank', 'lagg_in_platsrader'])
 export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null): Svar {
   const { db, ok, fel, idag, nu } = m, r = db.platsregler[0]
   if (namn === 'platskoer' || namn === 'stall_i_ko') {
@@ -136,7 +143,8 @@ export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null
     if (r?.oppen === false || !slagen.includes(a.p_slag as Slag)) return fel('Det går inte att ställa sig i den kön här. Fråga styrelsen', '22023')
     if (!text(a.p_lagenhet) || !text(a.p_namn) || text(a.p_lagenhet).length > 60 || text(a.p_namn).length > 100 || text(a.p_kontakt).length > 200 || text(a.p_onskemal).length > 500)
       return fel(`Fyll i ${db.foreningar[0].typ === 'samfallighet' ? 'adress' : 'lägenhet'} och namn. Önskemålet får vara högst 500 tecken`, '22023')
-    const kontakt = text(a.p_kontakt) || null, epost = kontakt && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(kontakt) ? kontakt.toLowerCase() : null
+    if (iOrdning(m, a.p_slag).some((k) => sammaLagenhet(String(k.lagenhet), text(a.p_lagenhet)) && String(k.namn).trim().toLowerCase() === text(a.p_namn).toLowerCase())) return fel('Du står redan i den här kön. Har du inte kvar länken kan styrelsen ge dig den', '23505')
+    const kontakt = text(a.p_kontakt) || null, epost = kontakt && EPOST.test(kontakt) ? kontakt.toLowerCase() : null
     const rad = platsInfoga(m, 'platsko', { slag: a.p_slag, lagenhet: text(a.p_lagenhet), namn: text(a.p_namn), kontakt, avisera_epost: a.p_avisera ? epost : null, laddning: !!a.p_laddning && SLAG[a.p_slag as Slag].laddas, onskemal: text(a.p_onskemal) || null, kalla: 'formular' }, null) as Rad
     // Visningsläget skickar inga mejl.
     return ok([{ lank: nyckelFor(m, rad.id), nummer: iOrdning(m, a.p_slag).findIndex((k) => k.id === rad.id) + 1, mejlad: false }])
@@ -155,7 +163,8 @@ export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null
     }
     if (namn === 'andra_platsmejl') {
       const e = text(a.p_epost).toLowerCase() || null
-      if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return fel('Skriv hela e-postadressen, till exempel namn@exempel.se', '22023')
+      if (e && !EPOST.test(e)) return fel('Skriv hela e-postadressen, till exempel namn@exempel.se', '22023')
+      if (e && k.avisera_epost && text(k.kontakt).toLowerCase() === k.avisera_epost) k.kontakt = e
       k.avisera_epost = e
       return ok(e)
     }
@@ -164,6 +173,17 @@ export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null
     return ok({ forening: f.namn, samfallighet: f.typ === 'samfallighet', formular: f.formular_bytt && String(k.skapad ?? k.kodatum) < String(f.formular_bytt) ? null : f.formular_nyckel, slag: k.slag, namn: k.namn, lagenhet: k.lagenhet, status: k.status, kodatum: k.kodatum, laddning: k.laddning, onskemal: k.onskemal,
       nummer: k.status === 'star' ? l.findIndex((x) => x.id === k.id) + 1 : null, antal: l.length, svara_senast: k.svara_senast, fran: k.fran, avslutad: k.avslutad, epost: k.avisera_epost,
       plats: p ? { beteckning: p.beteckning, laddning: p.laddning, avgift: p.avgift, avgift_per: p.avgift_per, ledig_fran: slutar ? plusDagar(slutar, 1) : null } : null, regler: r?.regler ?? null, vid_nej: r?.vid_nej ?? 'behall' })
+  }
+  if (namn === 'lagg_in_platsrader') {
+    // Allt eller inget, som i databasen.
+    if (!m.farSkriva(pid)) return fel('new row violates row-level security policy for table "platser"', '42501')
+    const fore = { platser: [...db.platser], platsinnehav: [...db.platsinnehav] }, rader = (a.p_rader ?? []) as Rad[]
+    for (const r of rader) {
+      const p = platsInfoga(m, 'platser', { slag: a.p_slag, beteckning: text(r.beteckning), avgift: r.avgift ?? null }, pid)
+      const v = 'status' in p ? p : text(r.lagenhet) ? platsInfoga(m, 'platsinnehav', { plats_id: (p as Rad).id, lagenhet: text(r.lagenhet), namn: text(r.namn), kontakt: text(r.kontakt) || null, fran: r.fran ?? null }, pid) : null
+      if (v && 'status' in v) { Object.assign(db, fore); return v as Svar }
+    }
+    return ok(rader.length)
   }
   const k = db.platsko.find((x) => x.id === a.p_ko)
   if (!k || !m.farSkriva(pid)) return fel('Raden i kön finns inte', '42501')

@@ -6,7 +6,7 @@ import {
   sparaInnehav, sparaKo, sparaPlatsregler, taBortInnehav, taBortPlats, taTillbakaErbjudande, type Mig,
 } from './data'
 import {
-  antalPlatser, avgiftText, erbjudandetext, gaForbi, gerErbjudas, har, iOrdning, kon, krText, lage, lagenhetensPlatser, ledigFran, MOMSDAG, momslage, nummerserie, paTur, platsbrev, platsnamn, plusDagar, REGELFORSLAG,
+  antalPlatser, avgiftText, erbjudandetext, gaForbi, gerErbjudas, har, iOrdning, kommandeInnehav, kon, krText, lage, lagenhetensPlatser, ledigFran, MAX_RADER, MOMSDAG, momslage, nummerserie, paTur, platsbrev, platsnamn, plusDagar, redanIKo, REGELFORSLAG,
   SLAG, SLAGORDNING, svarstidUte, tidigareInnehav, tolkaKo, tolkaPlatser, VID_NEJ, vantarPaStyrelsen, type Allt, type Innehav, type Kopost, type Lage, type Plats, type Regler, type Slag, type Vantar, type VidNej,
 } from './platser'
 import { platsAttVisa } from './nyhetforslag'
@@ -220,7 +220,7 @@ type Gemensamt = { allt: Allt; idag: string; foreningId: string; foreningNamn: s
 
 function EnPlats({ p, ...g }: { p: Plats } & Gemensamt) {
   const { allt, idag, far, gor, tillbaka } = g
-  const l = lage(p, allt, idag), vem = 'vem' in l ? l.vem : null, forr = tidigareInnehav(p.id, allt.innehav, idag)
+  const l = lage(p, allt, idag), vem = 'vem' in l ? l.vem : null, forr = tidigareInnehav(p.id, allt.innehav, idag), sedan = kommandeInnehav(p.id, allt.innehav, idag).filter((x) => x.id !== vem?.id)
   const [steg, setSteg] = useState<'andra' | 'innehav' | 'taBort' | null>(null)
   // Efter ett svar eller en överlämning visas platsens nya läge, inte ett formulär som hörde till det förra.
   useEffect(() => { setSteg(null) }, [l.typ])
@@ -248,11 +248,12 @@ function EnPlats({ p, ...g }: { p: Plats } & Gemensamt) {
         {far && gerErbjudas(l) && <Erbjud p={p} l={l} {...g} />}
         {far && vem && l.typ !== 'erbjuden' && l.typ !== 'ja' && <Innehavaren p={p} v={vem} {...g} />}
 
-        {far && steg === 'innehav' && <Innehavform p={p} v={null} {...g} stang={() => setSteg(null)} />}
+        {far && steg === 'innehav' && <Innehavform p={p} v={null} fran={ledigFran(l)} {...g} stang={() => setSteg(null)} />}
         {far && steg === 'andra' && <Platsform p={p} {...g} stang={() => setSteg(null)} />}
         {far && steg === null && (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             {l.typ === 'ledig' && <Knapp variant={koar ? 'lank' : 'primar'} onClick={() => setSteg('innehav')}>Skriv in vem som har platsen</Knapp>}
+            {l.typ === 'slutar' && <Knapp variant="lank" onClick={() => setSteg('innehav')}>Skriv in nästa som får platsen</Knapp>}
             <Knapp variant="lank" onClick={() => setSteg('andra')}>Ändra platsen</Knapp>
             {!vem && l.typ === 'ledig' && <Knapp variant="lank" onClick={() => setSteg('taBort')}>Ta bort platsen</Knapp>}
           </div>
@@ -260,15 +261,35 @@ function EnPlats({ p, ...g }: { p: Plats } & Gemensamt) {
         {steg === 'taBort' && <p className="flex flex-wrap items-center gap-x-4 gap-y-2" role="alert"><span className="font-bold">Ta bort {gemen(platsnamn(p))}?{forr.length ? ' Uppgifterna om vem som har haft den försvinner också.' : ''}</span>
           <Knapp onClick={async () => { if (await gor(() => taBortPlats(p.id), 'Platsen är borttagen.', 'Den togs inte bort.')) tillbaka() }}>Ta bort</Knapp><Knapp variant="lank" onClick={() => setSteg(null)}>Behåll</Knapp></p>}
 
+        {sedan.length > 0 && (
+          <section aria-labelledby="pl-sedan" data-test="far-sedan">
+            <h2 id="pl-sedan" className="text-h3">Får platsen sedan</h2>
+            <ul className="ark mt-3">{sedan.map((v) => <Innehavsrad key={v.id} p={p} v={v} tid={`Från ${datumIhop(v.fran!)}${v.till ? ` till ${datumIhop(v.till)}` : ''}`} {...g} />)}</ul>
+          </section>
+        )}
+
         {forr.length > 0 && (
-          <section aria-labelledby="pl-forr">
+          <section aria-labelledby="pl-forr" data-test="har-haft">
             <h2 id="pl-forr" className="text-h3">Har haft platsen</h2>
-            <ul className="ark mt-3">{forr.map((v) => <li key={v.id}><span className="font-bold">{v.namn}, {lgh(v.lagenhet)}</span><span className="block text-muted">{v.fran ? `${datumIhop(v.fran)} till ` : 'Till '}{datumIhop(v.till!)}</span></li>)}</ul>
+            <ul className="ark mt-3">{forr.map((v) => <Innehavsrad key={v.id} p={p} v={v} tid={`${v.fran ? `${datumIhop(v.fran)} till ` : 'Till '}${datumIhop(v.till!)}`} {...g} />)}</ul>
             <p className="mt-3 text-help text-muted">Uppgifterna raderas två år efter att platsen lämnades.</p>
           </section>
         )}
       </div>
     </div>
+  )
+}
+
+// En som har haft platsen eller som får den sedan. Det som blev fel inskrivet går att rätta och ta bort här också.
+function Innehavsrad({ p, v, tid, ...g }: { p: Plats; v: Innehav; tid: string } & Gemensamt) {
+  const [andrar, setAndrar] = useState(false)
+  if (andrar) return <li><Innehavform p={p} v={v} {...g} stang={() => setAndrar(false)} /></li>
+  const taBort = () => g.gor(() => taBortInnehav(v.id), `${v.namn} är borttagen från platsen.`, 'Den togs inte bort.', () => void g.gor(() => sparaInnehav(g.foreningId, p.id, null, v), `${v.namn} är tillbaka.`))
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <p className="min-w-0 flex-1 basis-56"><span className="font-bold">{v.namn}, {lgh(v.lagenhet)}</span><span className="block text-muted">{tid}</span></p>
+      {g.far && <Mer om={v.namn}><Knapp variant="lank" onClick={() => setAndrar(true)}>Rätta uppgifterna</Knapp><Knapp variant="lank" onClick={taBort}>Ta bort</Knapp></Mer>}
+    </li>
   )
 }
 
@@ -425,21 +446,22 @@ function Brev({ rubrik, till, text: forslag, titel, foreningNamn, stang }: { rub
 }
 
 /* ---------------------------------------------------------------- formulären */
-function Innehavform({ p, v, foreningId, idag, samf, gor, stang }: { p: Plats; v: Innehav | null; stang: () => void } & Gemensamt) {
-  const [d, setD] = useState({ lagenhet: v?.lagenhet ?? '', namn: v?.namn ?? '', kontakt: v?.kontakt ?? '', fran: v?.fran ?? (v ? '' : idag), till: v?.till ?? '', momsklausul: v?.momsklausul ?? null as boolean | null })
+function Innehavform({ p, v, fran, foreningId, idag, samf, gor, stang }: { p: Plats; v: Innehav | null; fran?: string | null; stang: () => void } & Gemensamt) {
+  const [d, setD] = useState({ lagenhet: v?.lagenhet ?? '', namn: v?.namn ?? '', kontakt: v?.kontakt ?? '', fran: v?.fran ?? (v ? '' : fran ?? idag), till: v?.till ?? '', momsklausul: v?.momsklausul ?? null as boolean | null })
   const [fel, setFel] = useState(''), [sparar, setSparar] = useState(false), satt = (x: Partial<typeof d>) => setD((y) => ({ ...y, ...x }))
   const spara = async (e: FormEvent) => {
     e.preventDefault()
     if (!d.lagenhet.trim() || d.namn.trim().length < 2) { setFel('Skriv lägenheten och namnet på den som har platsen.'); return }
     if (d.fran && d.till && d.till < d.fran) { setFel('Sista dagen kan inte ligga före den första.'); return }
+    if (fran && (!d.fran || d.fran < fran)) { setFel(`Platsen blir ledig ${datumMedAr(fran)}. Välj den dagen eller senare.`); return }
     setFel(''); setSparar(true)
-    if (await gor(() => sparaInnehav(foreningId, p.id, v?.id ?? null, d), v ? 'Uppgifterna är ändrade.' : `${platsnamn(p)} har fått ${d.namn.trim()}.`)) stang(); else setSparar(false)
+    if (await gor(() => sparaInnehav(foreningId, p.id, v?.id ?? null, d), v ? 'Uppgifterna är ändrade.' : d.fran > idag ? `${d.namn.trim()} får platsen ${datumMedAr(d.fran)}.` : `${d.namn.trim()} har platsen.`)) stang(); else setSparar(false)
   }
   return (
-    <form onSubmit={spara} noValidate data-test="innehavform"><h2 className="text-h3">{v ? 'Rätta uppgifterna' : 'Vem har platsen?'}</h2><Kort className="mt-3"><div className="space-y-6">
+    <form onSubmit={spara} noValidate data-test="innehavform"><h2 className="text-h3">{v ? 'Rätta uppgifterna' : fran ? 'Vem får platsen sedan?' : 'Vem har platsen?'}</h2><Kort className="mt-3"><div className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]"><Falt etikett={samf ? 'Adress eller fastighet' : 'Lägenhet'}><input className={inmatning} maxLength={60} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt><Falt etikett="Namn"><input className={inmatning} maxLength={200} autoComplete="off" value={d.namn} onChange={(e) => satt({ namn: e.target.value })} /></Falt></div>
       <Falt etikett="E-post eller telefon"><input className={inmatning} maxLength={200} autoComplete="off" value={d.kontakt} onChange={(e) => satt({ kontakt: e.target.value })} /></Falt>
-      <div className="grid gap-5 sm:grid-cols-2"><Falt etikett="Från och med" hjalp="Lämna tomt om ni inte vet."><input type="date" className={inmatning} value={d.fran} onChange={(e) => satt({ fran: e.target.value })} /></Falt>{v?.till && <Falt etikett="Till och med"><input type="date" className={inmatning} value={d.till} onChange={(e) => satt({ till: e.target.value })} /></Falt>}</div>
+      <div className="grid gap-5 sm:grid-cols-2"><Falt etikett="Från och med" hjalp={fran ? undefined : 'Lämna tomt om ni inte vet.'}><input type="date" className={inmatning} value={d.fran} onChange={(e) => satt({ fran: e.target.value })} /></Falt>{v?.till && <Falt etikett="Till och med"><input type="date" className={inmatning} value={d.till} onChange={(e) => satt({ till: e.target.value })} /></Falt>}</div>
       {momsRor(p, samf) && <Momsfraga v={d.momsklausul} satt={(momsklausul) => satt({ momsklausul })} />}
       <Felrad fel={fel} />
       <div className="flex flex-wrap gap-3"><Knapp type="submit" variant="primar" upptagen={sparar}>{sparar ? 'Sparar' : 'Spara'}</Knapp><Knapp onClick={stang}>Avbryt</Knapp></div>
@@ -484,11 +506,12 @@ const Sattval = ({ valt, valj, val }: { valt: string; valj: (v: string) => void;
 function NyaPlatser({ slag: borjan, allt, foreningId, gor, tillbaka, klar }: { slag: Slag; klar: (s: Slag) => void } & Gemensamt) {
   const [slag, setSlag] = useState(borjan), [satt, setSatt] = useState('nummer'), [n, setN] = useState({ framfor: '', fran: '1', till: '' }), [d, setD] = useState({ avgift: '', avgiftPer: 'manad' as Plats['avgiftPer'], laddning: false })
   const [text, setText] = useState(''), [fel, setFel] = useState(''), [sparar, setSparar] = useState(false)
-  const s = SLAG[slag], finns = allt.platser.filter((p) => p.slag === slag).map((p) => p.beteckning), rader = text.trim() ? tolkaPlatser(text, finns) : [], bra = rader.filter((r) => !r.fel)
+  const s = SLAG[slag], finns = allt.platser.filter((p) => p.slag === slag).map((p) => p.beteckning), rader = text.trim() ? tolkaPlatser(text, finns) : [], bra = rader.filter((r) => !r.fel), formanga = rader.length > MAX_RADER
   const serie = nummerserie(n.framfor, n.fran, n.till || n.fran)
   const spara = async (e: FormEvent) => {
     e.preventDefault()
     if (satt === 'excel') {
+      if (formanga) { setFel(FOR_MANGA); return }
       if (!bra.length) { setFel('Klistra in minst en rad som går att läsa.'); return }
       setFel(''); setSparar(true)
       if (await gor(() => laggInPlatsrader(foreningId, slag, bra), `${antalPlatser(slag, bra.length)} är inlagda.`)) klar(slag); else setSparar(false)
@@ -527,6 +550,7 @@ function NyaPlatser({ slag: borjan, allt, foreningId, gor, tillbaka, klar }: { s
   )
 }
 
+const FOR_MANGA = 'Klistra in högst 2 000 rader åt gången. Dela upp listan och ta resten efteråt.'
 // Det som blev av raderna från Excel, innan något sparas. Rader som inte går att läsa säger varför och hoppas över.
 function Forhand({ antal, fel, rubriker, rader }: { antal: number; fel: number; rubriker: string[]; rader: { celler: string[]; fel: string }[] }) {
   const visas = [...rader.filter((r) => r.fel), ...rader.filter((r) => !r.fel)].slice(0, 12)
@@ -540,13 +564,13 @@ function Forhand({ antal, fel, rubriker, rader }: { antal: number; fel: number; 
   )
 }
 
-function NyIKo({ slag, idag, foreningId, samf, gor, tillbaka }: { slag: Slag } & Gemensamt) {
+function NyIKo({ slag, allt, idag, foreningId, samf, gor, tillbaka }: { slag: Slag } & Gemensamt) {
   const [satt, setSatt] = useState('en'), [text, setText] = useState(''), [fel, setFel] = useState(''), [sparar, setSparar] = useState(false)
   const [d, setD] = useState<Kofalt>({ lagenhet: '', namn: '', kontakt: '', laddning: false, onskemal: '', kodatum: idag })
-  const rader = text.trim() ? tolkaKo(text, idag) : [], bra = rader.filter((r) => !r.fel)
+  const rader = text.trim() ? tolkaKo(text, idag, kon(slag, allt.ko)) : [], bra = rader.filter((r) => !r.fel), formanga = rader.length > MAX_RADER, redan = redanIKo(slag, d, allt.ko)
   const spara = async (e: FormEvent) => {
     e.preventDefault()
-    const f = satt === 'en' ? koFel(d, idag) : bra.length ? '' : 'Klistra in minst en rad som går att läsa.'
+    const f = satt === 'en' ? koFel(d, idag) || (redan ? `${redan.namn} står redan i kön, som nummer ${kon(slag, allt.ko).indexOf(redan) + 1}.` : '') : formanga ? FOR_MANGA : bra.length ? '' : 'Klistra in minst en rad som går att läsa.'
     if (f) { setFel(f); return }
     setFel(''); setSparar(true)
     if (await gor(() => (satt === 'en' ? sparaKo(foreningId, slag, null, d) : laggInKorader(foreningId, slag, bra)), satt === 'en' ? `${d.namn.trim()} står i kön.` : `${antalOrd(bra.length, 'En person', 'personer')} är inlagda i kön.`)) tillbaka(); else setSparar(false)
@@ -592,7 +616,7 @@ function EttKonummer({ k, allt, idag, far, samf, mig, foreningId, gor, tillbaka,
     setSparar(false)
   }
   const kopiera = async () => { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}?plats=${await platslank(k.id)}`); meddela('Länken är kopierad. Den som har den kan svara på ett erbjudande, så ge den bara till rätt person.') } catch (e) { meddelaFel(e instanceof DOMException ? 'Det gick inte att kopiera länken.' : felText(e)) } }
-  const rader: [string, ReactNode][] = [['Lägenhet', k.lagenhet], ...(k.kontakt ? [['Kontakt', <Kontakt key="k" k={k.kontakt} />] as [string, ReactNode]] : []), ['I kön sedan', datumIhop(k.kodatum)], ...(k.laddning ? [['Laddning', 'Vill kunna ladda elbil'] as [string, ReactNode]] : []), ...(k.onskemal ? [['Önskemål', k.onskemal] as [string, ReactNode]] : []),
+  const rader: [string, ReactNode][] = [['Lägenhet', k.lagenhet], ...(k.kontakt ? [['Kontakt', <Kontakt key="k" k={k.kontakt} />] as [string, ReactNode]] : []), ...(k.mejltill ? [['Får mejl på', <span key="m" className="break-words">{k.mejltill}</span>] as [string, ReactNode]] : []), ['I kön sedan', datumIhop(k.kodatum)], ...(k.laddning ? [['Laddning', 'Vill kunna ladda elbil'] as [string, ReactNode]] : []), ...(k.onskemal ? [['Önskemål', k.onskemal] as [string, ReactNode]] : []),
     ...(redan.length ? [['Har redan', redan.map(platsnamn).join(', ')] as [string, ReactNode]] : []), ...(k.antalNej ? [['Har tackat nej', antalOrd(k.antalNej, 'En gång', 'gånger')] as [string, ReactNode]] : [])]
   return (
     <div data-test="ett-konummer">

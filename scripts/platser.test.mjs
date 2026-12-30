@@ -5,7 +5,7 @@ import * as m from '../src/live/platser.ts'
 
 const plats = (x = {}) => ({ id: 'g1', slag: 'garage', beteckning: '1', laddning: false, avgift: 650, avgiftPer: 'manad', anteckning: null, ...x })
 const vem = (x = {}) => ({ id: 'i1', platsId: 'g1', lagenhet: '1101', namn: 'Nils Ek', kontakt: null, fran: '2024-01-01', till: null, momsklausul: null, ...x })
-const ko = (x = {}) => ({ id: 'k1', slag: 'garage', lagenhet: '1301', namn: 'Karin Berg', kontakt: null, harMejl: false, laddning: false, onskemal: null, kodatum: '2025-01-01', ordning: '2025-01-01T10:00:00Z', kalla: 'styrelsen',
+const ko = (x = {}) => ({ id: 'k1', slag: 'garage', lagenhet: '1301', namn: 'Karin Berg', kontakt: null, harMejl: false, mejltill: null, laddning: false, onskemal: null, kodatum: '2025-01-01', ordning: '2025-01-01T10:00:00Z', kalla: 'styrelsen',
   status: 'star', platsId: null, erbjuden: null, svaraSenast: null, skal: null, svarade: null, svarVia: null, antalNej: 0, nejPlatser: [], fran: null, avslutad: null, ...x })
 const idag = '2027-01-10'
 
@@ -57,6 +57,25 @@ test('klistrat från Excel: med och utan rubriker, och raderna som inte går sä
   const k = m.tolkaKo('1301;Karin Berg;karin@exempel.se;2023-04-01\n1302;Olle Berg;230501\n1303;;x\n1304;Eva Berg;;2030-01-01', idag)
   assert.deepEqual(k.map((x) => [x.kodatum, x.kontakt, x.fel]), [['2023-04-01', 'karin@exempel.se', ''], ['2023-05-01', '', ''], [null, 'x', 'Både lägenhet och namn behövs'], ['2030-01-01', '', 'Datumet är framåt i tiden']])
   assert.deepEqual(m.tolkaKo('Namn\tLägenhet\tKödatum\nKarin Berg\t1301\t2023-04-01', idag).map((x) => [x.lagenhet, x.namn, x.kodatum]), [['1301', 'Karin Berg', '2023-04-01']])
+})
+
+test('nästa som får platsen, och dubbletter i kön', () => {
+  const p = plats(), a = vem({ till: '2027-01-31' }), b = vem({ id: 'i2', namn: 'Lisa Ny', fran: '2027-02-01' })
+  const l = m.lage(p, { innehav: [a, b], ko: [] }, idag); assert.equal(l.typ, 'har'); assert.equal(l.nasta.namn, 'Lisa Ny')
+  assert.deepEqual(m.kommandeInnehav('g1', [b, a, vem({ id: 'i3', fran: '2027-01-20' })], idag).map((x) => x.id), ['i3', 'i2'])
+  const k = [ko(), ko({ id: 'k2', namn: 'Olle Ut', status: 'ute' })]
+  assert.equal(m.redanIKo('garage', { lagenhet: '01301', namn: ' karin berg ' }, k)?.id, 'k1')
+  assert.equal(m.redanIKo('garage', { lagenhet: '1302', namn: 'Karin Berg' }, k), null)
+  assert.equal(m.redanIKo('pplats', { lagenhet: '1301', namn: 'Karin Berg' }, k), null)
+  assert.equal(m.redanIKo('garage', { lagenhet: '1301', namn: 'Olle Ut' }, k), null, 'den som har lämnat kön får ställa sig igen')
+  const r = m.tolkaKo('1301\tKarin Berg\n1302\tEva Lind\n1302\teva lind', idag, k)
+  assert.deepEqual(r.map((x) => x.fel), ['Står redan i kön', '', 'Står två gånger i listan'])
+})
+
+test('långa listor kapas inte tyst', () => {
+  const rader = Array.from({ length: 900 }, (_, i) => `${1000 + i}\tPerson ${i}`).join('\n')
+  assert.equal(m.tolkaKo(rader, idag).length, 900); assert.equal(m.tolkaPlatser(Array.from({ length: 900 }, (_, i) => String(i + 1)).join('\n'), []).length, 900)
+  assert.equal(m.MAX_RADER, 2000)
 })
 
 test('texterna till den boende', () => {

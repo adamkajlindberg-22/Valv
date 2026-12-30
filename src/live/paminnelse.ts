@@ -58,6 +58,9 @@ export function paminnelsetext(p: Paminnelse, till: string | null, fran: string)
   return { amne, text: [`Hej${till ? ` ${fornamn(till)}` : ''}`, ...rader, fornamn(fran)].join('\n\n') }
 }
 
+// Någon har skrivit en egen text och väljer sedan en annan mottagare: bara namnet i hälsningen byts, resten är orört.
+export const bytHalsning = (text: string, till: string | null) => text.replace(/^Hej(?: [^\n]{1,60})?(?=\n|$)/, `Hej${till ? ` ${fornamn(till)}` : ''}`)
+
 export const fornamn = (namn: string) => namn.trim().split(/\s+/)[0] ?? ''
 
 /* ---------------------------------------------------------------- telefonnumret */

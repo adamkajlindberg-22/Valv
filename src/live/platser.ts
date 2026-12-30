@@ -6,7 +6,7 @@ export type Plats = { id: string; slag: Slag; beteckning: string; laddning: bool
 export type Innehav = { id: string; platsId: string; lagenhet: string; namn: string; kontakt: string | null; fran: string | null; till: string | null; momsklausul: boolean | null }
 export type Kostatus = 'star' | 'erbjuden' | 'ja' | 'klar' | 'ute'
 export type Kopost = {
-  id: string; slag: Slag; lagenhet: string; namn: string; kontakt: string | null; harMejl: boolean; laddning: boolean; onskemal: string | null; kodatum: string; ordning: string; kalla: 'styrelsen' | 'formular'
+  id: string; slag: Slag; lagenhet: string; namn: string; kontakt: string | null; harMejl: boolean; mejltill: string | null; laddning: boolean; onskemal: string | null; kodatum: string; ordning: string; kalla: 'styrelsen' | 'formular'
   status: Kostatus; platsId: string | null; erbjuden: string | null; svaraSenast: string | null; skal: string | null; svarade: string | null; svarVia: 'lank' | 'styrelsen' | null
   antalNej: number; nejPlatser: string[]; fran: string | null; avslutad: string | null
 }
@@ -43,12 +43,13 @@ export const avgiftText = (p: Pick<Plats, 'avgift' | 'avgiftPer'>) => (p.avgift 
 /* ---------------------------------------------------------------- platserna */
 export const iOrdning = (l: Plats[]) => [...l].sort((a, b) => SLAGORDNING.indexOf(a.slag) - SLAGORDNING.indexOf(b.slag) || a.beteckning.localeCompare(b.beteckning, 'sv', { numeric: true }))
 export const har = (platsId: string, innehav: Innehav[], idag: string) => innehav.find((x) => x.platsId === platsId && (!x.fran || x.fran <= idag) && (!x.till || x.till >= idag)) ?? null
-export const kommer = (platsId: string, innehav: Innehav[], idag: string) => innehav.filter((x) => x.platsId === platsId && !!x.fran && x.fran > idag).sort((a, b) => a.fran!.localeCompare(b.fran!))[0] ?? null
+export const kommer = (platsId: string, innehav: Innehav[], idag: string) => kommandeInnehav(platsId, innehav, idag)[0] ?? null
+export const kommandeInnehav = (platsId: string, innehav: Innehav[], idag: string) => innehav.filter((x) => x.platsId === platsId && !!x.fran && x.fran > idag).sort((a, b) => a.fran!.localeCompare(b.fran!))
 export const tidigareInnehav = (platsId: string, innehav: Innehav[], idag: string) => innehav.filter((x) => x.platsId === platsId && !!x.till && x.till < idag).sort((a, b) => b.till!.localeCompare(a.till!))
 
 export type Lage =
   | { typ: 'ledig' }
-  | { typ: 'har'; vem: Innehav }
+  | { typ: 'har'; vem: Innehav; nasta: Innehav | null }    // nasta: den som får platsen sedan
   | { typ: 'slutar'; vem: Innehav; till: string }          // upptagen nu, men blir ledig och är inte lovad till någon
   | { typ: 'erbjuden' | 'ja'; ko: Kopost; vem: Innehav | null }
   | { typ: 'kommer'; vem: Innehav }                        // ingen har den i dag, men någon tillträder snart
@@ -57,9 +58,11 @@ export function lage(p: Plats, a: Pick<Allt, 'innehav' | 'ko'>, idag: string): L
   const vem = har(p.id, a.innehav, idag), ko = a.ko.find((k) => k.platsId === p.id && (k.status === 'erbjuden' || k.status === 'ja'))
   if (ko) return { typ: ko.status as 'erbjuden' | 'ja', ko, vem }
   const nasta = kommer(p.id, a.innehav, idag)
-  if (vem) return vem.till && !nasta ? { typ: 'slutar', vem, till: vem.till } : { typ: 'har', vem }
+  if (vem) return vem.till && !nasta ? { typ: 'slutar', vem, till: vem.till } : { typ: 'har', vem, nasta }
   return nasta ? { typ: 'kommer', vem: nasta } : { typ: 'ledig' }
 }
+// Den som redan står i kön med samma namn och lägenhet.
+export const redanIKo = (slag: Slag, d: Pick<Kopost, 'lagenhet' | 'namn'>, ko: Kopost[]) => kon(slag, ko).find((k) => sammaLagenhet(k.lagenhet, d.lagenhet) && k.namn.trim().toLowerCase() === d.namn.trim().toLowerCase()) ?? null
 // Går att erbjuda nu: ledig, eller på väg att bli det, och inte lovad till någon.
 export const gerErbjudas = (l: Lage) => l.typ === 'ledig' || l.typ === 'slutar'
 export const ledigFran = (l: Lage) => (l.typ === 'slutar' ? plusDagar(l.till, 1) : null)
@@ -148,13 +151,15 @@ function kolumner(rader: string[][], annars: Falt[]): { falt: (Falt | null)[]; d
   const rubriker = falt.filter(Boolean).length >= 2 && !forsta.some((c) => /\d/.test(c))
   return rubriker ? { falt: falt.map((f, i) => (f && falt.indexOf(f) === i ? f : null)), data: rader.slice(1), rubriker } : { falt: annars, data: rader, rubriker }
 }
+// Så många rader går att klistra in på en gång. Sidan säger till om det är fler, så att inget försvinner tyst.
+export const MAX_RADER = 2000
 export type Platsrad = { beteckning: string; lagenhet: string; namn: string; kontakt: string; fran: string | null; avgift: number | null; fel: string }
 export type Korad = { lagenhet: string; namn: string; kontakt: string; kodatum: string | null; fel: string }
 // Klistrat från Excel: plats, lägenhet, namn, kontakt, från och avgift. Står det rubriker överst styr de ordningen.
 export function tolkaPlatser(text: string, finns: string[]): Platsrad[] {
   const { falt, data } = kolumner(celler(text), ['beteckning', 'lagenhet', 'namn', 'kontakt', 'fran', 'avgift'])
   const sedda = new Set(finns.map((x) => x.trim().toLowerCase()))
-  return data.slice(0, 500).map((r) => {
+  return data.map((r) => {
     const v = (f: Falt) => { const i = falt.indexOf(f); return i < 0 ? '' : r[i] ?? '' }
     const kr = v('avgift').replace(/[^\d,.]/g, '').replace(/[,.]\d{1,2}$/, '').replace(/[,.]/g, '')
     const rad: Platsrad = { beteckning: v('beteckning'), lagenhet: v('lagenhet'), namn: v('namn'), kontakt: v('kontakt'), fran: v('fran') ? tolkaDag(v('fran')) : null, avgift: kr ? Number(kr) : null, fel: '' }
@@ -166,14 +171,17 @@ export function tolkaPlatser(text: string, finns: string[]): Platsrad[] {
   })
 }
 // Klistrat från Excel: lägenhet, namn, kontakt och ködatum. Saknas datumet får raderna dagens, i samma ordning som i listan.
-export function tolkaKo(text: string, idag: string): Korad[] {
+export function tolkaKo(text: string, idag: string, finns: Pick<Kopost, 'lagenhet' | 'namn'>[] = []): Korad[] {
   const { falt, data } = kolumner(celler(text), ['lagenhet', 'namn', 'kontakt', 'kodatum'])
-  return data.slice(0, 500).map((r) => {
+  const nyckel = (r: { lagenhet: string; namn: string }) => `${lika(r.lagenhet)}|${r.namn.trim().toLowerCase()}`, sedda = new Set(finns.map(nyckel)), har = new Set(sedda)
+  return data.map((r) => {
     const v = (f: Falt) => { const i = falt.indexOf(f); return i < 0 ? '' : r[i] ?? '' }
     // Utan rubriker kan datumet stå på kontaktens plats.
     const flyttat = !v('kodatum') && !!tolkaDag(v('kontakt')), dag = flyttat ? v('kontakt') : v('kodatum')
     const rad: Korad = { lagenhet: v('lagenhet'), namn: v('namn'), kontakt: flyttat ? '' : v('kontakt'), kodatum: dag ? tolkaDag(dag) : null, fel: '' }
     rad.fel = !rad.lagenhet || !rad.namn ? 'Både lägenhet och namn behövs' : rad.lagenhet.length > 60 ? 'Lägenheten eller adressen är för lång' : dag && !rad.kodatum ? 'Datumet går inte att läsa' : rad.kodatum && rad.kodatum > idag ? 'Datumet är framåt i tiden' : ''
+    if (!rad.fel && sedda.has(nyckel(rad))) rad.fel = har.has(nyckel(rad)) ? 'Står redan i kön' : 'Står två gånger i listan'
+    if (!rad.fel) sedda.add(nyckel(rad))
     return rad
   })
 }

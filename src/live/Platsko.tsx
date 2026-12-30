@@ -56,7 +56,7 @@ export function StallIKo({ nyckel, slag, oppna, hem }: { nyckel: string; slag?: 
       <p className="text-h4" role="status">{kvitto.nummer === 1 ? `Du står först i kön till ${SLAG[ko.slag].flera}.` : `Du står som nummer ${kvitto.nummer} i kön till ${SLAG[ko.slag].flera}.`}</p>
       <p className="mt-2">När det blir din tur skickar styrelsen ett erbjudande till dig.</p>
       <EgenLank rubrik="Din länk till köplatsen" text="Med länken ser du vilket nummer du har och svarar när du får ett erbjudande. Du behöver inget konto." lank={`${adress()}?plats=${kvitto.lank}`} knapp="Se din köplats" titel={`Min plats i kön till ${SLAG[ko.slag].flera}`}
-        mejladTill={kvitto.mejlad ? d.kontakt.trim() : ''} slut="Den som har länken kan svara i ditt namn, så dela den inte." oppna={oppna && (() => oppna(kvitto.lank))} />
+        mejladTill={kvitto.mejlad ? d.kontakt.trim() : ''} tappad="tappar du bort den får du den igen av styrelsen" slut="Den som har länken kan svara i ditt namn, så dela den inte." oppna={oppna && (() => oppna(kvitto.lank))} />
     </Boenderam>
   )
 

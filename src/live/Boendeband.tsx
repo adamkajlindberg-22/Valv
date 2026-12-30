@@ -40,7 +40,7 @@ export const NY_LANK = 'Skanna QR-koden på anslaget där du bor, eller fråga s
 export const boendeFel = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 
 // Den boendes egen länk. Visas en gång, här, och går att spara innan sidan stängs.
-export function EgenLank({ over, rubrik, text, lank, knapp, titel, mejladTill, slut, oppna }: { over?: string; rubrik: string; text: string; lank: string; knapp: string; titel: string; mejladTill: string; slut: string; oppna?: (lank: string) => void }) {
+export function EgenLank({ over, rubrik, text, lank, knapp, titel, mejladTill, tappad = 'styrelsen kan inte se den', slut, oppna }: { over?: string; rubrik: string; text: string; lank: string; knapp: string; titel: string; mejladTill: string; tappad?: string; slut: string; oppna?: (lank: string) => void }) {
   const [kopierad, setKopierad] = useState('')
   const kopiera = async () => {
     try { await navigator.clipboard.writeText(lank); setKopierad('Länken är kopierad. Spara den, till exempel i ett mejl till dig själv.') }
@@ -60,7 +60,7 @@ export function EgenLank({ over, rubrik, text, lank, knapp, titel, mejladTill, s
       <p aria-live="polite" className="mt-2 text-help">{kopierad}</p>
       <p className="mt-3 text-help text-muted">{mejladTill
         ? `Vi har skickat länken till ${mejladTill}. Hittar du inget mejl, titta bland skräpposten.`
-        : 'Spara länken nu. Den visas bara här, och styrelsen kan inte se den.'} {slut}</p>
+        : `Spara länken nu. Den visas bara här, och ${tappad}.`} {slut}</p>
     </div>
   )
 }

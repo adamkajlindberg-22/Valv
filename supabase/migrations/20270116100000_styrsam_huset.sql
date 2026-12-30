@@ -61,7 +61,9 @@ grant execute on function public.spara_dokument(uuid, text, text, text, date, te
 create function public.skydda_avtal() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is not null and exists (select 1 from public.fakturor f where f.forening_id = old.forening_id and f.grund_avtal = old.id) then
+  -- När hela föreningen tas bort följer avtalen med.
+  if auth.uid() is not null and exists (select 1 from public.foreningar x where x.id = old.forening_id)
+     and exists (select 1 from public.fakturor f where f.forening_id = old.forening_id and f.grund_avtal = old.id) then
     raise exception 'Det finns fakturor som gäller avtalet, så det sparas. Har ni sagt upp det trycker du Det är uppsagt.' using errcode = '42501';
   end if;
   return old;

@@ -2256,7 +2256,7 @@ export async function hamtaPlatser(foreningId: string): Promise<Platsallt> {
     platser: p.map((x) => ({ id: x.id as string, slag: x.slag as Platsslag, beteckning: x.beteckning as string, laddning: !!x.laddning, avgift: x.avgift == null ? null : Number(x.avgift), avgiftPer: x.avgift_per as Plats['avgiftPer'], anteckning: s(x.anteckning) })),
     innehav: i.map((x) => ({ id: x.id as string, platsId: x.plats_id as string, lagenhet: x.lagenhet as string, namn: x.namn as string, kontakt: s(x.kontakt), fran: s(x.fran), till: s(x.till), momsklausul: (x.momsklausul ?? null) as boolean | null })),
     ko: k.map((x): Kopost => ({
-      id: x.id as string, slag: x.slag as Platsslag, lagenhet: x.lagenhet as string, namn: x.namn as string, kontakt: s(x.kontakt), harMejl: !!x.avisera_epost, laddning: !!x.laddning, onskemal: s(x.onskemal), kodatum: x.kodatum as string, ordning: x.ordning as string,
+      id: x.id as string, slag: x.slag as Platsslag, lagenhet: x.lagenhet as string, namn: x.namn as string, kontakt: s(x.kontakt), harMejl: !!x.avisera_epost, mejltill: s(x.avisera_epost), laddning: !!x.laddning, onskemal: s(x.onskemal), kodatum: x.kodatum as string, ordning: x.ordning as string,
       kalla: x.kalla as Kopost['kalla'], status: x.status as Kopost['status'], platsId: s(x.plats_id), erbjuden: s(x.erbjuden), svaraSenast: s(x.svara_senast), skal: s(x.skal), svarade: s(x.svarade), svarVia: (x.svar_via ?? null) as Kopost['svarVia'],
       antalNej: Number(x.antal_nej ?? 0), nejPlatser: (x.nej_platser ?? []) as string[], fran: s(x.fran), avslutad: s(x.avslutad),
     })),
@@ -2292,14 +2292,11 @@ export async function sattSistaDag(id: string, till: string | null) {
 }
 export async function sattMomsklausul(ids: string[], finns: boolean | null) { nagotSparat(await supabase.from('platsinnehav').update({ momsklausul: finns }).in('id', ids).select('id')) }
 export async function taBortInnehav(id: string) { nagotSparat(await supabase.from('platsinnehav').delete().eq('id', id).select('id')) }
-// Raderna från Excel: först platserna, sedan vem som har dem.
+// Raderna från Excel: platserna och vem som har dem, allt eller inget.
 export async function laggInPlatsrader(foreningId: string, slag: Platsslag, rader: Platsrad[]) {
-  const { data, error } = await supabase.from('platser').insert(rader.map((r) => ({ forening_id: foreningId, slag, beteckning: r.beteckning.trim(), avgift: r.avgift }))).select('id, beteckning')
+  const { error } = await supabase.rpc('lagg_in_platsrader', { p_forening: foreningId, p_slag: slag, p_rader: rader.map((r) => ({ beteckning: r.beteckning, avgift: r.avgift, lagenhet: r.lagenhet, namn: r.namn, kontakt: r.kontakt, fran: r.fran })) })
   if (error?.code === '23505') throw new Fel('Minst en av platserna finns redan. Ta bort den raden och försök igen.')
   kasta(error)
-  const id = new Map((data ?? []).map((x) => [String(x.beteckning).toLowerCase(), x.id as string]))
-  const vem = rader.filter((r) => r.lagenhet)
-  if (vem.length) kasta((await supabase.from('platsinnehav').insert(vem.map((r) => ({ forening_id: foreningId, plats_id: id.get(r.beteckning.trim().toLowerCase()), lagenhet: r.lagenhet.trim(), namn: r.namn.trim(), kontakt: r.kontakt.trim() || null, fran: r.fran })))).error)
 }
 export type Kouppgifter = Pick<Kopost, 'lagenhet' | 'namn' | 'kontakt' | 'laddning' | 'onskemal' | 'kodatum'>
 const koRad = (d: Kouppgifter) => ({ lagenhet: d.lagenhet.trim(), namn: d.namn.trim(), kontakt: d.kontakt?.trim() || null, laddning: d.laddning, onskemal: d.onskemal?.trim() || null, kodatum: d.kodatum })

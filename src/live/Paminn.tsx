@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Skelett, useApp } from '../ui'
 import { hamtaKontakter, type Kontakt } from './data'
-import { fornamn, mejllank, paminnelsetext, smslank, tellank, type Paminnelse } from './paminnelse'
+import { bytHalsning, fornamn, mejllank, paminnelsetext, smslank, tellank, type Paminnelse } from './paminnelse'
 import { felText, ihop } from './text'
 
 // Påminn en kollega där något väntar på den personen. Styrsam skriver texten och öppnar telefonens egna meddelanden eller mejl.
@@ -62,7 +62,7 @@ export function PaminnRuta({ foreningId, minNamn, om, vem, ingen = 'Ingen annan 
               <div className="mt-2 divide-y divide-line rounded-card border border-line" data-test="paminn-vem">
                 {[{ personId: ALLA, namn: personer.length === 2 ? 'Båda' : `Alla ${ORD[personer.length] ?? personer.length}` }, ...personer].map((p) => (
                   <label key={p.personId} className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2">
-                    <input type="radio" name="paminn-vem" checked={vald === p.personId} onChange={() => { setVald(p.personId); setEgen(null) }} className="size-6 shrink-0 accent-[var(--c-ink)]" />
+                    <input type="radio" name="paminn-vem" checked={vald === p.personId} onChange={() => { setVald(p.personId); setEgen((t) => (t == null ? null : bytHalsning(t, p.personId === ALLA ? null : p.namn))) }} className="size-6 shrink-0 accent-[var(--c-ink)]" />
                     <span className="font-bold">{p.namn}</span>
                   </label>
                 ))}
@@ -72,6 +72,7 @@ export function PaminnRuta({ foreningId, minNamn, om, vem, ingen = 'Ingen annan 
           <Falt etikett="Texten" hjalp="Du kan ändra vad du vill.">
             <textarea rows={8} value={text} onChange={(e) => setEgen(e.target.value)} maxLength={1200} className={`${inmatning} [field-sizing:content] min-h-[11rem]`} data-test="paminn-text" />
           </Falt>
+          {egen !== null && egen !== forslag && <div className="!mt-1"><Knapp variant="lank" onClick={() => setEgen(null)}>Ta tillbaka förslaget</Knapp></div>}
           <div className="flex flex-wrap gap-3">
             {telefon && pekskarm() && <a className={lankknapp} href={smslank(telefon, text)}>Sms</a>}
             {adresser.length > 0 && <a className={lankknapp} href={mejllank(adresser, amne, text)}>Mejla</a>}

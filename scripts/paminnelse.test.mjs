@@ -1,7 +1,7 @@
 // Påminn en kollega: texten, länkarna och vem som kan attestera.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fornamn, giltigtNummer, kanAttestera, mejllank, paminnelsetext, smslank, tellank } from '../src/live/paminnelse.ts'
+import { bytHalsning, fornamn, giltigtNummer, kanAttestera, mejllank, paminnelsetext, smslank, tellank } from '../src/live/paminnelse.ts'
 
 const alla = [
   { typ: 'faktura', leverantor: 'Lyftkraft Hiss AB', belopp: '12\u00a0400\u00a0kronor', forfaller: '14 januari', forfallen: false },
@@ -31,6 +31,12 @@ test('en lång fråga kortas vid ett ord', () => {
   const t = paminnelsetext({ typ: 'fraga', fraga: 'ord '.repeat(60), senast: '3 mars' }, 'Eva', 'Bo').text
   assert.match(t, /ord …”/); assert.ok(t.length < 260)
 })
+test('egen text behålls när mottagaren byts, bara namnet i hälsningen ändras', () => {
+  assert.equal(bytHalsning('Hej Anna\n\nMin egen text om Anna\n\nBo', 'Per Åström'), 'Hej Per\n\nMin egen text om Anna\n\nBo')
+  assert.equal(bytHalsning('Hej Anna\n\nText', null), 'Hej\n\nText'); assert.equal(bytHalsning('Hej\n\nText', 'Per Åström'), 'Hej Per\n\nText')
+  assert.equal(bytHalsning('Tjena\n\nText', 'Per Åström'), 'Tjena\n\nText')
+})
+
 test('numret och länkarna', () => {
   for (const t of ['070-123 45 67', '+46 70 123 45 67', '08-465 004 10', '(08) 465 004'.slice(1).replace(')', '')]) assert.ok(giltigtNummer(t), t)
   for (const t of ['', 'ring', '12345', '0701234567?body=x', '((((((((', '070-123 45 67 89 01 23']) assert.ok(!giltigtNummer(t), t)

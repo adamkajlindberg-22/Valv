@@ -1059,7 +1059,10 @@ function taBort(namn: string, q: URLSearchParams, pid: string | null): Svar {
   if (namn === 'ansokningar') {
     if (!farSkriva(pid)) return ingenRatt(namn)
     const bort = new Set(filtrera(db.ansokningar, q).filter((r) => !['beviljad', 'nekad'].includes(String(r.status))).map((r) => r.id))
+    const underlag = db.ansokningar.filter((r) => bort.has(r.id)).map((r) => r.underlag_dokument_id)
     db.ansokningar = db.ansokningar.filter((r) => !bort.has(r.id))
+    // Underlaget följer med ansökan i papperskorgen, om ingen annan ansökan använder det.
+    for (const d of db.dokument) if (underlag.includes(d.id) && d.typ === 'ansokan' && !d.borttagen && !db.ansokningar.some((r) => r.underlag_dokument_id === d.id)) Object.assign(d, { borttagen: nu(), borttagen_av: pid, radering_begard: null, radering_begard_av: null })
     for (const id of bort) logga(namn, id as string, 'delete', pid)
     return ok([...bort].map((id) => ({ id })))
   }

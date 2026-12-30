@@ -6427,4 +6427,124 @@ do $$ begin
   if (select status || kravda_attester from public.fakturor where id = (select id from p84 where namn = 'stor')) <> 'attesterad2' then raise exception 'FEL: fakturan minns inte sitt krav'; end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 85. Föreningen och de boende: rättade uppgifter i kön, dubbletter, någon annans plats, och underlaget till en ansökan
+-- ---------------------------------------------------------------------------
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; n text; k uuid; l text; m jsonb;
+begin
+  update public.foreningar set verifierad = coalesce(verifierad, now()) where id = f;
+  select formular_nyckel into n from public.foreningar where id = f;
+  insert into public.platser (forening_id, slag, beteckning) values (f, 'pplats', 'K1');
+  select lank into l from public.stall_i_ko(n, 'pplats', '0207', 'Stina Fel', false, null, 'Stina@Fel.se', true);
+  select id into k from public.platsko where forening_id = f and namn = 'Stina Fel';
+  if (select avisera_epost from public.platsko where id = k) <> 'stina@fel.se' then raise exception 'FEL: adressen sparades inte'; end if;
+  perform pg_temp.nekas(format('select * from public.stall_i_ko(%L, ''pplats'', ''207'', ''stina fel '')', n), 'samma person ställde sig två gånger i kön');
+  -- Någon annan i samma lägenhet får ställa sig i kön.
+  perform public.stall_i_ko(n, 'pplats', '207', 'Olof Fel');
+  create temp table p85 (namn text, id uuid, lank text) on commit drop; grant select on p85 to authenticated;
+  insert into p85 values ('stina', k, l), ('olof', (select id from public.platsko where forening_id = f and namn = 'Olof Fel'), null);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare k uuid := (select id from p85 where namn = 'stina'); jag text;
+begin
+  select namn into jag from public.personer where id = public.min_person_id();
+  perform pg_temp.nekas(format('update public.platsko set namn = %L where id = %L', jag, k), 'kassören tog över någon annans plats i kön');
+  update public.platsko set kontakt = 'stina@ratt.se' where id = k;
+  if (select avisera_epost from public.platsko where id = k) <> 'stina@ratt.se' then raise exception 'FEL: mejlen följde inte med till den rättade adressen'; end if;
+  update public.platsko set namn = 'Stina Rätt', onskemal = 'Nära porten' where id = k;
+  if (select avisera_epost from public.platsko where id = k) <> 'stina@ratt.se' then raise exception 'FEL: mejlen stängdes av när något annat ändrades'; end if;
+end $$;
+reset role;
+do $$
+declare k uuid := (select id from p85 where namn = 'stina'); l text := (select lank from p85 where namn = 'stina');
+begin
+  -- Den boende byter själv: styrelsen ser den nya adressen.
+  perform public.andra_platsmejl(l, 'Stina@Ny.se');
+  if (select kontakt || ' ' || avisera_epost from public.platsko where id = k) <> 'stina@ny.se stina@ny.se' then raise exception 'FEL: styrelsen ser inte den nya adressen'; end if;
+  perform public.andra_platsmejl(l, null);
+  if (select kontakt from public.platsko where id = k) <> 'stina@ny.se' or (select avisera_epost from public.platsko where id = k) is not null then raise exception 'FEL: avstängda mejl ändrade kontakten'; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare k uuid := (select id from p85 where namn = 'stina');
+begin
+  update public.platsko set kontakt = 'stina@tredje.se' where id = k;
+  if (select avisera_epost from public.platsko where id = k) is not null then raise exception 'FEL: den som har stängt av mejlen fick dem igen'; end if;
+end $$;
+reset role;
+do $$ begin
+  perform public.andra_platsmejl((select lank from p85 where namn = 'stina'), 'stina@tredje.se');
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$ begin
+  update public.platsko set kontakt = '070-174 06 05' where id = (select id from p85 where namn = 'stina');
+  if (select avisera_epost from public.platsko where id = (select id from p85 where namn = 'stina')) is not null then raise exception 'FEL: mejlen går till en adress som inte gäller längre'; end if;
+end $$;
+
+-- Nästa innehavare går att skriva in i förväg, och en felaktig sista dag går att rätta efteråt.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; p uuid := (select id from public.platser where forening_id = '20000000-0000-0000-0000-000000000082' and beteckning = 'K1'); a uuid;
+begin
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, till) values (f, p, '1', 'Först', current_date + 10) returning id into a;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''2'', ''Nästa'', current_date + 10)', f, p), 'två fick platsen samma dag');
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, p, '2', 'Nästa', current_date + 11);
+  update public.platsinnehav set till = current_date - 5 where id = a;
+  update public.platsinnehav set till = current_date + 5 where id = a;
+  if (select till from public.platsinnehav where id = a) <> current_date + 5 then raise exception 'FEL: sista dagen gick inte att rätta'; end if;
+end $$;
+
+-- Kassören skriver inte in sig själv förbi kön, men en annan i styrelsen kan göra det. Raderna från Excel läggs in alla eller inga.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; p uuid; jag text; n int;
+begin
+  select namn into jag from public.personer where id = public.min_person_id();
+  insert into public.platser (forening_id, slag, beteckning) values (f, 'pplats', 'K2') returning id into p;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn) values (%L, %L, ''9'', %L)', f, p, jag), 'kassören gav sig själv en plats förbi kön');
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn) values (f, p, '9', 'Någon Annan');
+  perform pg_temp.nekas(format('update public.platsinnehav set namn = %L where plats_id = %L', jag, p), 'kassören bytte till sitt eget namn på platsen');
+  n := public.lagg_in_platsrader(f, 'garage', '[{"beteckning":"G01","avgift":900,"lagenhet":"0101","namn":"Ett Namn","kontakt":"","fran":"2024-05-01"},{"beteckning":"G02"}]');
+  if n <> 2 or (select count(*) from public.platsinnehav x join public.platser y on y.id = x.plats_id where y.forening_id = f and y.slag = 'garage') <> 1 then raise exception 'FEL: raderna från Excel blev fel (%)', n; end if;
+  perform pg_temp.nekas(format('select public.lagg_in_platsrader(%L, ''garage'', ''[{"beteckning":"G03"},{"beteckning":"g01"}]'')', f), 'en plats som redan finns lades in igen');
+  if exists (select 1 from public.platser where forening_id = f and beteckning = 'G03') then raise exception 'FEL: halva listan blev kvar'; end if;
+  perform pg_temp.nekas('select public.lagg_in_platsrader(''20000000-0000-0000-0000-00000000000b'', ''garage'', ''[{"beteckning":"G09"}]'')', 'platser lades in i en annan förening');
+end $$;
+
+-- Underlaget följer med ansökan i papperskorgen, men inte om en annan ansökan använder det.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; d uuid; e uuid; a uuid; b uuid; c uuid;
+begin
+  insert into public.dokument (forening_id, typ, titel, filvag) values (f, 'ansokan', 'Ansökan 85', f || '/dokument/a85.pdf') returning id into d;
+  insert into public.dokument (forening_id, typ, titel, filvag) values (f, 'ovrigt', 'Ritning 85', f || '/dokument/b85.pdf') returning id into e;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, underlag_dokument_id) values (f, 'medlem', '3', 'Ny Ett', d) returning id into a;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, underlag_dokument_id) values (f, 'medlem', '3', 'Ny Två', d) returning id into b;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, underlag_dokument_id) values (f, 'medlem', '3', 'Ny Tre', e) returning id into c;
+  delete from public.ansokningar where id = a;
+  if (select borttagen from public.dokument where id = d) is not null then raise exception 'FEL: underlaget kastades fast en annan ansökan använder det'; end if;
+  delete from public.ansokningar where id in (b, c);
+  if (select borttagen from public.dokument where id = d) is null then raise exception 'FEL: underlaget ligger kvar efter ansökan'; end if;
+  if (select borttagen from public.dokument where id = e) is not null then raise exception 'FEL: ett annat dokument kastades'; end if;
+  -- Ett underlag som byts ut läggs också i papperskorgen.
+  insert into public.dokument (forening_id, typ, titel, filvag) values (f, 'ansokan', 'Ansökan 85 b', f || '/dokument/c85.pdf') returning id into d;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, underlag_dokument_id) values (f, 'medlem', '3', 'Ny Fem', d) returning id into a;
+  update public.ansokningar set lagenhet = '4' where id = a;
+  if (select borttagen from public.dokument where id = d) is not null then raise exception 'FEL: underlaget kastades av en annan ändring'; end if;
+  update public.ansokningar set underlag_dokument_id = e where id = a;
+  if (select borttagen from public.dokument where id = d) is null then raise exception 'FEL: det utbytta underlaget ligger kvar'; end if;
+  insert into public.ansokningar (forening_id, slag, lagenhet, sokande, underlag_dokument_id) values (f, 'medlem', '3', 'Ny Fyra', e);
+end $$;
+reset role;
+-- En förening med ansökningar, underlag och kö går att ta bort helt.
+savepoint s85;
+delete from public.foreningar where id = '20000000-0000-0000-0000-000000000082';
+do $$ begin
+  if exists (select 1 from public.dokument where forening_id = '20000000-0000-0000-0000-000000000082') then raise exception 'FEL: dokument ligger kvar efter föreningen'; end if;
+end $$;
+rollback to savepoint s85;
+do $$ begin raise notice 'ok 85: rättade uppgifter i kön följer med mejlen, inga dubbletter, ingen tar någon annans plats, underlaget följer ansökan'; end $$;
+
 rollback;

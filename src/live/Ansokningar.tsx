@@ -3,7 +3,7 @@ import { Lgh, lgh } from './lgh'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp, useFler, UtkastRad } from '../ui'
 import { hamtaUtkast, sparaUtkast, useUtkast } from '../utkast'
 import {
-  andraAnsokan, avslutaAnsokan, avslutaArende, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, hamtaPlatser, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
+  andraAnsokan, avslutaAnsokan, avslutaArende, bevilja, hamtaAnsokansarenden, hamtaAnsokningar, hamtaArenden, hamtaDokument, hamtaNamn, hamtaPlatser, kastaDokument, laddaUpp, lamnaBesked, lokalIdag, nekaAnsokan, oppnaAnsokan,
   sattKollat, skrivTillMedlem, sparaAnsokan, sparaDokument, taBortAnsokan, taBortFil, type Ansokansarende, type Dok, type LiveArende, type Mig,
 } from './data'
 import {
@@ -472,8 +472,29 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
   )
 }
 
+// Filen sparas under Dokument innan ansökan sparas. Går det andra fel används samma fil vid nästa försök,
+// och den som ändrar sig eller stänger lämnar inget löst dokument efter sig: det läggs i papperskorgen.
+function useBilaga(foreningId: string) {
+  const sparad = useRef<{ val: typeof tomtVal; id: string } | null>(null)
+  const slapp = () => { const x = sparad.current; sparad.current = null; if (x) kastaDokument(x.id).catch(() => {}) }
+  useEffect(() => slapp, [])
+  return {
+    spara: async (val: typeof tomtVal, d: { typ: string; titel: string; datum: string }): Promise<string | undefined> => {
+      if (sparad.current && sparad.current.val !== val) slapp()
+      if (!harVal(val)) return undefined
+      if (sparad.current) return sparad.current.id
+      const vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
+      try { sparad.current = { val, id: await sparaDokument(foreningId, { filvag: vag, ...d }) } } catch (e) { await taBortFil(vag); throw e }
+      return sparad.current.id
+    },
+    // Ansökan är sparad och äger filen.
+    klar: () => { sparad.current = null },
+  }
+}
+
 /* ---------------------------------------------------------------- efter beskedet */
 function Folj({ a, arende, far, idag, foreningId, gor }: { a: Ansokan; arende?: Ansokansarende; far: boolean; idag: string; foreningId: string; gor: Gor }) {
+  const bilaga = useBilaga(foreningId)
   const andrahand = a.slag === 'andrahand', sen = overTiden(a, idag), stanger = !andrahand && !!arende?.oppet
   const { meddelaFel } = useApp()
   const [oppen, setOppen] = useState(false), [datum, setDatum] = useState(a.till && a.till < idag ? a.till : idag), [val, setVal] = useState(tomtVal), [fel, setFel] = useState(''), [sparar, setSparar] = useState('')
@@ -483,16 +504,13 @@ function Folj({ a, arende, far, idag, foreningId, gor }: { a: Ansokan; arende?: 
     if (a.beslutDatum && datum < a.beslutDatum) { setFel(`Dagen ligger före beslutet ${datumMedAr(a.beslutDatum)}.`); return }
     if (valFel(val)) { setFel(valFel(val)); return }
     setFel(''); setSparar(val.sidor.length ? 'Gör om fotona till en pdf' : 'Sparar')
-    let vag = ''
     const ok = await gor(async () => {
-      if (harVal(val)) {
-        vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
-        const id = await sparaDokument(foreningId, { filvag: vag, typ: 'ovrigt', titel: `Intyg efter ombyggnad, ${lgh(a.lagenhet)}`, datum })
-        vag = ''
-        await andraAnsokan(a.id, { avslutad: datum, intyg_dokument_id: id })
-      } else await avslutaAnsokan(a.id, datum)
+      const id = await bilaga.spara(val, { typ: 'ovrigt', titel: `Intyg efter ombyggnad, ${lgh(a.lagenhet)}`, datum })
+      if (id) await andraAnsokan(a.id, { avslutad: datum, intyg_dokument_id: id })
+      else await avslutaAnsokan(a.id, datum)
+      bilaga.klar()
     }, andrahand ? 'Uthyrningen är avslutad.' : 'Arbetet är klart. Uppgifterna sparas för nästa styrelse.')
-    if (!ok) { if (vag) await taBortFil(vag); setSparar(''); return }
+    if (!ok) { setSparar(''); return }
     if (stanger) await avslutaArende(a.arendeId!).catch(() => meddelaFel('Arbetet är sparat som klart, men ärendet är fortfarande öppet. Avsluta det under Ärenden.'))
   }
   const text = andrahand
@@ -528,6 +546,7 @@ function Ansokansform({ foreningId, ansokan, fran, dok, klar }: { foreningId: st
   const [utkast, setUtkast] = useState(() => hamtaUtkast<NyAnsokan>(nyckel))
   const [d, setD] = useState<NyAnsokan>(utkast ?? borjan)
   const [val, setVal] = useState(tomtVal), [fel, setFel] = useState(''), [sparar, setSparar] = useState('')
+  const bilaga = useBilaga(foreningId)
   const slang = useUtkast(nyckel, d, JSON.stringify(d) !== JSON.stringify(borjan))
   const satt = (x: Partial<NyAnsokan>) => setD((v) => ({ ...v, ...x }))
   const s = SLAG[d.slag], underlag = dok.find((x) => x.id === ansokan?.underlagId)
@@ -537,17 +556,11 @@ function Ansokansform({ foreningId, ansokan, fran, dok, klar }: { foreningId: st
     if (d.fran && d.till && d.slag !== 'medlem' && d.till < d.fran) { setFel('Slutet kan inte ligga före början.'); return }
     if (valFel(val)) { setFel(valFel(val)); return }
     setFel(''); setSparar(val.sidor.length ? 'Gör om fotona till en pdf' : 'Sparar')
-    let vag = ''
     try {
-      let underlagId: string | undefined
-      if (harVal(val)) {
-        vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
-        underlagId = await sparaDokument(foreningId, { filvag: vag, typ: 'ansokan', titel: `${d.slag === 'medlem' ? 'Överlåtelseavtal' : `Ansökan om ${gemen(s.namn)}`}, ${lgh(d.lagenhet.trim())}`.slice(0, 200), datum: lokalIdag() })
-        vag = ''; setVal(tomtVal)
-      }
+      const underlagId = await bilaga.spara(val, { typ: 'ansokan', titel: `${d.slag === 'medlem' ? 'Överlåtelseavtal' : `Ansökan om ${gemen(s.namn)}`}, ${lgh(d.lagenhet.trim())}`.slice(0, 200), datum: lokalIdag() })
       const id = await sparaAnsokan(foreningId, ansokan?.id ?? null, d, { arendeId: fran?.id, underlagId })
-      slang(); klar(ansokan ? 'Uppgifterna är ändrade.' : 'Ansökan är inlagd.', id)
-    } catch (err) { if (vag) await taBortFil(vag); setFel(`Ansökan sparades inte. ${felText(err)}`); setSparar('') }
+      bilaga.klar(); slang(); klar(ansokan ? 'Uppgifterna är ändrade.' : 'Ansökan är inlagd.', id)
+    } catch (err) { setFel(`Ansökan sparades inte. ${felText(err)}`); setSparar('') }
   }
   return (
     <form onSubmit={spara} noValidate data-test="ansokan-form">
