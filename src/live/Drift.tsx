@@ -3,9 +3,10 @@ import { Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Markning, Sidhuvud, Skele
 import { harKontakt } from './Kontakt'
 import { utskriftPa } from './data'
 import {
-  avslaRegistrering, godkannRegistrering, hamtaDriftlage, hamtaFelrapporter, hamtaRegistreringar, hamtaSynpunkter, nyaKontonStangda, nyForstaLank,
+  avslaRegistrering, godkannRegistrering, hamtaAbonnemangslista, hamtaDriftlage, hamtaFelrapporter, hamtaRegistreringar, hamtaSynpunkter, nyaKontonStangda, nyForstaLank,
   type Driftlage, type Felrapport, type Godkand, type Registrering, type Synpunkt,
 } from './drift'
+import { DriftAbonnemang } from './DriftAbonnemang'
 import { FelRad } from './FelRad'
 import { ROLLNAMN } from './BjudIn'
 import { dag, dagOchTid, datumMedAr, felText } from './text'
@@ -140,7 +141,7 @@ export function DriftSida() {
   return (
     <div data-test="drift">
       <Sidhuvud tillbaka={() => ga('meny')} titel="Styrsams drift"
-        ingress="Det här ser bara du som driver Styrsam: vad som är på plats, nya registreringar, fel i appen och synpunkter. Föreningarnas fakturor, dokument och ärenden syns inte här." />
+        ingress="Det här ser bara du som driver Styrsam: vad som är på plats, nya registreringar, abonnemangen, fel i appen och synpunkter. Föreningarnas fakturor, dokument och ärenden syns inte här." />
       <FelRad text={fel} />
       {laser && !lage ? <Skelett rader={4} /> : lage && (
         <>
@@ -190,6 +191,8 @@ export function DriftSida() {
               </details>
             )}
           </section>
+
+          <DriftAbonnemang />
 
           <section aria-labelledby="drift-fel" className="mb-10" data-test="drift-fel">
             <h2 id="drift-fel" className="mb-1 font-serif text-h3">Fel i appen</h2>
@@ -404,16 +407,20 @@ function RegistreringKort({ r, klar }: { r: Registrering; klar: () => void }) {
 export function DriftPaIdag() {
   const { ga } = useApp()
   const [antal, setAntal] = useState(0)
+  const [fakturor, setFakturor] = useState(0)
   useEffect(() => {
     let borta = false
     hamtaDriftlage().then((l) => { if (!borta) setAntal(l.registreringar) }, () => {})
+    hamtaAbonnemangslista().then((l) => { if (!borta) setFakturor(l.filter((a) => a.gor === 'fakturera').length) }, () => {})
     return () => { borta = true }
   }, [])
-  if (!antal) return null
+  if (!antal && !fakturor) return null
+  const rader = [antal === 1 ? 'En förening har registrerat sig och väntar på svar.' : antal > 1 ? `${antal} föreningar har registrerat sig och väntar på svar.` : '',
+    fakturor === 1 ? 'En förening ska få sin faktura.' : fakturor > 1 ? `${fakturor} föreningar ska få sin faktura.` : ''].filter(Boolean)
   return (
     <div className="mb-6" data-test="drift-idag">
       <Lankkort ikon="verktyg" titel="Styrsams drift" onClick={() => ga('drift')}
-        text={antal === 1 ? 'En förening har registrerat sig och väntar på svar.' : `${antal} föreningar har registrerat sig och väntar på svar.`} />
+        text={rader.join(' ')} />
     </div>
   )
 }

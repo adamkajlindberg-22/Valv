@@ -1,6 +1,6 @@
 # Allmänna villkor för Styrsam
 
-**Utkast, version 2027-01-utkast-12. Ska granskas av jurist innan det används.**
+**Utkast, version 2027-01-utkast-13. Ska granskas av jurist innan det används.**
 
 Villkoren gäller mellan föreningen som beställer Styrsam (”föreningen”) och [bolagets namn], organisationsnummer [nummer] (”Styrsam”).
 
@@ -18,7 +18,7 @@ Före beställningen kan föreningen prova Styrsam utan kostnad till efter näst
 
 ## 3. Avtalstid och uppsägning
 
-Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga upp det senast en månad innan ett nytt år börjar, genom att ringa eller mejla Styrsam. Styrsam bekräftar uppsägningen skriftligt.
+Avtalet gäller ett år i taget och förnyas automatiskt. Föreningen kan säga upp det senast en månad innan ett nytt år börjar, i appen under Föreningen och Abonnemang, eller genom att ringa eller mejla Styrsam. Samma personer som får beställa får säga upp. Uppsägningen syns i appen med datum, vem som sade upp och vilken dag abonnemanget slutar, och det är bekräftelsen. Fram till den dagen kan föreningen ta tillbaka uppsägningen.
 
 ## 4. Pris och betalning
 

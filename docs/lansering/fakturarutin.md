@@ -2,62 +2,33 @@
 
 Hur vi lägger upp föreningar, skickar fakturor och följer piloten. Allt i Styrsam följer av datumen: påminnelser, läsläge och vad styrelsen ser. Vi behöver bara markera när en faktura har skickats och när den är betald.
 
-Funktionerna nedan körs i Supabase med servernyckeln, i SQL-redigeraren i Supabase. Appen kan aldrig anropa dem.
+Allt görs i appen, under Meny och **Styrsams drift**. Bara den som är administratör ser sidan.
 
-## Lägga upp en ny förening (piloten)
+## Lägga upp en ny förening
 
-1. Kontrollera styrelsen och firmatecknarna hos Bolagsverket.
-2. Kör, med föreningens namn, organisationsnummer, typ, antal dagars prov (högst 90) och ordförandens e-postadress:
-
-   ```sql
-   select * from public.admin_ny_forening('Brf Exempel', '769600-0000', 'brf', 90, 'ordforande@exempel.se');
-   ```
-
-3. Svaret har en inbjudan. Skicka länken till ordföranden: `https://styrsam.se/app/?inbjudan=<inbjudan>`. Tills domänen pekar på appen är adressen `https://adamkajlindberg-22.github.io/Valv/app/?inbjudan=<inbjudan>`. Den gäller i 7 dagar, fungerar för en person och bara med den e-postadressen.
+1. Föreningen registrerar sig på hemsidan. Registreringen syns under **Nya registreringar**, och på Idag.
+2. Kontrollera styrelsen och firmatecknarna hos Bolagsverket.
+3. Välj **Godkänn och lägg upp föreningen**. Svaret är ett färdigt mejl med en länk som gäller i 7 dagar, för en person och bara med den e-postadressen.
 4. När ordföranden har tackat ja bjuder ordföranden in resten av styrelsen under Styrelsen.
 
-Ska provet gälla till dagen efter nästa styrelsemöte:
-
-```sql
-select public.forlang_prov('<föreningens id>', '2027-03-12');
-```
+Ska provet gälla till dagen efter nästa styrelsemöte: öppna föreningen under **Föreningar och abonnemang** och välj **Ändra provperioden**. Högst 90 dagar från i dag.
 
 ## När en förening har beställt
 
-Beställningarna syns här:
+Föreningen står överst under **Föreningar och abonnemang** med märket **Skicka fakturan**. Där står beloppet, adressen, referensen och hur fakturan ska skickas.
 
-```sql
-select f.namn, f.orgnr, a.hushall, a.pris_per_ar, a.leverans, a.mottagare, a.fakturaadress, a.referens,
-       a.bestalld, a.bestalld_av_namn, a.villkor_version
-from public.abonnemang a join public.foreningar f on f.id = a.forening_id
-where a.bestalld is not null and a.faktura_forfaller is null;
-```
+1. Skicka fakturan från fakturaprogrammet, med OCR och bankgiro, inom en vecka. Betalningstid 30 dagar.
+2. Välj **Fakturan är skickad** och skriv fakturans nummer, datumen och antalet hushåll. Styrsam räknar ut beloppet med moms. Stämmer det inte med fakturan är det antalet hushåll som skiljer.
 
-1. Skicka fakturan från fakturaprogrammet, med OCR och bankgiro, inom en vecka. Belopp: `pris_per_ar` exklusive moms, plus 25 procent moms. 3 500 kr blir 4 375 kr att betala. Betalningstid 30 dagar.
-2. Markera den i Styrsam:
-
-   ```sql
-   select public.markera_fakturerad('<föreningens id>', 'V-1001', 4375, current_date, current_date + 30);
-   ```
+Blev något fel: välj **Rätta fakturan**.
 
 ## När betalningen har kommit
 
-```sql
-select public.markera_betald('<föreningens id>');
-```
-
-Svaret är dagen då året är betalt till. Styrsam öppnas direkt om det var i läsläge.
+Välj **Betalningen har kommit**. Styrsam öppnas direkt om det var i läsläge. Ångra-tiden är till för att rätt förening ska bli betald, efteråt går det inte att ta tillbaka i appen.
 
 ## Påminnelser
 
-Kör varje måndag:
-
-```sql
-select f.namn, a.faktura_nummer, a.faktura_belopp, a.faktura_forfaller, current_date - a.faktura_forfaller as dagar_sen
-from public.abonnemang a join public.foreningar f on f.id = a.forening_id
-where a.faktura_forfaller < current_date and a.faktura_betald is null
-order by a.faktura_forfaller;
-```
+En faktura som är sen har märket **Obetald**, och det står vad som ska göras.
 
 | Dagar efter förfallodagen | Vad vi gör |
 | --- | --- |
@@ -67,9 +38,17 @@ order by a.faktura_forfaller;
 
 ## Förnyelse
 
-En månad innan `betald_till` skickas fakturan för nästa år, med förfallodag samma dag som `betald_till`. Kontrollera antalet hushåll med föreningen först. Markera den som ovan.
+En månad innan året är slut får föreningen märket **Skicka fakturan** igen. Fråga föreningen om antalet hushåll först. Förfallodagen är föreslagen till samma dag som det nya året börjar.
+
+## Uppsägning
+
+Föreningen säger upp i appen, under Abonnemang. Det syns i listan med datum, vem som sade upp och vilken dag det slutar. Säger någon upp på telefon eller i mejl: be en ordförande eller firmatecknare göra det i appen, så att det blir rätt person och rätt dag. Kan de inte logga in: svara på mejlet med vilken dag abonnemanget slutar och hjälp dem in.
+
+Efter sista dagen är Styrsam i läsläge. Föreningen kan läsa och ta ut allt, och beställa igen.
 
 ## Pilotens måndagslista
+
+Kör i Supabase, SQL Editor:
 
 ```sql
 select * from public.pilot_lage();

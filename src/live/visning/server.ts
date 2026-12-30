@@ -543,11 +543,18 @@ function abonnemangLage(): string {
   const a = db.abonnemang[0]
   if (a.faktura_forfaller && !a.faktura_betald) return idag() <= (a.faktura_forfaller as string) ? 'fakturerad' : 'last'
   if (a.betald_till && (a.betald_till as string) >= idag()) return 'aktiv'
+  if (a.uppsagd && a.slutar && (a.slutar as string) < idag()) return 'slut'
   if (a.bestalld) return 'bestalld'
   if ((a.prov_till as string) >= idag()) return 'prov'
   return 'slut'
 }
-const respitTill = () => abonnemangLage() === 'slut' ? dagStr(new Date(new Date(db.abonnemang[0].prov_till + 'T12:00:00').getTime() + 30 * 864e5)) : null
+// Den som får beställa får också säga upp: ordföranden eller en firmatecknare, eller en ordinarie ledamot med ett styrelsebeslut.
+function kravBestallare(pid: string | null, beslut: unknown, vad: string): Svar | null {
+  if (farHantera(pid)) return null
+  if (!ordinarieNu().includes(pid ?? '')) return fel(`Bara ordinarie ledamöter i styrelsen kan ${vad}`, '42501')
+  return String(beslut ?? '').trim().length < 3 ? fel('Skriv vilket styrelsebeslut det bygger på, till exempel protokoll och paragraf', '22023') : null
+}
+const respitTill = () => abonnemangLage() === 'slut' ? dagStr(new Date(new Date((db.abonnemang[0].slutar ?? db.abonnemang[0].prov_till) + 'T12:00:00').getTime() + 30 * 864e5)) : null
 const lasLage = () => ['slut', 'last'].includes(abonnemangLage())
 const iRespit = () => { const r = respitTill(); return !!r && r >= idag() }
 // Får personen skriva? I läsläge bara attest och svar till medlemmar, och bara under respiten.
@@ -2453,7 +2460,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       return ok(undefined, 204)
     }
     case 'bestall': {
-      if (!farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan beställa', '42501')
+      const nej = kravBestallare(pid, a.p_beslut, 'beställa')
+      if (nej) return nej
       const hushall = Number(a.p_hushall)
       if (!(hushall >= 1 && hushall <= 10000)) return fel('Skriv hur många hushåll föreningen har', '22023')
       if (t(a.p_fakturaadress).length < 5) return fel('Skriv föreningens fakturaadress', '22023')
@@ -2462,12 +2470,42 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (a.p_leverans === 'pdf' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return fel('Skriv e-postadressen som fakturan ska skickas till', '22023')
       if (a.p_leverans === 'peppol' && m.length < 4) return fel('Skriv föreningens adress för e-faktura, som ni fått av banken eller förvaltaren', '22023')
       const ab = db.abonnemang[0]
-      if (ab.bestalld) return fel('Föreningen har redan beställt Styrsam', '22023')
+      if (ab.bestalld && abonnemangLage() !== 'slut') return fel('Föreningen har redan beställt Styrsam', '22023')
       // Samma prisstege som databasen och prislistan.
       const pris = prisniva(String(db.foreningar[0].typ ?? 'brf'), hushall).exklMoms
       const jag = db.personer.find((p) => p.id === pid)
-      Object.assign(ab, { hushall, fakturaadress: t(a.p_fakturaadress), leverans: a.p_leverans, mottagare: m, pris_per_ar: pris, bestalld: nu(), bestalld_av_namn: jag?.namn ?? null, bestallt_enligt: t(a.p_beslut) || null })
+      Object.assign(ab, { hushall, fakturaadress: t(a.p_fakturaadress), leverans: a.p_leverans, mottagare: m, pris_per_ar: pris, bestalld: nu(), bestalld_av_namn: jag?.namn ?? null, bestallt_enligt: t(a.p_beslut) || null, referens: t(a.p_referens) || null,
+        uppsagd: null, uppsagd_av_namn: null, slutar: null, betald_till: null, faktura_belopp: null, faktura_forfaller: null, faktura_betald: null })
       return ok(pris)
+    }
+    case 'andra_fakturauppgifter': {
+      if (!ordinarieNu().includes(pid ?? '') && !farHantera(pid)) return fel('Bara ordinarie ledamöter i styrelsen kan ändra fakturauppgifterna', '42501')
+      const ab = db.abonnemang[0], m = t(a.p_mottagare).toLowerCase()
+      if (!ab.bestalld) return fel('Föreningen har inte beställt Styrsam än', '22023')
+      if (t(a.p_fakturaadress).length < 5) return fel('Skriv föreningens fakturaadress', '22023')
+      if (a.p_leverans === 'pdf' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return fel('Skriv e-postadressen som fakturan ska skickas till', '22023')
+      if (a.p_leverans === 'peppol' && m.length < 4) return fel('Skriv föreningens adress för e-faktura, som ni fått av banken eller förvaltaren', '22023')
+      Object.assign(ab, { fakturaadress: t(a.p_fakturaadress), leverans: a.p_leverans, mottagare: m, referens: t(a.p_referens) || null })
+      return ok(undefined, 204)
+    }
+    case 'sag_upp_abonnemang': {
+      const nej = kravBestallare(pid, a.p_beslut, 'säga upp')
+      if (nej) return nej
+      const ab = db.abonnemang[0], till = ab.betald_till as string | null
+      if (!ab.bestalld) return fel('Föreningen har inte beställt Styrsam, så det finns inget att säga upp', '22023')
+      if (ab.uppsagd) return fel('Styrsam är redan uppsagt', '22023')
+      const slutar = !till ? null : till >= dag(30) ? till : `${Number(till.slice(0, 4)) + 1}${till.slice(4)}`
+      Object.assign(ab, { uppsagd: nu(), uppsagd_av_namn: db.personer.find((p) => p.id === pid)?.namn ?? null, slutar })
+      return ok(slutar)
+    }
+    case 'angra_uppsagning': {
+      const nej = kravBestallare(pid, a.p_beslut, 'ångra uppsägningen')
+      if (nej) return nej
+      const ab = db.abonnemang[0]
+      if (!ab.uppsagd) return fel('Styrsam är inte uppsagt', '22023')
+      if (ab.slutar && (ab.slutar as string) < idag()) return fel('Abonnemanget har tagit slut. Beställ Styrsam på nytt', '22023')
+      Object.assign(ab, { uppsagd: null, uppsagd_av_namn: null, slutar: null })
+      return ok(undefined, 204)
     }
   }
   return fel(`function public.${namn} does not exist`, 'PGRST202', 404)

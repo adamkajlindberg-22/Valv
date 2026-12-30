@@ -1427,6 +1427,11 @@ export type Abonnemang = {
   // Sista dagen som attest och svar till medlemmar fungerar i läsläge. Null utanför läsläge.
   respitTill: string | null
   bestalltEnligt: string | null
+  referens: string | null
+  // Uppsagt av föreningen. slutar är sista dagen med Styrsam, och tom så länge det första året inte är betalt.
+  uppsagd: string | null
+  uppsagdAv: string | null
+  slutar: string | null
 }
 
 // I läsläge fungerar attest och svar till medlemmar 30 dagar till, så att inget fastnar.
@@ -1438,7 +1443,7 @@ export const arLasLage = (l: Lage) => l === 'slut' || l === 'last'
 export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
   const [a, l, f, rt] = await Promise.all([
     supabase.from('abonnemang')
-      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, bestallt_enligt, faktura_belopp, faktura_forfaller, betald_till')
+      .select('prov_till, hushall, fakturaadress, leverans, mottagare, pris_per_ar, bestalld, bestalld_av_namn, bestallt_enligt, referens, faktura_belopp, faktura_forfaller, betald_till, uppsagd, uppsagd_av_namn, slutar')
       .eq('forening_id', foreningId).maybeSingle(),
     supabase.rpc('abonnemang_lage', { f: foreningId }),
     supabase.from('foreningar').select('typ').eq('id', foreningId).maybeSingle(),
@@ -1464,7 +1469,26 @@ export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
     typ: f.data?.typ ?? 'brf',
     respitTill: rt.error ? null : (rt.data as string | null) ?? null,
     bestalltEnligt: r?.bestallt_enligt ?? null,
+    referens: r?.referens ?? null, uppsagd: r?.uppsagd ?? null, uppsagdAv: r?.uppsagd_av_namn ?? null, slutar: r?.slutar ?? null,
   }
+}
+
+export type Fakturauppgifter = { fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string }
+export async function andraFakturauppgifter(foreningId: string, d: Fakturauppgifter): Promise<void> {
+  const { error } = await supabase.rpc('andra_fakturauppgifter', {
+    p_forening: foreningId, p_fakturaadress: d.fakturaadress.trim(), p_leverans: d.leverans, p_mottagare: d.mottagare.trim(), p_referens: d.referens.trim() || null,
+  })
+  kasta(error)
+}
+// Svaret är sista dagen med Styrsam, eller tomt om det första året inte är betalt än.
+export async function sagUppAbonnemang(foreningId: string, beslut: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('sag_upp_abonnemang', { p_forening: foreningId, p_beslut: beslut.trim() || null })
+  kasta(error)
+  return (data as string | null) ?? null
+}
+export async function angraUppsagning(foreningId: string, beslut: string): Promise<void> {
+  const { error } = await supabase.rpc('angra_uppsagning', { p_forening: foreningId, p_beslut: beslut.trim() || null })
+  kasta(error)
 }
 
 export async function bestall(foreningId: string, d: { hushall: number; fakturaadress: string; leverans: 'peppol' | 'pdf'; mottagare: string; referens: string; villkorVersion: string; beslut: string }): Promise<number> {

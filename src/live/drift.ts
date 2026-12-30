@@ -3,7 +3,7 @@
 // administratören, och den listan ändras bara i SQL-editorn.
 
 import { arVisning, supabase } from './klient'
-import { kasta } from './data'
+import { kasta, type Lage } from './data'
 import { LIVE_NYCKEL, LIVE_URL } from './lage'
 
 /* ---------------------------------------------------------------- felrapporter */
@@ -166,4 +166,39 @@ export async function hamtaSynpunkter(dagar = 60): Promise<Synpunkt[]> {
   const { data, error } = await supabase.rpc('admin_synpunkter', { p_dagar: dagar })
   kasta(error)
   return (data ?? []) as Synpunkt[]
+}
+
+// Föreningarna och deras abonnemang. gor säger om fakturan ska skickas eller om en betalning är sen.
+export type AdminAbonnemang = {
+  foreningId: string; namn: string; orgnr: string; typ: string; lage: Lage; provTill: string; hushall: number | null; prisPerAr: number | null
+  leverans: 'peppol' | 'pdf' | null; mottagare: string | null; fakturaadress: string | null; referens: string | null
+  bestalld: string | null; bestalldAv: string | null; bestalltEnligt: string | null; villkor: string | null
+  fakturaNummer: string | null; fakturaBelopp: number | null; fakturaSkickad: string | null; fakturaForfaller: string | null
+  betaldTill: string | null; uppsagd: string | null; uppsagdAv: string | null; slutar: string | null; senasteBesok: string | null; gor: 'fakturera' | 'paminn' | null
+}
+export async function hamtaAbonnemangslista(): Promise<AdminAbonnemang[]> {
+  const { data, error } = await supabase.rpc('admin_abonnemang')
+  kasta(error)
+  const tal = (x: unknown) => (x == null ? null : Number(x))
+  return ((data ?? []) as Record<string, string | null>[]).map((r) => ({
+    foreningId: r.forening_id!, namn: r.namn!, orgnr: r.orgnr!, typ: r.typ!, lage: r.lage as Lage, provTill: r.prov_till ?? '', hushall: tal(r.hushall), prisPerAr: tal(r.pris_per_ar),
+    leverans: r.leverans as AdminAbonnemang['leverans'], mottagare: r.mottagare, fakturaadress: r.fakturaadress, referens: r.referens,
+    bestalld: r.bestalld, bestalldAv: r.bestalld_av_namn, bestalltEnligt: r.bestallt_enligt, villkor: r.villkor_version,
+    fakturaNummer: r.faktura_nummer, fakturaBelopp: tal(r.faktura_belopp), fakturaSkickad: r.faktura_skickad, fakturaForfaller: r.faktura_forfaller,
+    betaldTill: r.betald_till, uppsagd: r.uppsagd, uppsagdAv: r.uppsagd_av_namn, slutar: r.slutar, senasteBesok: r.senaste_besok, gor: r.gor as AdminAbonnemang['gor'],
+  }))
+}
+export async function adminFakturerad(foreningId: string, d: { nummer: string; skickad: string; forfaller: string; hushall: number | null }): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_fakturerad', { p_forening: foreningId, p_nummer: d.nummer, p_skickad: d.skickad, p_forfaller: d.forfaller, p_hushall: d.hushall })
+  kasta(error)
+  return Number(data)
+}
+export async function adminBetald(foreningId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('admin_betald', { p_forening: foreningId })
+  kasta(error)
+  return data as string
+}
+export async function adminForlangProv(foreningId: string, till: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_forlang_prov', { p_forening: foreningId, p_till: till })
+  kasta(error)
 }

@@ -13,6 +13,7 @@ let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
+const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
 
 (async () => {
   const b = await chromium.launch();
@@ -21,6 +22,12 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
     await ctx.addInitScript((s) => { localStorage.setItem('sb-valv-auth-token', s); localStorage.setItem('styrsam-valkommen', '1') }, JSON.stringify(session));
     const p = await ctx.newPage();
     const fel = [], anrop = [];
+    const ab = { orgnr: '769600-0001', typ: 'brf', prov_till: dag(-10), hushall: 42, pris_per_ar: 4000, leverans: 'pdf', mottagare: 'faktura@exempel.se', fakturaadress: 'Lindvägen 4', bestalld: dagar(2), bestalld_av_namn: 'Ada Ordförande', villkor_version: '2027-01' };
+    const abonnemang = [
+      { ...ab, forening_id: 'f1', namn: 'Brf Testlinden', lage: 'bestalld', gor: 'fakturera' },
+      { ...ab, forening_id: 'f2', namn: 'Brf Björken', lage: 'obetald', gor: 'paminn', faktura_nummer: '1000', faktura_belopp: 5000, faktura_forfaller: dag(-12) },
+      { ...ab, forening_id: 'f3', namn: 'Brf Eken', lage: 'prov', gor: null, bestalld: null, prov_till: dag(20), hushall: null, pris_per_ar: null, mottagare: null },
+    ];
     p.on('pageerror', (e) => fel.push(e.message));
     const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
     await p.route('https://valv.test/**', async (route) => {
@@ -55,6 +62,9 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
       if (u.pathname === '/rest/v1/rpc/admin_synpunkter') return svara(route, 200, [
         { id: 's1', skapad: dagar(1), forening: 'Brf Testlinden', roll: 'kassor', sida: 'fakturor', text: 'Det vore bra att kunna sortera på förfallodag.', vill_ha_svar: true, epost: 'karin@exempel.se' },
       ]);
+      if (u.pathname === '/rest/v1/rpc/admin_abonnemang') return svara(route, 200, abonnemang);
+      if (u.pathname === '/rest/v1/rpc/admin_fakturerad') { Object.assign(abonnemang[0], { lage: 'fakturerad', gor: null, faktura_nummer: '1001', faktura_belopp: 5000, faktura_forfaller: dag(30) }); return svara(route, 200, 5000); }
+      if (u.pathname === '/rest/v1/rpc/admin_betald') { Object.assign(abonnemang[1], { lage: 'aktiv', gor: null, betald_till: dag(365) }); return svara(route, 200, dag(365)); }
       if (u.pathname === '/rest/v1/rpc/admin_ny_forsta_lank') return svara(route, 200, [{ forening_id: 'f10', inbjudan: 'm'.repeat(64), epost: 'ratt@exempel.se', mejl: 'Hej Dag,\n\n' + B + '?inbjudan=' + 'm'.repeat(64) }]);
       if (u.pathname === '/rest/v1/rpc/admin_godkann_anmalan') return svara(route, 200, [{ forening_id: 'f8', inbjudan: 'n'.repeat(64), epost: 'ada@exempel.se', mejl: 'Hej Ada,\n\nTack för registreringen. Brf Lönnen är nu upplagd i Styrsam.\n\n' + B + '?inbjudan=' + 'n'.repeat(64) + '\n\nHälsningar\nStyrsam' }]);
       if (u.pathname === '/rest/v1/rpc/admin_avsla_anmalan') return svara(route, 204);
@@ -81,6 +91,7 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
   {
     const { ctx, p, fel, anrop } = await oppna(true, 'idag');
     ok(/2 föreningar har registrerat sig och väntar på svar/.test(await p.locator('[data-test=drift-idag]').innerText().catch(() => '')), 'Idag säger att två föreningar väntar på svar');
+    ok(/En förening ska få sin faktura/.test(await p.locator('[data-test=drift-idag]').innerText().catch(() => '')), 'och att en förening ska få sin faktura');
     await p.goto(B + '#meny'); await vanta(p, 1200);
     ok(await p.locator('[data-test=meny-drift]').getByText('Styrsams drift').isVisible(), 'Meny har Styrsams drift för administratören');
     await p.locator('[data-test=meny-drift] button').click(); await vanta(p, 1500);
@@ -124,6 +135,22 @@ const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
     const mailto = await klar.getByRole('link', { name: 'Öppna i e-postprogrammet' }).getAttribute('href');
     ok(mailto.startsWith('mailto:ada@exempel.se?') && decodeURIComponent(mailto).includes('?inbjudan=' + 'n'.repeat(64)), 'mejlet går att öppna i e-postprogrammet, till rätt adress och med länken');
     ok(/inbjudan=n{64}/.test(await klar.locator('textarea').inputValue()), 'mejlet står också i en ruta att kopiera');
+
+    // Abonnemangen: fakturan som ska skickas, betalningen som är sen och den som provar.
+    const ab = p.locator('[data-test=drift-abonnemang]'), rad = (namn) => ab.locator('[data-test=drift-forening]').filter({ hasText: namn });
+    ok(/2 föreningar väntar på att du gör något/.test(await ab.innerText()) && /Skicka 5\s000\skr med moms/.test(await rad('Brf Testlinden').innerText()) && /faktura@exempel\.se/.test(await rad('Brf Testlinden').innerText()), 'beställningen visar vad fakturan ska vara på och vart den ska');
+    ok(/12 dagar sedan/.test(await rad('Brf Björken').innerText()) && /Skicka en påminnelse/.test(await rad('Brf Björken').innerText()), 'en sen betalning säger hur sen den är och vad som ska göras');
+    ok(/Provar till/.test(await rad('Brf Eken').innerText()) && !await rad('Brf Eken').getByRole('button', { name: 'Fakturan är skickad' }).count(), 'den som provar ska inte faktureras');
+    await rad('Brf Testlinden').getByRole('button', { name: 'Fakturan är skickad' }).click(); await vanta(p, 300);
+    await rad('Brf Testlinden').getByRole('button', { name: 'Fakturan är skickad' }).click(); await vanta(p, 300);
+    ok(/Skriv fakturans nummer/.test(await rad('Brf Testlinden').innerText()), 'fakturan behöver ett nummer');
+    await rad('Brf Testlinden').getByLabel('Fakturans nummer').fill('1001'); await rad('Brf Testlinden').getByRole('button', { name: 'Fakturan är skickad' }).click(); await vanta(p, 900);
+    ok(anrop.some((a) => a.startsWith('POST /rest/v1/rpc/admin_fakturerad') && a.includes('"p_nummer":"1001"') && a.includes('"p_hushall":42')) && /Faktura 1001 på 5\s000\skr förfaller/.test(await rad('Brf Testlinden').innerText()), 'fakturan markeras som skickad och raden byter läge');
+    await rad('Brf Björken').getByRole('button', { name: 'Betalningen har kommit' }).click(); await vanta(p, 500);
+    ok(!anrop.some((a) => a.includes('admin_betald')) && await p.getByRole('button', { name: 'Ångra' }).first().isVisible(), 'betalningen går att ångra innan den sparas');
+    await p.waitForFunction(() => /Betalt till/.test(document.querySelector('[data-test=drift-abonnemang]').textContent), null, { timeout: 14000 }).catch(() => {});
+    ok(anrop.some((a) => a.startsWith('POST /rest/v1/rpc/admin_betald') && a.includes('"p_forening":"f2"')) && /Betalt till/.test(await rad('Brf Björken').innerText()), 'betalningen sparas för rätt förening');
+    await ab.screenshot({ path: `${process.env.KONTROLL_UT || '.'}/drift-abonnemang.png` });
 
     // Felen och synpunkterna.
     const felen = await p.locator('[data-test=drift-fel]').innerText();

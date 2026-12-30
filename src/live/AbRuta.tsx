@@ -21,7 +21,7 @@ export function LasRuta({ ab, bestallRatt }: { ab: Abonnemang; bestallRatt: Best
       <p className="mt-2">
         {fakturan
           ? `Fakturan på ${kr(ab.fakturaBelopp ?? 0)} förföll ${dag(ab.fakturaForfaller ?? ab.provTill)} och är inte betald. `
-          : `Provperioden slutade ${dag(ab.provTill)}. `}
+          : ab.slutar ? `Föreningen sade upp Styrsam, och abonnemanget tog slut ${dag(ab.slutar)}. ` : `Provperioden slutade ${dag(ab.provTill)}. `}
         Ni kan läsa och ta ut allt som finns här, men inte lägga till något nytt. Ingenting har raderats.
       </p>
       {iRespit(ab) && ab.respitTill && (

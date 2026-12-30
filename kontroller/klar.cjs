@@ -533,6 +533,36 @@ const DELAR = {
     ok(/Du kan inte sätta ditt eget namn på någon annans plats i kön/.test(await s.besked()), 'ingen tar över någon annans plats i kön')
     await s.slut('Platser och kö')
   },
+
+  // Abonnemanget hela vägen: fakturauppgifterna ändras, föreningen säger upp och ångrar sig. Överlämningen har det som ligger utanför Styrsam.
+  async abonnemang(b) {
+    let s = await sida(b, { hash: 'abonnemang' })
+    await s.knapp('Ändra fakturauppgifterna').click(); await s.vanta(200)
+    const form = s.p.locator('[data-test=andra-faktura]')
+    ok((await form.getByLabel('E-postadress för fakturan').inputValue()) === 'faktura@exempel.se', 'formuläret har de uppgifter som gäller')
+    await form.getByLabel('E-postadress för fakturan').fill('inte en adress'); await form.getByRole('button', { name: 'Spara uppgifterna' }).click(); await s.vanta(200)
+    ok(/Skriv en hel e-postadress/.test(await form.innerText()), 'en felskriven adress stoppas')
+    await form.getByLabel('E-postadress för fakturan').fill('ny.kassor@exempel.se'); await form.getByRole('button', { name: 'Spara uppgifterna' }).click(); await s.vanta(900)
+    ok(await form.count() === 0 && /ny\.kassor@exempel\.se/.test(await s.main.innerText()), 'nya fakturauppgifter syns direkt')
+    const upp = s.p.locator('[data-test=saga-upp]')
+    await upp.getByRole('button', { name: 'Säg upp', exact: true }).click(); await s.vanta(200)
+    ok(/Ta gärna ut föreningens uppgifter först/.test(await upp.innerText()), 'uppsägningen frågar en gång till och säger vad som händer med uppgifterna')
+    await upp.getByRole('button', { name: /^Säg upp Styrsam för/ }).click(); await s.vanta(900)
+    ok(/Uppsagt .* av Birgitta Holm\. Styrsam fungerar som vanligt till /.test(await s.main.innerText()), 'det står när och av vem, och till vilken dag Styrsam fungerar')
+    await upp.getByRole('button', { name: 'Ta tillbaka uppsägningen' }).click(); await s.vanta(900)
+    ok(!/Uppsagt /.test(await s.main.innerText()) && await upp.getByRole('button', { name: 'Säg upp', exact: true }).isVisible(), 'och den går att ta tillbaka')
+    // En ledamot behöver ett styrelsebeslut, en suppleant kan ingenting ändra.
+    await s.som('p4'); await s.till('abonnemang')
+    await upp.getByRole('button', { name: 'Säg upp', exact: true }).click(); await s.vanta(200); await upp.getByRole('button', { name: /^Säg upp Styrsam för/ }).click(); await s.vanta(300)
+    ok(/Skriv vilket styrelsebeslut/.test(await upp.innerText()), 'en ledamot måste skriva vilket styrelsebeslut det bygger på')
+    await s.som('p6'); await s.till('abonnemang')
+    ok(await upp.count() === 0 && await s.knapp('Ändra fakturauppgifterna').count() === 0, 'en suppleant ser abonnemanget men kan inte ändra det')
+    await s.som('p1'); await s.till('overlamning')
+    const beh = s.p.locator('[data-test=overlamning-behorigheter]')
+    ok(/Bank, nycklar och andra behörigheter/.test(await beh.innerText()) && await beh.locator('li').count() > 0, 'överlämningen säger vem som har bank, kort och nycklar')
+    ok(/lån ska förhandlas|besiktning.* ska göras/.test(await s.main.innerText()), 'och vilka lån och besiktningar som väntar')
+    await s.slut('Abonnemang och överlämning')
+  },
 }
 
 ;(async () => {
