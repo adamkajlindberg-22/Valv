@@ -1,16 +1,13 @@
 // Foton av papper blir en pdf i webbläsaren, innan något skickas till Styrsam. Varje foto granskas först,
 // så att styrelsen får veta om en sida är för mörk eller suddig medan papperet fortfarande ligger framme.
 
+import { avkoda } from './avkoda'
 import { pdfAvSidor, type JpegSida } from './pdf'
 
 export type Sida = { id: string; fil: File; url: string; varning: string; trasig: boolean }
 
 const STORSTA = 2200 // den långa sidan i bildpunkter, ungefär 190 punkter per tum på en A4
 export const FLEST_SIDOR = 40
-
-async function avkoda(fil: File): Promise<ImageBitmap> {
-  return createImageBitmap(fil, { imageOrientation: 'from-image' })
-}
 
 // Mörker mäts som medelljusstyrkan. Skärpa mäts som hur mycket ljuset skiftar mellan grannpunkter
 // (variansen av en Laplace-operator), i den skarpaste av 36 rutor i en mindre version av bilden.
@@ -61,8 +58,8 @@ export async function nySida(fil: File): Promise<Sida> {
   const url = URL.createObjectURL(fil)
   try {
     const bild = await avkoda(fil)
-    const varning = granska(bild, bild.width, bild.height)
-    bild.close()
+    const varning = granska(bild.bild, bild.width, bild.height)
+    bild.stang()
     return { id, fil, url, varning, trasig: false }
   } catch {
     return { id, fil, url, varning: 'Den här bilden går inte att läsa här. Spara den som jpg, eller ta fotot igen.', trasig: true }
@@ -79,8 +76,8 @@ async function tillJpeg(fil: File): Promise<JpegSida> {
   if (!ctx) throw new Error('Webbläsaren kan inte göra om bilden')
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, bredd, hojd)
-  ctx.drawImage(bild, 0, 0, bredd, hojd)
-  bild.close()
+  ctx.drawImage(bild.bild, 0, 0, bredd, hojd)
+  bild.stang()
   const blob = await new Promise<Blob | null>((ok) => duk.toBlob(ok, 'image/jpeg', 0.82))
   if (!blob) throw new Error('Webbläsaren kan inte göra om bilden')
   return { jpeg: new Uint8Array(await blob.arrayBuffer()), bredd, hojd }

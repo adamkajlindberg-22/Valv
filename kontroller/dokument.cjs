@@ -165,6 +165,15 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   ok(await p.locator('form li', { hasText: 'Sida 4' }).getByText(/Bilden är liten/).isVisible(), 'den lilla bilden får en varning');
   await p.locator('form li', { hasText: 'Sida 4' }).getByRole('button', { name: 'Ta bort sidan' }).click(); await p.waitForTimeout(200);
   ok(await p.getByText('3 foton blir en pdf, i den ordningen.').isVisible(), 'en sida kan tas bort');
+  await p.getByRole('button', { name: 'Flytta upp sida 3' }).click(); await p.waitForTimeout(200);
+  ok(await p.locator('form li', { hasText: 'Sida 2' }).getByText(/Sidan ser suddig ut/).isVisible() && await p.getByRole('button', { name: /^Flytta upp/ }).count() === 2, 'en sida kan flyttas uppåt');
+  await p.getByRole('button', { name: 'Flytta upp sida 3' }).click(); await p.waitForTimeout(200);
+  // Äldre Safari kan inte vända bilden i createImageBitmap. Då läses den som en vanlig bild.
+  await p.evaluate(() => { window.sparadBitmap = window.createImageBitmap; window.createImageBitmap = () => Promise.reject(new TypeError('from-image')) });
+  await filfalt.setInputFiles([bild('liten')]); await p.waitForTimeout(800);
+  ok(await p.locator('form li', { hasText: 'Sida 4' }).getByText(/Bilden är liten/).isVisible(), 'en äldre telefon kan också läsa ett foto');
+  await p.locator('form li', { hasText: 'Sida 4' }).getByRole('button', { name: 'Ta bort sidan' }).click(); await p.waitForTimeout(200);
+  await p.evaluate(() => { window.createImageBitmap = window.sparadBitmap });
   await filfalt.setInputFiles([{ name: 'trasig.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]) }]); await p.waitForTimeout(800);
   ok(await p.getByText(/Den här bilden går inte att läsa här/).isVisible(), 'en bild som inte går att läsa sägs till om');
   await p.getByLabel('Sorts dokument').selectOption('ritning');

@@ -1,6 +1,7 @@
 // Läser texten ur en faktura i webbläsaren och föreslår vad som ska stå i fälten. Inget skickas någonstans:
 // en pdf läses med pdf.js och ett foto med Tesseract, och båda laddas från Styrsams egen adress först när de behövs.
 
+import { avkoda } from '../avkoda'
 import type { Val } from '../Filval'
 import { tolkaFaktura, type Avlast } from './tolka'
 import { sakraRader } from './sakra'
@@ -35,15 +36,15 @@ export function raderUrBitar(bitar: TextBit[]): string {
 }
 
 async function bildTillDuk(kalla: Blob): Promise<HTMLCanvasElement> {
-  const bild = await createImageBitmap(kalla, { imageOrientation: 'from-image' })
+  const bild = await avkoda(kalla)
   const skala = Math.min(1, LANGSTA_SIDA / Math.max(bild.width, bild.height))
   const duk = document.createElement('canvas')
   duk.width = Math.max(1, Math.round(bild.width * skala)); duk.height = Math.max(1, Math.round(bild.height * skala))
   const ctx = duk.getContext('2d')
   if (!ctx) throw new Error('ingen duk')
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, duk.width, duk.height)
-  ctx.drawImage(bild, 0, 0, duk.width, duk.height)
-  bild.close()
+  ctx.drawImage(bild.bild, 0, 0, duk.width, duk.height)
+  bild.stang()
   return duk
 }
 

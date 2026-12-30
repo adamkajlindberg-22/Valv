@@ -131,7 +131,7 @@ const S = UT;
   ok(await p.getByLabel('Vad dokumentet heter').inputValue() === 'Avtal trappstadning 2027', 'titeln fylls i från filnamnet');
   await p.getByLabel('Sorts dokument').selectOption('avtal');
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(300);
-  ok(await p.getByText(/Skriv vem avtalet är med och när det löper ut/).isVisible(), 'ett avtal kräver motpart och slutdag');
+  ok(await p.getByText('Skriv vem avtalet är med.').isVisible(), 'ett avtal kräver att motparten står med');
   await p.getByLabel('Vem avtalet är med').fill('Teststäd AB');
   await p.getByLabel('När avtalet löper ut').fill(iso(300));
   await p.getByLabel('Uppsägningstid i månader').fill('6');
@@ -214,7 +214,7 @@ const S = UT;
   // 6. Styrelsen och Föreningen
   await meny(p, 'Styrelsen');
   ok(await p.locator('[data-test=bjud-in-styrelsen] select').first().locator('option').count() === 6, 'inbjudan har sex uppdrag att välja mellan');
-  ok(await p.getByText(/När Bolagsverket har registrerat den nya styrelsen hör ni av er till Styrsam/).isVisible(), 'texten om firmatecknare lovar inte för mycket');
+  ok(await p.getByText(/Vilka som är firmatecknare ändrar du längre ned, när Bolagsverket/).isVisible(), 'det står var firmatecknarna ändras');
   ok(!(await p.getByText('Ta ut föreningens uppgifter').count()), 'Styrelsen visar bara styrelsen');
   await p.getByRole('button', { name: 'Tillbaka' }).click(); await p.waitForTimeout(600);
   ok(await p.getByRole('heading', { name: 'Meny', level: 1 }).isVisible(), 'Tillbaka leder till Meny');

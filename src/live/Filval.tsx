@@ -23,7 +23,7 @@ export async function valTillFil(v: Val): Promise<File> {
 // Själva fältet är osynligt men nåbart med tangentbordet, och ringen syns runt knappen när det har fokus.
 export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: string; val: Val; satt: (v: Val) => void }) {
   const [fel, setFel] = useState('')
-  const [laser, setLaser] = useState(false)
+  const [laser, setLaser] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const senaste = useRef(val)
   senaste.current = val
@@ -46,9 +46,10 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
     const plats = FLEST_SIDOR - val.sidor.length
     if (plats <= 0) { setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. Spara resten som ett dokument till.`); return }
     if (filer.length > plats) setFel(`Ett dokument kan ha högst ${FLEST_SIDOR} sidor. ${plats === 1 ? 'Bara den första är tillagd.' : `De första ${plats} är tillagda.`}`)
-    setLaser(true)
-    const nya = await Promise.all(filer.slice(0, plats).map(nySida))
-    setLaser(false)
+    // Ett foto i taget. Många stora foton på en gång kan få en telefon att stänga sidan.
+    const nya: Sida[] = [], ta = filer.slice(0, plats)
+    for (const f of ta) { setLaser(ta.length === 1 ? 'Läser bilden' : `Läser bild ${nya.length + 1} av ${ta.length}`); nya.push(await nySida(f)) }
+    setLaser('')
     satt({ pdf: null, sidor: [...senaste.current.sidor, ...nya] })
   }
   const taBort = (id: string) => {
@@ -56,7 +57,13 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
     if (s) URL.revokeObjectURL(s.url)
     satt({ pdf: null, sidor: val.sidor.filter((x) => x.id !== id) })
   }
-  const knapptext = laser ? 'Läser bilderna' : val.sidor.length > 0 ? 'Lägg till en sida' : val.pdf ? 'Välj en annan fil' : 'Välj foto eller fil'
+  // Telefonen lämnar inte alltid fotona i den ordning de togs.
+  const flyttaUpp = (i: number) => {
+    const s = [...val.sidor];
+    [s[i - 1], s[i]] = [s[i], s[i - 1]]
+    satt({ pdf: null, sidor: s })
+  }
+  const knapptext = laser || (val.sidor.length > 0 ? 'Lägg till en sida' : val.pdf ? 'Välj en annan fil' : 'Välj foto eller fil')
 
   return (
     <fieldset>
@@ -69,14 +76,17 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">Sida {i + 1}</span>
                 {s.varning && <span className={`mt-1 flex items-start gap-2 text-help ${s.trasig ? 'font-bold text-err' : ''}`}><Ikon namn="varning" className="mt-0.5 size-4 shrink-0" />{s.varning}</span>}
-                <span className="mt-1 block"><Knapp variant="lank" onClick={() => taBort(s.id)}>Ta bort sidan</Knapp></span>
+                <span className="mt-1 flex flex-wrap gap-x-6">
+                  {i > 0 && <Knapp variant="lank" onClick={() => flyttaUpp(i)}>Flytta upp<span className="sr-only"> sida {i + 1}</span></Knapp>}
+                  <Knapp variant="lank" onClick={() => taBort(s.id)}>Ta bort sidan<span className="sr-only"> {i + 1}</span></Knapp>
+                </span>
               </span>
             </li>
           ))}
         </ol>
       )}
       <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <input ref={input} type="file" required={!harVal(val)} multiple accept="application/pdf,image/*" disabled={laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
+        <input ref={input} type="file" required={!harVal(val)} multiple accept="application/pdf,image/*" disabled={!!laser} onChange={(e) => valj(e.target.files)} className="peer sr-only" />
         <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
           {knapptext}
         </span>
