@@ -1,6 +1,7 @@
 import { prisniva } from '../../pris'
 import { DELAR, SKAL, type Formularsansokan } from '../ansokan'
 import { avtalsperiod } from '../avtal'
+import { bankgiroIText, paraBetalningar } from './avstamning'
 import { lgh } from '../lgh'
 import { platsAndra, platsexempel, platsfunktion, PLATSFUNKTIONER, platsInfoga, PLATSTABELLER, platsTaBort, type Miljo } from './platser'
 // Visningsläget: en påhittad databas som bara finns i webbläsaren. Den riktiga appen pratar med den
@@ -469,7 +470,7 @@ export function borjaOm() {
   }
 }
 
-// Samma jämförelse som spara_avstamning i databasen: en utbetalning hör till en faktura med samma belopp som inte redan har en betalning.
+// Läser in utbetalningarna som spara_avstamning i databasen. Jämförelsen med fakturorna ligger i avstamning.ts.
 function stamAv(fran: string, till: string, rader: unknown, pid: string | null, skapad = nu()): Svar {
   const datumOk = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d + 'T12:00:00Z').getTime())
   const dagar = (a: string, b: string) => Math.round((new Date(a + 'T12:00:00Z').getTime() - new Date(b + 'T12:00:00Z').getTime()) / 864e5)
@@ -477,8 +478,6 @@ function stamAv(fran: string, till: string, rader: unknown, pid: string | null, 
   if (!Array.isArray(rader) || rader.length < 1 || rader.length > 3000) return fel('Kontoutdraget behöver mellan en och 3 000 utbetalningar', '22023')
   if (db.avstamningar.filter((a) => (a.skapad as string) > new Date(Date.now() - 864e5).toISOString()).length >= 20) return fel('Det har redan lästs in tjugo kontoutdrag det senaste dygnet. Försök igen i morgon.', '54000')
   const av = nyttId()
-  const siffror = (t: unknown) => String(t ?? '').replace(/\D/g, '')
-  const betalda = () => new Set(db.bankrader.filter((b) => ['attesterad', 'fore_attest', 'inte_attesterad'].includes(b.utfall as string)).map((b) => b.faktura_id))
   const nya: Rad[] = []; const sedda = new Map<string, number>()
   let summa = 0
   const ordnade = (rader as Rad[]).map((r, n) => ({ r, n })).sort((a, b) => String(a.r.datum).localeCompare(String(b.r.datum)) || a.n - b.n)
@@ -490,39 +489,14 @@ function stamAv(fran: string, till: string, rader: unknown, pid: string | null, 
     const nr = (sedda.get(nyckel) ?? 0) + 1; sedda.set(nyckel, nr)
     summa += belopp
     if (db.bankrader.some((b) => b.datum === r.datum && Number(b.belopp) === belopp && b.text === text && b.nr === nr)) continue
-    const s = siffror(text)
-    let bg = /(?:bg|bankgiro)[ :.]*([0-9]{3,4}-?[0-9]{4})(?![0-9])/i.exec(text)?.[1] ?? null
-    if (bg && !bg.includes('-')) bg = `${bg.slice(0, -4)}-${bg.slice(-4)}`
-    const varnad = (b: unknown) => (db.varnade_bankgiron ?? []).some((v) => v.bankgiro === b)
-    let utfall = 'utan_faktura', fid: unknown = null, annat: string | null = null, varnat = !!bg && varnad(bg)
-    const har = new Set([...betalda(), ...nya.filter((b) => ['attesterad', 'fore_attest', 'inte_attesterad'].includes(b.utfall as string)).map((b) => b.faktura_id)])
-    const nara = db.fakturor.filter((f) => Number(f.belopp) === belopp && dagar(r.datum as string, f.forfaller as string) >= -60 && dagar(r.datum as string, f.forfaller as string) <= 90)
-    const rang = (f: Rad) => {
-      const fnr = siffror(f.fakturanummer), ocr = siffror(f.ocr)
-      const ord = String(db.leverantorer.find((l) => l.id === f.leverantor_id)?.namn ?? '').trim().split(' ')[0].toLowerCase()
-      return (fnr.length >= 4 && s.includes(fnr)) || (ocr.length >= 4 && s.includes(ocr)) ? 0 : ord.length >= 3 && text.toLowerCase().includes(ord) ? 1 : 2
-    }
-    const avst = (f: Rad) => Math.abs(dagar(f.forfaller as string, r.datum as string))
-    const k = nara.filter((f) => !har.has(f.id)).sort((x, y) => rang(x) - rang(y) || avst(x) - avst(y) || String(x.inkom).localeCompare(String(y.inkom)))[0]
-    if (k) {
-      fid = k.id
-      if (k.status !== 'attesterad') utfall = 'inte_attesterad'
-      else {
-        const sista = db.attester.filter((x) => x.faktura_id === k.id).map((x) => dagStr(new Date(x.attesterad as string))).sort().pop()
-        utfall = sista && sista > r.datum && dagStr(new Date(k.inkom as string)) <= r.datum ? 'fore_attest' : 'attesterad'
-      }
-      if (bg && bg !== k.bankgiro) annat = bg
-      varnat = varnat || varnad(k.bankgiro)
-    } else {
-      const d = nara.filter((f) => har.has(f.id)).sort((x, y) => avst(x) - avst(y))[0]
-      if (d) { utfall = 'dubbel'; fid = d.id }
-    }
-    nya.push({ id: nyttId(), forening_id: FORENING, avstamning_id: av, datum: r.datum, belopp, text, nr, faktura_id: fid, utfall, annat_bankgiro: annat, varnat,
-      forklaring_typ: null, forklaring: null, forklarad_av: null, forklarad: null })
+    const bg = bankgiroIText(text)
+    nya.push({ id: nyttId(), forening_id: FORENING, avstamning_id: av, datum: r.datum, belopp, text, nr, faktura_id: null, utfall: 'utan_faktura', parad_pa: null, annat_bankgiro: null,
+      varnat: !!bg && (db.varnade_bankgiron ?? []).some((v) => v.bankgiro === bg), forklaring_typ: null, forklaring: null, forklarad_av: null, forklarad: null })
   }
   if (nya.length === 0) return fel('Alla utbetalningar i filen är redan inlästa', '23505')
   db.avstamningar.push({ id: av, forening_id: FORENING, fran, till, skapad, skapad_av: pid, antal: ordnade.length, nya: nya.length, summa })
   db.bankrader.push(...nya); logga('avstamningar', av, 'insert', pid)
+  paraBetalningar(db as never)
   return ok(av)
 }
 
@@ -823,7 +797,7 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       db.attester.push(rad); sparade.push(rad)
       const grans = Number(db.attestordning[0]?.grans ?? 25000)
       const kravs = Number(f.belopp) > grans || f.bankgiro_bekraftat_av != null || uppdeladSumma(f, grans) > grans ? 2 : 1
-      if (db.attester.filter((a) => a.faktura_id === f.id).length >= kravs) f.status = 'attesterad'
+      if (db.attester.filter((a) => a.faktura_id === f.id).length >= kravs) Object.assign(f, { status: 'attesterad', kravda_attester: kravs })
       logga('attester', rad.id, 'insert', pid)
       continue
     }
@@ -1809,11 +1783,37 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!['bankavgift', 'lan', 'skatt', 'arvode', 'autogiro', 'faktura_utanfor', 'annat'].includes(String(a.p_typ))) return fel('Välj vad utbetalningen gäller', '22023')
       if (t.length > 300) return fel('Förklaringen får vara högst 300 tecken', '22023')
       const valda = db.bankrader.filter((b) => ids.includes(b.id as string))
-      if (!farSkriva(pid) || valda.some((b) => b.utfall === 'attesterad')) return fel('Bara styrelsen förklarar utbetalningar, och bara dem som inte hör till en attesterad faktura', '42501')
+      if (!farSkriva(pid) || valda.some((b) => b.utfall === 'attesterad' && !b.varnat && b.annat_bankgiro == null)) return fel('Bara styrelsen förklarar utbetalningar, och bara dem som inte stämmer med en attesterad faktura', '42501')
       if (t.length < 3 && (a.p_typ === 'annat' || valda.some((b) => ['fore_attest', 'inte_attesterad', 'dubbel'].includes(b.utfall as string) || b.varnat || b.annat_bankgiro != null))) return fel('Skriv en förklaring med minst tre tecken', '22023')
       if (valda.length === 0) return fel('Utbetalningarna finns inte', '42501')
       for (const b of valda) { Object.assign(b, { forklaring_typ: a.p_typ, forklaring: t || null, forklarad_av: pid, forklarad: nu() }); logga('bankrader', b.id as string, 'update', pid) }
       return ok(valda.length)
+    }
+    case 'ta_bort_avstamning': {
+      const av = db.avstamningar.find((x) => x.id === a.p_avstamning)
+      if (!av || !farSkriva(pid)) return fel('Bara styrelsen tar bort ett inläst kontoutdrag', '42501')
+      const n = db.bankrader.filter((b) => b.avstamning_id === av.id).length
+      db.bankrader = db.bankrader.filter((b) => b.avstamning_id !== av.id); db.avstamningar = db.avstamningar.filter((x) => x !== av)
+      logga('avstamningar', av.id as string, 'delete', pid); paraBetalningar(db as never)
+      return ok(n)
+    }
+    case 'jamfor_betalningar': {
+      if (!farSkriva(pid)) return fel('Bara styrelsen stämmer av mot banken', '42501')
+      const lage = () => db.bankrader.filter((b) => !b.forklarad).map((b) => `${b.id}${b.utfall}${b.faktura_id ?? ''}`)
+      const forut = new Set(lage()); paraBetalningar(db as never)
+      return ok(lage().filter((x) => !forut.has(x)).length)
+    }
+    case 'betald_enligt_banken': {
+      const ids = Array.isArray(a.p_rader) ? a.p_rader as string[] : []
+      if (!pid || ids.length < 1 || ids.length > 500) return fel('Välj mellan en och 500 utbetalningar', '22023')
+      if (!farSkriva(pid)) return fel('Bara styrelsen markerar fakturor som betalda', '42501')
+      let n = 0
+      for (const b of db.bankrader.filter((x) => ids.includes(x.id as string) && ['attesterad', 'fore_attest'].includes(x.utfall as string))) {
+        const f = db.fakturor.find((x) => x.id === b.faktura_id)
+        if (!f || f.status !== 'attesterad' || f.betald) continue
+        Object.assign(f, { betald: b.datum, betald_av: pid, betald_markerad: nu() }); logga('fakturor', f.id as string, 'update', pid); n++
+      }
+      return n ? ok(n) : fel('Fakturorna är redan markerade som betalda, eller inte attesterade', '22023')
     }
     case 'foresla_beslut': {
       if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter föreslår beslut mellan möten', '42501')

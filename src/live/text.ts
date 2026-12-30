@@ -38,6 +38,9 @@ export const ihopBelopp = (text: string) => text.replace(/\d[\d \u00a0]*(kr|kron
 export const ihopTal = (text: string) => ihopBelopp(text).replace(/(\d) (?=januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december|procent)/g, '$1\u00a0')
 export const ihop = (text: string) => text.replace(/\b0\d{1,3}-[\d ]{5,}\d/g, (nr) => nr.replace(/ /g, '\u00a0'))
 
+// En uppräkning i löpande text: a, b och c.
+export const uppraknat = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} och ${l[l.length - 1]}`)
+
 // Liten begynnelsebokstav mitt i en mening. En förkortning, till exempel LED eller OVK, behåller sina stora bokstäver.
 export const gemen = (text: string) => (/^\p{Lu}[\p{Lu}\d]/u.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1))
 

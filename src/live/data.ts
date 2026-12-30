@@ -1287,6 +1287,10 @@ export type Uttag = {
   jav: Rad[]
   javsdeklarationer: Rad[]
   rutin: Rad[]
+  // Protokollen med justeringen, vilka möten som spelades in, och föreningens beställning av Styrsam.
+  protokoll: Rad[]
+  inspelningar: Rad[]
+  bestallning: Rad[]
   logg: Rad[]
   personer: Record<string, string>
 }
@@ -1296,12 +1300,12 @@ export type Uttag = {
 // är de det mesta av allt som hämtas, så rapporten säger till att den klarar sig utan.
 export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}): Promise<Uttag> {
   const inget = Promise.resolve([] as Rad[])
-  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler] = await Promise.all([
-    supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv, boarea').eq('id', foreningId).maybeSingle(),
+  const [f, styrelsen, attestordning, leverantorer, fakturor, attester, arenden, dokument, avtal, beslut, aret, logg, kontroller, moten, underhall, stammor, motioner, rapporter, behorigheter, jav, javsdeklarationer, rutin, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, revisorsfragor, nyheter, arendemeddelanden, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler, protokoll, inspelningar, bestallning] = await Promise.all([
+    supabase.from('foreningar').select('namn, orgnr, typ, betalar_sjalv, boarea, adress, byggar, antal_lagenheter, rakenskapsar_startmanad, jour_telefon, forvaltare, skapad').eq('id', foreningId).maybeSingle(),
     allaRader('roller', 'roll, firmatecknare, mandat_fran, mandat_till, person_id', foreningId, 'mandat_fran'),
-    allaRader('attestordning', 'grans, suppleanter_attesterar, beslutad', foreningId, 'grans'),
+    allaRader('attestordning', 'grans, suppleanter_attesterar, beslut, beslutad, historik', foreningId, 'grans'),
     allaRader('leverantorer', 'id, namn, orgnr, bankgiro, bankgiro_historik, foreslaget_bankgiro, foreslaget_av, foreslaget_nar, blockerad, blockerad_av, blockerad_skal, telefon, telefon_av, telefon_nar, kostnadsslag', foreningId, 'namn'),
-    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, avvisad_av, avvisad_nar, avvisad_orsak, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, misstankt', foreningId, 'inkom'),
+    allaRader('fakturor', 'id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, sparr_skal, bankgiro_bekraftat_av, underlag, inlagd_av, ocr, betald, betald_av, betald_markerad, avvisad_av, avvisad_nar, avvisad_orsak, grund, grund_avtal, grund_beslut, bestalld_av, sparr_typ, misstankt, kravda_attester', foreningId, 'inkom'),
     allaRader('attester', 'faktura_id, person_id, attesterad', foreningId, 'attesterad'),
     allaRader('arenden', '*', foreningId, 'skapad'),
     allaRader('dokument', 'id, typ, titel, datum, filvag, uppladdad, uppladdad_av, borttagen, borttagen_av, for_boende', foreningId, 'uppladdad'),
@@ -1310,8 +1314,8 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('arshjul', 'id, handelse, datum, upprepning, typ, ansvarig_person_id, senast_klar, klar_av, avslutad', foreningId, 'datum'),
     tillRapport ? inget : allaRader('logg', 'tid, tabell, rad_id, handling, andrade_falt, person_id', foreningId, 'tid'),
     allaRader('leverantorskontroller', 'leverantor_id, typ, resultat, detalj, kalla, kontrollerad, kontrollerad_av', foreningId, 'kontrollerad'),
-    allaRader('moten', 'id, typ, datum, plats, dagordning, kallelse_skickad', foreningId, 'datum'),
-    allaRader('underhall', 'id, komponent, atgard, planerat_ar, kostnad, genomfort, genomfort_ar', foreningId, 'planerat_ar'),
+    allaRader('moten', 'id, typ, datum, plats, dagordning, kallelse, kallelse_skickad, narvaro, spelas_in', foreningId, 'datum'),
+    allaRader('underhall', 'id, komponent, atgard, planerat_ar, kostnad, genomfort, genomfort_ar, andrad', foreningId, 'planerat_ar'),
     allaRader('stammor', 'id, mote_id, motion_sista_dag, kallelse_veckor, kallelse_skickad', foreningId, 'id'),
     allaRader('motioner', 'id, stamma_id, rubrik, text, inlamnad_av, inkom, styrelsens_yttrande, beslut', foreningId, 'inkom'),
     allaRader('bedrageri_rapporter', 'faktura_id, bankgiro, rapporterad_av, rapporterad, bekraftad_av, bekraftad', foreningId, 'rapporterad'),
@@ -1320,7 +1324,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('javsdeklarationer', 'person_id, ar, lamnad', foreningId, 'lamnad'),
     allaRader('rutin_lasningar', 'person_id, version, last', foreningId, 'last'),
     allaRader('avstamningar', 'id, fran, till, skapad, skapad_av, antal, nya, summa', foreningId, 'skapad'),
-    allaRader('bankrader', 'id, avstamning_id, datum, belopp, text, nr, faktura_id, utfall, annat_bankgiro, varnat, forklaring_typ, forklaring, forklarad_av, forklarad', foreningId, 'datum'),
+    allaRader('bankrader', 'id, avstamning_id, datum, belopp, text, nr, faktura_id, utfall, parad_pa, annat_bankgiro, varnat, forklaring_typ, forklaring, forklarad_av, forklarad', foreningId, 'datum'),
     allaRader('forslag', 'id, text, bakgrund, skapad, skapad_av, svara_senast, ansvarig_person_id, uppfoljning, status, avgjort, beslut_id, anmalt_i', foreningId, 'skapad'),
     allaRader('forslag_svar', 'forslag_id, person_id, svar, kommentar, svarat', foreningId, 'svarat'),
     allaRader('besiktningar', 'id, typ, namn, utford, utford_av, resultat, nasta, dokument_id, anteckning, skapad, skapad_av', foreningId, 'utford'),
@@ -1341,9 +1345,13 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('platsinnehav', 'id, plats_id, lagenhet, namn, kontakt, fran, till, momsklausul, skapad, skapad_av', foreningId, 'skapad'),
     allaRader('platsko', 'id, slag, lagenhet, namn, kontakt, avisera_epost, laddning, onskemal, kodatum, ordning, kalla, status, plats_id, erbjuden, erbjuden_av, svara_senast, skal, svarade, svar_via, antal_nej, nej_platser, fran, avslutad, skapad, skapad_av', foreningId, 'kodatum'),
     allaRader('platsregler', 'regler, vid_nej, svarsdagar, oppen, andrad', foreningId, 'andrad'),
+    // Protokollen som de skrevs i Styrsam, med vem som har justerat dem. Mötenas utskrifter ligger bland dokumenten.
+    tillRapport ? inget : allaRader('protokoll', 'id, mote_id, status, innehall, text, signaturer, justerat_tid, underskrivet, skapad, andrad, skapad_av', foreningId, 'skapad'),
+    tillRapport ? inget : allaRader('motesinspelningar', 'id, mote_id, satt, startad, startad_av, samtycke, avslutad, utskrift_dokument, forslag_dokument, anvant', foreningId, 'startad'),
+    tillRapport ? inget : allaRader('abonnemang', 'prov_till, hushall, fakturaadress, leverans, mottagare, referens, pris_per_ar, villkor_version, bestalld, bestalld_av, betald_till', foreningId, 'prov_till'),
   ])
   kasta(f.error)
-  const ids = [...styrelsen, ...attester, ...logg, ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
+  const ids = [...styrelsen, ...attester, ...logg, ...protokoll.map((x) => ({ person_id: x.skapad_av })), ...inspelningar.map((x) => ({ person_id: x.startad_av })), ...bestallning.map((x) => ({ person_id: x.bestalld_av })), ...fakturor.flatMap((x) => [{ person_id: x.bankgiro_bekraftat_av }, { person_id: x.inlagd_av }, { person_id: x.betald_av }, { person_id: x.avvisad_av }, { person_id: x.bestalld_av }]),
     ...rapporter.flatMap((x) => [{ person_id: x.rapporterad_av }, { person_id: x.bekraftad_av }]),
     ...behorigheter.flatMap((x) => [{ person_id: x.person_id }, { person_id: x.tillagd_av }, { person_id: x.borttagen_av }]),
     ...jav, ...javsdeklarationer, ...rutin, ...leverantorer.map((x) => ({ person_id: x.telefon_av })),
@@ -1361,7 +1369,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
   // Stämman följer med mötets dag och plats, så att den går att läsa utan att slå upp mötet.
   const motet = Object.fromEntries(moten.map((m) => [m.id, m]))
   const stammorUt = stammor.map((x) => ({ ...x, datum: motet[String(x.mote_id)]?.datum ?? null, plats: motet[String(x.mote_id)]?.plats ?? null, dagordning: motet[String(x.mote_id)]?.dagordning ?? [] }))
-  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, logg, personer }
+  return { hamtad: new Date().toISOString(), forening: f.data, lan, handelseuppgifter, budgetar, arbeten, offerter, ansokningar, platser, platsinnehav, platsko, platsregler, styrelsen, attestordning, leverantorer, kontroller, fakturor, attester, arenden, dokument, avtal, beslut, aret, stammor: stammorUt, motioner, moten: moten.filter((m) => m.typ === 'styrelsemote'), underhall, avstamningar, bankrader, forslag, forslagSvar, besiktningar, anmarkningar, motessvar, moteshandlingar, arendehandelser, arendemeddelanden, revisorsfragor, nyheter, rapporter, behorigheter, jav, javsdeklarationer, rutin, protokoll, inspelningar, bestallning, logg, personer }
 }
 
 const STATUS: Record<string, string> = { att_attestera: 'Väntar på attest', sparrad: 'Spärrad', attesterad: 'Attesterad', avvisad: 'Avvisad' }
@@ -1382,13 +1390,15 @@ export function attestlista(u: Uttag): string {
   const lev = Object.fromEntries(u.leverantorer.map((l) => [l.id, String(l.namn ?? '')]))
   const namn = (id: unknown) => (typeof id === 'string' ? u.personer[id] ?? 'Borttagen person' : '')
   const cell = (v: unknown) => `"${String(v ?? '').replaceAll('"', '""')}"`
+  // Klockslagen i svensk tid, som de står i appen.
+  const stund = (v: unknown) => (v ? new Date(String(v)).toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm' }).slice(0, 16) : '')
   const rader = [['Leverantör', 'Fakturanummer', 'Belopp', 'Bankgiro', 'Förfaller', 'Inkom', 'Status', 'Attesterad av', 'Attesterad', 'Bankgiro bekräftat av', 'Spärrad för', 'OCR eller meddelande', 'Markerad som betald', 'Markerad av', 'Gäller', 'Misstänkt bedrägeri']]
   for (const f of u.fakturor) {
     const att = u.attester.filter((a) => a.faktura_id === f.id)
     rader.push([
       lev[String(f.leverantor_id)] ?? '', String(f.fakturanummer), String(f.belopp).replace('.', ','), String(f.bankgiro), String(f.forfaller),
-      String(f.inkom).slice(0, 16).replace('T', ' '), (f.status === 'sparrad' && SPARR[String(f.sparr_typ)]) || (STATUS[String(f.status)] ?? String(f.status)),
-      att.map((a) => namn(a.person_id)).join(' och '), att.map((a) => String(a.attesterad).slice(0, 16).replace('T', ' ')).join(' och '),
+      stund(f.inkom), (f.status === 'sparrad' && SPARR[String(f.sparr_typ)]) || (STATUS[String(f.status)] ?? String(f.status)),
+      att.map((a) => namn(a.person_id)).join(' och '), att.map((a) => stund(a.attesterad)).join(' och '),
       namn(f.bankgiro_bekraftat_av), String(f.sparr_skal ?? ''), String(f.ocr ?? ''), String(f.betald ?? ''), namn(f.betald_av),
       grundCell(f, u), f.misstankt === true ? 'Ja' : '',
     ])
@@ -1759,20 +1769,24 @@ export type Avstamning = { id: string; fran: string; till: string; skapad: strin
 export type Bankrad = {
   id: string; avstamningId: string; datum: string; belopp: number; text: string; fakturaId: string | null; utfall: Utfall
   annatBankgiro: string | null; varnat: boolean
+  // Vad som band ihop raden med fakturan. Är utfallet utan_faktura är fakturan bara en ledtråd: samma belopp.
+  paradPa: 'nummer' | 'bankgiro' | 'namn' | 'belopp' | null
   forklaringTyp: Forklaringstyp | null; forklaring: string | null; forklaradAv: string | null; forklarad: string | null
 }
-export type Fakturanamn = Record<string, { leverantor: string; nummer: string; status: string; bankgiro: string }>
+export type Fakturanamn = Record<string, { leverantor: string; nummer: string; status: string; bankgiro: string; belopp: number; forfaller: string; betald: string | null }>
 
 // En utbetalning behöver en förklaring när den inte hör till en attesterad faktura, eller när bankgirot inte stämmer.
 export const behoverForklaring = (r: Bankrad) => r.utfall !== 'attesterad' || r.varnat || !!r.annatBankgiro
 // De allvarliga: betalt utan attest, före attest, kanske två gånger, eller till ett annat eller varnat bankgiro.
 export const arAvvikelse = (r: Bankrad) => r.utfall === 'inte_attesterad' || r.utfall === 'fore_attest' || r.utfall === 'dubbel' || r.varnat || !!r.annatBankgiro
 
-export async function hamtaAvstamning(foreningId: string): Promise<{ avstamningar: Avstamning[]; rader: Bankrad[]; fakturor: Fakturanamn }> {
-  const [a, rader, f] = await Promise.all([
+export type Avstamningsdata = { avstamningar: Avstamning[]; rader: Bankrad[]; fakturor: Fakturanamn; betalarSjalv: boolean | null }
+export async function hamtaAvstamning(foreningId: string): Promise<Avstamningsdata> {
+  const [a, rader, f, betalarSjalv] = await Promise.all([
     supabase.from('avstamningar').select('id, fran, till, skapad, skapad_av, antal, nya, summa').eq('forening_id', foreningId).order('skapad', { ascending: false }),
-    allaRader('bankrader', 'id, avstamning_id, datum, belopp, text, faktura_id, utfall, annat_bankgiro, varnat, forklaring_typ, forklaring, forklarad_av, forklarad', foreningId, 'datum'),
-    allaRader('fakturor', 'id, fakturanummer, status, bankgiro, leverantorer(namn)', foreningId, 'id'),
+    allaRader('bankrader', 'id, avstamning_id, datum, belopp, text, faktura_id, utfall, parad_pa, annat_bankgiro, varnat, forklaring_typ, forklaring, forklarad_av, forklarad', foreningId, 'datum'),
+    allaRader('fakturor', 'id, fakturanummer, status, bankgiro, belopp, forfaller, betald, leverantorer(namn)', foreningId, 'id'),
+    hamtaVemBetalar(foreningId).catch(() => null),
   ])
   kasta(a.error)
   type A = { id: string; fran: string; till: string; skapad: string; skapad_av: string | null; antal: number; nya: number; summa: number | string }
@@ -1781,12 +1795,15 @@ export async function hamtaAvstamning(foreningId: string): Promise<{ avstamninga
     rader: rader.map((r) => ({
       id: String(r.id), avstamningId: String(r.avstamning_id), datum: String(r.datum), belopp: Number(r.belopp), text: String(r.text ?? ''),
       fakturaId: (r.faktura_id as string | null) ?? null, utfall: r.utfall as Utfall, annatBankgiro: (r.annat_bankgiro as string | null) ?? null, varnat: !!r.varnat,
+      paradPa: (r.parad_pa as Bankrad['paradPa']) ?? null,
       forklaringTyp: (r.forklaring_typ as Forklaringstyp | null) ?? null, forklaring: (r.forklaring as string | null) ?? null,
       forklaradAv: (r.forklarad_av as string | null) ?? null, forklarad: (r.forklarad as string | null) ?? null,
     })).sort((x, y) => y.datum.localeCompare(x.datum) || y.belopp - x.belopp),
     fakturor: Object.fromEntries(f.map((x) => [String(x.id), {
       leverantor: (x.leverantorer as { namn?: string } | null)?.namn ?? 'Okänd leverantör', nummer: String(x.fakturanummer ?? ''), status: String(x.status ?? ''), bankgiro: String(x.bankgiro ?? ''),
+      belopp: Number(x.belopp), forfaller: String(x.forfaller ?? ''), betald: (x.betald as string | null) ?? null,
     }])),
+    betalarSjalv,
   }
 }
 export async function sparaAvstamning(foreningId: string, fran: string, till: string, rader: Utbetalning[]): Promise<string> {
@@ -1799,6 +1816,36 @@ export async function forklaraBetalningar(ids: string[], typ: Forklaringstyp, te
   kasta(error)
   return Number(data ?? 0)
 }
+
+// Svaret är hur många utbetalningar som togs bort, fick ett nytt svar eller vars faktura blev markerad som betald.
+export async function taBortAvstamning(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc('ta_bort_avstamning', { p_avstamning: id })
+  kasta(error)
+  return Number(data ?? 0)
+}
+export async function jamforBetalningar(foreningId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('jamfor_betalningar', { p_forening: foreningId })
+  kasta(error)
+  return Number(data ?? 0)
+}
+export async function betaldEnligtBanken(rader: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('betald_enligt_banken', { p_rader: rader })
+  kasta(error)
+  return Number(data ?? 0)
+}
+
+// Dagar som inget inläst kontoutdrag täcker, mellan det första och det sista. En kort lucka är oftast bara dagar utan händelser.
+export function luckor(avst: { fran: string; till: string }[], minst = 10): { fran: string; till: string }[] {
+  const ut: { fran: string; till: string }[] = []
+  let slut = ''
+  for (const a of [...avst].sort((x, y) => x.fran.localeCompare(y.fran))) {
+    if (slut && dagarIsar(slut, a.fran) - 1 >= minst) ut.push({ fran: dagEfter(slut, 1), till: dagEfter(a.fran, -1) })
+    if (a.till > slut) slut = a.till
+  }
+  return ut
+}
+const dagarIsar = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5)
+const dagEfter = (a: string, n: number) => new Date(Date.parse(a + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 
 /* ---------------------------------------------------------------- beslut mellan möten */
 // En fråga som inte kan vänta till nästa möte. Den är avgjord först när alla ordinarie ledamöter har svarat och ingen har sagt nej.

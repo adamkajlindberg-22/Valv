@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Falt, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
-  arOrdinarie, hamtaBeslut, hamtaFakturor, hamtaGenomfordaBeslut, hamtaNamn, hamtaRevisorsfragor, lokalIdag, stallRevisorsfraga,
-  svaraRevisorsfraga, taTillbakaRevisorsfraga, type LiveBeslut, type LiveFaktura, type Mig, type Revisorsfraga,
+  arOrdinarie, hamtaAllaFakturor, hamtaBeslut, hamtaGenomfordaBeslut, hamtaNamn, hamtaRevisorsfragor, lokalIdag, stallRevisorsfraga,
+  svaraRevisorsfraga, taTillbakaRevisorsfraga, type Fakturarad, type LiveBeslut, type Mig, type Revisorsfraga,
 } from './data'
 import { skydda } from './hjalp'
 import { FelRad } from './FelRad'
@@ -35,7 +35,6 @@ ${rader}
 export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; foreningId: string; foreningNamn: string; las: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Revisorsfraga[] | null>(null)
-  const [fakturor, setFakturor] = useState<LiveFaktura[]>([])
   const [beslut, setBeslut] = useState<LiveBeslut[]>([])
   const [namnen, setNamnen] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
@@ -48,12 +47,12 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
 
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaRevisorsfragor(foreningId), hamtaFakturor(foreningId).catch(() => [] as LiveFaktura[]),
+    Promise.all([hamtaRevisorsfragor(foreningId),
       hamtaBeslut(foreningId).catch(() => [] as LiveBeslut[]), hamtaGenomfordaBeslut(foreningId).catch(() => [] as LiveBeslut[])])
-      .then(async ([q, f, b, g]) => {
+      .then(async ([q, b, g]) => {
         const ids = [...new Set(q.flatMap((x) => [x.stalldAv, x.svaradAv]).filter((x): x is string => !!x))]
         const n = await hamtaNamn(ids).catch(() => ({} as Record<string, string>))
-        if (!borta) { setLista(q); setFakturor(f); setBeslut([...b, ...g]); setNamnen(n); setFel('') }
+        if (!borta) { setLista(q); setBeslut([...b, ...g]); setNamnen(n); setFel('') }
       }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
@@ -73,7 +72,7 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
   }
 
   if (ny && kanFraga) {
-    return <NyFraga foreningId={foreningId} fakturor={fakturor} beslut={beslut} fran={fran}
+    return <NyFraga foreningId={foreningId} beslut={beslut} fran={fran}
       klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
   }
 
@@ -174,7 +173,7 @@ function SvaraForm({ q, avbryt, klar }: { q: Revisorsfraga; avbryt: () => void; 
   )
 }
 
-function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: string; fakturor: LiveFaktura[]; beslut: LiveBeslut[]; fran: string; klar: (text?: string) => void }) {
+function NyFraga({ foreningId, beslut, fran, klar }: { foreningId: string; beslut: LiveBeslut[]; fran: string; klar: (text?: string) => void }) {
   const franFaktura = fran.startsWith('faktura:') ? fran.slice(8) : ''
   const franBeslut = fran.startsWith('beslut:') ? fran.slice(7) : ''
   type Slag = 'allmant' | 'faktura' | 'beslut'
@@ -185,6 +184,21 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
   const [vilketBeslut, setVilketBeslut] = useState(forra?.vilketBeslut ?? franBeslut)
   const [text, setText] = useState(forra?.text ?? '')
   const slang = useUtkast(nyckel, { slag, faktura, vilketBeslut, text }, text.trim() !== '')
+  // Alla fakturor, också de som betalades för länge sedan. De hämtas först när frågan gäller en faktura.
+  const [fakturor, setFakturor] = useState<Fakturarad[] | null>(null)
+  const [fakturafel, setFakturafel] = useState('')
+  const [forsok, setForsok] = useState(0)
+  const [sokt, setSokt] = useState('')
+  useEffect(() => {
+    if (slag !== 'faktura' || fakturor) return
+    let borta = false
+    hamtaAllaFakturor(foreningId).then((l) => { if (!borta) { setFakturor(l); setFakturafel('') } }, (e) => { if (!borta) setFakturafel(felText(e)) })
+    return () => { borta = true }
+  }, [slag, fakturor, foreningId, forsok])
+  const sokord = sokt.trim().toLocaleLowerCase('sv').split(/\s+/).filter(Boolean)
+  const traffar = (fakturor ?? []).filter((f) => { const allt = `${f.leverantor} ${f.fakturanummer} ${Math.round(f.belopp)} ${f.forfaller}`.toLocaleLowerCase('sv'); return sokord.every((o) => allt.includes(o)) })
+  // Den valda fakturan står kvar i listan även när sökningen gäller något annat.
+  const valbara = faktura && !traffar.some((f) => f.id === faktura) ? [...(fakturor ?? []).filter((f) => f.id === faktura), ...traffar] : traffar
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const spara = async (e: React.FormEvent) => {
@@ -212,12 +226,21 @@ function NyFraga({ foreningId, fakturor, beslut, fran, klar }: { foreningId: str
           </select>
         </Falt>
         {slag === 'faktura' && (
-          <Falt etikett="Faktura" hjalp={fakturor.length === 0 ? 'Det finns inga fakturor att välja. Välj Något allmänt och skriv vilken faktura du menar.' : 'Fakturor som väntar, är spärrade eller har attesterats den senaste tiden.'}>
-            <select className={inmatning} required value={faktura} onChange={(e) => setFaktura(e.target.value)}>
-              <option value="">Välj faktura</option>
-              {fakturor.map((f) => <option key={f.id} value={f.id}>{f.leverantor}, faktura {f.fakturanummer}, {kr(f.belopp)}</option>)}
-            </select>
-          </Falt>
+          fakturafel ? <Kort ton="varning"><p className="font-bold">Fakturorna gick inte att hämta. {fakturafel}</p><div className="mt-4"><Knapp onClick={() => { setFakturafel(''); setForsok((v) => v + 1) }}>Försök igen</Knapp></div></Kort>
+            : !fakturor ? <Skelett rader={1} />
+            : <>
+              {fakturor.length > 12 && (
+                <Falt etikett="Sök bland fakturorna" hjalp="Skriv leverantören, numret eller beloppet.">
+                  <input type="search" className={inmatning} value={sokt} onChange={(e) => setSokt(e.target.value)} />
+                </Falt>
+              )}
+              <Falt etikett="Faktura" hjalp={fakturor.length === 0 ? 'Det finns inga fakturor i Styrsam än. Välj Något allmänt.' : sokord.length > 0 ? (traffar.length === 0 ? 'Ingen faktura passar sökningen.' : traffar.length === 1 ? 'En faktura passar sökningen.' : `${traffar.length} fakturor passar sökningen.`) : 'Alla fakturor som har lagts in, den senaste först.'}>
+                <select className={inmatning} required value={faktura} onChange={(e) => setFaktura(e.target.value)}>
+                  <option value="">Välj faktura</option>
+                  {valbara.map((f) => <option key={f.id} value={f.id}>{f.leverantor}, faktura {f.fakturanummer}, {kr(f.belopp)}, förfaller {datumMedAr(f.forfaller)}</option>)}
+                </select>
+              </Falt>
+            </>
         )}
         {slag === 'beslut' && (
           <Falt etikett="Beslut" hjalp={beslut.length === 0 ? 'Det finns inga beslut att välja. Välj Något allmänt och skriv vilket beslut du menar.' : undefined}>

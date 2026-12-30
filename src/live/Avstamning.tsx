@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Falt, Ikon, inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
-import { avkoda, FORKLARING, gissaForklaring, lasTabell, lasUtbetalningar, type Forklaringstyp, type Kolumnval, type Lasning, type Tabell } from './bank'
-import { arAvvikelse, behoverForklaring, forklaraBetalningar, hamtaAvstamning, hamtaNamn, lokalIdag, sparaAvstamning, type Avstamning, type Bankrad, type Fakturanamn } from './data'
+import { Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, useApp, useFler } from '../ui'
+import { FORKLARING, gissaForklaring, gruppnyckel, lasFil, lasUtbetalningar, type Forklaringstyp, type Kolumnval, type Lasning, type Tabell } from './bank'
+import { arAvvikelse, behoverForklaring, betaldEnligtBanken, forklaraBetalningar, hamtaAvstamning, hamtaNamn, jamforBetalningar, lokalIdag, luckor, sparaAvstamning, taBortAvstamning, type Avstamning, type Avstamningsdata, type Bankrad, type Fakturanamn } from './data'
 import { datumIhop as datumMedAr, felText, kr } from './text'
 
 // Avstämning mot banken. Styrsam ser vad styrelsen har attesterat, men inte vad som har lämnat kontot.
@@ -16,25 +16,46 @@ export function avvikelseText(r: Bankrad, f: Fakturanamn): string {
   const fa = r.fakturaId ? f[r.fakturaId] : null
   const vem = fa ? `fakturan från ${fa.leverantor} (nummer ${fa.nummer})` : 'fakturan'
   const delar: string[] = []
-  if (r.utfall === 'inte_attesterad') delar.push(fa?.status === 'avvisad' ? `Betald, men ${vem} är avvisad av styrelsen.` : `Betald, men ${vem} är inte attesterad.`)
+  // Fakturan kan ha attesterats efter att kontoutdraget lästes in. Då säger raden det som är sant nu.
+  if (r.utfall === 'inte_attesterad') delar.push(fa?.status === 'avvisad' ? `Betald, men ${vem} är avvisad av styrelsen.` : fa?.status === 'attesterad' ? `Betald innan ${vem} var attesterad.` : `Betald, men ${vem} är inte attesterad.`)
   if (r.utfall === 'fore_attest') delar.push(`Betald innan ${vem} var attesterad.`)
   if (r.utfall === 'dubbel') delar.push(`Samma belopp som ${vem}, som redan har en betalning. Den kan vara betald två gånger.`)
+  if (r.annatBankgiro && r.paradPa === 'belopp') delar.push(`Samma belopp som ${vem}.`)
   if (r.annatBankgiro) delar.push(`Bankens text nämner bankgiro ${r.annatBankgiro}, men fakturan har ${fa?.bankgiro ?? 'ett annat'}.`)
   if (r.varnat) delar.push('Bankgirot finns på Styrsams lista över bankgiron som andra föreningar har varnat för.')
   return delar.join(' ')
 }
 
-// Utbetalningar utan faktura med samma text från banken förklaras tillsammans.
-const nyckel = (t: string) => t.toLowerCase().replace(/[\d\-./:]+/g, ' ').replace(/\s+/g, ' ').trim() || 'utan text'
+// En faktura med samma belopp är bara en ledtråd. Styrelsen avgör om det är den.
+export function ledtradText(r: Bankrad, f: Fakturanamn): string | null {
+  const fa = r.utfall === 'utan_faktura' && r.fakturaId ? f[r.fakturaId] : null
+  if (!fa) return null
+  const lage = fa.status === 'avvisad' ? ', som styrelsen har avvisat' : fa.status === 'attesterad' ? ', som redan har en betalning' : ', som inte är attesterad'
+  return `Samma belopp som fakturan från ${fa.leverantor} (nummer ${fa.nummer})${lage}. Bankens text säger inte om det är den.`
+}
+
+// Fakturor som är markerade som betalda i Styrsam men saknas i kontoutdraget för de dagarna. Betalningen kan ha en
+// framtida dag i banken, så fakturan räknas först fem dagar efter både förfallodagen och dagen den markerades.
+export function saknasIBanken(d: Avstamningsdata): { id: string; leverantor: string; nummer: string; belopp: number; betald: string }[] {
+  const har = new Set(d.rader.filter((r) => r.fakturaId && r.utfall !== 'utan_faktura').map((r) => r.fakturaId))
+  const plus = (dag: string, n: number) => new Date(Date.parse(dag + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+  return Object.entries(d.fakturor).flatMap(([id, f]) => {
+    if (!f.betald || har.has(id)) return []
+    const sist = plus(f.betald > f.forfaller ? f.betald : f.forfaller, 5)
+    return d.avstamningar.some((a) => a.fran <= f.betald! && a.till >= sist) ? [{ id, leverantor: f.leverantor, nummer: f.nummer, belopp: f.belopp, betald: f.betald }] : []
+  }).sort((a, b) => b.betald.localeCompare(a.betald))
+}
 
 export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela, meddelaFel } = useApp()
-  const [data, setData] = useState<{ avstamningar: Avstamning[]; rader: Bankrad[]; fakturor: Fakturanamn } | null>(null)
+  const [data, setData] = useState<Avstamningsdata | null>(null)
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
   const [laser, setLaser] = useState(false)
   const [forklarar, setForklarar] = useState<string | null>(null)
+  const [arbetar, setArbetar] = useState('')
+  const [tarBort, setTarBort] = useState<string | null>(null)
 
   useEffect(() => {
     let borta = false
@@ -52,20 +73,32 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
   const utan = oforklarade.filter((r) => !arAvvikelse(r))
   const grupper = useMemo(() => {
     const m = new Map<string, Bankrad[]>()
-    for (const r of utan) m.set(nyckel(r.text), [...(m.get(nyckel(r.text)) ?? []), r])
+    // En rad med en ledtråd står för sig själv, så att ledtråden hör till rätt rad.
+    for (const r of utan) { const k = r.fakturaId ? r.id : gruppnyckel(r.text); m.set(k, [...(m.get(k) ?? []), r]) }
     return [...m.entries()].map(([k, l]) => ({ k, l })).sort((a, b) => summa(b.l) - summa(a.l))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data])
   const forklarade = rader.filter((r) => r.forklarad)
   const stammer = rader.filter((r) => !behoverForklaring(r))
   const senast = data?.avstamningar.map((a) => a.till).sort().at(-1) ?? null
+  const hal = luckor(data?.avstamningar ?? [])
+  // Banken visar att fakturan är betald, men ingen har markerat den i Styrsam.
+  const omarkerade = data?.betalarSjalv ? rader.filter((r) => r.fakturaId && r.paradPa !== 'belopp' && (r.utfall === 'attesterad' || r.utfall === 'fore_attest') && data.fakturor[r.fakturaId]?.status === 'attesterad' && !data.fakturor[r.fakturaId]?.betald) : []
+  const saknas = data?.betalarSjalv ? saknasIBanken(data) : []
+  const { visas: stammerN, knapp: stammerFler } = useFler(stammer.length)
+  const { visas: forklaradeN, knapp: forklaradeFler } = useFler(forklarade.length)
+  const gor = async (vad: string, f: () => Promise<string>) => {
+    setArbetar(vad)
+    try { meddela(await f()); setVersion((v) => v + 1) } catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`) }
+    setArbetar('')
+  }
 
   if (laser) {
     return <Inlasning foreningId={foreningId} klar={(text) => { setLaser(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
   }
 
-  const forklaring = (ids: string[], forslag: Forklaringstyp | null, kravText: boolean) => (
-    <Forklara ids={ids} forslag={forslag} kravText={kravText} stang={() => setForklarar(null)}
+  const forklaring = (ids: string[], forslag: Forklaringstyp | null, kravText: boolean, forut = '') => (
+    <Forklara ids={ids} forslag={forslag} kravText={kravText} forut={forut} stang={() => setForklarar(null)}
       klar={(n) => { setForklarar(null); meddela(n === 1 ? 'Förklaringen är sparad.' : `Förklaringen är sparad för ${n} utbetalningar.`); setVersion((v) => v + 1) }} fel={meddelaFel} />
   )
 
@@ -75,8 +108,8 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
         ingress={`Läs in kontoutdraget från banken, så jämför Styrsam varje utbetalning från ${foreningNamn} med de attesterade fakturorna.`}
         forklaring={<>
           <p>Styrsam ser vad styrelsen har attesterat, men inte vad som faktiskt har lämnat kontot. Avstämningen stänger den luckan. Den visar betalningar som saknar attest, betalningar som gjordes innan fakturan var attesterad och belopp som kan ha betalats två gånger.</p>
-          <p>Så gör du: logga in i internetbanken, öppna föreningens konto och ta ut kontohändelserna som en fil. Den brukar heta CSV eller textfil. Välj sedan filen här.</p>
-          <p>Filen läses på din egen dator. Styrsam sparar bara utbetalningarna: dag, belopp och bankens text. Insättningar, saldo och kontonummer lämnar aldrig datorn. Styrsam loggar aldrig in i banken och flyttar aldrig pengar.</p>
+          <p>Så gör du: logga in i internetbanken, öppna föreningens konto och ta ut kontohändelserna som en fil. CSV, text och Excel går bra. Välj sedan filen här.</p>
+          <p>Filen läses på din egen dator. Styrsam sparar bara utbetalningarna: dag, belopp och bankens text. Insättningar och saldo lämnar aldrig datorn, och kontonummer och personnummer som Styrsam känner igen tas bort ur texten. Styrsam loggar aldrig in i banken och flyttar aldrig pengar.</p>
           <p>Revisorn kan läsa avstämningen men inte ändra den. Den står också i kontrollrapporten.</p>
         </>} />
       {fel && <Kort ton="varning"><p className="font-bold">{fel}</p><div className="mt-4"><Knapp onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></div></Kort>}
@@ -87,6 +120,25 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
             {farSkriva && <Knapp variant="primar" onClick={() => setLaser(true)}>Läs in ett kontoutdrag</Knapp>}
             {senast && <p className="text-muted" data-test="avst-senast">Avstämt till och med {datumMedAr(senast)}.</p>}
           </div>
+
+          {hal.length > 0 && (
+            <Kort>
+              <p className="font-bold" data-test="avst-lucka">Det saknas dagar mellan kontoutdragen</p>
+              <p className="mt-1 max-w-prose text-muted">{hal.map((h) => `${datumMedAr(h.fran)} till ${datumMedAr(h.till)}`).join(' och ')} finns inte i något inläst kontoutdrag. Hände något på kontot de dagarna är det inte avstämt.</p>
+            </Kort>
+          )}
+
+          {omarkerade.length > 0 && farSkriva && (
+            <Kort>
+              <p className="font-bold" data-test="avst-omarkerade">{omarkerade.length === 1 ? 'En faktura är betald enligt banken' : `${omarkerade.length} fakturor är betalda enligt banken`}, men inte markerad{omarkerade.length === 1 ? '' : 'e'} som betald{omarkerade.length === 1 ? '' : 'a'} i Styrsam</p>
+              <ul className="mt-2 space-y-1">
+                {omarkerade.slice(0, 5).map((r) => <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-6"><span className="min-w-0">{data.fakturor[r.fakturaId!].leverantor}, faktura {data.fakturor[r.fakturaId!].nummer}, betald {datumMedAr(r.datum)}</span><span className="tabular-nums">{kr(r.belopp)}</span></li>)}
+              </ul>
+              {omarkerade.length > 5 && <p className="mt-1 text-muted">Och {omarkerade.length - 5} till.</p>}
+              <div className="utskrift-dold mt-4"><Knapp disabled={!!arbetar} onClick={() => gor('betalda', async () => { const n = await betaldEnligtBanken(omarkerade.slice(0, 500).map((r) => r.id)); return n === 1 ? 'Fakturan är markerad som betald, med dagen från banken.' : `${n} fakturor är markerade som betalda, med dagen från banken.` })}>
+                {arbetar === 'betalda' ? 'Markerar' : omarkerade.length === 1 ? 'Markera den som betald' : 'Markera dem som betalda'}</Knapp></div>
+            </Kort>
+          )}
 
           {rader.length === 0 && (
             <Kort>
@@ -121,15 +173,24 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
           {grupper.length > 0 && (
             <section aria-labelledby="avst-utan" data-test="avst-utan">
               <h2 id="avst-utan" className="text-h3">Utan faktura i Styrsam: {antalText(utan.length, 'en utbetalning', 'utbetalningar')}</h2>
-              <p className="mt-1 max-w-prose text-muted">Det mesta här är vanliga saker som inte attesteras som fakturor, till exempel bankens avgifter, räntor och skatt. Säg vad varje sak är, så står den inte kvar nästa gång.</p>
+              <p className="mt-1 max-w-prose text-muted">Det mesta här är vanliga saker som inte attesteras som fakturor, till exempel bankens avgifter, räntor och skatt. Säg vad varje sak är, så försvinner den härifrån.</p>
+              {farSkriva && <div className="utskrift-dold mt-1"><Knapp variant="lank" disabled={!!arbetar} onClick={() => gor('jamfor', async () => { const n = await jamforBetalningar(foreningId); return n === 0 ? 'Jämförelsen är gjord. Inget har ändrats.' : n === 1 ? 'Jämförelsen är gjord. En utbetalning fick ett nytt svar.' : `Jämförelsen är gjord. ${n} utbetalningar fick ett nytt svar.` })}>{arbetar === 'jamfor' ? 'Jämför' : 'Har ni lagt in en faktura sedan dess? Jämför igen'}</Knapp></div>}
               <ul className="ark mt-3">
                 {grupper.map(({ k, l }) => (
-                  <li key={k} data-test="avst-grupp">
+                  <li key={k} data-test="avst-grupp" data-traff={l.length === 1 ? l[0].id : undefined}>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0"><span className="font-bold">{l[0].text || 'Ingen text från banken'}</span>{l.length > 1 ? `, ${l.length} utbetalningar` : `, ${datumMedAr(l[0].datum)}`}</p>
                       <p className="shrink-0 font-serif text-h4 font-semibold tabular-nums">{kr(summa(l))}</p>
                     </div>
-                    {l.length > 1 && <p className="mt-1 text-muted">{datumMedAr(l.at(-1)!.datum)} till {datumMedAr(l[0].datum)}</p>}
+                    {ledtradText(l[0], data.fakturor) && <p className="mt-1 max-w-prose" data-test="avst-ledtrad">{ledtradText(l[0], data.fakturor)}</p>}
+                    {l.length > 1 && (
+                      <details className="papper-oppen">
+                        <summary className="inline-flex min-h-12 cursor-pointer items-center text-muted underline decoration-line decoration-2 underline-offset-4">{datumMedAr(l.at(-1)!.datum)} till {datumMedAr(l[0].datum)}, visa alla {l.length}</summary>
+                        <ul className="mb-2 space-y-1">
+                          {l.map((r) => <li key={r.id} data-traff={r.id} className="flex flex-wrap items-baseline justify-between gap-x-6"><span className="min-w-0">{datumMedAr(r.datum)}. {r.text || 'Ingen text från banken'}</span><span className="tabular-nums">{kr(r.belopp)}</span></li>)}
+                        </ul>
+                      </details>
+                    )}
                     {farSkriva && (forklarar === k
                       ? forklaring(l.map((r) => r.id), gissaForklaring(l[0].text), false)
                       : <div className="utskrift-dold mt-2"><Knapp variant="lank" onClick={() => setForklarar(k)}>Säg vad det är<span className="sr-only">: {l[0].text}</span></Knapp></div>)}
@@ -147,16 +208,20 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
             <details className="papper-oppen" data-test="avst-stammer">
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Stämmer med en attesterad faktura: {antalText(stammer.length, 'en utbetalning', 'utbetalningar')}, {kr(summa(stammer))}</summary>
               <ul className="ark mt-3">
-                {stammer.map((r) => {
+                {stammer.slice(0, stammerN).map((r) => {
                   const fa = r.fakturaId ? data.fakturor[r.fakturaId] : null
                   return (
-                    <li key={r.id} data-traff={r.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                      <p className="min-w-0">{datumMedAr(r.datum)}. {fa ? `${fa.leverantor}, faktura ${fa.nummer}` : r.text}</p>
-                      <p className="shrink-0 tabular-nums">{kr(r.belopp)}</p>
+                    <li key={r.id} data-traff={r.id}>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                        <p className="min-w-0">{datumMedAr(r.datum)}. {fa ? `${fa.leverantor}, faktura ${fa.nummer}` : r.text}</p>
+                        <p className="shrink-0 tabular-nums">{kr(r.belopp)}</p>
+                      </div>
+                      {fa && <p className="text-help text-muted">Bankens text: {r.text || 'ingen'}.{r.paradPa === 'belopp' ? ' Bara beloppet och dagen stämmer, för texten nämner inte leverantören.' : ''}</p>}
                     </li>
                   )
                 })}
               </ul>
+              {stammerFler}
             </details>
           )}
 
@@ -164,7 +229,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
             <details className="papper-oppen" data-test="avst-forklarade">
               <summary className="inline-flex min-h-12 cursor-pointer items-center font-bold underline decoration-line decoration-2 underline-offset-4">Förklarade: {antalText(forklarade.length, 'en utbetalning', 'utbetalningar')}, {kr(summa(forklarade))}</summary>
               <ul className="ark mt-3">
-                {forklarade.map((r) => (
+                {forklarade.slice(0, forklaradeN).map((r) => (
                   <li key={r.id} data-traff={r.id}>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                       <p className="min-w-0">{datumMedAr(r.datum)}. {r.text || 'Ingen text från banken'}</p>
@@ -172,10 +237,29 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
                     </div>
                     {arAvvikelse(r) && <p className="mt-1 max-w-prose">{avvikelseText(r, data.fakturor)}</p>}
                     <p className="mt-1 max-w-prose text-muted">{r.forklaringTyp ? FORKLARING[r.forklaringTyp] : ''}{r.forklaring ? `. ${r.forklaring}` : ''}. Förklarat av {r.forklaradAv ? namn[r.forklaradAv] ?? 'en ledamot' : 'en ledamot'} {datumMedAr(r.forklarad!)}.</p>
+                    {farSkriva && (forklarar === r.id
+                      ? forklaring([r.id], r.forklaringTyp, arAvvikelse(r), r.forklaring ?? '')
+                      : <div className="utskrift-dold"><Knapp variant="lank" onClick={() => setForklarar(r.id)}>Ändra förklaringen<span className="sr-only">: {r.text}, {kr(r.belopp)}</span></Knapp></div>)}
                   </li>
                 ))}
               </ul>
+              {forklaradeFler}
             </details>
+          )}
+
+          {saknas.length > 0 && (
+            <section aria-labelledby="avst-saknas" data-test="avst-saknas">
+              <h2 id="avst-saknas" className="text-h3">Markerade som betalda, men saknas i banken: {antalText(saknas.length, 'en faktura', 'fakturor')}</h2>
+              <p className="mt-1 max-w-prose text-muted">Kontoutdraget täcker dagen då {saknas.length === 1 ? 'fakturan' : 'fakturorna'} markerades som betald{saknas.length === 1 ? '' : 'a'}, men ingen utbetalning passar. Kontrollera att betalningen gick iväg, och från rätt konto.</p>
+              <ul className="ark mt-3">
+                {saknas.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <p className="min-w-0">{s.leverantor}, faktura {s.nummer}. Markerad som betald {datumMedAr(s.betald)}.</p>
+                    <p className="shrink-0 tabular-nums">{kr(s.belopp)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {data.avstamningar.length > 0 && (
@@ -186,6 +270,9 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
                   <li key={a.id} data-test="avst-fil">
                     <p><span className="font-bold">{datumMedAr(a.fran)} till {datumMedAr(a.till)}.</span> {antalText(a.antal, 'En utbetalning', 'utbetalningar')}, {kr(a.summa)}{a.nya < a.antal ? `. ${a.antal - a.nya === 1 ? 'En av dem fanns redan inläst' : `${a.antal - a.nya} av dem fanns redan inlästa`}` : ''}.</p>
                     <p className="text-muted">Inläst {datumMedAr(a.skapad)} av {a.skapadAv ? namn[a.skapadAv] ?? 'en ledamot' : 'en ledamot'}.</p>
+                    {farSkriva && (tarBort === a.id ? <TaBort a={a} data={data} arbetar={arbetar === a.id} stang={() => setTarBort(null)}
+                      gor={() => gor(a.id, async () => { const n = await taBortAvstamning(a.id); setTarBort(null); return `Kontoutdraget är borttaget, med ${antalText(n, 'en utbetalning', 'utbetalningar')}.` })} />
+                      : <Mer om={`kontoutdraget ${datumMedAr(a.fran)} till ${datumMedAr(a.till)}`}><Knapp variant="lank" onClick={() => setTarBort(a.id)}>Ta bort inläsningen</Knapp></Mer>)}
                   </li>
                 ))}
               </ul>
@@ -199,9 +286,27 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
   )
 }
 
-function Forklara({ ids, forslag, kravText, stang, klar, fel }: { ids: string[]; forslag: Forklaringstyp | null; kravText: boolean; stang: () => void; klar: (n: number) => void; fel: (t: string) => void }) {
+// Fel fil, eller fel konto. Det som försvinner sägs innan.
+function TaBort({ a, data, arbetar, stang, gor }: { a: Avstamning; data: Avstamningsdata; arbetar: boolean; stang: () => void; gor: () => void }) {
+  const egna = data.rader.filter((r) => r.avstamningId === a.id)
+  const forklarade = egna.filter((r) => r.forklarad).length
+  const overlapp = data.avstamningar.some((b) => b.id !== a.id && b.skapad > a.skapad && b.nya < b.antal && b.fran <= a.till && b.till >= a.fran)
+  return (
+    <div className="utskrift-dold mt-2 rounded-card border border-kontroll p-4" data-test="avst-ta-bort">
+      <p className="font-bold">Ta bort kontoutdraget ur Styrsam?</p>
+      <p className="mt-1 max-w-prose">{antalText(egna.length, 'En utbetalning', 'utbetalningar')} försvinner{forklarade > 0 ? `, och ${antalText(forklarade, 'en förklaring', 'förklaringar')} med ${egna.length === 1 ? 'den' : 'dem'}` : ''}. Banken påverkas inte. I loggen står det att inläsningen togs bort och av vem.</p>
+      {overlapp && <p className="mt-1 max-w-prose">Ett annat inläst kontoutdrag täcker samma dagar. Läs in det igen efteråt, för de gemensamma utbetalningarna följer med det här.</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Knapp variant="fara" disabled={arbetar} onClick={gor}>{arbetar ? 'Tar bort' : 'Ta bort'}</Knapp>
+        <Knapp variant="lank" onClick={stang}>Behåll</Knapp>
+      </div>
+    </div>
+  )
+}
+
+function Forklara({ ids, forslag, kravText, forut, stang, klar, fel }: { ids: string[]; forslag: Forklaringstyp | null; kravText: boolean; forut: string; stang: () => void; klar: (n: number) => void; fel: (t: string) => void }) {
   const [typ, setTyp] = useState<Forklaringstyp | null>(forslag)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(forut)
   const [brist, setBrist] = useState('')
   const [sparar, setSparar] = useState(false)
   const behoverText = kravText || typ === 'annat'
@@ -259,12 +364,9 @@ function Inlasning({ foreningId, klar }: { foreningId: string; klar: (text?: str
     if (input.current) input.current.value = ''
     if (!fil) return
     setFel(''); setTabell(null); setVal(null); setValjer(false); setFilnamn(fil.name)
-    if (/\.(xlsx?|pdf|ods|numbers)$/i.test(fil.name)) {
-      setFel('Styrsam läser kontoutdrag som textfil, till exempel CSV. Välj det formatet när du tar ut filen i internetbanken.'); return
-    }
     if (fil.size > 5 * 1024 * 1024) { setFel('Filen är större än 5 MB. Ta ut en kortare period från banken.'); return }
-    const t = lasTabell(avkoda(new Uint8Array(await fil.arrayBuffer())))
-    if (!t) { setFel('Styrsam kan inte läsa filen. Kontrollera att det är kontoutdraget från banken, sparat som CSV eller textfil.'); return }
+    const t = await fil.arrayBuffer().then((b) => lasFil(new Uint8Array(b)), () => ({ fel: 'Filen gick inte att öppna. Ligger den i ett moln, hämta ner den till datorn först.' }))
+    if ('fel' in t) { setFel(t.fel); return }
     setTabell(t); setVal(t.val); setValjer(!t.val)
   }
   const spara = async () => {
@@ -279,16 +381,16 @@ function Inlasning({ foreningId, klar }: { foreningId: string; klar: (text?: str
 
   return (
     <div data-test="avst-inlasning">
-      <Sidhuvud tillbaka={() => klar()} titel="Läs in ett kontoutdrag" ingress="Ta ut kontohändelserna som fil i internetbanken och välj filen här. Den läses på din egen dator." />
+      <Sidhuvud tillbaka={() => klar()} titel="Läs in ett kontoutdrag" ingress="Ta ut kontohändelserna som CSV, text eller Excel i internetbanken och välj filen här. Den läses på din egen dator." />
       <Kort>
         <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <input ref={input} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={(e) => valj(e.target.files)} className="peer sr-only" />
+          <input ref={input} type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={(e) => valj(e.target.files)} className="peer sr-only" />
           <span className="inline-flex min-h-12 cursor-pointer items-center rounded-knapp border border-kontroll bg-card px-5 font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
             {filnamn ? 'Välj en annan fil' : 'Välj kontoutdraget'}
           </span>
           {filnamn && <span className="break-all text-muted">{filnamn}</span>}
         </label>
-        <p className="mt-3 max-w-prose text-muted">Styrsam sparar bara utbetalningarna: dag, belopp och bankens text. Insättningar, saldo och kontonummer skickas aldrig.</p>
+        <p className="mt-3 max-w-prose text-muted">Styrsam sparar bara utbetalningarna: dag, belopp och bankens text. Insättningar och saldo skickas aldrig, och kontonummer och personnummer som Styrsam känner igen tas bort ur texten.</p>
 
         {fel && <p className="mt-5 flex items-start gap-2 font-bold text-err" role="alert"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{fel}</p>}
 

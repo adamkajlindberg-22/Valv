@@ -1,6 +1,8 @@
-// Läser bankens kontoutdrag som fil med kommatecken, semikolon eller tabb mellan kolumnerna.
+import { filslag, lasWebbtabell, lasXlsx } from './kalkyl.ts'
+
+// Läser bankens kontoutdrag: en textfil med kommatecken, semikolon eller tabb mellan kolumnerna, eller en Excel-fil.
 // Allt sker i webbläsaren. Bara utbetalningarna skickas vidare till Styrsam: datum, belopp och bankens text.
-// Insättningar, saldon och kontonummer lämnar aldrig datorn.
+// Insättningar och saldon lämnar aldrig datorn. Kontonummer och personnummer som går att känna igen tas bort ur texten.
 
 export type Utbetalning = { datum: string; belopp: number; text: string }
 export type Kolumnval = { datum: number; belopp: number; ut?: number; text: number[] }
@@ -99,13 +101,17 @@ const R = {
   belopp: /^(belopp|summa|amount)/i,
   ut: /^(uttag|debet|utbetal|ut$)/i,
   saldo: /saldo|balance/i,
-  text: /text|beskrivning|meddelande|referens|mottagare|rubrik|namn|specifikation|transaktionstyp|avs[äa]ndare/i,
+  text: /text|beskrivning|meddelande|referens|mottagare|rubrik|namn|specifikation|transaktionstyp/i,
+  konto: /mottagare|konto/i,
 }
 
 // Hittar raden med rubriker och vilka kolumner som är datum, belopp och text.
 export function lasTabell(text: string): Tabell | null {
   const skilje = hittaSkilje(text)
-  const alla = text.split(/\r?\n/).filter((r) => r.trim()).map((r) => delaRad(r, skilje))
+  return tabellAv(text.split(/\r?\n/).filter((r) => r.trim()).map((r) => delaRad(r, skilje)))
+}
+
+function tabellAv(alla: string[][]): Tabell | null {
   if (alla.length < 2) return null
   let start = -1
   for (let i = 0; i < Math.min(alla.length, 15); i++) {
@@ -134,6 +140,27 @@ export function lasTabell(text: string): Tabell | null {
   }
 }
 
+// Läser filen som den är: text, Excel eller en webbsida som banken har döpt till .xls.
+export async function lasFil(bytes: Uint8Array): Promise<Tabell | { fel: string }> {
+  const slag = filslag(bytes)
+  if (slag === 'pdf') return { fel: 'En pdf går inte att läsa av. Ta ut kontohändelserna som CSV, text eller Excel i internetbanken.' }
+  if (slag === 'gammal') return { fel: 'Filen är sparad i ett äldre Excel-format. Öppna den i kalkylprogrammet, välj Spara som och CSV eller xlsx, och välj den nya filen här.' }
+  try {
+    if (slag === 'text') return lasTabell(avkoda(bytes)) ?? { fel: 'Styrsam kan inte läsa filen. Kontrollera att det är kontoutdraget från banken, sparat som CSV, text eller Excel.' }
+    const tabeller = (slag === 'xlsx' ? await lasXlsx(bytes) : lasWebbtabell(avkoda(bytes))).map(tabellAv).filter((t): t is Tabell => !!t)
+    return tabeller.find((t) => t.val) ?? tabeller[0] ?? { fel: 'Det finns ingen tabell i filen. Kontrollera att det är kontoutdraget från banken.' }
+  } catch {
+    return { fel: 'Excel-filen gick inte att öppna. Ta ut kontoutdraget som CSV eller text i internetbanken i stället.' }
+  }
+}
+
+// Mottagarens kontonummer behövs inte för jämförelsen, och ett personkonto är någons personnummer. Bankgiron får stå kvar.
+export function rentext(rubrik: string, cell: string): string {
+  const t = cell.replace(/\s+/g, ' ').trim()
+  if (R.konto.test(rubrik) && /^[\d\s,.-]+$/.test(t) && t.replace(/\D/g, '').length >= 9) return ''
+  return t.replace(/(^|\D)(?:19|20)?\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-+]\d{4}(?!\d)/g, '$1personnummer')
+}
+
 const dagar = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5)
 
 // Plockar ut utbetalningarna. idag är dagens datum, så att en fil med framtida datum stoppas.
@@ -149,7 +176,7 @@ export function lasUtbetalningar(t: Tabell, val: Kolumnval, idag: string): Lasni
     // Med en egen kolumn för uttag är varje belopp där en utbetalning. Annars är utbetalningar de med minus.
     const ut = val.ut != null ? (b != null && b !== 0 ? Math.abs(b) : 0) : (b! < 0 ? -b! : 0)
     if (ut <= 0) { insattningar++; continue }
-    const text = [...new Set(val.text.map((k) => (r[k] ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean))].join(' ').slice(0, 140)
+    const text = [...new Set(val.text.map((k) => rentext(t.rubriker[k] ?? '', r[k] ?? '')).filter(Boolean))].join(' ').slice(0, 140)
     rader.push({ datum, belopp: Math.round(ut * 100) / 100, text })
   }
   if (!fran) return { fel: 'Styrsam hittar inga rader med datum i filen. Kontrollera att det är kontoutdraget från banken.' }
@@ -182,4 +209,15 @@ export function gissaForklaring(text: string): Forklaringstyp | null {
   if (/arvode|\bl[öo]n\b/.test(t)) return 'arvode'
   if (/autogiro|\bag\b/.test(t)) return 'autogiro'
   return null
+}
+
+// Utbetalningar som förklaras tillsammans: samma mottagare varje gång, även om datum och referensnummer skiljer sig.
+// Säger texten inte vem som fick pengarna, som Överföring 1234, hör bara helt lika texter ihop.
+const ALLMANT = /^(bg|bankgiro|bankgirot|bankgirobetalning|pg|plusgiro|överföring|overforing|girering|betalning|betalningar|internetbetalning|insättning|swish|autogiro|kortköp|kortkop|kort|internet|internetbanken|via|till|från|fran|ocr|ref|referens|faktura|fakt|nr|uttag|utbetalning|stående|egen|konto|mån|och|för|the|januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|okt|nov|dec|kvartal)$/
+export function gruppnyckel(text: string): string {
+  const hel = text.toLowerCase().replace(/\s+/g, ' ').trim()
+  const bg = /(?:bg|bankgiro)[ :.]*(\d{3,4}-?\d{4})(?!\d)/.exec(hel)?.[1].replace('-', '')
+  const ord = hel.replace(/[^a-zåäöéü]+/g, ' ').trim().split(' ').filter((o) => o.length >= 2 && !ALLMANT.test(o))
+  if (ord.join('').length < 3) return bg ? `bg ${bg}` : hel || 'utan text'
+  return [...ord, ...(bg ? [bg] : [])].join(' ')
 }

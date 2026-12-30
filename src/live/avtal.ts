@@ -30,9 +30,9 @@ export const periodText = (m: number) =>
 export type Avtalsval = { motpart: string; loper: 'forlangs' | 'upphor' | 'tillsvidare'; slut: string; tid: string; period: string }
 export const tomtAvtal: Avtalsval = { motpart: '', loper: 'forlangs', slut: '', tid: '3', period: '' }
 export const LOPER: Record<Avtalsval['loper'], string> = {
-  forlangs: 'Det förlängs av sig självt om ingen säger upp det',
+  forlangs: 'Det förlängs av sig självt',
   upphor: 'Det upphör',
-  tillsvidare: 'Det har ingen slutdag, utan löper tills vidare',
+  tillsvidare: 'Det löper tills vidare',
 }
 export const PERIODER = [1, 3, 6, 12, 24, 36, 60]
 

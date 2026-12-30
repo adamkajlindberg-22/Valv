@@ -2,7 +2,8 @@
 // Exemplen är skrivna för hand efter hur de fyra storbankernas filer brukar se ut. Riktiga filer från bankerna är inte provade.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { avkoda, delaRad, gissaForklaring, hittaSkilje, lasTabell, lasUtbetalningar, tolkaBelopp, tolkaDatum } from '../src/live/bank.ts'
+import { deflateRawSync } from 'node:zlib'
+import { avkoda, delaRad, gissaForklaring, gruppnyckel, hittaSkilje, lasFil, lasTabell, lasUtbetalningar, rentext, tolkaBelopp, tolkaDatum } from '../src/live/bank.ts'
 
 const las = (text, idag = '2026-12-31') => { const t = lasTabell(text); assert.ok(t?.val, 'kolumnerna hittades inte'); return lasUtbetalningar(t, t.val, idag) }
 
@@ -135,4 +136,71 @@ test('förslag på vad en utbetalning gäller', () => {
   assert.equal(gissaForklaring('Pris bankpaket'), 'bankavgift')
   assert.equal(gissaForklaring('Swish arvode'), 'arvode')
   assert.equal(gissaForklaring('Okänd mottagare'), null)
+})
+
+// Bygger en liten zip som kalkylprogrammen gör, med komprimerade delar.
+function xlsx(filer) {
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b }, u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b }
+  const lokala = [], centrala = []; let p = 0
+  for (const [namn, text] of Object.entries(filer)) {
+    const n = Buffer.from(namn), ra = Buffer.from(text), d = deflateRawSync(ra)
+    const huvud = Buffer.concat([u16(20), u16(0), u16(8), u16(0), u16(0), u32(0), u32(d.length), u32(ra.length), u16(n.length), u16(0)])
+    lokala.push(Buffer.concat([u32(0x04034b50), huvud, n, d]))
+    centrala.push(Buffer.concat([u32(0x02014b50), u16(20), huvud, u16(0), u16(0), u16(0), u32(0), u32(p), n]))
+    p += lokala.at(-1).length
+  }
+  const c = Buffer.concat(centrala)
+  return new Uint8Array(Buffer.concat([...lokala, c, u32(0x06054b50), u16(0), u16(0), u16(centrala.length), u16(centrala.length), u32(c.length), u32(p), u16(0)]))
+}
+const BLAD = `<?xml version="1.0"?><worksheet><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c></row>
+<row r="3"><c r="A3" t="s"><v>1</v></c><c r="B3" t="s"><v>2</v></c><c r="D3" t="s"><v>3</v></c><c r="E3" t="s"><v>4</v></c></row>
+<row r="4"><c r="A4" s="1"><v>46144</v></c><c r="B4" t="inlineStr"><is><t>R&#246;rjouren &amp; S&#246;ner</t></is></c><c r="D4" s="2"><v>-12500.499999999998</v></c><c r="E4"><v>90000</v></c></row>
+<row r="5"><c r="A5" s="1"><v>46145</v></c><c r="B5" t="s"><v>5</v></c><c r="C5"/><c r="D5" s="2"><v>4000</v></c><c r="E5"><v>94000</v></c></row>
+</sheetData></worksheet>`
+const DELAR = {
+  'xl/worksheets/sheet1.xml': BLAD,
+  'xl/sharedStrings.xml': '<sst><si><t>Kontoutdrag</t></si><si><t>Bokföringsdag</t></si><si><r><t>Te</t></r><r><t>xt</t></r></si><si><t>Belopp</t></si><si><t>Saldo</t></si><si><t>Avgift</t></si></sst>',
+  'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/></numFmts><cellStyleXfs><xf numFmtId="0"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="4"/></cellXfs></styleSheet>',
+}
+
+test('en Excel-fil läses med riktiga datum och belopp', async () => {
+  const t = await lasFil(xlsx(DELAR))
+  assert.ok(t.val, JSON.stringify(t))
+  const l = lasUtbetalningar(t, t.val, '2026-12-31')
+  assert.deepEqual(l.rader, [{ datum: '2026-05-02', belopp: 12500.5, text: 'Rörjouren & Söner' }])
+  assert.equal(l.insattningar, 1)
+})
+
+test('en webbsida som heter xls läses som en tabell', async () => {
+  const html = '<html><body><table><tr><td>Konto</td></tr></table><table><tr><th>Bokföringsdatum<th>Text<th>Belopp</tr><tr><td>2026-05-02</td><td>St&auml;dbolaget</td><td>-4&nbsp;500,00</td></tr></table></body></html>'
+  const t = await lasFil(new TextEncoder().encode(html))
+  assert.deepEqual(lasUtbetalningar(t, t.val, '2026-12-31').rader, [{ datum: '2026-05-02', belopp: 4500, text: 'Städbolaget' }])
+})
+
+test('filer som inte går att läsa får ett råd', async () => {
+  assert.match((await lasFil(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1]))).fel, /Spara som/)
+  assert.match((await lasFil(new TextEncoder().encode('%PDF-1.7'))).fel, /pdf/)
+  assert.match((await lasFil(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]))).fel, /gick inte att öppna/)
+  assert.match((await lasFil(new TextEncoder().encode('Hej'))).fel, /kan inte läsa/)
+})
+
+test('kontonummer och personnummer följer inte med, men bankgiron gör det', () => {
+  const fil = ['Bokföringsdag;Belopp;Avsändare;Mottagare;Namn;Rubrik;Saldo;Valuta', '2026/05/02;-1 200,00;1234 56 78901;3300 900101 1234;;Överföring 900101-1234;9 000,00;SEK',
+    '2026/05/03;-500,00;1234 56 78901;5050-1234;Rörjouren;Faktura 4711;8 500,00;SEK'].join('\n')
+  const l = las(fil)
+  assert.equal(l.rader[0].text, 'Överföring personnummer')
+  assert.equal(l.rader[1].text, '5050-1234 Rörjouren Faktura 4711')
+  assert.equal(rentext('Meddelande', '20260118001'), '20260118001')
+  assert.equal(rentext('Text', 'Org 556677-8899'), 'Org 556677-8899')
+})
+
+test('utbetalningar grupperas efter mottagaren', () => {
+  assert.equal(gruppnyckel('AUTOGIRO BREDBAND FASTIGHETSNÄT 2026-03'), gruppnyckel('Autogiro Bredband Fastighetsnät 2026-04'))
+  assert.equal(gruppnyckel('Bankavgift mars'), gruppnyckel('Bankavgift april'))
+  assert.notEqual(gruppnyckel('Överföring 1234 567'), gruppnyckel('Överföring 9876 543'))
+  assert.notEqual(gruppnyckel('BG 123-4567'), gruppnyckel('BG 999-1111'))
+  assert.equal(gruppnyckel('Bg 123-4567 ref 1'), gruppnyckel('BG 1234567 ref 2'))
+  assert.notEqual(gruppnyckel('Swish Anna Ek'), gruppnyckel('Swish Kim Berg'))
+  assert.equal(gruppnyckel(''), 'utan text')
 })

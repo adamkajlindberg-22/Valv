@@ -278,7 +278,7 @@ const DELAR = {
     // Avtalen: läggs in, ändras, sägs upp, ångras och tas bort.
     let s = await sida(b, { hash: 'dokument' })
     const rad = (namn) => s.main.locator('[data-test=avtal-rad]').filter({ hasText: namn })
-    ok(/Annars förlängs det ett år/.test(ren(await rad('Lindgrens').first().innerText())), 'avtalet säger vad som händer om ingen säger upp det')
+    ok(/Annars förlängs det med ett år/.test(ren(await rad('Lindgrens').first().innerText())), 'avtalet säger vad som händer om ingen säger upp det')
     await rad('Lyftkraft').locator('details.mer > summary').click(); await rad('Lyftkraft').getByRole('button', { name: /Ändra avtalet/ }).click(); await s.vanta(300)
     const form = s.main.locator('[data-test=andra-avtal]')
     await form.getByLabel('Vad som händer när avtalstiden är slut').selectOption('upphor'); await s.vanta(200)

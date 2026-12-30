@@ -395,7 +395,7 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
         'Dokument: alla dokument, i en mapp för varje sort. Det som låg i papperskorgen ligger i en egen mapp.',
         'Fakturor: bilderna och pdf:erna av fakturorna som styrelsen lade in.',
         'attestlista.csv: varje faktura med vem som attesterade och när. Den öppnas i ett kalkylprogram.',
-        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, kontrollerna av bankgiron, ärendena, avtalen, besluten, årets uppgifter, stämman med motionerna och loggen, så att ett annat system kan läsa in det.',
+        'styrsam-uppgifter.json: allt annat, som styrelsen, leverantörerna, kontrollerna av bankgiron, ärendena, avtalen, besluten, årets uppgifter, protokollen, stämman med motionerna och loggen, så att ett annat system kan läsa in det.',
         '',
         'Fakturor, attester och loggen är räkenskapsinformation och ska sparas i sju år. Protokoll, stadgar och årsredovisningar sparas så länge föreningen finns.',
         'Filen innehåller personuppgifter. Spara den på ett säkert ställe och dela den inte.',

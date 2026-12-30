@@ -82,7 +82,7 @@ export function BehorighetSida({ mig, foreningId, farSkriva }: { mig: Mig; foren
       )}
 
       {beh && farSkriva && (ny
-        ? <NyBehorighet foreningId={foreningId} upp={upp.filter((u) => harUppdragIdag(upp, u.personId, idag) && u.roll !== 'boende')} mig={mig}
+        ? <NyBehorighet foreningId={foreningId} upp={upp} idag={idag} mig={mig}
             klar={(text) => { setNy(false); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
         : <div className="mb-10"><Knapp variant={kvar.length ? 'sekundar' : 'primar'} onClick={() => setNy(true)}>Lägg in en behörighet</Knapp></div>)}
 
@@ -117,8 +117,11 @@ export function BehorighetSida({ mig, foreningId, farSkriva }: { mig: Mig; foren
   )
 }
 
-function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp: Uppdrag[]; mig: Mig; klar: (text: string) => void }) {
-  const personer = [...new Map(upp.map((u) => [u.personId, u.namn])).entries()]
+function NyBehorighet({ foreningId, upp, idag, mig, klar }: { foreningId: string; upp: Uppdrag[]; idag: string; mig: Mig; klar: (text: string) => void }) {
+  // Också den som har lämnat styrelsen går att välja: det är då en behörighet lätt blir kvar.
+  const alla = [...new Map(upp.filter((u) => u.roll !== 'boende').map((u) => [u.personId, u.namn])).entries()]
+  const lamnat = (id: string) => !harUppdragIdag(upp, id, idag)
+  const personer = [...alla.filter(([id]) => !lamnat(id)), ...alla.filter(([id]) => lamnat(id))]
   const [person, setPerson] = useState('')
   const [typ, setTyp] = useState<BehorighetTyp | ''>('')
   const [besk, setBesk] = useState('')
@@ -144,7 +147,7 @@ function NyBehorighet({ foreningId, upp, mig, klar }: { foreningId: string; upp:
         <Falt etikett="Vem">
           <select required className={inmatning} value={person} onChange={(e) => setPerson(e.target.value)}>
             <option value="">Välj person</option>
-            {personer.map(([id, n]) => <option key={id} value={id}>{id === mig.personId ? `${n} (du)` : n}</option>)}
+            {personer.map(([id, n]) => <option key={id} value={id}>{id === mig.personId ? `${n} (du)` : lamnat(id) ? `${n}, har inget uppdrag i dag` : n}</option>)}
           </select>
         </Falt>
         <Falt etikett="Vad">
@@ -173,6 +176,8 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
   const { ga, meddela, meddelaFel } = useApp()
   const [lev, setLev] = useState<Leverantor[] | null>(null)
   const [jav, setJav] = useState<{ jav: Jav[]; deklarationer: Javsdeklaration[] } | null>(null)
+  // Kopplingarna som är sparade. Avbryt går tillbaka till dem.
+  const sparade = (l: Jav[]) => Object.fromEntries(l.filter((x) => !x.upphort && x.personId === mig.personId).map((x) => [x.leverantorId, x.beskrivning]))
   const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
   const [val, setVal] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
@@ -188,7 +193,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
       .then(([l, j, s]) => {
         if (borta) return
         setLev(l.filter((x) => !x.blockerad)); setJav(j); setStyrelsen(s); setFel('')
-        setVal(Object.fromEntries(j.jav.filter((x) => !x.upphort && x.personId === mig.personId).map((x) => [x.leverantorId, x.beskrivning])))
+        setVal(sparade(j.jav))
       }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version, mig.personId])
@@ -262,7 +267,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
           {brist && <p className="mt-4 font-bold text-err" role="alert">{brist}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <Knapp type="submit" variant="primar" disabled={sparar}>{Object.keys(val).length === 0 ? 'Lämna deklarationen utan jäv' : 'Lämna deklarationen'}</Knapp>
-            {andrar && <Knapp variant="lank" onClick={() => setAndrar(false)}>Avbryt</Knapp>}
+            {andrar && <Knapp variant="lank" onClick={() => { setVal(sparade(jav?.jav ?? [])); setBrist(''); setAndrar(false) }}>Avbryt</Knapp>}
           </div>
         </form>
       )}

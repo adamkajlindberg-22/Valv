@@ -1966,7 +1966,7 @@ function Arenden({ mig, foreningId, foreningNamn, farSvara, farSkriva }: { mig: 
             <legend className="mb-2 font-bold">Visa</legend>
             <div className="flex flex-wrap gap-2">
               {([['alla', `Alla öppna, ${arenden.length}`], ['vantar', `Väntar på svar, ${vantarAntal}`], ...(minaAntal || bara === 'mina' ? [['mina', `Mina, ${minaAntal}`] as const] : [])] as const).map(([v, text]) => (
-                <label key={v} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-knapp border px-4 ${bara === v ? 'border-ink bg-card font-bold' : 'border-kontroll bg-card'}`}>
+                <label key={v} className={`flex min-h-13 cursor-pointer items-center gap-2 rounded-knapp border px-4 ${bara === v ? 'border-ink bg-card font-bold' : 'border-kontroll bg-card'}`}>
                   <input type="radio" name="bara" checked={bara === v} onChange={() => { setBara(v); setAntal(25) }} className="size-5 accent-[var(--c-ink)]" />{text}
                 </label>
               ))}

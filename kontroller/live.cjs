@@ -58,9 +58,9 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
       f.status = 'att_attestera'; f.sparr_skal = null; f.bankgiro_bekraftat_av = 'p1'; return svara(route, 204);
     }
     if (u.pathname === '/rest/v1/arenden' && m === 'GET') return svara(route, 200, arenden.filter((a) => a.status !== 'klart'));
-    if (u.pathname === '/rest/v1/arenden' && m === 'PATCH') {
+    if (u.pathname === '/rest/v1/rpc/avsluta_arende') {
       anrop.push('BODY ' + req.postData());
-      const id = u.searchParams.get('id').replace('eq.', ''); arenden.find((a) => a.id === id).status = 'klart';
+      arenden.find((a) => a.id === JSON.parse(req.postData()).p_arende).status = 'klart';
       return svara(route, 204);
     }
     if (u.pathname === '/rest/v1/foreningar') { const r = { formular_nyckel: NYCKEL }; return svara(route, 200, objekt ? r : [r]); }
@@ -81,7 +81,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   ok(await p.getByRole('heading', { name: 'Välkommen till Styrsam' }).isVisible() && await p.getByRole('button', { name: 'Logga in', exact: true }).isVisible(), 'det riktiga läget börjar med välkomsten och knappen Logga in, inte prototypen');
   await (async () => { const sb = p.locator('[data-test=valkommen]'); await sb.or(p.getByLabel('E-postadress')).first().waitFor().catch(() => {}); if (await sb.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Logga in', exact: true }).click(); })(); await p.getByLabel('E-postadress').fill('karin@exempel.se');
   await p.getByRole('button', { name: 'Skicka kod' }).click(); await p.waitForTimeout(500);
-  ok(await p.getByText(/Om karin@exempel.se är inbjuden till en styrelse/).isVisible(), 'koden skickas');
+  ok(await p.getByText(/Har du använt Styrsam förut med karin@exempel.se/).isVisible(), 'koden skickas');
   ok(anrop.some((a) => a.startsWith('POST /auth/v1/otp') && a.includes('redirect_to=' + encodeURIComponent(B))), 'appen ber Supabase om en kod, och länken i mejlet leder tillbaka till appen');
   await p.getByLabel('Koden från mejlet').fill('123 456');
   await p.getByRole('button', { name: 'Logga in' }).click(); await p.waitForTimeout(1200);
@@ -144,13 +144,13 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   const lampa = p.locator('li', { hasText: 'lägenhet 1102' });
   await lampa.getByRole('button', { name: 'Markera som klart' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/är klart och sparas om tio sekunder/).isVisible(), 'meddelandet säger vad som händer och när');
-  ok(!anrop.some((a) => a.startsWith('PATCH /rest/v1/arenden')), 'inget sparas under ångra-tiden');
+  ok(!anrop.some((a) => a.includes('rpc/avsluta_arende')), 'inget sparas under ångra-tiden');
   const tack = p.locator('li', { hasText: 'lägenhet 1301' });
   await tack.getByRole('button', { name: 'Markera som klart' }).click(); await p.waitForTimeout(400);
   await p.getByRole('button', { name: 'Ångra' }).click();
   await p.waitForTimeout(10800);
-  ok(anrop.some((a) => a.startsWith('PATCH /rest/v1/arenden?id=eq.a1')) && anrop.includes('BODY {"status":"klart"}'), 'efter tio sekunder sparas bara status, dagen sätts av databasen');
-  ok(!anrop.some((a) => a.startsWith('PATCH /rest/v1/arenden?id=eq.a3')), 'ångrat ärende sparas aldrig');
+  ok(anrop.includes('BODY {"p_arende":"a1"}'), 'efter tio sekunder avslutas ärendet, dagen sätts av databasen');
+  ok(!anrop.includes('BODY {"p_arende":"a3"}'), 'ångrat ärende sparas aldrig');
   ok(await p.locator('li', { hasText: 'lägenhet 1102' }).count() === 0, 'det klara ärendet försvinner ur listan');
   ok(await tack.getByRole('button', { name: 'Markera som klart' }).isVisible(), 'knappen kommer tillbaka efter ångra');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 390), 'ärendena får plats på mobilen');

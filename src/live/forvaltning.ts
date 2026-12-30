@@ -1,7 +1,8 @@
 import type { Protokoll, Uttag } from './data'
 import { aretsAnsokningar, type Ansokan } from './ansokan.ts'
 import { platsmening, type Plats, type Slag as Platsslag } from './platser.ts'
-import { raknaKontroll, type Period } from './kontroll.ts'
+import { arNu, arsnamn, period as arsperiod } from './budget.ts'
+import { bankutfall, raknaKontroll, stoppade, type Period } from './kontroll.ts'
 import { procent, summera } from './lan.ts'
 
 /* Underlag till förvaltningsberättelsen: det som Styrsam vet om året, sammanställt i text som styrelsen
@@ -142,16 +143,10 @@ export function raknaUnderlag(u: Uttag, protokoll: Protokoll[], period: Period, 
   const kontroll: string[] = []
   if (k.alla.antal > 0) {
     kontroll.push(`${antal(k.alla.antal, 'En faktura', 'fakturor')} på sammanlagt ${kr(k.alla.summa)} har lagts in i Styrsam, och ${k.attesterade.antal === k.alla.antal ? (k.alla.antal === 1 ? 'den är attesterad' : 'alla är attesterade') : k.attesterade.antal === 1 ? 'en av dem är attesterad' : `${k.attesterade.antal} av dem är attesterade`} enligt föreningens attestordning.`)
-    if (k.sparrar.length > 0) kontroll.push(`${k.sparrar.length === 1 ? 'En faktura stoppades' : `${k.sparrar.length} fakturor stoppades`} tills någon i styrelsen hade kontrollerat bankgirot med leverantören.`)
-    if (k.misstankta.length > 0) kontroll.push(`${k.misstankta.length === 1 ? 'En faktura avvisades' : `${k.misstankta.length} fakturor avvisades`} som misstänkt bedrägeri och betalades inte.`)
+    kontroll.push(...stoppade(k))
   }
-  // Avstämningarna mot banken: utbetalningar i perioden, och hur många som avvek.
-  const rader = u.bankrader.filter((r) => inom(dagAv(r.datum), period))
-  if (rader.length > 0) {
-    const avvek = rader.filter((r) => r.utfall === 'inte_attesterad' || r.utfall === 'fore_attest' || r.utfall === 'dubbel' || r.varnat === true || r.annat_bankgiro != null)
-    const utan = rader.filter((r) => (r.utfall !== 'attesterad' || r.varnat === true || r.annat_bankgiro != null) && r.forklarad == null)
-    kontroll.push(`${antal(rader.length, 'En utbetalning', 'utbetalningar')} från föreningens konto har jämförts med de attesterade fakturorna. ${avvek.length === 0 ? 'Ingen avvek.' : avvek.length === 1 ? 'En avvek.' : `${avvek.length} avvek.`}${utan.length > 0 ? ` ${utan.length === 1 ? 'En utbetalning saknar' : `${utan.length} utbetalningar saknar`} förklaring i dag.` : avvek.length > 0 ? ' Styrelsen har skrivit en förklaring till varje.' : ''}`)
-  }
+  // Avstämningen mot banken, med samma räkning som kontrollrapporten.
+  if (k.bank) kontroll.push(`${antal(k.bank.antal, 'En utbetalning', 'utbetalningar')} från föreningens konto har jämförts med de attesterade fakturorna. ${bankutfall(k.bank)}`)
   avsnitt.push({ id: 'kontroll', rubrik: 'Kontroll av fakturor och betalningar', rader: kontroll, tomt: 'Inga fakturor eller utbetalningar finns i Styrsam för perioden.' })
 
   return { period, avsnitt }
@@ -168,10 +163,13 @@ export function underlagText(u: Underlag, foreningNamn: string): string {
 }
 
 // Perioderna att välja mellan: förra kalenderåret och det här året hittills.
-export function underlagPerioder(idag: string): { id: string; namn: string; period: Period }[] {
-  const ar = Number(idag.slice(0, 4))
+// Det förra och det pågående räkenskapsåret. start är månaden året börjar, 1 för januari.
+export function underlagPerioder(idag: string, start = 1): { id: string; namn: string; kort: string; period: Period }[] {
+  const nu = arNu(idag, start), forra = arsperiod(nu - 1, start), ar = start === 1 ? 'Kalenderåret' : 'Räkenskapsåret'
   return [
-    { id: String(ar - 1), namn: `Kalenderåret ${ar - 1}`, period: { fran: `${ar - 1}-01-01`, till: `${ar - 1}-12-31` } },
-    { id: String(ar), namn: `${ar}, hittills`, period: { fran: `${ar}-01-01`, till: idag } },
+    { id: String(nu - 1), namn: `${ar} ${arsnamn(nu - 1, start)}`, kort: arsnamn(nu - 1, start), period: { fran: forra.fran, till: forra.till } },
+    { id: String(nu), namn: `${arsnamn(nu, start)}, hittills`, kort: arsnamn(nu, start), period: { fran: arsperiod(nu, start).fran, till: idag } },
   ]
 }
+// Hur många hela månader av året som har gått. Det förra året är förvalt en tid in på det nya.
+export const manaderIn = (idag: string, start = 1) => (Number(idag.slice(5, 7)) - start + 12) % 12

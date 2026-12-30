@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, hamtaProtokoll, lokalIdag, type Protokoll, type Uttag } from './data'
-import { underlagPerioder } from './forvaltning'
+import { manaderIn, underlagPerioder } from './forvaltning'
 import { pappersark, skrivUtPapper } from './papper'
 import { raknaStyrelsear, type Styrelsear } from './styrelsear'
 import { NYHET_FORSLAG } from './nyhetforslag'
@@ -24,10 +24,12 @@ ${s.huset.length > 0 ? `<h2>I huset</h2><ul>${s.huset.map((h) => `<li>${skydda(h
 export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddelaFel } = useApp()
   const idag = lokalIdag()
-  const val = useMemo(() => underlagPerioder(idag), [idag])
-  // I januari och februari har det nya året knappt börjat. Då visas året som gick.
-  const [valt, setValt] = useState(Number(idag.slice(5, 7)) <= 2 ? val[0].id : val[1].id)
   const [data, setData] = useState<{ u: Uttag; p: Protokoll[] } | null>(null)
+  const start = Number(data?.u.forening?.rakenskapsar_startmanad ?? 1) || 1
+  const val = useMemo(() => underlagPerioder(idag, start), [idag, start])
+  // De två första månaderna har det nya året knappt börjat. Då visas året som gick.
+  const [valtAr, setValt] = useState<string | null>(null)
+  const valt = valtAr ?? (manaderIn(idag, start) < 2 ? val[0].id : val[1].id)
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
   useEffect(() => {
@@ -37,7 +39,7 @@ export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreni
     return () => { borta = true }
   }, [foreningId, version])
 
-  const { period } = val.find((v) => v.id === valt)!
+  const { period, kort } = val.find((v) => v.id === valt)!
   const hela = valt === val[0].id
   const s = useMemo(() => (data ? raknaStyrelsear(data.u, data.p, period) : null), [data, period])
   const tomt = !!s && s.rader.length === 0 && s.huset.length === 0
@@ -47,7 +49,7 @@ export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreni
     try { sessionStorage.setItem(NYHET_FORSLAG, JSON.stringify(s.nyhet)) } catch { /* utan lagring öppnas sidan utan förslag */ }
     ga('nyheter')
   }
-  const skrivUt = () => { if (s && !skrivUtPapper(window.open('', '_blank'), papper(s, foreningNamn, valt, hela))) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
+  const skrivUt = () => { if (s && !skrivUtPapper(window.open('', '_blank'), papper(s, foreningNamn, kort, hela))) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
 
   return (
     <div>
@@ -69,7 +71,7 @@ export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreni
             </Falt>
           </div>
           {tomt ? (
-            <Kort><p className="font-bold">Inget är sparat för {valt}</p><p className="mt-1 max-w-prose text-muted">Sidan fylls på när ni attesterar fakturor, svarar medlemmar och skriver protokoll.</p></Kort>
+            <Kort><p className="font-bold">Inget är sparat för {kort}</p><p className="mt-1 max-w-prose text-muted">Sidan fylls på när ni attesterar fakturor, svarar medlemmar och skriver protokoll.</p></Kort>
           ) : (
             <>
               {s.rader.length > 0 && (

@@ -82,7 +82,7 @@ export const uppsagningText = (a: LiveAvtal) => {
   if (!a.sagUppSenast) return `Löper tills vidare${a.uppsagningstid ? `, med ${periodText(a.uppsagningstid)}s uppsägningstid` : ''}.`
   const d = dagarTill(a.sagUppSenast)
   if (d < 0) return `Sista dagen att säga upp var ${datumMedAr(a.sagUppSenast)}. Skriv in hur länge det förlängs, så räknar Styrsam fram nästa dag.`
-  const annars = a.forlangning ? ` Annars förlängs det ${periodText(a.forlangning)}.` : ''
+  const annars = a.forlangning ? ` Annars förlängs det med ${periodText(a.forlangning)}.` : ''
   return d === 0 ? `Sista dagen att säga upp är i dag.${annars}` : `Säg upp senast ${datumMedAr(a.sagUppSenast)}, om ${dagarText(d)}.${annars}`
 }
 // Kort, för listor och sökträffar: säg upp senast 3 mars, eller löper ut 3 mars.

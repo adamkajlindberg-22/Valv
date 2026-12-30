@@ -6292,4 +6292,139 @@ do $$ declare d uuid; k uuid; v uuid := (select id from p83 where namn = 'avtal'
 end $$;
 do $$ begin raise notice 'ok 83: avtal förlängs och skyddas, ärenden avslutas och öppnas under respiten, den bytta länken lämnas inte ut, månadsslutet glider inte'; end $$;
 
+
+-- 84. Kontrollen: avstämningen gissar inte på bara beloppet, ett annat bankgiro går att förklara, en inläsning går att
+--     ta bort, fakturan minns hur många attester den krävde, och banken kan markera fakturor som betalda.
+create temp table p84 (namn text primary key, id uuid);
+grant all on p84 to authenticated, anon;
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; h uuid; g uuid; a uuid; x uuid; i int;
+begin
+  if public.betalning_passar('Bg 5050-1055', '5050-1055', '1055', null, '1111-2222', 'Hiss AB') <> 4 then raise exception 'FEL: ett kort nummer hittades inne i ett bankgiro'; end if;
+  if public.betalning_passar('RORJOUREN NORR', null, '1', null, '1111-2222', 'Rörjouren Norr AB') <> 2 then raise exception 'FEL: namnet kändes inte igen utan prickar'; end if;
+  if public.betalning_passar('OCR 2026-118', null, '2026-118', null, '1111-2222', 'X') <> 0 or public.betalning_passar('bet 4711', null, 'F4711', null, '1111-2222', 'X') <> 0 then raise exception 'FEL: numret kändes inte igen'; end if;
+  insert into public.leverantorer (forening_id, namn, bankgiro) values (f, 'Hisservice Mellan AB', '5555-1111') returning id into h;
+  insert into public.leverantorer (forening_id, namn, bankgiro) values (f, 'Glasmästaren i Norr', '5555-2222') returning id into g;
+  -- Hissen kostar 1 850 kr varje månad. Bara två av fyra fakturor finns i Styrsam.
+  for i in 1..2 loop
+    insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
+    values (f, h, 'H-' || (7000 + i), 1850, '5555-1111', current_date - 10 - 30 * (i - 1), now() - interval '90 days', 'att_attestera') returning id into x;
+    insert into p84 values ('h' || i, x);
+  end loop;
+  -- En avvisad faktura på 4 200 kr, och en på 9 000 kr som väntar på attest.
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, avvisad_nar, avvisad_orsak)
+  values (f, g, 'G-1', 4200, '5555-2222', current_date - 12, now() - interval '40 days', 'avvisad', now(), 'Fel förening') returning id into x;
+  insert into p84 values ('avvisad', x);
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
+  values (f, g, 'G-20260', 9000, '5555-2222', current_date - 5, now() - interval '20 days', 'att_attestera') returning id into x;
+  insert into p84 values ('vantar', x);
+  -- Två fakturor med samma belopp: den ena känns igen på numret, den andra bara på beloppet.
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
+  values (f, g, 'G-30001', 6100, '5555-2222', current_date - 8, now() - interval '20 days', 'att_attestera') returning id into x;
+  insert into p84 values ('g1', x);
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
+  values (f, h, 'H-30002', 6100, '5555-1111', current_date - 9, now() - interval '20 days', 'att_attestera') returning id into x;
+  insert into p84 values ('g2', x);
+  update public.fakturor set status = 'attesterad' where id in (select id from p84 where namn in ('h1', 'h2', 'g1', 'g2'));
+  alter table public.attester disable trigger user;
+  insert into public.attester (forening_id, faktura_id, person_id, attesterad)
+  select f, p.id, '10000000-0000-0000-0000-000000000091', now() - interval '80 days' from p84 p where p.namn in ('h1', 'h2', 'g1', 'g2');
+  alter table public.attester enable trigger user;
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; av uuid; r record; n int;
+  id_av uuid := (select id from p84 where namn = 'avvisad'); id_v uuid := (select id from p84 where namn = 'vantar');
+begin
+  av := public.spara_avstamning(f, current_date - 110, current_date, jsonb_build_array(
+    jsonb_build_object('datum', current_date - 100, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', current_date - 70, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', current_date - 40, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', current_date - 10, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', current_date - 12, 'belopp', 4200, 'text', 'Kortköp byggvaror'),
+    jsonb_build_object('datum', current_date - 5, 'belopp', 9000, 'text', 'Glasmastaren G-20260'),
+    jsonb_build_object('datum', current_date - 9, 'belopp', 6100, 'text', 'Betalning via internet'),
+    jsonb_build_object('datum', current_date - 8, 'belopp', 6100, 'text', 'Bg 777-1234 30001')));
+  insert into p84 values ('av', av);
+  -- Månadsavgiften: de två fakturorna får var sin betalning, den som ligger närmast. De äldre är ingen dubbelbetalning.
+  if (select string_agg(utfall, ',' order by datum) from public.bankrader where avstamning_id = av and belopp = 1850) <> 'utan_faktura,utan_faktura,attesterad,attesterad' then
+    raise exception 'FEL: månadsavgiften parades fel: %', (select string_agg(utfall, ',' order by datum) from public.bankrader where avstamning_id = av and belopp = 1850);
+  end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 4200;
+  if r.utfall <> 'utan_faktura' or r.faktura_id <> id_av or r.parad_pa <> 'belopp' then raise exception 'FEL: ett kortköp påstods vara den avvisade fakturan (%)', r.utfall; end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 9000;
+  if r.utfall <> 'inte_attesterad' or r.faktura_id <> id_v or r.parad_pa <> 'nummer' then raise exception 'FEL: en betald faktura som väntar på attest flaggades inte (%)', r.utfall; end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = current_date - 8;
+  if r.faktura_id <> (select id from p84 where namn = 'g1') or r.parad_pa <> 'nummer' or r.annat_bankgiro <> '777-1234' then raise exception 'FEL: numret vägde inte tyngst'; end if;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = current_date - 9;
+  if r.faktura_id <> (select id from p84 where namn = 'g2') or r.parad_pa <> 'belopp' or r.utfall <> 'attesterad' then raise exception 'FEL: den andra betalningen fick fel faktura'; end if;
+
+  -- Ett annat bankgiro kräver en förklaring och går att förklara. Den som stämmer helt gör det inte.
+  perform pg_temp.nekas(format('select public.forklara_betalningar(array[%L]::uuid[], ''annat'', '''')', (select id from public.bankrader where annat_bankgiro = '777-1234' and forening_id = f)), 'ett annat bankgiro utan text');
+  if public.forklara_betalningar(array(select id from public.bankrader where annat_bankgiro = '777-1234' and forening_id = f), 'annat', 'Leverantören har två bankgiron, vi ringde.') <> 1 then raise exception 'FEL: förklaringen sparades inte'; end if;
+  perform pg_temp.nekas(format('select public.forklara_betalningar(array[%L]::uuid[], ''annat'', ''Hej hej'')', (select id from public.bankrader where avstamning_id = av and belopp = 1850 and datum = current_date - 10)), 'en betalning som stämmer');
+
+  -- Betald enligt banken: bara attesterade fakturor, med bankens dag.
+  n := public.betald_enligt_banken(array(select id from public.bankrader where avstamning_id = av));
+  if n <> 4 or (select betald from public.fakturor where id = (select id from p84 where namn = 'h1')) <> current_date - 10
+     or (select betald from public.fakturor where id = id_v) is not null then raise exception 'FEL: fakturorna markerades fel (%)', n; end if;
+  perform pg_temp.nekas(format('select public.betald_enligt_banken(array(select id from public.bankrader where avstamning_id = %L))', av), 'samma fakturor en gång till');
+  if public.jamfor_betalningar(f) <> 0 then raise exception 'FEL: en ny jämförelse ändrade något utan att något har hänt'; end if;
+end $$;
+reset role;
+
+-- Fakturan som väntade attesteras nu, efter betalningen. Den nya jämförelsen säger det.
+do $$ begin
+  update public.fakturor set status = 'attesterad' where id = (select id from p84 where namn = 'vantar');
+  alter table public.attester disable trigger user;
+  insert into public.attester (forening_id, faktura_id, person_id) select '20000000-0000-0000-0000-000000000082', id, '10000000-0000-0000-0000-000000000091' from p84 where namn = 'vantar';
+  alter table public.attester enable trigger user;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
+do $$ begin
+  if not exists (select 1 from public.bankrader where avstamning_id = (select id from p84 where namn = 'av')) then raise exception 'FEL: revisorn ser inte avstämningen'; end if;
+  perform pg_temp.nekas(format('select public.ta_bort_avstamning(%L)', (select id from p84 where namn = 'av')), 'revisorn tar bort en avstämning');
+  perform pg_temp.nekas('select public.jamfor_betalningar(''20000000-0000-0000-0000-000000000082'')', 'revisorn jämför om');
+  perform pg_temp.nekas(format('select public.betald_enligt_banken(array(select id from public.bankrader where avstamning_id = %L))', (select id from p84 where namn = 'av')), 'revisorn markerar som betald');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$ begin
+  perform pg_temp.nekas(format('select public.ta_bort_avstamning(%L)', (select id from p84 where namn = 'av')), 'en annan förening tar bort avstämningen');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; av uuid := (select id from p84 where namn = 'av'); n int;
+begin
+  n := public.jamfor_betalningar(f);
+  if n <> 1 or (select utfall from public.bankrader where avstamning_id = av and belopp = 9000) <> 'fore_attest' then raise exception 'FEL: den nya jämförelsen såg inte attesten (%)', n; end if;
+  n := public.ta_bort_avstamning(av);
+  if n <> 8 or exists (select 1 from public.bankrader where avstamning_id = av) then raise exception 'FEL: inläsningen togs inte bort'; end if;
+  if not exists (select 1 from public.logg where forening_id = f and tabell = 'avstamningar' and handling = 'delete' and rad_id = av) then raise exception 'FEL: borttagningen syns inte i loggen'; end if;
+end $$;
+reset role;
+
+-- Fakturan minns att den krävde två attester, även när gränsen höjs efteråt.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; l uuid := (select leverantor_id from public.fakturor where id = (select id from p84 where namn = 'h1')); x uuid;
+begin
+  insert into public.attestordning (forening_id, grans) values (f, 25000) on conflict (forening_id) do update set grans = 25000;
+  insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, inlagd_av)
+  values (f, l, 'H-90001', 30000, '5555-1111', current_date + 10, 'att_attestera', '10000000-0000-0000-0000-000000000095') returning id into x;
+  insert into p84 values ('stor', x);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-000000000082', id from p84 where namn = 'stor';
+do $$ begin if (select status from public.fakturor where id = (select id from p84 where namn = 'stor')) <> 'att_attestera' then raise exception 'FEL: en attest räckte över gränsen'; end if; end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+insert into public.attester (forening_id, faktura_id) select '20000000-0000-0000-0000-000000000082', id from p84 where namn = 'stor';
+reset role;
+do $$ begin
+  update public.attestordning set grans = 50000 where forening_id = '20000000-0000-0000-0000-000000000082';
+  if (select status || kravda_attester from public.fakturor where id = (select id from p84 where namn = 'stor')) <> 'attesterad2' then raise exception 'FEL: fakturan minns inte sitt krav'; end if;
+end $$;
+
 rollback;

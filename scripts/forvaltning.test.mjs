@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { raknaUnderlag, underlagText, underlagPerioder, langDag } from '../src/live/forvaltning.ts'
+import { manaderIn, raknaUnderlag, underlagText, underlagPerioder, langDag } from '../src/live/forvaltning.ts'
 
 // Påhittade uppgifter i samma form som hamtaAllt lämnar dem.
 const tom = () => ({
@@ -92,8 +92,8 @@ test('underhåll, besiktningar och kontroll', () => {
   assert.deepEqual(del(u, 'besiktningar').rader, ['Hiss, Hissen i trapphus B: 14 mars 2026, med anmärkningar.', 'En anmärkning från besiktningarna är inte åtgärdad i dag.'])
   const k = del(u, 'kontroll').rader
   assert.equal(k[0], '2 fakturor på sammanlagt 3 500 kr har lagts in i Styrsam, och en av dem är attesterad enligt föreningens attestordning.')
-  assert.equal(k[1], 'En faktura stoppades tills någon i styrelsen hade kontrollerat bankgirot med leverantören.')
-  assert.equal(k[2], '3 utbetalningar från föreningens konto har jämförts med de attesterade fakturorna. En avvek. En utbetalning saknar förklaring i dag.')
+  assert.equal(k[1], 'En faktura är stoppad och har inte släppts fram till betalning.')
+  assert.equal(k[2], '3 utbetalningar från föreningens konto har jämförts med de attesterade fakturorna. En avvek och står i kontrollrapporten till revisorn. En utbetalning har styrelsen inte skrivit någon förklaring till än.')
   const text = underlagText(u, 'Brf Provet')
   assert.match(text, /^Underlag till förvaltningsberättelsen, Brf Provet\nPerioden 1 januari 2026 till 31 december 2026\n/)
   assert.match(text, /\nUnderhåll\n– Genomfört: Taket/)
@@ -147,4 +147,10 @@ test('platser: hur många av varje sort, och inget avsnitt utan platser', () => 
   const a = del(raknaUnderlag(d, [], period, '2027-02-01'), 'platser')
   assert.match(a.rader[0], /2 p-platser/); assert.match(a.rader[0], /garageplats/)
   assert.equal(del(raknaUnderlag(tom(), [], period, '2027-02-01'), 'platser'), undefined)
+})
+
+test('perioderna följer föreningens räkenskapsår', () => {
+  assert.deepEqual(underlagPerioder('2027-02-01', 7).map((p) => [p.id, p.kort, p.period.fran, p.period.till]), [['2025', '2025/2026', '2025-07-01', '2026-06-30'], ['2026', '2026/2027', '2026-07-01', '2027-02-01']])
+  assert.equal(manaderIn('2027-02-01', 7), 7)
+  assert.equal(manaderIn('2027-02-01'), 1)
 })

@@ -1,4 +1,5 @@
 import type { Protokoll, Uttag } from './data'
+import { arsnamn } from './budget.ts'
 import { raknaKontroll, type Period } from './kontroll.ts'
 
 /* Styrelsens år: det som styrelsen har fått gjort, räknat ur det som är sparat i Styrsam. Sidan är till för
@@ -17,7 +18,9 @@ const lista = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).jo
 
 export function raknaStyrelsear(u: Uttag, protokoll: Protokoll[], period: Period): Styrelsear {
   const inom = (v: unknown) => { const d = dagAv(v); return d !== '' && d >= period.fran && d <= period.till }
-  const ar = period.fran.slice(0, 4)
+  // Börjar året i en annan månad än januari heter det 2026/2027.
+  const start = Number(u.forening?.rakenskapsar_startmanad ?? 1) || 1
+  const ar = arsnamn(Number(period.fran.slice(0, 4)), start)
   const rader: Rad[] = []
 
   const k = raknaKontroll(u, period)
@@ -58,7 +61,7 @@ export function raknaStyrelsear(u: Uttag, protokoll: Protokoll[], period: Period
     rader.push({ id: 'nyheter', antal: n, text: n === 1 ? 'nyhet har gått ut till de boende' : 'nyheter har gått ut till de boende' })
   }
 
-  const gjort = u.underhall.filter((r) => r.genomfort === true && str(r.genomfort_ar) === ar)
+  const gjort = u.underhall.filter((r) => r.genomfort === true && (start === 1 ? str(r.genomfort_ar) === ar : ar.split('/').includes(str(r.genomfort_ar)) && inom(r.andrad)))
   const bes = u.besiktningar.filter((b) => inom(b.utford))
   const atgardade = u.anmarkningar.filter((a) => inom(a.atgardad)).length
   const huset = [

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Sigill, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, lokalIdag, type Uttag } from './data'
 import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
-import { datumIhop as datumMedAr, felText, kr } from './text'
+import { datumIhop as datumMedAr, felText, kr, uppraknat } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
@@ -90,6 +90,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
   const alla = useMemo(() => (u ? perioder(u, idag) : []), [u, idag])
   const vald = alla.find((p) => p.id === val) ?? alla[0]
   const k = useMemo(() => (u && vald ? raknaKontroll(u, vald.period) : null), [u, vald])
+  const bankgirosparrar = k?.sparrar.filter((s) => s.skal === 'bankgiro') ?? [], andraSparrar = k?.sparrar.filter((s) => s.skal !== 'bankgiro') ?? []
   const periodText = vald ? `${datumMedAr(vald.period.fran)} till ${datumMedAr(vald.period.till)}` : ''
 
   return (
@@ -161,7 +162,8 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                         <span className="font-bold">{a.leverantor}, faktura {a.fakturanummer}</span>
                         <span className="font-serif text-h4 font-semibold tabular-nums">{kr(a.belopp)}</span>
                       </p>
-                      <p className="text-muted">Bankgiro {a.bankgiro}. {a.av} avvisade den som misstänkt bedrägeri{a.dag ? ` ${datumMedAr(a.dag)}` : ''}{a.orsak ? `: ${a.orsak}` : ''}. {a.bekraftadAv ? `${a.bekraftadAv} bekräftade misstanken.` : 'Ingen annan ordinarie ledamot har bekräftat misstanken än.'}</p>
+                      <p className="text-muted">Bankgiro {a.bankgiro}. {a.av} {a.betald ? 'märkte' : 'avvisade'} den som misstänkt bedrägeri{a.dag ? ` ${datumMedAr(a.dag)}` : ''}{a.orsak ? `: ${a.orsak}` : ''}. {a.bekraftadAv ? `${a.bekraftadAv} bekräftade misstanken.` : 'Ingen annan ordinarie ledamot har bekräftat misstanken än.'}</p>
+                      {a.betald && <p className="font-bold text-err">Fakturan är betald, {datumMedAr(a.betald)}.</p>}
                     </li>
                   ))}
                 </ul>
@@ -186,7 +188,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
 
             <Del id="k-regler" rubrik="Attestreglerna">
               <ul className="max-w-prose list-disc space-y-2 pl-6">
-                <li>En faktura över {kr(k.grans)} kräver två ledamöter.</li>
+                <li>En faktura över {kr(k.grans)} kräver två ledamöter.{k.gransandringar.map((g) => ` Till ${datumMedAr(g.dag)} var gränsen ${kr(g.fran)}.`).join('')}</li>
                 <li>En faktura till ett nytt eller ändrat bankgiro stoppas tills en ledamot har ringt leverantören, och kräver sedan två ledamöter. Det nya bankgirot gäller för kommande fakturor först när en annan ledamot har godkänt det.</li>
                 <li>Den som har lagt in en faktura kan inte attestera den.</li>
                 <li>Varje faktura ska ha ett svar på vad den gäller: ett avtal, ett beslut eller vem i styrelsen som beställde. Vet ingen det spärras den.</li>
@@ -195,7 +197,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               <p className="max-w-prose text-muted">Reglerna ligger i databasen och går inte att kringgå i appen.</p>
               <p className="max-w-prose" data-test="tva">
                 {k.tva.antal === 0 ? 'Ingen attesterad faktura krävde två ledamöter under perioden.'
-                  : `${antalText(k.tva.antal, 'attesterad faktura', 'attesterade fakturor')} krävde två ledamöter, sammanlagt ${kr(k.tva.summa)}: ${k.tva.overGrans} över gränsen och ${k.tva.nyttBankgiro} efter ett nytt eller ändrat bankgiro.`}
+                  : `${antalText(k.tva.antal, 'attesterad faktura', 'attesterade fakturor')} krävde två ledamöter, sammanlagt ${kr(k.tva.summa)}: ${uppraknat([k.tva.overGrans > 0 ? `${k.tva.overGrans} över gränsen` : '', k.tva.nyttBankgiro > 0 ? `${k.tva.nyttBankgiro} efter ett nytt eller ändrat bankgiro` : '', k.tva.uppdelade > 0 ? `${k.tva.uppdelade} för att flera fakturor från samma leverantör tillsammans var över gränsen` : ''].filter(Boolean))}.`}
               </p>
               <p className="max-w-prose" data-test="utan-grund">
                 {k.utanGrund.antal === 0 ? 'Alla attesterade fakturor har ett svar på vad de gäller.'
@@ -204,9 +206,9 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
             </Del>
 
             <Del id="k-bankgiron" rubrik="Nya och ändrade bankgiron">
-              {k.sparrar.length === 0 ? <p className="text-muted">Ingen faktura stoppades för bankgirots skull under perioden.</p> : (
+              {bankgirosparrar.length === 0 ? <p className="text-muted">Ingen faktura stoppades för bankgirots skull under perioden.</p> : (
                 <ul className="ark">
-                  {k.sparrar.map((s) => (
+                  {bankgirosparrar.map((s) => (
                     <li key={s.leverantor + s.fakturanummer}>
                       <p className="flex flex-wrap items-baseline justify-between gap-x-6">
                         <span className="font-bold">{s.leverantor}, faktura {s.fakturanummer}</span>
@@ -224,6 +226,22 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                 </ul>
               )}
             </Del>
+
+            {andraSparrar.length > 0 && (
+              <Del id="k-stoppade" rubrik="Stoppade av andra skäl">
+                <ul className="ark" data-test="k-stoppade">
+                  {andraSparrar.map((s) => (
+                    <li key={s.leverantor + s.fakturanummer}>
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-6">
+                        <span className="font-bold">{s.leverantor}, faktura {s.fakturanummer}</span>
+                        <span className="font-serif text-h4 font-semibold tabular-nums">{kr(s.belopp)}</span>
+                      </p>
+                      <p className="font-bold text-err">Kom in {datumMedAr(s.inkom)}. {s.skal === 'okand' ? 'Spärrad. Ingen i styrelsen vet vad den gäller.' : 'Spärrad. Styrelsen har spärrat leverantören.'}</p>
+                    </li>
+                  ))}
+                </ul>
+              </Del>
+            )}
 
             <Del id="k-vem" rubrik="Vem som har attesterat">
               {k.attesterare.length === 0 ? <p className="text-muted">Ingen attest är gjord under perioden.</p> : (
@@ -256,7 +274,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
               <div data-test="k-bank" className="space-y-3">
                 {!k.bank ? <p className="max-w-prose">Styrelsen har inte läst in något kontoutdrag för perioden. Utbetalningarna är därför inte jämförda med de attesterade fakturorna.</p> : (
                   <>
-                    <p className="max-w-prose">{antalText(k.bank.antal, 'utbetalning', 'utbetalningar')} på sammanlagt {kr(k.bank.summa)} ur kontoutdrag som styrelsen har läst in. {k.bank.stammer === k.bank.antal ? 'Alla hör till en attesterad faktura.' : `${k.bank.stammer} hör till en attesterad faktura.`}</p>
+                    <p className="max-w-prose">{antalText(k.bank.antal, 'utbetalning', 'utbetalningar')} på sammanlagt {kr(k.bank.summa)} ur kontoutdrag som styrelsen har läst in, för {uppraknat(k.bank.tackning.map((t) => `${datumMedAr(t.fran)} till ${datumMedAr(t.till)}`))}. {k.bank.stammer === k.bank.antal ? 'Alla hör till en attesterad faktura.' : `${k.bank.stammer} hör till en attesterad faktura.`}</p>
                     {k.bank.utanFaktura.antal > 0 && <p className="max-w-prose">{antalText(k.bank.utanFaktura.antal, 'utbetalning', 'utbetalningar')} på {kr(k.bank.utanFaktura.summa)} har ingen faktura i Styrsam, till exempel räntor, skatt och autogiron. {k.bank.utanFaktura.oforklarade === 0 ? 'Styrelsen har skrivit vad alla gäller.' : `${k.bank.utanFaktura.oforklarade} saknar förklaring.`}</p>}
                     {k.bank.avvek.length === 0 ? <p className="max-w-prose">Ingen utbetalning gick till en faktura som inte var attesterad, till ett annat bankgiro än fakturans eller ser ut att vara betald två gånger.</p> : (
                       <>
@@ -272,7 +290,7 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
                         </ul>
                       </>
                     )}
-                    <p className="max-w-prose text-muted">Styrsam ser inte kontot. Avstämningen gäller de utdrag som styrelsen själv har hämtat från banken och läst in. Jämför perioderna med kontoutdraget.</p>
+                    <p className="max-w-prose text-muted">Styrsam ser inte kontot. Avstämningen gäller de utdrag som styrelsen själv har hämtat från banken och läst in. Dagar utanför de utdragen är inte avstämda.</p>
                   </>
                 )}
               </div>

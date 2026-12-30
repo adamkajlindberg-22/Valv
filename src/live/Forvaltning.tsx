@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, useApp } from '../ui'
 import { hamtaAllt, hamtaProtokoll, lokalIdag, type Protokoll, type Uttag } from './data'
-import { langDag, raknaUnderlag, underlagPerioder, underlagText } from './forvaltning'
+import { langDag, manaderIn, raknaUnderlag, underlagPerioder, underlagText } from './forvaltning'
 import { felText, ihopTal } from './text'
 
 /* Underlag till förvaltningsberättelsen. Styrsam sammanställer det som redan finns: styrelsen, mötena,
@@ -9,12 +9,14 @@ import { felText, ihopTal } from './text'
 export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
   const { ga, meddela, meddelaFel } = useApp()
   const idag = lokalIdag()
-  const val = useMemo(() => underlagPerioder(idag), [idag])
-  // Årsredovisningen skrivs på våren för året innan. Därför är förra året förvalt första halvåret.
-  const [valt, setValt] = useState(Number(idag.slice(5, 7)) <= 6 ? val[0].id : val[1].id)
+  const [data, setData] = useState<{ u: Uttag; p: Protokoll[] } | null>(null)
+  const start = Number(data?.u.forening?.rakenskapsar_startmanad ?? 1) || 1
+  const val = useMemo(() => underlagPerioder(idag, start), [idag, start])
+  // Årsredovisningen skrivs under det första halvåret efter året den gäller. Därför är förra året förvalt då.
+  const [valtAr, setValt] = useState<string | null>(null)
+  const valt = valtAr ?? (manaderIn(idag, start) < 6 ? val[0].id : val[1].id)
   const [fran, setFran] = useState(val[0].period.fran)
   const [till, setTill] = useState(val[0].period.till)
-  const [data, setData] = useState<{ u: Uttag; p: Protokoll[] } | null>(null)
   const [fel, setFel] = useState('')
   const [version, setVersion] = useState(0)
 
@@ -54,7 +56,7 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
             <Falt etikett="Period">
               <select className={inmatning} value={valt} onChange={(e) => setValt(e.target.value)}>
                 {val.map((v) => <option key={v.id} value={v.id}>{v.namn}</option>)}
-                <option value="egen">Ett annat räkenskapsår</option>
+                <option value="egen">En annan period</option>
               </select>
             </Falt>
             {egen && <>
