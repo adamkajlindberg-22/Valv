@@ -1,12 +1,12 @@
 # Registreringar från hemsidan
 
-Formuläret Registrera föreningen på hemsidan sparar registreringar i tabellen `intresseanmalningar`. Ingen kan läsa den från appen eller hemsidan, bara Styrsam i Supabase. Länken Registrera föreningen finns överst på hemsidan, efter priset och i Prova utan konto, och leder till `#registrera`.
+Formuläret Registrera föreningen på hemsidan sparar registreringar i tabellen `intresseanmalningar`. Bara den som driver Styrsam kan läsa dem, på sidan Styrsams drift i appen eller i Supabase. Länken Registrera föreningen finns överst på hemsidan, efter priset och i Prova utan konto, och leder till `#registrera`.
 
 Hela flödet för en ny förening:
 
 1. Föreningen registrerar sig med namn, organisationsnummer och den registrerandes namn, roll och e-post.
 2. Vi kontrollerar hos Bolagsverket att personen sitter i styrelsen och om det är en firmatecknare.
-3. Vi godkänner med ett kommando, `godkann_anmalan`. Föreningen läggs upp, provperioden startar, och vi får ett färdigt mejl med en länk till personen.
+3. Vi godkänner på sidan Styrsams drift. Föreningen läggs upp, provperioden startar, och vi får ett färdigt mejl med en länk till personen.
 4. Personen öppnar länken, loggar in med en kod till sin e-post och bjuder in hela styrelsen på en gång under Styrelsen. Varje ledamot får en egen länk.
 5. Idag påminner den som bjöd in om någon inte har tackat ja efter tre dagar. Skicka igen ger en ny länk, och den gamla slutar fungera.
 
@@ -23,6 +23,10 @@ insert into public.styrsam_admin (user_id) values ('användarens-id');
 ```
 
 Administratören ser driftläget, felen i appen, registreringarna och synpunkterna, men inget av föreningarnas fakturor, dokument, ärenden eller protokoll.
+
+Fungerar inte länken för personen, eller är adressen fel, gör Ny länk på samma sida en ny. Den gamla slutar fungera.
+
+Resten av den här texten behövs bara om appen inte går att använda.
 
 ## Läsa nya registreringar i databasen
 
@@ -70,7 +74,7 @@ Kommandot:
 
 Den som inte är ordförande måste vara firmatecknare. Annars kan personen inte bjuda in resten av styrelsen, och kommandot stoppar. Ring i så fall och fråga vem som ska få länken, och be ordföranden registrera föreningen i stället.
 
-När Brevo är kopplat kan mejlet skickas automatiskt. Tills dess skickar vi det själva.
+Styrsam skickar inte mejlet av sig självt. Det är meningen: den som godkänner läser det först och skickar det från Styrsams egen e-post.
 
 ## Markera en registrering som hanterad utan att lägga upp föreningen
 
@@ -82,5 +86,5 @@ update public.intresseanmalningar set hanterad = now() where id = 'id-från-list
 
 - Föreningens namn och organisationsnummer, antal hushåll, namn, roll, e-post och, om personen vill, telefon och ett meddelande.
 - Styrsam är personuppgiftsansvarig för registreringarna, inte föreningen. Se `docs/fortroende/konsekvensbedomning.md`.
-- En registrering raderas automatiskt efter tolv månader, nästa gång någon registrerar sig.
-- Samma e-postadress sparas en gång per dag. Högst 30 registreringar tas emot i timmen, sedan får den som registrerar sig ett meddelande om att försöka igen om en stund.
+- En registrering raderas automatiskt efter tolv månader.
+- Skickar någon samma förening två gånger uppdateras den första registreringen. En e-postadress kan registrera högst fem föreningar om dagen. Högst 30 registreringar tas emot i timmen, sedan får den som registrerar sig ett meddelande om att försöka igen om en stund.

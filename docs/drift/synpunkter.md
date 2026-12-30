@@ -1,39 +1,21 @@
 # Synpunkter från appen
 
-Sidan Tyck till om Styrsam i appen sparar det användarna skriver i tabellen `synpunkter`. Ingen kan läsa den från appen, inte heller styrelsen eller den som skrev. Bara Styrsam läser den, i Supabase. Ingenting skickas när en synpunkt kommer in, så listan måste läsas för hand.
+Det användarna skriver på sidan Tyck till om Styrsam visas för den som driver Styrsam, under **Meny** och **Styrsams drift**. Styrelsen kan inte läsa synpunkterna, inte heller den som skrev dem. Inget mejl skickas när en synpunkt kommer in, så titta på sidan minst en gång i veckan, och oftare under en pilot.
 
-Appen lovar svar till den som har kryssat i Jag vill ha svar. Titta därför minst en gång i veckan, och oftare under en pilot.
-
-## Läsa nya synpunkter
-
-Öppna SQL Editor i Supabase-projektet och kör:
-
-```sql
-select s.skapad, f.namn as forening, p.namn, s.roll, s.sida, s.vill_ha_svar, s.text, p.epost
-from public.synpunkter s
-join public.foreningar f on f.id = s.forening_id
-left join public.personer p on p.id = s.person_id
-order by s.skapad desc
-limit 50;
-```
-
-Kolumnen `sida` säger vilken del av Styrsam synpunkten gäller, till exempel fakturor eller möten. `roll` är personens roll när synpunkten skrevs.
+Där står när synpunkten skrevs, vilken förening och roll den kommer från, vilken del av Styrsam den gäller och vad personen skrev. Sidan visar de senaste 60 dagarna.
 
 ## Svara
 
-Den som har `vill_ha_svar = true` väntar på svar. Skriv till adressen i kolumnen `epost`, från Styrsams egen e-post. Styrsam skickar inget svar av sig självt. Svara också när svaret är att vi inte tänker ändra något, och säg varför.
+Appen lovar svar till den som har kryssat i Jag vill ha svar. Vid de synpunkterna finns en länk som öppnar ett mejl till personen. Svara från Styrsams egen e-post, också när svaret är att vi inte tänker ändra något, och säg varför. Den som inte har bett om svar visas utan e-postadress.
 
 ## Ta bort
 
-En synpunkt som är äldre än två år tas bort nästa gång någon skriver en ny. Kommer inga nya tar du bort de gamla själv:
+Synpunkter tas bort automatiskt efter två år, av jobbet `styrsam-rensa-egna` varje natt.
+
+Har någon skrivit ett personnummer eller uppgifter om en enskild medlem tar du bort synpunkten direkt, när du har antecknat vad den gällde utan de uppgifterna. Öppna SQL Editor i Supabase:
 
 ```sql
-delete from public.synpunkter where skapad < now() - interval '24 months';
-```
-
-Har någon skrivit ett personnummer eller uppgifter om en enskild medlem tar du bort synpunkten direkt, när du har antecknat vad den gällde utan de uppgifterna:
-
-```sql
+select id, skapad, text from public.synpunkter order by skapad desc limit 50;
 delete from public.synpunkter where id = 'synpunktens id';
 ```
 

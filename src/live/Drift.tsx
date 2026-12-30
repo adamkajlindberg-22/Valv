@@ -82,12 +82,12 @@ function kontroller(l: Driftlage, stangda: boolean | null, utskrift: boolean | n
     gor: 'Lägg nyckeln från Berget AI under Edge Functions och Secrets i Supabase, med namnet BERGET_API_KEY.',
   })
   if (l.jobb) {
-    const fel = l.jobb.filter((j) => j.lyckades === false || j.fel_7d > 0)
+    const fel = l.jobb.filter((j) => j.lyckades === false || j.fel_7d > 0), nya = l.jobb.filter((j) => j.lyckades === null).length
     ut.push({
       id: 'jobb', titel: 'Det som körs varje natt och vecka',
       status: l.jobb.length > 0 && fel.length === 0,
       text: l.jobb.length === 0 ? 'Inga schemalagda jobb finns. Då skickas inga påminnelser och inget gallras.'
-        : fel.length === 0 ? `Alla ${l.jobb.length} jobb har gått igenom den senaste veckan.`
+        : fel.length === 0 ? nya === l.jobb.length ? `Inget av de ${nya} jobben har körts än.` : `${l.jobb.length - nya} jobb har gått igenom den senaste veckan.${nya ? ` ${nya === 1 ? 'Ett är nytt och har' : `${nya} är nya och har`} inte körts än.` : ''}`
         : `${fel.length === 1 ? 'Ett jobb har' : `${fel.length} jobb har`} misslyckats den senaste veckan: ${fel.map((j) => j.namn.replace(/^styrsam-/, '')).join(', ')}.`,
       gor: 'Se Integrations och Cron i Supabase, och felet i körningens logg.',
     })

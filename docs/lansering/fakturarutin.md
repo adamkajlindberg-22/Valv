@@ -8,7 +8,7 @@ Allt görs i appen, under Meny och **Styrsams drift**. Bara den som är administ
 
 1. Föreningen registrerar sig på hemsidan. Registreringen syns under **Nya registreringar**, och på Idag.
 2. Kontrollera styrelsen och firmatecknarna hos Bolagsverket.
-3. Välj **Godkänn och lägg upp föreningen**. Svaret är ett färdigt mejl med en länk som gäller i 7 dagar, för en person och bara med den e-postadressen.
+3. Välj **Godkänn och lägg upp föreningen**. Svaret är ett färdigt mejl med en länk som gäller i 14 dagar, för en person och bara med den e-postadressen.
 4. När ordföranden har tackat ja bjuder ordföranden in resten av styrelsen under Styrelsen.
 
 Ska provet gälla till dagen efter nästa styrelsemöte: öppna föreningen under **Föreningar och abonnemang** och välj **Ändra provperioden**. Högst 90 dagar från i dag.
@@ -48,7 +48,7 @@ Efter sista dagen är Styrsam i läsläge. Föreningen kan läsa och ta ut allt 
 
 ## Radering
 
-Tolv månader efter att Styrsam har slutat ska allt raderas, eller tidigare om styrelsen har begärt det. Styrsam raderar aldrig något av sig självt. Det gör du på sidan Drift, och bara när databasen släpper fram det:
+Tolv månader efter att Styrsam har slutat ska allt raderas, eller tidigare om styrelsen har begärt det. Styrsam raderar aldrig något av sig självt. Det gör du på sidan Styrsams drift, och bara när databasen släpper fram det:
 
 1. En månad innan mejlar Styrsam alla i styrelsen. Gick mejlet inte iväg får föreningen märket **Lämna besked**. Mejla eller ring då ordföranden och tryck på Jag har lämnat besked.
 2. När dagen har kommit får föreningen märket **Ska raderas**. Tryck på Radera föreningen och skriv föreningens namn.
@@ -74,16 +74,18 @@ För grind G2: räkna föreningarna med `aktiva_veckor_av_4` lika med 4. Minst h
 
 ## Gallring
 
-Med tillägget pg_cron påslaget (Database, Extensions) gallrar databasen själv varje natt: ärenden enligt sparreglerna (`rensa_gamla_arenden`), besöksdagar äldre än 13 månader (`rensa_besok`) och konton som aldrig bekräftats (`rensa_overifierade`). Migreringen `20261209120000_styrsam_granskning.sql` lägger in körningarna om pg_cron finns. Kontrollera att de finns med:
+Databasen gallrar sig själv varje natt. Sidan Styrsams drift säger till om ett jobb har misslyckats. Det här tas bort:
 
-```sql
-select jobname, schedule from cron.job where jobname like 'styrsam-%';
-```
+| Jobb | Vad | När |
+| --- | --- | --- |
+| `styrsam-rensa-arenden` | Ärenden från boende | Två år efter att ärendet är klart |
+| `styrsam-rensa-ansokningar` | Uthyrningar, medlemskap och nej | Två år efteråt |
+| `styrsam-rensa-platser` | Den som har lämnat en plats eller kön | Två år, och ett år för kön |
+| `styrsam-rensa-besok` | Besöksdagar | 13 månader |
+| `styrsam-rensa-egna` | Registreringar, synpunkter, felrapporter, logg över mejl och telefonnummer utan uppdrag | 12 månader, 24 månader, 90 dagar, 90 dagar och nästa natt |
+| `styrsam-rensa-nyhetsmejl` | Adresser till nyheter som aldrig bekräftades | 7 dagar |
+| `styrsam-rensa-overifierade` | Föreningar som aldrig bekräftades | 7 dagar |
+| `styrsam-rensa-mejlko` | Tomma rader efter skickade mejl | 30 dagar |
+| `styrsam-rensa-konton` | Konton utan uppdrag, och gamla inbjudningar | 12 månader |
 
-Saknas de, kör funktionerna för hand en gång i månaden:
-
-```sql
-select public.rensa_besok();
-```
-
-Tar bort besöksdagar äldre än 13 månader, så som biträdesavtalet lovar.
+Tiderna står också i integritetspolicyn och konsekvensbedömningen. Ändras en tid ska den ändras på alla tre ställena.

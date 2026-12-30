@@ -11,6 +11,7 @@
 - **Påminnelser utan innehåll.** Mejlen om att något väntar säger bara hur mycket, aldrig vad. De ber aldrig om koder eller betalningar, och var och en stänger av dem själv.
 - **Allt viktigt loggas.** Varje ändring sparas med vem och när. Ingen användare kan ändra eller radera loggen.
 - **Inga lösenord.** Inloggning med kod till e-posten, och senare BankID och Freja eID. Appen skapar konton bara via en inbjudan, och öppen registrering stängs i Supabase före lansering.
+- **Den som slutar kommer inte in.** Behörigheten upphör samma dag som uppdraget, och kontot tas bort automatiskt tolv månader senare.
 - **Kryptering.** All trafik går över HTTPS. Databasen är krypterad där den lagras.
 - **Uppgifterna finns i Stockholm.** Se [Underbiträden](underbitraden.md) för vad som behandlas var.
 - **Testat vid varje ändring.** Databasens skydd, flödet från faktura till attest och språket på varje sida testas automatiskt innan något läggs upp.
