@@ -63,6 +63,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
     if (p === '/rest/v1/platsko') return svara(route, 200, [{ id: 'pk1', slag: 'pplats', lagenhet: '1104', namn: 'Olle Grip', kontakt: null, kodatum: '2026-12-02', ordning: 1, status: 'star', skapad: '2026-12-02T10:00:00Z' }]);
     if (p === '/rest/v1/platsregler') return svara(route, 200, [{ regler: 'En plats per lägenhet.', vid_nej: 'behall', svarsdagar: 7, oppen: true, andrad: '2026-12-01T10:00:00Z' }]);
     if (p === '/rest/v1/handelseuppgifter') return svara(route, 200, [{ id: 'h1', slag: 'plats', typ: 'vatten', rubrik: 'Huvudkranen', text: 'I källaren', for_boende: false }]);
+    if (p === '/rest/v1/protokoll') return svara(route, 200, [{ id: 'pr1', mote_id: 'm1', status: 'justerat', innehall: {}, text: 'Protokoll nummer 4', signaturer: [{ person: 'p2', tid: '2026-12-05T10:00:00Z' }], justerat_tid: '2026-12-05T10:00:00Z', underskrivet: null, skapad: '2026-12-01T10:00:00Z', andrad: null, skapad_av: 'p1' }]);
+    if (p === '/rest/v1/motesinspelningar') return svara(route, 200, [{ id: 'in1', mote_id: 'm1', satt: 'telefon', startad: '2026-12-01T18:00:00Z', startad_av: 'p1', samtycke: true, avslutad: '2026-12-01T19:00:00Z', utskrift_dokument: null, forslag_dokument: null, anvant: null }]);
     if (['/rest/v1/moten', '/rest/v1/nyheter', '/rest/v1/arende_meddelanden', '/rest/v1/underhall', '/rest/v1/stammor', '/rest/v1/motioner', '/rest/v1/bedrageri_rapporter', '/rest/v1/varnade_bankgiron', '/rest/v1/behorigheter', '/rest/v1/jav', '/rest/v1/javsdeklarationer', '/rest/v1/rutin_lasningar', '/rest/v1/avstamningar', '/rest/v1/bankrader', '/rest/v1/forslag', '/rest/v1/forslag_svar', '/rest/v1/besiktningar', '/rest/v1/besiktningsanmarkningar', '/rest/v1/motessvar', '/rest/v1/moteshandlingar', '/rest/v1/arendehandelser', '/rest/v1/revisorsfragor'].includes(p)) return svara(route, 200, []);
     if (p === '/rest/v1/arshjul') return svara(route, 200, [{ id: 'ar1', handelse: 'Föreningsstämma', datum: '2027-05-31', upprepning: 'arligen', typ: 'mote', ansvarig_person_id: 'p2', senast_klar: null, klar_av: null, avslutad: false }]);
     if (p === '/rest/v1/beslut') return svara(route, 200, [{ id: 'b1', mote_id: null, paragraf: null, beslutstext: 'Byta lås', ansvarig_person_id: 'p2', uppfoljning: '2027-01-15', status: 'beslutat' }]);
@@ -112,7 +114,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   const rader = csv.replace(/^﻿/, '').trim().split('\r\n');
   ok(rader.length === 3, 'rubrik och två fakturor');
   ok(rader[0].startsWith('"Leverantör";"Fakturanummer";"Belopp"'), 'rubrikraden');
-  ok(rader[1].includes('"Testlumen El AB";"T-1004";"46250"') && rader[1].includes('"Anna Testsson";"2026-12-03 10:15"'), 'attesten med namn och tid');
+  ok(rader[1].includes('"Testlumen El AB";"T-1004";"46250"') && rader[1].includes('"Anna Testsson";"2026-12-03 11:15"'), 'attesten med namn och tid i svensk tid');
   ok(rader[2].includes('"9400,5"') && rader[2].includes('"Spärrad, nytt bankgiro"') && rader[2].includes('"Nytt bankgiro ""5512-0937"""'), 'decimalkomma, status och citattecken');
   ok(await p.getByText(/Attestlistan med 2 fakturor är nedladdad/).isVisible(), 'beskedet säger vad som hände');
   await p.waitForTimeout(500);
@@ -130,6 +132,7 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   const allt = JSON.parse(execFileSync('unzip', ['-p', zipfil, 'styrsam-uppgifter.json']).toString());
   ok(allt.lan?.[0]?.namn === 'Taklånet' && allt.handelseuppgifter?.[0]?.rubrik === 'Huvudkranen', 'lånen och Om något händer följer med i uttaget');
   ok(allt.budgetar?.[0]?.ar === 2027 && allt.arbeten?.[0]?.rubrik === 'Byta lås' && allt.offerter?.[0]?.anbudsgivare === 'Testlås AB', 'budgeten och offerterna följer med i uttaget');
+  ok(allt.protokoll?.[0]?.text === 'Protokoll nummer 4' && allt.inspelningar?.length === 1 && allt.bestallning?.[0]?.bestalld === '2026-01-01', 'protokollen med justeringen, vilka möten som spelades in och beställningen följer med i uttaget');
   ok(allt.ansokningar?.[0]?.lagenhet === '1203', 'ansökningarna följer med i uttaget');
   ok(allt.platser?.[0]?.beteckning === '7' && allt.platsinnehav?.[0]?.lagenhet === '1203' && allt.platsko?.[0]?.namn === 'Olle Grip' && allt.platsregler?.[0]?.regler === 'En plats per lägenhet.', 'platserna, vem som har dem, kön och reglerna följer med i uttaget');
   ok(['roller', 'fakturor', 'attester', 'leverantorer', 'logg', 'arenden', 'attestordning', 'dokument', 'avtal', 'beslut', 'lan', 'handelseuppgifter', 'budgetar', 'offertforfragningar', 'offerter', 'ansokningar', 'platser', 'platsinnehav', 'platsko', 'platsregler'].every((t) => anrop.some((a) => a.startsWith('GET /rest/v1/' + t + '?') && a.includes('forening_id=eq.f1'))), 'varje fråga gäller bara föreningen');

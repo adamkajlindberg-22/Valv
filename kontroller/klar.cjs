@@ -343,6 +343,103 @@ const DELAR = {
     ok(/redan markerad som klar/.test(glid.igen || ''), 'två som bockar av samtidigt hoppar inte över en gång')
     await s.slut('Årets uppgifter')
   },
+
+  async kontrollen(b) {
+    const { deflateRawSync } = require('node:zlib')
+    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    // Ett kontoutdrag som Excel, så som internetbankerna lämnar det: rubriker en bit ned och dagarna som tal.
+    const xlsx = (rader) => {
+      const u32 = (n) => { const x = Buffer.alloc(4); x.writeUInt32LE(n); return x }, u16 = (n) => { const x = Buffer.alloc(2); x.writeUInt16LE(n); return x }
+      const cell = (k, r, v) => (typeof v === 'number' ? `<c r="${k}${r}"${k === 'A' ? ' s="1"' : ''}><v>${v}</v></c>` : `<c r="${k}${r}" t="inlineStr"><is><t>${v}</t></is></c>`)
+      const blad = [['Kontoutdrag för föreningen'], [], ['Bokföringsdag', 'Text', 'Belopp', 'Saldo'], ...rader].map((r, i) => `<row r="${i + 1}">${r.map((v, j) => cell('ABCD'[j], i + 1, v)).join('')}</row>`).join('')
+      const filer = { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${blad}</sheetData></worksheet>`, 'xl/styles.xml': '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>' }
+      const lok = [], cen = []; let p = 0
+      for (const [namn, text] of Object.entries(filer)) {
+        const n = Buffer.from(namn), ra = Buffer.from(text), d = deflateRawSync(ra), h = Buffer.concat([u16(20), u16(0), u16(8), u16(0), u16(0), u32(0), u32(d.length), u32(ra.length), u16(n.length), u16(0)])
+        lok.push(Buffer.concat([u32(0x04034b50), h, n, d])); cen.push(Buffer.concat([u32(0x02014b50), u16(20), h, u16(0), u16(0), u16(0), u32(0), u32(p), n])); p += lok.at(-1).length
+      }
+      const c = Buffer.concat(cen); return Buffer.concat([...lok, c, u32(0x06054b50), u16(0), u16(0), u16(cen.length), u16(cen.length), u32(c.length), u32(p), u16(0)])
+    }
+    const tal = (n) => Math.round(Date.parse(iso(n)) / 864e5) + 25569
+
+    // Från tomt till klart: en ny förening läser in en Excel-fil, förklarar och tar bort den igen.
+    let s = await sida(b, { hash: 'avstamning', ny: true })
+    await s.knapp('Läs in ett kontoutdrag').click(); await s.vanta(300)
+    await s.p.locator('input[type=file]').setInputFiles({ name: 'konto.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx([[tal(-9), 'STÄDBOLAGET AB', -4500, 90000], [tal(-6), 'BANKAVGIFT', -125.5, 89874.5], [tal(-3), 'AVGIFTER', 60000, 149874.5]]) }); await s.vanta(700)
+    let form = ren(await s.p.locator('[data-test=avst-forhand]').innerText())
+    ok(/2 utbetalningar/.test(form) && /4 625,50 kr/.test(form) && /En insättning läses inte in/.test(form), 'en Excel-fil från banken läses med rätt dagar, belopp och utan insättningar')
+    await s.knapp('Läs in och jämför').click(); await s.vanta(900)
+    ok(await s.main.locator('[data-test=avst-grupp]').count() === 2, 'utbetalningarna utan faktura listas')
+    await s.main.locator('[data-test=avst-grupp]').filter({ hasText: 'BANKAVGIFT' }).getByRole('button', { name: /Säg vad det är/ }).click(); await s.vanta(300)
+    await s.main.locator('[data-test=avst-forklara]').getByRole('button', { name: 'Spara förklaringen' }).click(); await s.vanta(900)
+    ok(await s.main.locator('[data-test=avst-grupp]').count() === 1, 'den förklarade försvinner ur listan')
+    await s.main.locator('[data-test=avst-forklarade] > summary').click(); await s.vanta(200)
+    ok(/BANKAVGIFT/.test(await s.main.locator('[data-test=avst-forklarade]').innerText()) && await s.knapp(/Ändra förklaringen/).count() === 1, 'men finns kvar med förklaringen, som går att ändra')
+    const fil = s.main.locator('[data-test=avst-fil]').first()
+    await fil.locator('details.mer > summary').click(); await fil.getByRole('button', { name: 'Ta bort inläsningen' }).click(); await s.vanta(200)
+    ok(/2 utbetalningar försvinner, och en förklaring med dem/.test(ren(await s.main.locator('[data-test=avst-ta-bort]').innerText())), 'innan man tar bort en inläsning står det vad som försvinner')
+    await s.main.locator('[data-test=avst-ta-bort]').getByRole('button', { name: 'Ta bort', exact: true }).click(); await s.vanta(900)
+    ok(await s.main.locator('[data-test=avst-grupp]').count() === 0 && await s.main.locator('[data-test=avst-fil]').count() === 0, 'och sedan är den borta')
+    // Filer som inte går att läsa får ett råd.
+    await s.knapp('Läs in ett kontoutdrag').click(); await s.vanta(300)
+    await s.p.locator('input[type=file]').setInputFiles({ name: 'utdrag.csv', mimeType: 'text/csv', buffer: Buffer.from('%PDF-1.7 ...') }); await s.vanta(500)
+    ok(/En pdf går inte att läsa av/.test(ren(await s.main.innerText())) && /CSV, text eller Excel/.test(ren(await s.main.innerText())), 'en pdf får rådet att ta ut CSV eller Excel')
+    await s.slut('Avstämningen från tomt')
+
+    // Rapporten säger samma sak som avstämningen, före och efter att styrelsen har förklarat.
+    s = await sida(b, { hash: 'kontroll' }); await s.som('p3', 'kontroll'); await s.vanta(900)
+    let sam = ren(await s.p.locator('[data-test=k-sammanfattning]').textContent())
+    ok(/En avvek och står i kontrollrapporten till revisorn/.test(sam) && /har styrelsen inte skrivit någon förklaring till än/.test(sam), 'sammanfattningen säger att en utbetalning avvek och att förklaringar saknas')
+    ok(/för \d+ \S+ \d{4} till/.test(ren(await s.p.locator('[data-test=k-bank]').textContent())), 'rapporten säger vilka dagar kontoutdragen täcker')
+    await s.till('avstamning')
+    for (let i = 0; i < 6; i++) {
+      const k = s.main.getByRole('button', { name: /^(Skriv en förklaring|Säg vad det är)/ }).first()
+      if (!(await k.count())) break
+      await k.click(); await s.vanta(250)
+      const f2 = s.main.locator('[data-test=avst-forklara]'); await f2.getByRole('radio', { name: 'Annat' }).check(); await f2.getByLabel(/^Förklaring/).fill('Kontrollerad mot avtalet på mötet.')
+      await f2.getByRole('button', { name: 'Spara förklaringen' }).click(); await s.vanta(800)
+    }
+    ok(await s.main.locator('[data-test=avst-klart]').count() === 1, 'när allt är förklarat säger avstämningen det')
+    await s.till('kontroll'); await s.vanta(700); sam = ren(await s.p.locator('[data-test=k-sammanfattning]').textContent())
+    ok(/En avvek/.test(sam) && /Styrelsen har skrivit en förklaring\./.test(sam) && !/inte skrivit någon/.test(sam), 'och sammanfattningen säger att den avvikande har en förklaring')
+    await s.till('forvaltning'); await s.vanta(900)
+    await s.main.getByLabel('Period').selectOption({ index: 1 }); await s.vanta(500)
+    ok(/har jämförts med de attesterade fakturorna/.test(ren(await s.main.textContent())), 'underlaget till förvaltningsberättelsen räknar på samma sätt')
+    await s.slut('Rapporten')
+
+    // Revisorn frågar om en gammal faktura, kassören svarar, och svaret syns.
+    s = await sida(b, { hash: 'revisorsfragor' }); await s.som('p8', 'revisorsfragor')
+    await s.knapp('Ställ en fråga till styrelsen').click(); await s.vanta(300)
+    form = s.p.locator('[data-test=ny-fraga]'); await form.getByLabel('Vad frågan gäller').selectOption('faktura'); await s.vanta(700)
+    const val = form.locator('select').nth(1), antal = await val.locator('option').count() - 1
+    const alla = await s.p.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x)), v = await import(url)
+      const r = await v.svara('https://visning.styrsam.invalid/rest/v1/fakturor?select=id', { headers: { Authorization: 'Bearer ' + v.token('u-p8') } }); return (await r.json()).length
+    })
+    ok(antal === alla, `revisorn kan välja bland alla ${alla} fakturor`)
+    await val.selectOption({ index: antal }); const vald = ren(await val.locator('option:checked').innerText()), leverantor = vald.split(', faktura')[0]
+    await form.getByLabel('Frågan', { exact: true }).fill('Finns det en offert till den här?'); await form.getByRole('button', { name: 'Ställ frågan' }).click(); await s.vanta(900)
+    ok(ren(await s.main.locator('[data-test=fragor-vantar]').innerText()).includes(leverantor), 'frågan visar vilken faktura den gäller')
+    await s.som('p3', 'revisorsfragor'); await s.main.locator('[data-test=fragor-vantar] li').filter({ hasText: 'Finns det en offert' }).getByRole('button', { name: /Svara revisorn/ }).click(); await s.vanta(300)
+    await s.p.locator('[data-test=svara-form] textarea').fill('Ja, den ligger bland dokumenten.'); await s.p.locator('[data-test=svara-form]').getByRole('button', { name: 'Spara svaret' }).click(); await s.vanta(900)
+    ok(/Ja, den ligger bland dokumenten/.test(await s.main.innerText()) && /Birgitta|Anna/.test(await s.main.innerText()), 'svaret står kvar med vem som svarade')
+    await s.slut('Revisorns frågor')
+
+    // Jäv: Avbryt sparar ingenting. Behörigheter: den som har lämnat styrelsen går att välja.
+    s = await sida(b, { hash: 'jav' }); await s.som('p3', 'jav')
+    if (await s.knapp('Ändra deklarationen').count() === 0) { await s.main.locator('[data-test=javsformular]').getByRole('button', { name: /Lämna deklarationen/ }).click(); await s.vanta(900) }
+    await s.knapp('Ändra deklarationen').click(); await s.vanta(300)
+    const ruta = s.main.locator('[data-test=javsformular] input[type=checkbox]').first(), fore = await ruta.isChecked()
+    await ruta.click(); await s.knapp('Avbryt').click(); await s.vanta(200); await s.knapp('Ändra deklarationen').click(); await s.vanta(300)
+    ok(await s.main.locator('[data-test=javsformular] input[type=checkbox]').first().isChecked() === fore, 'Avbryt i jävsdeklarationen går tillbaka till det som är sparat')
+    await s.till('behorigheter'); await s.knapp('Lägg in en behörighet').click(); await s.vanta(300)
+    const nyb = s.p.locator('[data-test=ny-behorighet]'); await nyb.getByLabel('Vem').selectOption({ index: 2 }); await nyb.locator('select').nth(1).selectOption('nycklar')
+    await nyb.getByRole('button', { name: 'Spara behörigheten' }).click(); await s.vanta(900)
+    ok(/Sparat för/.test(await s.besked()), 'en behörighet går att lägga in')
+    await s.main.getByRole('button', { name: /Det är borttaget/ }).last().click(); await s.vanta(900)
+    ok(/Senast borttagna/.test(await s.main.innerText()), 'och att bekräfta som borttagen')
+    await s.slut('Jäv och behörigheter')
+  },
 }
 
 ;(async () => {
