@@ -1,6 +1,8 @@
 // Tar emot en faktura från förvaltarens system och lägger in den åt föreningen.
 // Databasen sätter själv status: en faktura till ett okänt bankgiro spärras, se migrering 7.
-// Anropas med rubriken x-valv-nyckel. Nyckeln sparas som hemlighet VALV_FAKTURA_NYCKEL och ges bara till förvaltaren.
+// Anropas med rubriken x-valv-nyckel. Varje förening har sin egen nyckel, så att en nyckel som kommer bort bara når en förening.
+// Nycklarna ligger i hemligheten VALV_FAKTURA_NYCKLAR som {"<föreningens id>": "<minst 32 slumpade tecken>"}.
+// Utan den tar funktionen inte emot något.
 // Driftsätts med verify_jwt = false, eftersom förvaltaren inte är en inloggad användare.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -12,6 +14,7 @@ type Faktura = {
   belopp: number
   bankgiro: string
   forfaller: string
+  ocr?: string
 }
 
 const svar = (status: number, body: unknown) =>
@@ -33,17 +36,25 @@ function granska(f: Partial<Faktura>): string | null {
   if (!f.fakturanummer || f.fakturanummer.length > 60) return 'fakturanummer saknas'
   if (typeof f.belopp !== 'number' || !(f.belopp > 0)) return 'belopp ska vara ett tal större än noll'
   if (!f.bankgiro || !/^\d{3,4}-\d{4}$/.test(f.bankgiro)) return 'bankgiro ska skrivas 1234-5678'
-  if (!f.forfaller || !/^\d{4}-\d{2}-\d{2}$/.test(f.forfaller)) return 'forfaller ska skrivas 2026-12-31'
+  if (!f.forfaller || !/^\d{4}-\d{2}-\d{2}$/.test(f.forfaller) || new Date(f.forfaller + 'T12:00:00Z').toJSON()?.slice(0, 10) !== f.forfaller) return 'forfaller ska skrivas 2026-12-31'
+  if (f.ocr !== undefined && !/^\d{2,25}$/.test(String(f.ocr))) return 'ocr ska bara ha siffror, 2 till 25 stycken'
   return null
 }
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return svar(405, { fel: 'Bara POST' })
-  const nyckel = Deno.env.get('VALV_FAKTURA_NYCKEL')
-  if (!nyckel || !lika(req.headers.get('x-valv-nyckel') ?? '', nyckel)) return svar(401, { fel: 'Fel nyckel' })
+  let nycklar: Record<string, string> = {}
+  try { nycklar = JSON.parse(Deno.env.get('VALV_FAKTURA_NYCKLAR') ?? '{}') } catch { console.error('VALV_FAKTURA_NYCKLAR är inte giltig JSON') }
+  const skickad = req.headers.get('x-valv-nyckel') ?? ''
+  // Alla nycklar jämförs, så att svaret tar lika lång tid vilken förening det än gäller.
+  const foreningar = Object.entries(nycklar).filter(([, n]) => typeof n === 'string' && n.length >= 32 && lika(skickad, n)).map(([id]) => id.toLowerCase())
+  if (foreningar.length === 0) return svar(401, { fel: 'Fel nyckel' })
 
   let f: Partial<Faktura>
   try { f = await req.json() } catch { return svar(400, { fel: 'Kroppen ska vara JSON' }) }
+  if (!f || typeof f !== 'object') return svar(400, { fel: 'Kroppen ska vara JSON' })
+  // Samma svar som för en fel nyckel, så att det inte går att ta reda på vilka föreningar som finns.
+  if (typeof f.forening_id !== 'string' || !foreningar.includes(f.forening_id.toLowerCase())) return svar(401, { fel: 'Fel nyckel' })
   const problem = granska(f)
   if (problem) return svar(400, { fel: problem })
 
@@ -66,7 +77,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await db.from('fakturor').insert({
     forening_id: f.forening_id, leverantor_id: leverantorId, fakturanummer: f.fakturanummer,
-    belopp: f.belopp, bankgiro: f.bankgiro, forfaller: f.forfaller,
+    belopp: f.belopp, bankgiro: f.bankgiro, forfaller: f.forfaller, ocr: f.ocr ? String(f.ocr) : null,
   }).select('id, status, sparr_skal').single()
   if (error) {
     if (error.code === '23505') return svar(409, { fel: 'Fakturan finns redan' })
