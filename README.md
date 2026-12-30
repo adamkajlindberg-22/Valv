@@ -79,6 +79,7 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 56. `20270118100000_styrsam_foreningen.sql`: platserna och kön, det egna namnet och den egna adressen (`satt_mitt_namn`, `styrsam_folj_epost`) och firmatecknarna (`satt_firmatecknare`).
 57. `20270119100000_styrsam_abonnemanget.sql`: ändra fakturauppgifterna, säga upp, ångra och beställa igen. `admin_abonnemang`, `admin_fakturerad`, `admin_betald` och `admin_forlang_prov` för den som driver Styrsam. Radering av en förening som har slutat: `begar_radering`, `angra_radering`, beskedet en månad före (`varna_om_radering`) och `admin_radera_forening`.
 58. `20270120100000_styrsam_stangda_vagar.sql`: tre funktioner från prototypen som appen inte använder går inte längre att anropa.
+59. `20270121100000_styrsam_konton.sql`: `rensa_konton` tar varje natt bort konton tolv månader efter det sista uppdraget, och gamla inbjudningar.
 
 ## Riktigt läge
 

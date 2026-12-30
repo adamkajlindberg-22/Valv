@@ -6754,4 +6754,34 @@ do $$ declare fo uuid := (select f from ra88); t record; n bigint; begin
 end $$;
 do $$ begin raise notice 'ok 88: besked, ånger och radering när en förening har slutat, och aldrig annars'; end $$;
 
+-- 89. Kontot tas bort tolv månader efter det sista uppdraget. Namnet står kvar, och ingen med uppdrag berörs.
+insert into auth.users (id, email, created_at) values
+  ('89000000-0000-0000-0000-000000000001', 'forr@exempel.se', now() - interval '4 years'),
+  ('89000000-0000-0000-0000-000000000002', 'nyss@exempel.se', now() - interval '4 years'),
+  ('89000000-0000-0000-0000-000000000003', 'vald@exempel.se', now() - interval '4 years'),
+  ('89000000-0000-0000-0000-000000000004', 'tackade-aldrig-ja@exempel.se', now() - interval '13 months'),
+  ('89000000-0000-0000-0000-000000000005', 'inbjuden@exempel.se', now() - interval '3 days');
+insert into public.personer (id, auth_user_id, namn, epost, telefon, skapad) select ('89100000-0000-0000-0000-00000000000' || n)::uuid, ('89000000-0000-0000-0000-00000000000' || n)::uuid, namn, epost, null, now() - interval '4 years'
+  from (values (1, 'Förra Fors', 'forr@exempel.se'), (2, 'Nyss Nord', 'nyss@exempel.se'), (3, 'Vald Vik', 'vald@exempel.se')) x(n, namn, epost);
+create temp table k89 as select forening_id as f from public.roller where person_id = (select id from public.personer where auth_user_id = '00000000-0000-0000-0000-000000000091') limit 1;
+insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till)
+  select f, '89100000-0000-0000-0000-000000000001'::uuid, 'ledamot', current_date - 1200, (current_date - interval '13 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000002'::uuid, 'ledamot', current_date - 1200, (current_date - interval '11 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'ledamot', current_date - 1200, (current_date - interval '13 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'suppleant', current_date - 10, null from k89;
+insert into public.inbjudningar (forening_id, nyckel_hash, roll, giltig_till, epost) select f, sha256('gammal89'), 'ledamot', now() - interval '13 months', 'x@exempel.se' from k89
+  union all select f, sha256('ny89'), 'ledamot', now() + interval '3 days', 'y@exempel.se' from k89;
+do $$ declare fore int := (select count(*) from public.personer where auth_user_id is not null); r jsonb; begin
+  r := public.rensa_konton();
+  if (select (namn, auth_user_id, epost, paminnelser)::text from public.personer where id = '89100000-0000-0000-0000-000000000001') <> '("Förra Fors",,,f)' then raise exception 'FEL: kontot efter ett gammalt uppdrag är kvar'; end if;
+  if (select count(*) from public.personer where auth_user_id is not null) <> fore - 1 then raise exception 'FEL: fel konton togs bort: %', r; end if;
+  if not exists (select 1 from public.roller where person_id = '89100000-0000-0000-0000-000000000001') then raise exception 'FEL: uppdraget försvann ur historiken'; end if;
+  if (select array_agg(right(id::text, 1) order by id) from auth.users where id::text like '89000000%') <> '{2,3,5}' then raise exception 'FEL: fel inloggningar kvar: %', (select array_agg(id) from auth.users where id::text like '89000000%'); end if;
+  if exists (select 1 from public.inbjudningar where nyckel_hash = sha256('gammal89')) or not exists (select 1 from public.inbjudningar where nyckel_hash = sha256('ny89')) then raise exception 'FEL: inbjudningarna'; end if;
+  if not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000ad') then raise exception 'FEL: driftens konto togs bort'; end if;
+end $$;
+set local role authenticated;
+do $$ begin perform pg_temp.nekas('select public.rensa_konton()', 'en användare kan rensa konton'); raise notice 'ok 89: kontot tas bort tolv månader efter det sista uppdraget, namnet står kvar'; end $$;
+reset role;
+
 rollback;

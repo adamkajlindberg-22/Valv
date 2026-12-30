@@ -110,7 +110,7 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
               {(klara.length > 6 || sok) && <div className="mt-3 max-w-md"><Falt etikett="Sök på lägenhet eller namn"><input type="search" className={inmatning} value={sok} maxLength={60} autoComplete="off" onChange={(e) => setSok(e.target.value)} /></Falt></div>}
               {syns.length ? <ul className="ark mt-3">{syns.slice(0, fler.visas).map((x) => <Rad key={x.id} a={x} idag={idag} oppna={() => setVald(x.id)} />)}</ul> : <p className="mt-3 text-muted">Ingen avgjord ansökan stämmer med sökningen.</p>}
               {fler.knapp}
-              <p className="mt-3 text-help text-muted">Uthyrningar, medlemskap och nej raderas två år efteråt. En beviljad ombyggnad sparas, så att nästa styrelse vet vad som är ändrat i huset.</p>
+              <p className="mt-3 text-help text-muted">Uthyrningar, medlemskap och nej raderas två år efteråt, och det som var bifogat läggs i papperskorgen. En beviljad ombyggnad sparas, så att nästa styrelse vet vad som är ändrat i huset.</p>
             </section>
           )}
         </div>

@@ -1,6 +1,6 @@
 # Underbiträden
 
-**Utkast. Senast ändrad 23 december 2026.**
+**Utkast. Senast ändrad 30 december 2026.**
 
 Föreningen får ett meddelande minst 30 dagar innan ett nytt underbiträde anlitas. Den som provar utan konto lämnar inga uppgifter till någon av dem, utom att GitHub ser IP-adressen när sidan laddas.
 
