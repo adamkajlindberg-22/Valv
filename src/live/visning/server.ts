@@ -1942,6 +1942,24 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       p.telefon = t || null
       return ok(p.telefon)
     }
+    case 'satt_mitt_namn': {
+      const p = db.personer.find((x) => x.id === pid)
+      const n = String(a.p_namn ?? '').trim().replace(/\s+/g, ' ')
+      if (!p) return fel('Logga in igen', '42501')
+      if (n.length < 2 || n.length > 100 || /[<>@/\\]/.test(n)) return fel('Skriv ditt för- och efternamn', '22023')
+      if (db.personer.some((x) => x !== p && db.roller.some((r) => r.person_id === x.id) && String(x.namn).trim().toLowerCase() === n.toLowerCase())) return fel('Någon annan i föreningen heter redan så. Lägg till ett mellannamn eller en bokstav, så att ni går att skilja åt', '23505')
+      p.namn = n
+      return ok(n)
+    }
+    case 'satt_firmatecknare': {
+      if (!farHantera(pid)) return fel('Bara ordföranden eller en firmatecknare kan ändra vilka som tecknar firman', '42501')
+      const v = (a.p_personer ?? []) as string[]
+      const sitter = db.roller.filter((r) => STYRELSE.includes(r.roll as string) && (!r.mandat_till || (r.mandat_till as string) >= idag()))
+      if (v.some((x) => !sitter.some((r) => r.person_id === x && (r.mandat_fran as string) <= idag()))) return fel('Bara den som sitter i styrelsen går att kryssa för', '22023')
+      if (!v.length && !sitter.some((r) => r.roll === 'ordforande')) return fel('Utan ordförande behöver minst en vara firmatecknare. Annars kan ingen bjuda in nya ledamöter', '22023')
+      for (const r of sitter) r.firmatecknare = v.includes(r.person_id as string)
+      return ok(undefined, 204)
+    }
     case 'ta_bort_protokollutkast': {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
       if (!pr || !farSkriva(pid)) return fel('Bara styrelsen tar bort utkast', '42501')
@@ -2479,6 +2497,16 @@ function inloggning(vag: string, kropp: Rad, auth: string | null): Svar {
     senasteEpost = e
     return ok({})
   }
+  // Byta adress: som på riktigt räcker det inte med koden från den nya, den gamla ska också bekräftas.
+  if (vag === '/auth/v1/verify' && kropp.type === 'email_change') {
+    const e = String(kropp.email ?? '').toLowerCase()
+    const p = db.personer.find((x) => x.ny_epost && (x.epost === e || x.ny_epost === e))
+    if (!p) return { status: 403, kropp: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' } }
+    const klara = new Set([...(p.epost_bekraftad as string[] ?? []), e])
+    if (klara.size < 2) { p.epost_bekraftad = [...klara]; return ok({ code: 200, msg: 'Confirmation link accepted. Please proceed to confirm link sent to the other email' }) }
+    p.epost = p.ny_epost; delete p.ny_epost; delete p.epost_bekraftad
+    return ok(session(p.auth_user_id as string))
+  }
   if (vag === '/auth/v1/verify') {
     const p = db.personer.find((x) => x.epost === (String(kropp.email ?? '') || senasteEpost).toLowerCase())
     if (!p) return { status: 403, kropp: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' } }
@@ -2487,6 +2515,11 @@ function inloggning(vag: string, kropp: Rad, auth: string | null): Svar {
   if (vag === '/auth/v1/user') {
     const pid = personFranToken(auth)
     const p = db.personer.find((x) => x.id === pid)
+    if (p && kropp.email) {
+      const e = String(kropp.email).trim().toLowerCase()
+      if (db.personer.some((x) => x.epost === e)) return { status: 422, kropp: { code: 422, error_code: 'email_exists', msg: 'A user with this email address has already been registered' } }
+      p.ny_epost = e; p.epost_bekraftad = []
+    }
     return p ? ok(session(p.auth_user_id as string).user) : { status: 401, kropp: { code: 401, msg: 'invalid JWT' } }
   }
   if (vag === '/auth/v1/logout') return ok(undefined, 204)

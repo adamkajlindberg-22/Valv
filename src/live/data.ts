@@ -1634,6 +1634,36 @@ export async function sattMinTelefon(telefon: string): Promise<string | null> {
   return (data as string | null) ?? null
 }
 
+export async function sattMittNamn(namn: string): Promise<string> {
+  const { data, error } = await supabase.rpc('satt_mitt_namn', { p_namn: namn })
+  kasta(error)
+  return data as string
+}
+export async function sattFirmatecknare(foreningId: string, personer: string[]): Promise<void> {
+  const { error } = await supabase.rpc('satt_firmatecknare', { p_forening: foreningId, p_personer: personer })
+  kasta(error)
+}
+
+// Byta adressen man loggar in med. En kod går till den nya adressen och en till den gamla, så att ingen kan ta över ett konto från en olåst telefon.
+const epostfel = (e: { name?: string; status?: number; code?: string }) => new Fel(
+  (e.status ?? 0) >= 500 ? 'Styrsam kunde inte skicka eller läsa koderna just nu. Vänta en stund och försök igen.'
+    : e.name === 'AuthRetryableFetchError' || e.status === 0 ? 'Det går inte att nå Styrsam just nu. Kontrollera uppkopplingen och försök igen.'
+    : e.status === 429 ? 'Det har gått för kort tid sedan förra försöket. Vänta en minut och försök igen.'
+    : e.code === 'email_exists' ? 'Det går inte att byta till den adressen. Har du redan ett konto med den loggar du in där i stället.'
+    : e.code === 'email_address_invalid' || e.code === 'validation_failed' ? 'Adressen går inte att använda. Kontrollera hur den är skriven.'
+    : e.code === 'session_not_found' || e.status === 401 ? 'Inloggningen har gått ut. Logga ut och logga in igen.'
+    : 'Koden stämmer inte, eller så är den för gammal. Kontrollera att du läser rätt mejl, eller börja om.')
+export async function begarNyEpost(epost: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ email: epost }, { emailRedirectTo: location.origin + location.pathname })
+  if (error) throw epostfel(error)
+}
+// Sant när adressen är bytt. Falskt när den första av de två koderna är godkänd och den andra återstår.
+export async function bekraftaNyEpost(epost: string, kod: string): Promise<boolean> {
+  const { data, error } = await supabase.auth.verifyOtp({ email: epost, token: kod, type: 'email_change' })
+  if (error) throw epostfel(error)
+  return !!data.session
+}
+
 /* ---------------------------------------------------------------- inför mötet */
 // Svar på kallelsen, handlingar till punkterna och egna anteckningar. Anteckningarna lämnar databasen bara till den som skrev dem.
 export type Motessvar = { moteId: string; personId: string; svar: 'kommer' | 'kommer_inte'; kommentar: string | null }

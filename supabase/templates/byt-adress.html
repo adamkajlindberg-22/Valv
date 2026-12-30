@@ -1,0 +1,10 @@
+<!-- Mallen "Change Email Address" i Supabase: Authentication, Emails. Ämnesrad: Din kod för att byta adress i Styrsam -->
+<!-- Samma mall går till den nya och till den gamla adressen, med var sin kod. -->
+<div style="font-family: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #161B24; max-width: 480px; font-size: 18px; line-height: 1.5">
+  <p style="font-weight: 600; font-size: 20px; margin: 0 0 24px; padding-bottom: 10px; border-bottom: 2px solid #A8823A">Styrsam</p>
+  <h2 style="font-weight: 600; font-size: 24px; margin: 0 0 16px">Din kod för att byta adress</h2>
+  <p style="margin: 0 0 8px">Någon har bett om att byta adress i Styrsam och logga in med {{ .NewEmail }}. Är det du skriver du koden i Styrsam.</p>
+  <p style="font-size: 36px; letter-spacing: 6px; font-weight: 600; margin: 16px 0">{{ .Token }}</p>
+  <p style="margin: 0 0 8px">Koden gäller i en timme. Ett likadant mejl med en egen kod har gått till den andra adressen. Båda koderna behövs.</p>
+  <p style="margin: 24px 0 0; font-size: 16px; color: #525A66">Är det inte du ska du inte lämna ut koden. Utan den byts ingen adress. Logga in i Styrsam och välj Logga ut överallt under Inställningar.</p>
+</div>

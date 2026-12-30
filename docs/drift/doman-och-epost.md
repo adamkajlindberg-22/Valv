@@ -193,6 +193,8 @@ Gör sedan två saker till i Supabase:
    - Klistra in `supabase/templates/inloggningskod.html` i mallen **Magic Link**.
    - Klistra in `supabase/templates/forsta-inloggningen.html` i mallen **Confirm signup**.
    - Sätt ämnesraden till `Din kod till Styrsam` i båda.
+   - Klistra in `supabase/templates/byt-adress.html` i mallen **Change Email Address** och sätt ämnesraden till `Din kod för att byta adress i Styrsam`. Den används när någon byter adress under Inställningar, och går till både den gamla och den nya.
+   - Kontrollera under **Sign In / Providers**, **Email**, att **Secure email change** är på. Då krävs koden från båda adresserna, så att ingen kan ta över ett konto från en olåst telefon.
 2. **Gränsen för antal mejl.** Under **Rate Limits**, höj gränsen för mejl i timmen till 100. Supabase sätter en låg gräns när en egen e-posttjänst kopplas in.
 
 ### 7. Prova
@@ -203,6 +205,7 @@ Gör sedan två saker till i Supabase:
    - det hamnar i inkorgen och inte bland skräpposten;
    - koden fungerar.
 3. Bjud in en testadress och se att den också får sin kod.
+4. Byt adress på testkontot under Inställningar och se att det kommer en kod till båda adresserna.
 
 ---
 

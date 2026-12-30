@@ -1,38 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
 import { angraTid, avbrytUppskjutet, Etikett, Falt, inmatning, Knapp, Kort, Markning, Ordlista, Sidhuvud, Skelett, skjutUpp, useApp } from '../ui'
 import { BjudInStyrelsen, NyaLankar, ROLLNAMN, type NyLank } from './BjudIn'
-import { avslutaUppdrag, bytUppdrag, dragTillbaka, farBjudaIn, fornyInbjudan, hamtaInbjudningar, hamtaKontakter, hamtaStyrelsen, inbjudanGammal, inbjudanUte, sattMinTelefon, STYRELSEROLLER, type Inbjudan, type Kontakt, type Ledamot, type Mig } from './data'
+import { avslutaUppdrag, bytUppdrag, dragTillbaka, farBjudaIn, fornyInbjudan, hamtaInbjudningar, hamtaKontakter, hamtaStyrelsen, inbjudanGammal, inbjudanUte, sattFirmatecknare, STYRELSEROLLER, type Inbjudan, type Kontakt, type Ledamot, type Mig } from './data'
 import { FelRad } from './FelRad'
 import { Ring } from './Handelse'
-import { giltigtNummer } from './paminnelse'
-import { datumMedAr, felText } from './text'
+import { MittNummer } from './MinaUppgifter'
+import { datumMedAr, felText, uppraknat } from './text'
 
 // Styrelsen: vilka som sitter, hur man når dem, inbjudningar och att avsluta ett uppdrag.
 
 const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
 const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 
-// Var och en lägger in sitt eget nummer. Ingen annan kan göra det, och det går att ta bort när som helst.
-function MittNummer({ nummer, klar }: { nummer: string | null; klar: (text?: string) => void }) {
-  const [t, setT] = useState(nummer ?? '')
+// Registreringen avgör vilka som tecknar firman. Föreningen för in det själv här när den är klar.
+function Firmatecknare({ samf, foreningId, ledamoter, klar }: { samf: boolean; foreningId: string; ledamoter: Ledamot[]; klar: (text?: string, fore?: string[]) => void }) {
+  const personer = [...new Map(ledamoter.filter((l) => STYRELSEROLLER.includes(l.roll)).map((l) => [l.personId, l])).values()]
+  const fore = personer.filter((l) => ledamoter.some((x) => x.personId === l.personId && x.firmatecknare)).map((l) => l.personId)
+  const [valda, setValda] = useState(fore)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
-  const spara = async (nytt: string) => {
-    if (nytt.trim() && !giltigtNummer(nytt)) { setFel('Skriv telefonnumret med siffror, till exempel 070-123 45 67.'); return }
-    if (!nytt.trim() && !nummer) { setFel('Skriv ditt telefonnummer.'); return }
+  const spara = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (valda.length === fore.length && valda.every((v) => fore.includes(v))) { klar(); return }
     setFel(''); setSparar(true)
-    try { await sattMinTelefon(nytt); klar(nytt.trim() ? 'Ditt nummer är sparat. Styrelsen och revisorn ser det här.' : 'Ditt nummer är borttaget.') }
-    catch (e) { setFel(`Numret sparades inte. ${felText(e)}`); setSparar(false) }
+    const namn = personer.filter((p) => valda.includes(p.personId)).map((p) => p.namn)
+    try { await sattFirmatecknare(foreningId, valda); klar(namn.length ? `Sparat. ${uppraknat(namn)} är firmatecknare i Styrsam.` : 'Sparat. Ingen är firmatecknare i Styrsam.', fore) }
+    catch (err) { setFel(`Det sparades inte. ${felText(err)}`); setSparar(false) }
   }
   return (
-    <form noValidate className="mt-3 w-full max-w-md space-y-4" data-test="mitt-nummer" onSubmit={(e) => { e.preventDefault(); void spara(t) }}>
-      <Falt etikett="Ditt telefonnummer" hjalp="Syns bara för styrelsen och revisorn. Det tas bort när ditt uppdrag är slut.">
-        <input type="tel" inputMode="tel" autoComplete="tel" autoFocus maxLength={20} value={t} onChange={(e) => setT(e.target.value)} className={inmatning} />
-      </Falt>
+    <form noValidate onSubmit={spara} className="mt-6 max-w-xl" data-test="firmatecknare">
+      <fieldset>
+        <legend className="font-bold">Vilka tecknar föreningens firma?</legend>
+        <p className="mt-1 text-help text-muted">Kryssa för dem som står på {samf ? 'Lantmäteriets registerutdrag' : 'registreringsbeviset från Bolagsverket'}, först när den nya styrelsen är registrerad där. En firmatecknare får i Styrsam bjuda in, byta och avsluta uppdrag och beställa, precis som ordföranden. Det du ändrar här ändrar ingenting hos {samf ? 'Lantmäteriet' : 'Bolagsverket'} eller banken.</p>
+        <div className="mt-3">
+          {personer.map((p) => (
+            <label key={p.personId} className="flex min-h-12 cursor-pointer items-center gap-3">
+              <input type="checkbox" checked={valda.includes(p.personId)} onChange={(e) => setValda(e.target.checked ? [...valda, p.personId] : valda.filter((v) => v !== p.personId))} className="size-6 shrink-0 accent-[var(--c-ink)]" />
+              <span>{p.namn}, {rollnamn(p.roll).toLowerCase()}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <FelRad text={fel} />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Knapp type="submit" variant="primar" disabled={sparar}>{sparar ? 'Sparar' : 'Spara numret'}</Knapp>
-        {nummer && <Knapp variant="lank" disabled={sparar} onClick={() => spara('')}>Ta bort numret</Knapp>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Knapp type="submit" variant="primar" disabled={sparar}>{sparar ? 'Sparar' : 'Spara firmatecknarna'}</Knapp>
         <Knapp variant="lank" onClick={() => klar()}>Avbryt</Knapp>
       </div>
     </form>
@@ -54,7 +65,7 @@ function BytUppdrag({ samf, l, harRoller, klar }: { samf: boolean; l: Ledamot; h
   }
   return (
     <form noValidate onSubmit={spara} className="mt-2 w-full max-w-md space-y-4" data-test="byt-uppdrag">
-      <Falt etikett={`Nytt uppdrag för ${l.namn}`} hjalp={`Det nya gäller från i dag. Firmatecknare ändras först när ${samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen.`}>
+      <Falt etikett={`Nytt uppdrag för ${l.namn}`} hjalp={`Det nya gäller från i dag. Firmatecknare ändras först när ${samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen. Då ändrar du det längre ned på sidan.`}>
         <select value={ny} onChange={(e) => setNy(e.target.value)} className={inmatning}>
           <option value="">Välj uppdrag</option>
           {val.map((r) => <option key={r} value={r}>{rollnamn(r)}</option>)}
@@ -83,6 +94,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
   const [bekraftaRevisor, setBekraftaRevisor] = useState('')
   const [andra, setAndra] = useState(false)
   const [byter, setByter] = useState('')
+  const [firma, setFirma] = useState(false)
   const timers = useRef(new Map<string, number>())
 
   // Numren och adresserna får aldrig stoppa sidan. Går de inte att hämta visas listan som förut.
@@ -257,8 +269,17 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
         <section aria-labelledby="andra-rubrik" className="mt-12 border-t border-line pt-8">
           <h2 id="andra-rubrik" className="text-h3">När styrelsen ändras</h2>
           <p className="mt-2 max-w-prose">Byt uppdrag för den som sitter kvar men får en ny roll, till exempel efter stämman. Avsluta uppdraget för den som lämnar. Behörigheten upphör direkt, och det personen har gjort finns kvar i loggen. Ditt eget uppdrag avslutas av den som tar över efter dig.</p>
-          <div className="mt-4"><Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Byt eller avsluta ett uppdrag'}</Knapp></div>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+            <Knapp onClick={() => setAndra(!andra)}>{andra ? 'Klar med ändringarna' : 'Byt eller avsluta ett uppdrag'}</Knapp>
+            {!firma && <Knapp onClick={() => setFirma(true)}>Ändra firmatecknare</Knapp>}
+          </div>
           {andra && <p className="mt-3 text-help text-muted">Knapparna Byt uppdrag och Avsluta uppdraget visas nu vid varje person i listan ovan.</p>}
+          {firma && <Firmatecknare samf={!!mig.forening?.samfallighet} foreningId={foreningId} ledamoter={ledamoter} klar={(text, fore) => {
+            setFirma(false)
+            if (!text) return
+            setVersion((v) => v + 1)
+            meddela(text, fore && (() => { sattFirmatecknare(foreningId, fore).then(() => setVersion((v) => v + 1), (e) => meddelaFel(`Det gick inte att ångra. ${felText(e)}`)) }))
+          }} />}
         </section>
       )}
     </div>

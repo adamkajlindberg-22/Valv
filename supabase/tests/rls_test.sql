@@ -6547,4 +6547,39 @@ end $$;
 rollback to savepoint s85;
 do $$ begin raise notice 'ok 85: rättade uppgifter i kön följer med mejlen, inga dubbletter, ingen tar någon annans plats, underlaget följer ansökan'; end $$;
 
+-- ---------------------------------------------------------------------------
+-- 86. Egna uppgifter och firmatecknare: namnet rättas av personen själv, adressen följer inloggningen, föreningen kryssar för firmatecknarna
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
+do $$
+declare jag uuid := public.min_person_id(); f uuid := '20000000-0000-0000-0000-000000000082';
+begin
+  perform pg_temp.nekas('update public.personer set namn = ''X Y'' where auth_user_id = auth.uid()', 'namnet ändrades utan att det hamnade i loggen');
+  perform pg_temp.nekas('select public.satt_mitt_namn('' '')', 'ett tomt namn');
+  perform pg_temp.nekas(format('select public.satt_mitt_namn(%L)', (select p.namn from public.roller r join public.personer p on p.id = r.person_id where r.forening_id = f and r.person_id <> jag and r.roll = 'ordforande' limit 1)), 'kassören tog ordförandens namn');
+  if public.satt_mitt_namn('  Karin   Berg-Ny ') <> 'Karin Berg-Ny' then raise exception 'FEL: namnet städades inte'; end if;
+  if (select namn from public.personer where id = jag) <> 'Karin Berg-Ny' then raise exception 'FEL: namnet ändrades inte'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000093"}', true) \g /dev/null
+do $$ begin
+  perform pg_temp.nekas(format('select public.satt_firmatecknare(''20000000-0000-0000-0000-00000000000d'', array[%L]::uuid[])', public.min_person_id()), 'en ledamot gjorde sig själv till firmatecknare');
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; k uuid := (select id from public.personer where auth_user_id = '00000000-0000-0000-0000-000000000092');
+begin
+  if not exists (select 1 from public.logg where forening_id = f and tabell = 'personer' and rad_id = k and andrade_falt = array['namn']) then raise exception 'FEL: namnbytet syns inte i loggen'; end if;
+  perform public.satt_firmatecknare(f, array[k]);
+  if (select array_agg(distinct person_id) from public.roller where forening_id = f and firmatecknare and (mandat_till is null or mandat_till >= current_date)) <> array[k] then raise exception 'FEL: fel personer är firmatecknare'; end if;
+  perform pg_temp.nekas(format('select public.satt_firmatecknare(%L, array[''10000000-0000-0000-0000-0000000000b1'']::uuid[])', f), 'någon utanför styrelsen blev firmatecknare');
+  perform pg_temp.nekas(format('select public.satt_firmatecknare(''20000000-0000-0000-0000-00000000000b'', array[%L]::uuid[])', k), 'firmatecknare ändrades i en annan förening');
+end $$;
+reset role;
+do $$ begin
+  update auth.users set email = 'Karin.Ny@Exempel.se' where id = '00000000-0000-0000-0000-000000000092';
+  if (select epost from public.personer where auth_user_id = '00000000-0000-0000-0000-000000000092') <> 'karin.ny@exempel.se' then raise exception 'FEL: adressen följde inte med inloggningen'; end if;
+end $$;
+do $$ begin raise notice 'ok 86: namnet rättas av personen själv och hamnar i loggen, adressen följer inloggningen, föreningen kryssar för firmatecknarna'; end $$;
+
 rollback;

@@ -340,7 +340,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               <li>Ordföranden eller en firmatecknare bjuder in de nya ledamöterna under Styrelsen. Var och en tackar ja med sin egen e-post.</li>
               <li>Ordföranden eller en firmatecknare avslutar de avgående ledamöternas uppdrag under Styrelsen. Då upphör deras behörighet direkt. Det de har gjort finns kvar i loggen.</li>
               <li>Attestgränsen är {kr(d.grans)}. Den gäller tills styrelsen beslutar en ny.</li>
-              <li>Anmäl den nya styrelsen till {ab?.typ === 'samfallighet' ? 'Lantmäteriet' : 'Bolagsverket'}, så att firmatecknarna stämmer där också.</li>
+              <li>Anmäl den nya styrelsen till {ab?.typ === 'samfallighet' ? 'Lantmäteriet' : 'Bolagsverket'}, så att firmatecknarna stämmer där också. Kryssa för dem under Styrelsen när registreringen är klar.</li>
               <li>Allt om föreningen kan laddas ner under Meny, Föreningen, i Ta ut föreningens uppgifter. Spara en kopia vid varje styrelsebyte.</li>
             </ol>
           </section>

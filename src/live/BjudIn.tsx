@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { Etikett, Ikon, inmatning, Knapp, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import { bjudIn } from './data'
-import { horAvDig } from './Kontakt'
 import { felText } from './text'
 
 // Hela styrelsen bjuds in på en gång. Varje person får en egen länk som bara fungerar med sin e-postadress,
@@ -123,7 +122,7 @@ export function BjudInStyrelsen({ samf, foreningId, finns, klar }: { samf: boole
         </Knapp>
       </div>
       <div className="mt-4">
-        <Etikett>Varje person får en egen länk. Den gäller i 14 dagar och fungerar bara när personen loggar in med sin egen adress. Vilka som är firmatecknare ändras inte här. När {samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen hör ni av er till Styrsam, så ändrar vi det.{horAvDig('för att ändra firmatecknarna')}</Etikett>
+        <Etikett>Varje person får en egen länk. Den gäller i 14 dagar och fungerar bara när personen loggar in med sin egen adress. Vilka som är firmatecknare ändrar du längre ned, när {samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen.</Etikett>
       </div>
     </form>
   )

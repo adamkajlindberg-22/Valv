@@ -210,11 +210,16 @@ async function lasLankFranMejl(): Promise<string> {
   if (access && refresh) {
     rensa()
     const { error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh })
-    return error ? 'Länken i mejlet fungerade inte. Be om ett nytt mejl.' : ''
+    return error ? 'Länken i mejlet fungerade inte. Be om ett nytt mejl.' : h.get('type') === 'email_change' ? 'Klart. Nu loggar du in med din nya adress.' : ''
   }
   if (h.get('error_code') || h.get('error')) {
     rensa()
     return 'Länken i mejlet är för gammal eller redan använd. Be om ett nytt mejl.'
+  }
+  // Den första av två länkar när någon byter adress. Bytet blir klart först med den andra.
+  if (h.get('message')) {
+    rensa()
+    return 'Den ena adressen är bekräftad. Öppna nu länken i mejlet som gick till den andra adressen, så är bytet klart.'
   }
   return ''
 }
@@ -276,6 +281,7 @@ function NodRad({ vantar = false, visa }: { vantar?: boolean; visa: () => void }
 export function Styrelsen() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [lankfel, setLankfel] = useState('')
+  const [lankbesked, setLankbesked] = useState('')
   const [utloggad, setUtloggad] = useState(false)
   const [nodsida, setNodsida] = useState(false)
   const droja = useNodlage(session === undefined)
@@ -286,7 +292,8 @@ export function Styrelsen() {
     let borta = false
     lasLankFranMejl().then(async (f) => {
       const { data } = await supabase.auth.getSession()
-      if (!borta) { setLankfel(f); setSession(data.session) }
+      // Den som redan är inloggad får beskedet inne i appen, den andra vid inloggningen.
+      if (!borta) { if (data.session) setLankbesked(f); else setLankfel(f); setSession(data.session) }
     })
     const { data } = supabase.auth.onAuthStateChange((h, s) => {
       if (borta) return
@@ -308,7 +315,7 @@ export function Styrelsen() {
   if (session === undefined) return <Ram ovanfor={<NodRad vantar visa={visaNod} />}><Skelett rader={3} /></Ram>
   if (!session) return <Ram ovanfor={<NodRad visa={visaNod} />}><LoggaInMedKod lankfel={lankfel} utloggad={utloggad} /></Ram>
   sattUtkastagare(session.user.id)
-  return <Inloggad userId={session.user.id} visaNod={visaNod} />
+  return <Inloggad userId={session.user.id} visaNod={visaNod} lankbesked={lankbesked} />
 }
 
 // Kontakten är borta. Beskedet kommer direkt på alla sidor, så att en tom lista inte läses som att inget väntar.
@@ -591,8 +598,10 @@ function Valkommen({ loggaIn }: { loggaIn: () => void }) {
 
 /* ---------------------------------------------------------------- inloggad */
 
-function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void }) {
+function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: () => void; lankbesked?: string }) {
   const { sida, ga, meddela, meddelaFel, tystna } = useApp()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- beskedet gäller länken som öppnade sidan och sägs en gång
+  useEffect(() => { if (lankbesked) meddela(lankbesked) }, [lankbesked])
   useEffect(() => flikFranRubrik(sida), [sida])
   useEffect(() => () => { document.title = 'Styrsam' }, [])
   const [mig, setMig] = useState<Mig | null | undefined>(undefined)
@@ -726,7 +735,7 @@ function Inloggad({ userId, visaNod }: { userId: string; visaNod?: () => void })
         : sida === 'arenden' ? <Arenden mig={mig} foreningId={forening.id} foreningNamn={forening.namn} farSvara={farSvara} farSkriva={farSkriva} />
         : sida === 'meny' ? <Meny namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} roll={mig.roll} roller={mig.roller} foreningar={mig.foreningar} nu={forening.id} byt={bytForening} admin={admin} samfallighet={forening.samfallighet} />
         : sida === 'drift' && admin ? <DriftSida />
-        : sida === 'installningar' ? <Installningssida loggaUt={gaUt} loggaUtOverallt={gaUtOverallt} namn={mig.namn} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
+        : sida === 'installningar' ? <Installningssida loggaUt={gaUt} loggaUtOverallt={gaUtOverallt} mig={mig} bytte={() => setForsok((n) => n + 1)} mejl={!!mig.roll && STYRELSEROLLER.includes(mig.roll)} />
         : sida === 'leverantorer' ? <LeverantorSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} farGodkanna={farSkriva && farAttestera} />
         : sida === 'aret' ? <AretSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />
         : sida === 'dokument' ? <DokumentSida mig={mig} foreningId={forening.id} farSkriva={farSkriva} />

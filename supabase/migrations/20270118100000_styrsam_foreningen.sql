@@ -157,3 +157,70 @@ begin
 end $$;
 revoke execute on function public.kasta_ansokans_underlag() from public, anon, authenticated;
 create trigger ansokan_underlag after delete or update of underlag_dokument_id on public.ansokningar for each row execute function public.kasta_ansokans_underlag();
+
+/* ---------------------------------------------------------------- 3. egna uppgifter och firmatecknare */
+
+-- Namnet rättas av personen själv. Det står på attester och beslut, så ändringen hamnar i varje förenings logg,
+-- och ingen kan ta samma namn som någon annan i sin förening.
+revoke update (namn) on public.personer from authenticated;
+create function public.satt_mitt_namn(p_namn text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare n text := btrim(regexp_replace(coalesce(p_namn, ''), '\s+', ' ', 'g')); jag uuid := public.min_person_id();
+begin
+  if jag is null then raise exception 'Logga in igen' using errcode = '42501'; end if;
+  if length(n) not between 2 and 100 or n ~ '[<>@/\\]' then
+    raise exception 'Skriv ditt för- och efternamn' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.roller a join public.roller b on b.forening_id = a.forening_id and b.person_id <> a.person_id
+              join public.personer p on p.id = b.person_id
+             where a.person_id = jag and lower(btrim(p.namn)) = lower(n)) then
+    raise exception 'Någon annan i föreningen heter redan så. Lägg till ett mellannamn eller en bokstav, så att ni går att skilja åt' using errcode = '23505';
+  end if;
+  if n = (select namn from public.personer where id = jag) then return n; end if;
+  update public.personer set namn = n where id = jag;
+  insert into public.logg (forening_id, person_id, tabell, rad_id, handling, andrade_falt)
+    select distinct r.forening_id, jag, 'personer', jag, 'update', array['namn'] from public.roller r where r.person_id = jag;
+  return n;
+end $$;
+revoke execute on function public.satt_mitt_namn(text) from public, anon;
+grant execute on function public.satt_mitt_namn(text) to authenticated;
+
+-- Byter någon sin adress att logga in med följer adressen med till påminnelserna och till Styrelsen, där de andra når personen.
+-- Ett fel här får aldrig stoppa själva bytet.
+create function public.folj_epost() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  begin
+    update public.personer set epost = lower(new.email) where auth_user_id = new.id and epost is distinct from lower(new.email);
+  exception when others then
+    raise warning 'E-postadressen följde inte med: %', sqlerrm;
+  end;
+  return null;
+end $$;
+revoke execute on function public.folj_epost() from public, anon, authenticated;
+create trigger styrsam_folj_epost after update of email on auth.users for each row when (new.email is distinct from old.email) execute function public.folj_epost();
+
+-- När Bolagsverket eller Lantmäteriet har registrerat den nya styrelsen kryssar föreningen själv för dem som tecknar firman.
+create function public.satt_firmatecknare(p_forening uuid, p_personer uuid[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v uuid[] := coalesce(p_personer, '{}');
+begin
+  if not public.far_hantera_roller(p_forening) then
+    raise exception 'Bara ordföranden eller en firmatecknare kan ändra vilka som tecknar firman' using errcode = '42501';
+  end if;
+  if not public.far_skriva(p_forening) then raise exception 'Styrsam är i läsläge' using errcode = '42501'; end if;
+  if exists (select 1 from unnest(v) x where not exists (
+       select 1 from public.roller r where r.forening_id = p_forening and r.person_id = x and r.roll in ('ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant')
+          and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date))) then
+    raise exception 'Bara den som sitter i styrelsen går att kryssa för' using errcode = '22023';
+  end if;
+  if cardinality(v) = 0 and not exists (select 1 from public.roller r where r.forening_id = p_forening and r.roll = 'ordforande'
+       and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date)) then
+    raise exception 'Utan ordförande behöver minst en vara firmatecknare. Annars kan ingen bjuda in nya ledamöter' using errcode = '22023';
+  end if;
+  update public.roller r set firmatecknare = r.person_id = any (v)
+   where r.forening_id = p_forening and r.roll in ('ordforande', 'sekreterare', 'kassor', 'ledamot', 'suppleant')
+     and (r.mandat_till is null or r.mandat_till >= current_date) and r.firmatecknare is distinct from (r.person_id = any (v));
+end $$;
+revoke execute on function public.satt_firmatecknare(uuid, uuid[]) from public, anon;
+grant execute on function public.satt_firmatecknare(uuid, uuid[]) to authenticated;

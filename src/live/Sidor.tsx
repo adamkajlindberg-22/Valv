@@ -25,6 +25,7 @@ import { FelRad } from './FelRad'
 import { Paminn } from './Paminn'
 import { ALLA, menyFor, type Rad } from './meny'
 import { Hemskarm } from './Hemskarm'
+import { MinaUppgifter } from './MinaUppgifter'
 
 const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
 
@@ -117,11 +118,12 @@ export function Meny({ namn, mejl, roll, roller = [], foreningar = [], nu, byt, 
 }
 
 // Det som gäller den som är inloggad: hur Styrsam visas, påminnelser, hjälp och att logga ut.
-export function Installningssida({ loggaUt, loggaUtOverallt, namn, mejl }: { loggaUt: () => void; loggaUtOverallt: () => void; namn: string; mejl: boolean }) {
+export function Installningssida({ loggaUt, loggaUtOverallt, mig, bytte, mejl }: { loggaUt: () => void; loggaUtOverallt: () => void; mig: Mig; bytte: () => void; mejl: boolean }) {
   const { ga } = useApp()
   return (
     <div>
       <Sidhuvud tillbaka={() => ga('meny')} titel="Inställningar" />
+      <MinaUppgifter mig={mig} bytte={bytte} />
       <section aria-labelledby="visning" className="max-w-md">
         <h2 id="visning" className="text-h3">Så visas Styrsam för dig</h2>
         <p className="mt-1 mb-4 text-help text-muted">Det du väljer här gäller bara på den här enheten.</p>
@@ -136,7 +138,7 @@ export function Installningssida({ loggaUt, loggaUtOverallt, namn, mejl }: { log
         </section>
       )}
       <section aria-labelledby="konto" className="mt-10 max-w-md border-t border-line pt-6">
-        <h2 id="konto" className="text-h3">Inloggad som {namn}</h2>
+        <h2 id="konto" className="text-h3">Logga ut</h2>
         <p className="mt-1 mb-4 text-help text-muted">När du loggar ut här behöver du en ny kod från mejlet för att komma in igen. Dina andra enheter påverkas inte.</p>
         <Knapp onClick={loggaUt}>Logga ut</Knapp>
         <h3 className="mt-8 font-bold">Har du tappat bort en telefon?</h3>
@@ -152,8 +154,10 @@ function Paminnelser() {
   const { meddela, meddelaFel } = useApp()
   const [pa, setPa] = useState<boolean | null>(null)
   const [sparar, setSparar] = useState(false)
-  useEffect(() => { hamtaPaminnelser().then(setPa, () => {}) }, [])
-  if (pa === null) return null
+  const [fel, setFel] = useState(false)
+  const [forsok, setForsok] = useState(0)
+  useEffect(() => { hamtaPaminnelser().then((p) => { setPa(p); setFel(false) }, () => setFel(true)) }, [forsok])
+  if (pa === null && !fel) return null
   const vaxla = async () => {
     if (sparar) return
     setSparar(true)
@@ -170,7 +174,9 @@ function Paminnelser() {
         Med påminnelserna på mejlar Styrsam dig på måndagar när något väntar på dig, och samma dag som en faktura spärras.
         Mejlet säger bara hur mycket som väntar. Det går till adressen du loggar in med.
       </p>
-      <Vaxel pa={pa} vaxla={vaxla} ikon="brev" namn="Mejla mig när något väntar" />
+      {pa === null
+        ? <p role="alert">Styrsam kunde inte läsa om påminnelserna är på eller av. <Knapp variant="lank" onClick={() => setForsok((n) => n + 1)}>Försök igen</Knapp></p>
+        : <Vaxel pa={pa} vaxla={vaxla} ikon="brev" namn="Mejla mig när något väntar" />}
     </section>
   )
 }
@@ -204,8 +210,14 @@ function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig:
   const [version, setVersion] = useState(0)
   const [form, setForm] = useState<{ grans: string; suppleanter: boolean; beslut: string; fel: string } | null>(null)
   const [sparar, setSparar] = useState(false)
-  useEffect(() => { hamtaAttestreglerHela(foreningId).then(setR, () => {}) }, [foreningId, version])
-  if (!r) return null
+  const [lasfel, setLasfel] = useState('')
+  useEffect(() => { hamtaAttestreglerHela(foreningId).then((x) => { setR(x); setLasfel('') }, (e) => setLasfel(felText(e))) }, [foreningId, version])
+  if (!r) return !lasfel ? null : (
+    <section aria-labelledby="attestregler" className="mt-12">
+      <h2 id="attestregler" className="text-h3">Attestregler</h2>
+      <p role="alert" className="mt-3">Reglerna gick inte att läsa. {lasfel} <Knapp variant="lank" onClick={() => setVersion((v) => v + 1)}>Försök igen</Knapp></p>
+    </section>
+  )
   const ordinarie = !!mig.roll && ORDINARIE.includes(mig.roll) && farSkriva
   const f = r.forslag
   const gor = async (vad: () => Promise<void>, text: string) => {
@@ -330,7 +342,6 @@ function Uppgifter({ foreningId, farSkriva }: { foreningId: string; farSkriva: b
   )
 }
 
-// Föreningens uppgifter tillhör föreningen. Allt kan tas ut, gratis och när som helst.
 // Föreningens uppgifter tillhör föreningen. Allt kan tas ut, gratis och när som helst, också själva filerna.
 function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: string }) {
   const { meddela } = useApp()

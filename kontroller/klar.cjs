@@ -440,6 +440,38 @@ const DELAR = {
     ok(/Senast borttagna/.test(await s.main.innerText()), 'och att bekräfta som borttagen')
     await s.slut('Jäv och behörigheter')
   },
+  // Mina uppgifter och firmatecknarna: namn, adress att logga in med, nummer, och vilka som tecknar firman.
+  async uppgifter(b) {
+    const s = await sida(b, { hash: 'installningar' }), { main, knapp, vanta } = s
+    const ruta = main.locator('[data-test=mina-uppgifter]')
+    ok(/Birgitta Holm/.test(ren(await ruta.innerText())) && /@/.test(await ruta.innerText()), 'Inställningar visar namnet och adressen man loggar in med')
+    await knapp('Ändra namnet').click(); await main.getByLabel('Ditt namn').fill('Anna Ek'); await knapp('Spara namnet').click(); await vanta()
+    ok(/heter redan så/.test(await ruta.innerText()), 'Samma namn som en kollega nekas, med förklaring')
+    await main.getByLabel('Ditt namn').fill('Birgitta Holm Lind'); await knapp('Spara namnet').click(); await vanta(900)
+    ok(/Birgitta Holm Lind/.test(await ruta.innerText()) && await ruta.locator('form').count() === 0, 'Namnet är bytt och formuläret stängt')
+    await s.till('styrelsen'); ok(/Birgitta Holm Lind \(du\)/.test(ren(await main.innerText())), 'Det nya namnet syns på Styrelsen')
+    await s.till('installningar'); await knapp('Byt adress').click()
+    await main.getByLabel('Din nya e-postadress').fill('birgitta'); await knapp('Skicka koderna').click(); await vanta(300)
+    ok(/hel e-postadress/.test(await ruta.innerText()), 'En halv adress stoppas')
+    await main.getByLabel('Din nya e-postadress').fill('birgitta.ny@exempel.se'); await knapp('Skicka koderna').click(); await vanta()
+    await s.till('idag'); await s.till('installningar')
+    ok(/birgitta\.ny@exempel\.se/.test(await ruta.innerText()), 'Bytet fortsätter efter att man har varit på en annan sida')
+    await main.getByLabel('Koden till birgitta.ny@exempel.se').fill('12'); await knapp('Bekräfta den nya adressen').click(); await vanta(300)
+    ok(/sex siffror/.test(await ruta.locator('[role=alert]').innerText()), 'För kort kod stoppas')
+    await main.getByLabel('Koden till birgitta.ny@exempel.se').fill('123 456'); await knapp('Bekräfta den nya adressen').click(); await vanta()
+    ok(/Den nya adressen är bekräftad/.test(await ruta.innerText()), 'Efter den första koden återstår den andra')
+    await main.getByLabel(/^Koden till /).fill('654321'); await knapp('Byt adress').click(); await vanta(900)
+    ok(/birgitta\.ny@exempel\.se/.test(await ruta.innerText()) && await ruta.locator('form').count() === 0, 'Adressen är bytt')
+    await s.till('styrelsen'); await knapp('Ändra firmatecknare').click()
+    const f = main.locator('[data-test=firmatecknare]'), fore = await f.locator('input:checked').count()
+    await f.getByLabel(/Johan Nilsson/).check(); await knapp('Spara firmatecknarna').click(); await vanta(900)
+    ok(/Johan Nilsson[\s\S]{0,60}firmatecknare/.test(await main.locator('ul.ark').first().innerText()), 'Johan står som firmatecknare')
+    await s.p.getByRole('button', { name: 'Ångra' }).first().click(); await vanta(900)
+    await knapp('Ändra firmatecknare').click()
+    ok(await f.locator('input:checked').count() === fore, 'Ångra ger tillbaka de tidigare firmatecknarna')
+    await s.som('p4', 'styrelsen'); ok(await knapp('Ändra firmatecknare').count() === 0, 'En ledamot ser inte knappen')
+    await s.slut('Dina uppgifter')
+  },
   async foreningen(b) {
     const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
     // Platser och kö: från ingenting till en plats med ägare, historik, efterträdare och en kö utan dubbletter.
