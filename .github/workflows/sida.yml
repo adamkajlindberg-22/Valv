@@ -71,7 +71,7 @@ jobs:
       - name: Utskriften av inspelade möten och förslaget till protokoll
         run: npm run test:utskrift
       - name: Kommande, kalenderfilen och föreningens lån
-        run: npm run test:kommande
+        run: npm run test:kommande && npm run test:avtal
       - name: Gissningen av sort och datum ur filnamn
         run: npm run test:gissning
       - name: Budgeten och årsavgiften

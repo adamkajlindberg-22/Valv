@@ -69,12 +69,14 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
     if (forsok) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [forsok])
 
+  const langst = soker ? 3000 : 4000
   // Det som fattas just nu. Raden under ett fält visas efter ett försök att skicka och försvinner så fort uppgiften stämmer.
   const kolla = () => {
     const nya: Fel = {}
     if (!typ) nya.typ = 'Välj vad det gäller.'
     if (!lgh.trim()) nya.lgh = samfallighet ? 'Skriv din adress eller fastighet.' : 'Skriv ditt lägenhetsnummer.'
     if (!namn.trim()) nya.namn = 'Skriv ditt namn.'
+    if (text.trim().length > langst) nya.text = `Korta texten lite. Det får plats ${langst.toLocaleString('sv-SE')} tecken, och du har skrivit ${text.trim().length.toLocaleString('sv-SE')}.`
     if (andrahand && !upp.skal) nya.skal = 'Välj varför du vill hyra ut.'
     if (soker && !upp.fran) nya.fran = andrahand ? 'Välj från vilken dag.' : 'Välj vilken dag arbetet börjar. En ungefärlig dag går bra.'
     if (andrahand && !upp.till) nya.till = 'Välj till vilken dag.'
@@ -194,14 +196,14 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                 <div className="grid gap-7 sm:grid-cols-[10rem_minmax(0,1fr)]">
                   <div>
                     <label htmlFor="lgh" className="mb-2 block font-bold">{samfallighet ? 'Adress eller fastighet' : 'Lägenhet'}</label>
-                    <input id="lgh" inputMode={samfallighet ? 'text' : 'numeric'} autoComplete="off" value={lgh} onChange={(e) => setLgh(e.target.value)}
+                    <input id="lgh" autoComplete="off" maxLength={60} value={lgh} onChange={(e) => setLgh(e.target.value)}
                       aria-invalid={!!fel.lgh || undefined} aria-describedby={['lgh-hjalp', felId('lgh')].filter(Boolean).join(' ')} className={inmatning} />
                     <p id="lgh-hjalp" className="mt-2 text-help text-muted">{samfallighet ? 'Till exempel Björkvägen 4.' : 'Numret står på dörren.'}</p>
                     {felrad('lgh')}
                   </div>
                   <div>
                     <label htmlFor="namn" className="mb-2 block font-bold">Ditt namn</label>
-                    <input id="namn" autoComplete="name" value={namn} onChange={(e) => setNamn(e.target.value)}
+                    <input id="namn" autoComplete="name" maxLength={100} value={namn} onChange={(e) => setNamn(e.target.value)}
                       aria-invalid={!!fel.namn || undefined} aria-describedby={felId('namn')} className={inmatning} />
                     {felrad('namn')}
                   </div>
@@ -262,14 +264,14 @@ export function Lamna({ foreningNamn, nyckel = '', jour, samfallighet = false, s
                   <p id="text-hjalp" className="mb-2 text-help text-muted">{ombyggnad ? 'Rum för rum, med egna ord. En ritning går inte att bifoga här. Styrelsen säger till om den behövs.'
                     : andrahand ? 'Uppgifter om hälsa behövs inte.'
                     : 'Skriv det styrelsen behöver veta för att hjälpa till. Uppgifter om hälsa eller andra personliga förhållanden behövs oftast inte.'}</p>
-                  <textarea id="text" rows={andrahand ? 4 : 6} maxLength={soker ? 3000 : undefined} value={text} onChange={(e) => setText(e.target.value)}
+                  <textarea id="text" rows={andrahand ? 4 : 6} value={text} onChange={(e) => setText(e.target.value)}
                     aria-invalid={!!fel.text || undefined} aria-describedby={['text-hjalp', felId('text')].filter(Boolean).join(' ')} className={inmatning} />
                   {felrad('text')}
                 </div>
 
                 <div>
                   <label htmlFor="kontakt" className="mb-2 block font-bold">Telefon eller e-post <span className="font-normal text-muted">(om du vill)</span></label>
-                  <input id="kontakt" autoComplete="email" value={kontakt} onChange={(e) => setKontakt(e.target.value)}
+                  <input id="kontakt" autoComplete="email" maxLength={200} value={kontakt} onChange={(e) => setKontakt(e.target.value)}
                     aria-invalid={!!fel.kontakt || undefined} aria-describedby={['kontakt-hjalp', felId('kontakt')].filter(Boolean).join(' ')} className={inmatning} />
                   <p id="kontakt-hjalp" className="mt-2 text-help text-muted">{tillDatabasen ? andrahand ? 'Styrelsen behöver kunna nå dig medan du hyr ut. Efter att du skickat får du också en egen länk där du ser beskedet.' : 'Efter att du skickat får du en egen länk där du ser svaret. Med e‑post kan du också få ett mejl när styrelsen skriver.' : 'Annars får du svar med brev i brevlådan.'}</p>
                   {felrad('kontakt')}

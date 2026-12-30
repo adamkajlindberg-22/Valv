@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Lgh, lgh } from './lgh'
 import { inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaAllaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
@@ -10,7 +11,7 @@ import { ROLLNAMN } from './BjudIn'
 import { Ring } from './Handelse'
 import { TYPNAMN } from './handelse'
 import { visaTraff } from './genvag'
-import { oppnaFil } from './hjalp'
+import { avtalKort, oppnaFil } from './hjalp'
 import { lamnaHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { har, kon, platsnamn, SLAG as PLATSSLAG } from './platser'
 import { arendeNr, dag, datumMedAr, kr } from './text'
@@ -27,7 +28,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   const tom = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[])
   const [fakt, ar, avsl, bes, gjorda, prot, moten, dok, avtal, lev, aret, uh, besikt, fs, bank, rf, lan, hand, offerter, budgetar, sjalv, ansokningar, platser, styrelsen, kontakter] = await Promise.all([
     tom(hamtaAllaFakturor(f)), tom(hamtaArenden(f)), tom(hamtaAvslutadeArenden(f)), tom(hamtaBeslut(f)), tom(hamtaGenomfordaBeslut(f)), tom(hamtaProtokoll(f)),
-    tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
+    tom(hamtaMoten(f)), tom(hamtaDokument(f)), tom(hamtaAvtal(f, true)), tom(hamtaLeverantorer(f)), tom(hamtaAret(f)), tom(hamtaUnderhall(f)),
     tom(hamtaBesiktningar(f)), tom(hamtaForslag(f)), hamtaAvstamning(f).then((x) => x.rader, () => []), tom(hamtaRevisorsfragor(f)),
     tom(hamtaLan(f)), tom(hamtaHandelseuppgifter(f)), tom(hamtaArbeten(f)), tom(hamtaBudgetar(f)), hamtaVemBetalar(f).catch(() => null), tom(hamtaAnsokningar(f)), hamtaPlatser(f).catch(() => null), tom(hamtaStyrelsen(f)), tom(hamtaKontakter(f)),
   ])
@@ -52,7 +53,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const x of moten.filter((m) => m.planerat)) ut.push({ id: 'm' + x.id, grupp: 'Styrelsemöten', sida: 'moten', radId: x.id, titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
     rad: `${x.plats ? `${x.plats}. ` : ''}${x.dagordning.length === 1 ? 'En punkt' : `${x.dagordning.length} punkter`} på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
   for (const x of dok.filter((d) => !d.borttagen)) ut.push({ id: 'd' + x.id, grupp: 'Dokument', sida: 'dokument', titel: x.titel, hitta: x.titel, rad: x.datum ? `${datumMedAr(x.datum)}.` : 'Utan datum.', text: `${x.titel} ${x.typ}` })
-  for (const x of avtal) ut.push({ id: 'v' + x.id, grupp: 'Avtal', sida: 'dokument', radId: x.id, titel: `Avtalet med ${x.motpart}`, rad: x.sagUppSenast ? `Säg upp senast ${dag(x.sagUppSenast)}.` : 'Ingen dag för uppsägning.', text: x.motpart })
+  for (const x of avtal) ut.push({ id: 'v' + x.id, grupp: 'Avtal', sida: 'dokument', radId: x.id, titel: `Avtalet med ${x.motpart}`, rad: `${avtalKort(x).replace(/^./, (t) => t.toUpperCase())}.`, text: x.motpart })
   for (const x of lev) ut.push({ id: 'l' + x.id, grupp: 'Leverantörer', sida: 'leverantorer', titel: x.namn, radId: x.id, hitta: x.bankgiro && !x.blockerad ? x.namn : undefined,
     rad: `${x.bankgiro ? `Bankgiro ${x.bankgiro}.` : 'Inget bankgiro.'}${x.blockerad ? ' Spärrad.' : ''}`, text: `${x.namn} ${x.orgnr ?? ''} ${x.bankgiro ?? ''} ${x.telefon ?? ''}` })
   for (const x of aret) ut.push({ id: 'u' + x.id, grupp: 'Årets uppgifter', sida: 'aret', radId: x.id, titel: x.text, rad: `Ska vara klart ${dag(x.datum)}.`, text: x.text })
@@ -68,14 +69,14 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
     ut.push({ id: 'o' + x.id, grupp: 'Offerter', sida: 'offerter', radId: x.id, titel: x.rubrik, rad: vald ? `${vald.firma} är vald.` : x.offerter.length === 0 ? 'Inga offerter än.' : `${x.offerter.length === 1 ? 'En offert' : `${x.offerter.length} offerter`} att välja mellan.`,
       text: `${x.rubrik} ${x.underlag ?? ''} offert ${x.offerter.map((o) => `${o.firma} ${o.pris ?? ''}`).join(' ')}` })
   }
-  for (const x of ansokningar) ut.push({ id: 's' + x.id, grupp: 'Ansökningar', sida: 'ansokningar', oppna: x.id, titel: `${SLAG[x.slag].namn}, lägenhet ${x.lagenhet}`,
+  for (const x of ansokningar) ut.push({ id: 's' + x.id, grupp: 'Ansökningar', sida: 'ansokningar', oppna: x.id, titel: `${SLAG[x.slag].namn}, ${lgh(x.lagenhet)}`,
     rad: `${x.sokande}. ${beslutad(x) ? `${statusText(x)} ${datumMedAr(x.beslutDatum!)}` : statusText(x)}.`, text: `${SLAG[x.slag].namn} ${SLAG[x.slag].lang} ansökan ${x.lagenhet} ${x.sokande} ${x.motpart ?? ''} ${x.beskrivning ?? ''} ${x.villkor ?? ''}` })
   for (const x of platser?.platser ?? []) {
     const v = har(x.id, platser!.innehav, lokalIdag())
-    ut.push({ id: 'g' + x.id, grupp: 'Platser och kö', sida: 'platser', plats: x.id, titel: platsnamn(x), rad: v ? `Lägenhet ${v.lagenhet}, ${v.namn}.` : 'Ingen har platsen.', text: `${platsnamn(x)} ${PLATSSLAG[x.slag].namn} ${v ? `lägenhet ${v.lagenhet} ${v.namn}` : 'ledig'} ${x.laddning ? 'laddare elbil' : ''} ${x.anteckning ?? ''}` })
+    ut.push({ id: 'g' + x.id, grupp: 'Platser och kö', sida: 'platser', plats: x.id, titel: platsnamn(x), rad: v ? `${Lgh(v.lagenhet)}, ${v.namn}.` : 'Ingen har platsen.', text: `${platsnamn(x)} ${PLATSSLAG[x.slag].namn} ${v ? `${lgh(v.lagenhet)} ${v.namn}` : 'ledig'} ${x.laddning ? 'laddare elbil' : ''} ${x.anteckning ?? ''}` })
   }
   for (const s of new Set((platser?.ko ?? []).map((x) => x.slag))) kon(s, platser!.ko).forEach((x, i) => ut.push({ id: 'k' + x.id, grupp: 'Platser och kö', sida: 'platser', plats: x.id, titel: x.namn,
-    rad: `Nummer ${i + 1} i kön till ${PLATSSLAG[s].flera}. Lägenhet ${x.lagenhet}.`, text: `${x.namn} lägenhet ${x.lagenhet} kö ${PLATSSLAG[s].namn} ${x.onskemal ?? ''}` }))
+    rad: `Nummer ${i + 1} i kön till ${PLATSSLAG[s].flera}. ${Lgh(x.lagenhet)}.`, text: `${x.namn} ${lgh(x.lagenhet)} kö ${PLATSSLAG[s].namn} ${x.onskemal ?? ''}` }))
   for (const x of budgetar) ut.push({ id: 't' + x.id, grupp: 'Budget', sida: 'budget', titel: `Budgeten för ${x.ar}`, rad: x.antagen ? `Antagen ${datumMedAr(x.antagen)}.` : 'Ett utkast.', text: `budget ${x.ar} årsavgift avgift ${x.rader.map((r) => r.namn ?? SLAGNAMN[r.slag]).join(' ')}` })
   for (const x of hand) ut.push({ id: 'e' + x.id, grupp: 'Om något händer', sida: 'handelse', radId: x.id, titel: x.rubrik, rad: x.telefon ? `${TYPNAMN[x.typ]}.` : x.text ?? '', ring: x.telefon, text: `${x.rubrik} ${TYPNAMN[x.typ]} ${x.text ?? ''} ${x.telefon ?? ''}` })
   const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Tagen tillbaka.' }

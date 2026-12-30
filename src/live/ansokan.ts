@@ -1,5 +1,6 @@
 // Ansökningar om andrahand, ombyggnad och medlemskap. Räkningen och texterna, utan databas och utan skärm.
 // Texterna påstår inget om lagen som inte alla föreningar har att följa. Det som skiljer står i stadgarna, och dit hänvisar de.
+import { lgh } from './lgh.ts'
 
 export type Slag = 'andrahand' | 'ombyggnad' | 'medlem'
 export type Status = 'ny' | 'kompletteras' | 'beviljad' | 'nekad' | 'aterkallad'
@@ -149,7 +150,7 @@ const gemen = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 const punkt = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`)
 
 export const vadText = (a: Pick<Ansokan, 'slag' | 'lagenhet'>) =>
-  a.slag === 'andrahand' ? `att hyra ut lägenhet ${a.lagenhet} i andra hand` : a.slag === 'ombyggnad' ? `att bygga om i lägenhet ${a.lagenhet}` : `om medlemskap för lägenhet ${a.lagenhet}`
+  a.slag === 'andrahand' ? `att hyra ut ${lgh(a.lagenhet)} i andra hand` : a.slag === 'ombyggnad' ? `att bygga om i ${lgh(a.lagenhet)}` : `om medlemskap för ${lgh(a.lagenhet)}`
 
 export function beskedstext(a: Ansokan, forening: string, namn: string): string {
   const ja = a.status === 'beviljad', ut: string[] = [`Hej ${a.sokande.trim().split(/\s+/)[0]}.`]
@@ -188,7 +189,7 @@ export const statusText = (a: Ansokan) =>
 
 // Raden till styrelsens underlag inför mötet.
 export const underlagsrad = (a: Ansokan) =>
-  `${SLAG[a.slag].namn}, lägenhet ${a.lagenhet}: ${a.sokande}${a.slag === 'andrahand' && a.fran && a.till ? `, ${dagOrd(a.fran)} till ${dagOrd(a.till)}` : ''}${a.skal ? `. ${SKAL[a.skal]}` : ''}`
+  `${SLAG[a.slag].namn}, ${lgh(a.lagenhet)}: ${a.sokande}${a.slag === 'andrahand' && a.fran && a.till ? `, ${dagOrd(a.fran)} till ${dagOrd(a.till)}` : ''}${a.skal ? `. ${SKAL[a.skal]}` : ''}`
 
 // Året i siffror, till underlaget för förvaltningsberättelsen.
 export function aretsAnsokningar(l: Ansokan[], fran: string, till: string) {

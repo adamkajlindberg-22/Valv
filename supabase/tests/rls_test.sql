@@ -6158,4 +6158,138 @@ do $$ begin
   raise notice 'ok 82: inspelningen skyddas, det klara står kvar, mötena läses i läsläget och stämman går att ändra och ställa in';
 end $$;
 
+-- 83. Huset: avtal som förlängs, ärenden under respiten, länken som byts, långa adresser, månadsslut och intyg i papperskorgen.
+create temp table p83 (namn text primary key, id uuid, t text);
+grant all on p83 to authenticated, anon;
+update public.foreningar set formular_nyckel = '83838383838383838383838383838383', verifierad = now(), formular_bytt = null where id = '20000000-0000-0000-0000-000000000082';
+update public.foreningar set formular_nyckel = '84848484848484848484848484848484', verifierad = now(), typ = 'samfallighet' where id = '20000000-0000-0000-0000-000000000083';
+
+do $$
+begin
+  if public.avtal_loper_till('2026-12-31', 3, true, 12, '2026-09-30') <> date '2026-12-31' then raise exception 'FEL: sista dagen räknades som passerad'; end if;
+  if public.avtal_loper_till('2026-12-31', 3, true, 12, '2026-10-01') <> date '2027-12-31' then raise exception 'FEL: avtalet förlängdes inte'; end if;
+  if public.avtal_loper_till('2026-01-31', 1, true, 1, '2026-02-15') <> date '2026-03-31' then raise exception 'FEL: månadsslutet gled: %', public.avtal_loper_till('2026-01-31', 1, true, 1, '2026-02-15'); end if;
+  if public.avtal_loper_till('2020-12-31', 3, false, 12, '2026-10-01') <> date '2020-12-31' or public.avtal_loper_till(null, 3, true, 12, '2026-10-01') is not null
+     or public.avtal_loper_till('2020-12-31', 3, true, null, '2026-10-01') <> date '2020-12-31' then raise exception 'FEL: ett avtal utan känd förlängning flyttades'; end if;
+end $$;
+
+-- Tre ärenden: ett före bytet av länken, ett efter, och ett från en samfällighet med en lång adress.
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true) \g /dev/null
+insert into p83 select 'fore', null, lank from public.skicka_arende('83838383838383838383838383838383', '1201', 'Kim Berg', 'fraga', 'När öppnar bastun?', null, false);
+insert into p83 select 'samf', null, lank from public.skicka_arende('84848484848484848484848484848484', 'Trädgårdsmästarvägen 114 B, Björken 1:23', 'Kim Berg', 'felanmalan', 'Lampan vid infarten är trasig.', null, false);
+do $$
+begin
+  perform pg_temp.nekas(format('select * from public.skicka_arende(''83838383838383838383838383838383'', %L, ''Kim Berg'', ''fraga'', ''Hej'')', repeat('a', 61)), 'en adress på 61 tecken');
+  perform pg_temp.nekas(format('select * from public.skicka_arende(''83838383838383838383838383838383'', ''1'', ''Kim Berg'', ''fraga'', %L)', repeat('a', 4001)), 'ett meddelande på 4 001 tecken');
+  if (select public.mitt_arende(t) ->> 'formular' from p83 where namn = 'fore') <> '83838383838383838383838383838383' then raise exception 'FEL: formuläret saknas på medlemmens sida'; end if;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.arenden where forening_id = '20000000-0000-0000-0000-000000000083' and rubrik = 'Felanmälan från Trädgårdsmästarvägen 114 B, Björken 1:23') then
+    raise exception 'FEL: rubriken i en samfällighet blev fel: %', (select rubrik from public.arenden where forening_id = '20000000-0000-0000-0000-000000000083' order by skapad desc limit 1);
+  end if;
+  update p83 set id = (select id from public.arenden where forening_id = '20000000-0000-0000-0000-000000000082' and meddelande = 'När öppnar bastun?') where namn = 'fore';
+  -- Tiden står stilla i provet, så ärendet flyttas till före bytet.
+  update public.arenden set skapad = now() - interval '1 day' where id = (select id from p83 where namn = 'fore');
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000082'; d uuid; av uuid; a uuid := (select id from p83 where namn = 'fore'); u uuid; b uuid; v record; i int; dagar date[] := '{}'; x date;
+begin
+  -- Avtalet: förlängs av sig självt, ändras, går inte att ta bort när en faktura gäller det.
+  d := public.spara_dokument(f, f || '/dokument/avtal.pdf', 'avtal', 'Snöröjning', current_date, 'Björkens Trädgård', (current_date - 400)::date, 3, true, 12);
+  select * into v from public.avtal_uppsagning where dokument_id = d;
+  if v.sag_upp_senast < current_date or v.sag_upp_senast > current_date + 370 or v.loper_till <= v.sag_upp_senast then raise exception 'FEL: nästa dag att säga upp blev %', v.sag_upp_senast; end if;
+  av := v.id;
+  update public.avtal set forlangs_automatiskt = false, slut = current_date + 40 where id = av;
+  select * into v from public.avtal_uppsagning where id = av;
+  if v.sag_upp_senast is not null or v.loper_till <> current_date + 40 then raise exception 'FEL: ett avtal som upphör fick en dag att säga upp'; end if;
+  -- De åtta uppgifterna räcker fortfarande, för en app som är öppen i en gammal version.
+  perform public.spara_dokument(p_forening => f, p_filvag => f || '/dokument/b.pdf', p_typ => 'ovrigt', p_titel => 'Ritning', p_datum => null, p_motpart => null, p_slut => null, p_uppsagningstid => null);
+  insert into p83 values ('avtal', av), ('dok', d);
+
+  -- Ärendet: den som tar hand om det, svar med e-post och sedan i Styrsam, avslut och öppning.
+  update public.arenden set ansvarig_person_id = public.min_person_id() where id = a;
+  begin update public.arenden set ansvarig_person_id = '10000000-0000-0000-0000-0000000000b1' where id = a;
+    raise exception 'FEL: någon utanför föreningen fick ta hand om ärendet';
+  exception when insufficient_privilege or foreign_key_violation then null; end;
+  perform public.svara_arende(a, 'Bastun öppnar i oktober.', 'epost');
+  perform public.skriv_till_medlem(a, 'Den öppnar redan i september.');
+  if public.mitt_arende((select t from p83 where namn = 'fore')) -> 'tidigt_svar' ->> 'text' <> 'Bastun öppnar i oktober.' then raise exception 'FEL: svaret med e-post försvann från medlemmens sida'; end if;
+  perform public.avsluta_arende(a);
+  if (select avslutad from public.arenden where id = a) is null then raise exception 'FEL: ärendet avslutades inte'; end if;
+  perform public.oppna_arende(a);
+  if (select status || coalesce(avslutad::text, '') from public.arenden where id = a) <> 'pagar' then raise exception 'FEL: ärendet öppnades inte'; end if;
+
+  -- Uppgiften den 31:a: februari får sin sista dag, mars får sin 31:a igen, och två bockar flyttar den bara en gång.
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (f, 'Stäm av kontot', (date_trunc('year', current_date) + interval '1 year' + interval '30 days')::date, 'manadsvis') returning id, datum into u, x;
+  for i in 1..3 loop dagar := dagar || public.arshjul_klart(u, x); x := dagar[i]; end loop;
+  if extract(day from dagar[1]) not in (28, 29) or extract(day from dagar[2]) <> 31 or extract(day from dagar[3]) <> 30 then raise exception 'FEL: dagen i månaden gled: %', dagar; end if;
+  begin perform public.arshjul_klart(u, dagar[1]); raise exception 'FEL: samma uppgift bockades av två gånger';
+  exception when invalid_parameter_value then null; end;
+  update public.arshjul set datum = dagar[1] where id = u;
+  if extract(day from public.arshjul_klart(u)) not in (28, 29) then raise exception 'FEL: dagen som styrelsen valde gäller inte'; end if;
+
+  -- Besiktningen går att ändra fast intyget ligger i papperskorgen, men ett annat dokument därifrån går inte att välja.
+  b := public.spara_besiktning(f, null, 'hiss', 'Hissen', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]');
+  perform public.kasta_dokument(d);
+  perform public.spara_besiktning(f, b, 'hiss', 'Hissen i A', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]');
+  if (select namn from public.besiktningar where id = b) <> 'Hissen i A' then raise exception 'FEL: besiktningen ändrades inte'; end if;
+  begin perform public.spara_besiktning(f, null, 'hiss', 'En annan hiss', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]'); raise exception 'FEL: ett kastat intyg gick att välja';
+  exception when invalid_parameter_value then null; end;
+
+  -- Länken byts. Den som skrev före bytet får inte den nya.
+  perform public.ny_formularnyckel(f);
+  if public.mitt_arende((select t from p83 where namn = 'fore')) ->> 'formular' is not null then raise exception 'FEL: den gamla länken lämnar ut den nya'; end if;
+end $$;
+reset role;
+insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-000000000082', 'Björkens Trädgård', '5555-5551');
+insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, grund, grund_avtal)
+select '20000000-0000-0000-0000-000000000082', l.id, 'AVT-83', 100, coalesce(l.bankgiro, '5555-5551'), current_date + 20, 'avtal', (select id from p83 where namn = 'avtal')
+from public.leverantorer l where l.forening_id = '20000000-0000-0000-0000-000000000082' limit 1;
+set local role authenticated;
+do $$ begin
+  if exists (select 1 from public.fakturor where fakturanummer = 'AVT-83') then
+    begin delete from public.avtal where id = (select id from p83 where namn = 'avtal'); raise exception 'FEL: ett avtal med faktura togs bort';
+    exception when insufficient_privilege then null; end;
+  else raise exception 'FEL: provet saknar en leverantör'; end if;
+end $$;
+-- I läsläget, under respiten, avslutas och öppnas ärenden. Efteråt inte.
+reset role;
+update public.abonnemang set prov_till = current_date - 5 where forening_id = '20000000-0000-0000-0000-000000000082';
+set local role authenticated;
+do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
+  perform public.avsluta_arende(a);
+  if (select status from public.arenden where id = a) <> 'klart' then raise exception 'FEL: ärendet gick inte att avsluta under respiten'; end if;
+  perform public.oppna_arende(a);
+end $$;
+reset role;
+update public.abonnemang set prov_till = current_date - 40 where forening_id = '20000000-0000-0000-0000-000000000082';
+set local role authenticated;
+do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
+  begin perform public.avsluta_arende(a); raise exception 'FEL: ärendet avslutades efter respiten'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true);
+  begin perform public.oppna_arende(a); raise exception 'FEL: revisorn öppnade ett ärende'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update public.abonnemang set prov_till = current_date + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
+-- Raderas avtalets dokument för gott följer ett avtal utan faktura med. Avtalet som en faktura gäller sparas utan dokument.
+do $$ declare d uuid; k uuid; v uuid := (select id from p83 where namn = 'avtal'); begin
+  update public.avtal set dokument_id = null where id = v;
+  insert into public.dokument (forening_id, typ, titel, filvag, borttagen, radering_begard, radering_begard_av)
+    values ('20000000-0000-0000-0000-000000000082', 'avtal', 'Snöröjning', '20000000-0000-0000-0000-000000000082/' || gen_random_uuid() || '.pdf', now(), now(), '10000000-0000-0000-0000-000000000091') returning id into d;
+  update public.avtal set dokument_id = d where id = v;
+  insert into public.avtal (forening_id, motpart, dokument_id) values ('20000000-0000-0000-0000-000000000082', 'Utan faktura', d) returning id into k;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true);
+  set local role authenticated;
+  perform public.radera_dokument(d);
+  reset role;
+  if exists (select 1 from public.dokument where id = d) or exists (select 1 from public.avtal where id = k) then raise exception 'FEL: dokumentet eller avtalet utan faktura finns kvar'; end if;
+  if not exists (select 1 from public.avtal where id = v and dokument_id is null) then raise exception 'FEL: avtalet som en faktura gäller försvann med dokumentet'; end if;
+end $$;
+do $$ begin raise notice 'ok 83: avtal förlängs och skyddas, ärenden avslutas och öppnas under respiten, den bytta länken lämnas inte ut, månadsslutet glider inte'; end $$;
+
 rollback;

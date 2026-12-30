@@ -338,7 +338,7 @@ export function RutinSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
           </details>
 
           <article data-test="rutin">
-            {rutinText(regler).map((a) => (
+            {rutinText({ ...regler, samfallighet: !!mig.forening?.samfallighet }).map((a) => (
               <section key={a.rubrik} className="mb-8">
                 <h2 className="text-h3">{a.rubrik}</h2>
                 <ul className="mt-3 list-disc space-y-2 pl-6">

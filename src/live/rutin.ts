@@ -1,7 +1,8 @@
 // Föreningens rutin mot bedrägerier, skriven utifrån föreningens egna attestregler.
 // Versionen ändras när reglerna ändras, så att styrelsen läser om rutinen då.
 
-export type Regler = { grans: number; suppleanter: boolean }
+// En samfällighet anmäler styrelsen till Lantmäteriet, en bostadsrättsförening till Bolagsverket.
+export type Regler = { grans: number; suppleanter: boolean; samfallighet?: boolean }
 
 const kr = (n: number) => `${Math.round(n).toLocaleString('sv-SE')} kr`
 
@@ -43,7 +44,7 @@ export function rutinText(r: Regler): Avsnitt[] {
       punkter: [
         'Styrelsen vet vem som kan betala från föreningens konto, vem som har föreningens kort och vem som tecknar firman.',
         'När någon lämnar styrelsen tas behörigheterna bort samma vecka, och en annan ledamot bekräftar det i Styrsam.',
-        'Efter varje stämma kontrollerar styrelsen att styrelsen och firmatecknarna stämmer hos Bolagsverket.',
+        `Efter varje stämma kontrollerar styrelsen att styrelsen och firmatecknarna stämmer hos ${r.samfallighet ? 'Lantmäteriet' : 'Bolagsverket'}.`,
       ],
     },
     {

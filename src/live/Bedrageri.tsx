@@ -16,7 +16,7 @@ export function useGrundListor(foreningId: string): GrundListor | null {
   const [listor, setListor] = useState<GrundListor | null>(null)
   useEffect(() => {
     let borta = false
-    Promise.all([hamtaAvtal(foreningId).catch(() => []), hamtaBeslut(foreningId).catch(() => []), hamtaStyrelsen(foreningId).catch(() => [])])
+    Promise.all([hamtaAvtal(foreningId, true).catch(() => []), hamtaBeslut(foreningId).catch(() => []), hamtaStyrelsen(foreningId).catch(() => [])])
       .then(([avtal, beslut, styrelsen]) => {
         if (borta) return
         const sedda = new Set<string>()
@@ -77,7 +77,7 @@ export function GrundVal({ listor, varde, satt, namn = 'grund', medVetInte = tru
                 <Falt etikett="Vilket avtal?">
                   <select data-falt="grund-val" required value={varde.avtal ?? ''} onChange={(e) => satt({ grund: 'avtal', avtal: e.target.value || null })} className={inmatning}>
                     <option value="">Välj avtal</option>
-                    {listor.avtal.map((a) => <option key={a.id} value={a.id}>{a.motpart}</option>)}
+                    {listor.avtal.map((a) => <option key={a.id} value={a.id}>{a.motpart}{a.uppsagd ? ', uppsagt' : ''}</option>)}
                   </select>
                 </Falt>
               </div>

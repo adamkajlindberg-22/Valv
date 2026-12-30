@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Lgh, lgh } from './lgh'
 import { horAvDig } from './Kontakt'
 import { avbrytUppskjutet, skjutUpp, angraTid, Etikett, Ikon, Knapp, Kort, Markning, Punktlista, Sidhuvud, Skelett, useApp } from '../ui'
 import { inklMoms, momsPa, PRISER, prisniva, SAMF_PRISER, VILLKOR_VERSION } from '../pris'
@@ -10,6 +11,7 @@ import {
 import { pagar, periodText, SLAG, utanBesked, vantar as provas, type Ansokan } from './ansokan'
 import { antalPlatser, har, kon, SLAGORDNING, vantarPaStyrelsen, type Allt as Platser } from './platser'
 import type { BestallRatt } from './AbRuta'
+import { avtalKort, avtalsdag } from './hjalp'
 import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
 
 // Abonnemanget: provperiod, beställning, faktura och läsläge. Läget räknas av databasen ur datumen,
@@ -224,7 +226,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
   const obesvarade = vanliga.filter((a) => a.vantar)
   const besvarade = vanliga.filter((a) => !a.vantar && !tillstand.some((x) => x.arendeId === a.id))
   // Avtal som ska sägas upp inom ett år, så att den nya styrelsen hinner.
-  const avtal = d?.avtal.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) >= 0 && dagarTill(a.sagUppSenast) <= 365) ?? []
+  const avtal = d?.avtal.filter((a) => { const n = avtalsdag(a); return !!n && dagarTill(n) >= 0 && dagarTill(n) <= 365 }) ?? []
 
   return (
     <div>
@@ -271,7 +273,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
             {ansokningar.length > 0 && (
               <>
                 <p className="mt-4">{ansokningar.length === 1 ? 'En ansökan väntar på styrelsen:' : `${ansokningar.length} ansökningar väntar på styrelsen:`}</p>
-                <Punktlista rader={ansokningar} resten="Ansökningar" rad={(x) => <>{SLAG[x.slag].namn}, lägenhet {x.lagenhet}, {x.sokande}. {utanBesked(x) ? 'Beslutet är fattat men beskedet är inte lämnat' : `Kom in ${dag(x.skapad)}`}</>} />
+                <Punktlista rader={ansokningar} resten="Ansökningar" rad={(x) => <>{SLAG[x.slag].namn}, {lgh(x.lagenhet)}, {x.sokande}. {utanBesked(x) ? 'Beslutet är fattat men beskedet är inte lämnat' : `Kom in ${dag(x.skapad)}`}</>} />
               </>
             )}
             {d.beslut.length > 0 && (
@@ -283,7 +285,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
             {avtal.length > 0 && (
               <>
                 <p className="mt-4">{avtal.length === 1 ? 'Ett avtal ska sägas upp eller förlängas inom ett år:' : `${avtal.length} avtal ska sägas upp eller förlängas inom ett år:`}</p>
-                <Punktlista rader={avtal} resten="Dokument och avtal" rad={(a) => <>{a.motpart}, säg upp senast {dag(a.sagUppSenast!)}</>} />
+                <Punktlista rader={avtal} resten="Dokument och avtal" rad={(a) => <>{a.motpart}, {avtalKort(a)}</>} />
               </>
             )}
           </section>
@@ -295,7 +297,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               <ul className="mt-3 ark">
                 {tillstand.map((x) => (
                   <li key={x.id} className="flex flex-wrap gap-x-3">
-                    <span className="min-w-40 flex-1">Lägenhet {x.lagenhet}, {SLAG[x.slag].namn.toLowerCase()}</span>
+                    <span className="min-w-40 flex-1">{Lgh(x.lagenhet)}, {SLAG[x.slag].namn.toLowerCase()}</span>
                     <span className="text-muted">{periodText(x, idag).replace(/\.$/, '')}</span>
                   </li>
                 ))}
@@ -338,7 +340,7 @@ export function Overlamning({ foreningId, foreningNamn, ab }: { foreningId: stri
               <li>Ordföranden eller en firmatecknare bjuder in de nya ledamöterna under Styrelsen. Var och en tackar ja med sin egen e-post.</li>
               <li>Ordföranden eller en firmatecknare avslutar de avgående ledamöternas uppdrag under Styrelsen. Då upphör deras behörighet direkt. Det de har gjort finns kvar i loggen.</li>
               <li>Attestgränsen är {kr(d.grans)}. Den gäller tills styrelsen beslutar en ny.</li>
-              <li>Anmäl den nya styrelsen till Bolagsverket, så att firmatecknarna stämmer där också.</li>
+              <li>Anmäl den nya styrelsen till {ab?.typ === 'samfallighet' ? 'Lantmäteriet' : 'Bolagsverket'}, så att firmatecknarna stämmer där också.</li>
               <li>Allt om föreningen kan laddas ner under Meny, Föreningen, i Ta ut föreningens uppgifter. Spara en kopia vid varje styrelsebyte.</li>
             </ol>
           </section>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { lgh } from './lgh'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
 import {
   hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
@@ -6,6 +7,7 @@ import {
   type Arsuppgift, type LiveArende, type LiveAvtal, type LiveBeslut, type LiveFaktura, type Mig, type Mote,
 } from './data'
 import { SLAG, vantar as vantarPaBeslut, type Ansokan } from './ansokan'
+import { avtalsdag } from './hjalp'
 import { dag, dagarText, dagarTill, felText, gemen, klockan } from './text'
 import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 import { Dagordningsfalt } from './Dagordningsfalt'
@@ -37,13 +39,13 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
   }
   const efterEkonomi = tillagt.filter((t) => !t.startsWith('Anmälan av beslut') && !t.startsWith('Fråga från tiden'))
   const vantande = (v?.ans ?? []).filter(vantarPaBeslut)
-  const ansokningar = vantande.length > 5 ? [`Ansökningar, ${vantande.length} stycken`] : vantande.map((a) => `Ansökan om ${a.slag === 'medlem' ? 'medlemskap' : gemen(SLAG[a.slag].namn)}, lägenhet ${a.lagenhet}`)
+  const ansokningar = vantande.length > 5 ? [`Ansökningar, ${vantande.length} stycken`] : vantande.map((a) => `Ansökan om ${a.slag === 'medlem' ? 'medlemskap' : gemen(SLAG[a.slag].namn)}, ${lgh(a.lagenhet)}`)
   tillagt.push(...ansokningar)
   ut.push(...efterEkonomi, ...ansokningar, 'Ärenden från medlemmarna')
   if (v) {
     const fler: string[] = []
     if (v.b.length) fler.push('Uppföljning av tidigare beslut')
-    for (const a of v.av.filter((x) => x.sagUppSenast && dagarTill(x.sagUppSenast) <= 90 && dagarTill(x.sagUppSenast) >= -30).slice(0, 3)) fler.push(`Avtalet med ${a.motpart}: säga upp eller låta löpa`)
+    for (const a of v.av.filter((x) => { const n = avtalsdag(x); return !!n && dagarTill(n) <= 90 && dagarTill(n) >= -30 }).slice(0, 3)) fler.push(a.forlangs ? `Avtalet med ${a.motpart}: säga upp eller låta löpa` : `Avtalet med ${a.motpart} löper ut: nytt avtal eller inte`)
     for (const u of v.ar.filter((x) => dagarTill(x.datum) <= 60).slice(0, 3)) fler.push(u.text)
     ut.push(...fler); tillagt.push(...fler)
   }

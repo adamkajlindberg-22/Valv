@@ -273,6 +273,76 @@ const DELAR = {
     } else ok(false, 'budgeten går att öppna igen')
     await s.slut('Budget')
   },
+  async huset(b) {
+    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    // Avtalen: läggs in, ändras, sägs upp, ångras och tas bort.
+    let s = await sida(b, { hash: 'dokument' })
+    const rad = (namn) => s.main.locator('[data-test=avtal-rad]').filter({ hasText: namn })
+    ok(/Annars förlängs det ett år/.test(ren(await rad('Lindgrens').first().innerText())), 'avtalet säger vad som händer om ingen säger upp det')
+    await rad('Lyftkraft').locator('details.mer > summary').click(); await rad('Lyftkraft').getByRole('button', { name: /Ändra avtalet/ }).click(); await s.vanta(300)
+    const form = s.main.locator('[data-test=andra-avtal]')
+    await form.getByLabel('Vad som händer när avtalstiden är slut').selectOption('upphor'); await s.vanta(200)
+    ok(await form.getByLabel('Uppsägningstid i månader').count() === 0, 'ett avtal som upphör frågar inte efter uppsägningstid')
+    await form.getByLabel('När avtalet löper ut').fill(iso(45)); await form.getByRole('button', { name: 'Spara ändringarna' }).click(); await s.vanta(900)
+    ok(/Löper ut .*, om 45 dagar/.test(ren(await rad('Lyftkraft').first().innerText())), 'och listan säger när det löper ut')
+    await s.till('idag'); const idag = ren(await s.main.innerText())
+    ok(/Lyftkraft/.test(idag) || /Visa/.test(idag), 'Idag tar upp avtalet innan det löper ut')
+    await s.till('kommande'); ok(/Avtalet löper ut/.test(await s.main.innerText()), 'och det står under Kommande')
+    await s.till('dokument')
+    await rad('Lindgrens').locator('details.mer > summary').click(); await rad('Lindgrens').getByRole('button', { name: /Ta bort/ }).click(); await s.vanta(200)
+    await rad('Lindgrens').getByRole('button', { name: 'Ja, ta bort' }).click(); await s.vanta(700)
+    ok(/hör ihop med en faktura/.test(await s.besked()) && await rad('Lindgrens').count() === 1, 'ett avtal som en faktura gäller går inte att ta bort, och beskedet säger vad man gör')
+    await s.slut('Avtal')
+
+    // Ångratiden spolas fram: uppsagt, och sedan inte uppsagt.
+    s = await sida(b, { hash: 'dokument', klocka: true })
+    await s.main.locator('[data-test=avtal-rad]').filter({ hasText: 'Lindgrens' }).getByRole('button', { name: /Det är uppsagt/ }).click(); await s.p.clock.runFor(20000); await s.p.waitForTimeout(900)
+    const avsl = s.main.locator('[data-test=avslutade-avtal]')
+    ok(await avsl.count() === 1, 'ett uppsagt avtal ligger kvar bland uppsagda och utgångna')
+    await avsl.locator('> summary').click(); ok(/Uppsagt .* Löper till/.test(ren(await avsl.innerText())), 'med dagen det löper till')
+    await avsl.getByRole('button', { name: /Det är inte uppsagt/ }).click(); await s.p.clock.runFor(1500); await s.p.waitForTimeout(700)
+    ok(await s.main.locator('[data-test=avslutade-avtal]').count() === 0, 'och går att ta tillbaka')
+    await s.slut('Uppsagt avtal')
+
+    // Ärenden: någon tar hand om det, avslutas och öppnas igen.
+    s = await sida(b, { hash: 'arenden', klocka: true })
+    const forsta = s.main.locator('#arende-lista > li').filter({ has: s.p.getByRole('button', { name: 'Markera som klart' }) }).first(), rubrik = ren(await forsta.locator('p').first().innerText())
+    await forsta.locator('details.mer > summary').first().click(); await forsta.getByRole('button', { name: 'Vem tar hand om det' }).click(); await s.p.clock.runFor(300)
+    const valj = s.main.locator('[data-test=valj-ansvarig]'); await valj.locator('select').selectOption({ label: 'Johan Nilsson' }); await valj.getByRole('button', { name: 'Spara' }).click()
+    await s.p.clock.runFor(1500); await s.p.waitForTimeout(700)
+    ok(/Johan Nilsson tar hand om det/.test(await forsta.innerText()), 'ärendet säger vem som tar hand om det')
+    await s.main.locator('#arende-lista > li').filter({ hasText: rubrik }).first().getByRole('button', { name: 'Markera som klart' }).click(); await s.p.clock.runFor(20000); await s.p.waitForTimeout(900)
+    await s.main.getByRole('button', { name: 'Visa avslutade ärenden' }).click(); await s.p.clock.runFor(800); await s.p.waitForTimeout(700)
+    const klart = s.main.locator('section[aria-labelledby=avslutade] li').filter({ hasText: rubrik }).first()
+    ok(await klart.count() === 1, 'det avslutade ärendet syns bland de avslutade')
+    await klart.getByRole('button', { name: /Öppna igen/ }).click(); await s.p.clock.runFor(1500); await s.p.waitForTimeout(900)
+    ok(ren(await s.main.locator('#arende-lista').innerText()).includes(rubrik), 'och går att öppna igen')
+    await s.slut('Ärenden')
+
+    // Den boendes sida: långa uppgifter stoppas i fältet, och en bytt länk lämnas inte ut.
+    s = await sida(b, { hash: 'arenden' })
+    await s.knapp('Byt länken').click(); await s.knapp('Byt länken nu').click(); await s.vanta(900)
+    await s.p.getByLabel('Du ser appen som').selectOption('folj'); await s.vanta(1500)
+    ok(!(await s.p.locator('a[href*="formular="]').count()), 'medlemmens gamla länk lämnar inte ut den nya')
+    await s.slut('Bytt länk')
+
+    // Årets uppgifter: den 31:a glider inte, och samma dag bockas bara av en gång.
+    s = await sida(b, { hash: 'aret' })
+    const glid = await s.p.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x)), v = await import(url)
+      const f = async (vag, kropp, metod = 'POST') => { const r = await v.svara('https://visning.styrsam.invalid' + vag, { method: metod, headers: { Authorization: 'Bearer ' + v.token('u-p1'), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(kropp) }); return r.json ? r.json() : r }
+      const ar = new Date().getFullYear() + 2
+      const ny = await f('/rest/v1/arshjul?select=id', { handelse: 'Månadens sista dag', datum: `${ar}-01-31`, upprepning: 'manadsvis', typ: 'ekonomi' })
+      const id = (Array.isArray(ny) ? ny[0] : ny).id
+      const ett = await f('/rest/v1/rpc/arshjul_klart', { p_uppgift: id, p_datum: `${ar}-01-31` })
+      const igen = await f('/rest/v1/rpc/arshjul_klart', { p_uppgift: id, p_datum: `${ar}-01-31` })
+      const tva = await f('/rest/v1/rpc/arshjul_klart', { p_uppgift: id, p_datum: ett })
+      return { ett, tva, igen: igen.message }
+    })
+    ok(/-02-2[89]$/.test(glid.ett) && /-03-31$/.test(glid.tva), `den 31:a blir februaris sista dag och sedan den 31 mars (${glid.ett}, ${glid.tva})`)
+    ok(/redan markerad som klar/.test(glid.igen || ''), 'två som bockar av samtidigt hoppar inte över en gång')
+    await s.slut('Årets uppgifter')
+  },
 }
 
 ;(async () => {

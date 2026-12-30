@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Lgh, lgh } from './lgh'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, Stampel, useApp, useFler, UtkastRad } from '../ui'
 import { hamtaUtkast, sparaUtkast, useUtkast } from '../utkast'
 import {
@@ -142,7 +143,7 @@ function Rad({ a, idag, arende, oppna }: { a: Ansokan; idag: string; arende?: An
       <button type="button" onClick={oppna} data-test="ansokan" className="flex min-h-20 w-full items-center gap-4 px-4 py-4 text-left hover:bg-bg sm:gap-6 sm:px-6">
         <Dorr nr={a.lagenhet} />
         <span className="min-w-0 flex-1">
-          <span className="block font-serif text-h4 font-semibold"><span className="sr-only">Lägenhet {a.lagenhet}, </span>{SLAG[a.slag].namn}</span>
+          <span className="block font-serif text-h4 font-semibold"><span className="sr-only">{Lgh(a.lagenhet)}, </span>{SLAG[a.slag].namn}</span>
           <span className="block text-muted">{a.sokande}</span>
           <span className={`block ${l.bradskar ? 'font-bold' : 'text-muted'}`}>{l.text}</span>
           {uthyrdNu(a, idag) && <Period a={a} idag={idag} liten />}
@@ -210,7 +211,7 @@ function Ett({ a, allt, mig, foreningId, foreningNamn, far, beslutar, gor, tillb
   ]
   return (
     <div data-test="en-ansokan">
-      <Sidhuvud tillbaka={tillbaka} titel={`${SLAG[a.slag].namn}, lägenhet ${a.lagenhet}`} ingress={`${a.sokande}, ${datumIhop(a.skapad)}.`} />
+      <Sidhuvud tillbaka={tillbaka} titel={`${SLAG[a.slag].namn}, ${lgh(a.lagenhet)}`} ingress={`${a.sokande}, ${datumIhop(a.skapad)}.`} />
       <div className="space-y-10">
         {beslutad(a) && <Beslut a={a} vem={a.beslutAv ? (a.beslutAv === mig.personId ? 'dig' : allt.namn[a.beslutAv] ?? null) : null} idag={idag} beslutar={beslutar} gor={gor} />}
         {utanBesked(a) && far && <Besked a={a} arende={arende} mig={mig} foreningNamn={foreningNamn} gor={gor} />}
@@ -442,8 +443,8 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
     setSkickar(true)
     if (await gor(() => lamnaBesked(a.id, text, hur, avsluta), hur === 'styrsam' ? 'Beskedet ligger på medlemmens sida.' : 'Beskedet är lämnat och sparat.', 'Beskedet sparades inte.')) slang(); else setSkickar(false)
   }
-  const titel = `Besked om ${gemen(SLAG[a.slag].namn)}, lägenhet ${a.lagenhet}`
-  const skrivUt = () => { if (!skrivUtPapper(window.open('', '_blank'), pappersark({ titel, forening: foreningNamn, hoger: datumMedAr(a.beslutDatum!), extra: 'body{font-size:12.5pt}.till{margin-bottom:8mm}', kropp: `<p class="till"><strong>Till ${skydda(a.sokande)}</strong><br>Lägenhet ${skydda(a.lagenhet)}</p><h1>${skydda(titel)}</h1><p class="rader">${skydda(text.trim())}</p>` }))) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
+  const titel = `Besked om ${gemen(SLAG[a.slag].namn)}, ${lgh(a.lagenhet)}`
+  const skrivUt = () => { if (!skrivUtPapper(window.open('', '_blank'), pappersark({ titel, forening: foreningNamn, hoger: datumMedAr(a.beslutDatum!), extra: 'body{font-size:12.5pt}.till{margin-bottom:8mm}', kropp: `<p class="till"><strong>Till ${skydda(a.sokande)}</strong><br>${skydda(Lgh(a.lagenhet))}</p><h1>${skydda(titel)}</h1><p class="rader">${skydda(text.trim())}</p>` }))) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
   const kopiera = async () => { try { await navigator.clipboard.writeText(text); meddela('Beskedet är kopierat. Klistra in det i ett mejl.') } catch { meddelaFel('Det gick inte att kopiera. Skriv ut det i stället.') } }
   return (
     <section aria-labelledby="an-besked" data-test="besked" className="scroll-mt-24">
@@ -486,7 +487,7 @@ function Folj({ a, arende, far, idag, foreningId, gor }: { a: Ansokan; arende?: 
     const ok = await gor(async () => {
       if (harVal(val)) {
         vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
-        const id = await sparaDokument(foreningId, { filvag: vag, typ: 'ovrigt', titel: `Intyg efter ombyggnad, lägenhet ${a.lagenhet}`, datum })
+        const id = await sparaDokument(foreningId, { filvag: vag, typ: 'ovrigt', titel: `Intyg efter ombyggnad, ${lgh(a.lagenhet)}`, datum })
         vag = ''
         await andraAnsokan(a.id, { avslutad: datum, intyg_dokument_id: id })
       } else await avslutaAnsokan(a.id, datum)
@@ -541,7 +542,7 @@ function Ansokansform({ foreningId, ansokan, fran, dok, klar }: { foreningId: st
       let underlagId: string | undefined
       if (harVal(val)) {
         vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
-        underlagId = await sparaDokument(foreningId, { filvag: vag, typ: 'ansokan', titel: `${d.slag === 'medlem' ? 'Överlåtelseavtal' : `Ansökan om ${gemen(s.namn)}`}, lägenhet ${d.lagenhet.trim()}`.slice(0, 200), datum: lokalIdag() })
+        underlagId = await sparaDokument(foreningId, { filvag: vag, typ: 'ansokan', titel: `${d.slag === 'medlem' ? 'Överlåtelseavtal' : `Ansökan om ${gemen(s.namn)}`}, ${lgh(d.lagenhet.trim())}`.slice(0, 200), datum: lokalIdag() })
         vag = ''; setVal(tomtVal)
       }
       const id = await sparaAnsokan(foreningId, ansokan?.id ?? null, d, { arendeId: fran?.id, underlagId })
@@ -565,7 +566,7 @@ function Ansokansform({ foreningId, ansokan, fran, dok, klar }: { foreningId: st
             </fieldset>
           )}
           <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-            <Falt etikett="Lägenhet"><input className={inmatning} maxLength={20} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt>
+            <Falt etikett="Lägenhet"><input className={inmatning} maxLength={60} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt>
             <Falt etikett={d.slag === 'medlem' ? 'Den som köper' : 'Medlemmen som söker'}><input className={inmatning} maxLength={200} autoComplete="off" value={d.sokande} onChange={(e) => satt({ sokande: e.target.value })} /></Falt>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">

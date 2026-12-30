@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Lgh } from './lgh'
 import { Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Stampel, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { boendeFel, Boenderam, EgenLank, Mejlval } from './Boendeband'
+import { boendeFel, Boenderam, EgenLank, Mejlval, NY_LANK } from './Boendeband'
 import { andraPlatsmejl, formularForening, hamtaMinKoplats, hamtaPlatskoer, lamnaPlatsko, stallIKo, svaraOmPlats, type MinKoplats, type Platskoer } from './data'
 import { antalPlatser, krText, SLAG, type Slag } from './platser'
 import { datumIhop, gemen } from './text'
@@ -99,9 +100,9 @@ export function StallIKo({ nyckel, slag, oppna, hem }: { nyckel: string; slag?: 
         )}
         <div className="grid gap-7 sm:grid-cols-[10rem_minmax(0,1fr)]">
           <div><label htmlFor="ko-lgh" className="mb-2 block font-bold">{info.samfallighet ? 'Adress eller fastighet' : 'Lägenhet'}</label>
-            <input id="ko-lgh" autoComplete="off" maxLength={20} value={d.lgh} onChange={(e) => satt({ lgh: e.target.value })} {...om('lgh', 'ko-lgh-hjalp')} className={inmatning} />
+            <input id="ko-lgh" autoComplete="off" maxLength={60} value={d.lgh} onChange={(e) => satt({ lgh: e.target.value })} {...om('lgh', 'ko-lgh-hjalp')} className={inmatning} />
             <p id="ko-lgh-hjalp" className="mt-2 text-help text-muted">{info.samfallighet ? 'Till exempel Björkvägen 4.' : 'Numret står på dörren.'}</p>{rad('lgh')}</div>
-          <div><label htmlFor="ko-namn" className="mb-2 block font-bold">Ditt namn</label><input id="ko-namn" autoComplete="name" maxLength={200} value={d.namn} onChange={(e) => satt({ namn: e.target.value })} {...om('namn')} className={inmatning} />{rad('namn')}</div>
+          <div><label htmlFor="ko-namn" className="mb-2 block font-bold">Ditt namn</label><input id="ko-namn" autoComplete="name" maxLength={100} value={d.namn} onChange={(e) => satt({ namn: e.target.value })} {...om('namn')} className={inmatning} />{rad('namn')}</div>
         </div>
         {ko?.laddning && <label className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" checked={d.laddning} onChange={(e) => satt({ laddning: e.target.checked })} className="size-6 shrink-0 accent-[var(--c-ink)]" /><span>Jag vill kunna ladda elbil</span></label>}
         <div><label htmlFor="ko-onskemal" className="mb-2 block font-bold">Önskemål <span className="font-normal text-muted">(om du vill)</span></label>
@@ -148,10 +149,10 @@ export function MinPlatsko({ nyckel, omigen }: { nyckel: string; omigen?: () => 
     try { await vad(); setSteg(null); setStatus(text); await hamta() } catch (e) { setFel(boendeFel(e)) }
     setSkickar(false)
   }
-  const igen = omigen ? <Knapp onClick={omigen}>Ställ dig i kön igen</Knapp> : k.formular ? <a href={`?ko=${k.formular}&slag=${k.slag}`} className={LANK_SOM_KNAPP}>Ställ dig i kön igen</a> : null
+  const igen = omigen ? <Knapp onClick={omigen}>Ställ dig i kön igen</Knapp> : k.formular ? <a href={`?ko=${k.formular}&slag=${k.slag}`} className={LANK_SOM_KNAPP}>Ställ dig i kön igen</a> : <p>Föreningen har bytt länk sedan du ställde dig i kön. {NY_LANK}</p>
   const nejText = k.vidNej === 'behall' ? 'Du behåller din plats i kön.' : k.vidNej === 'sist' ? 'Då ställs du sist i kön.' : 'Då lämnar du kön.'
   return (
-    <Boenderam forening={k.forening} under={`Kön till ${s.flera}. Lägenhet ${k.lagenhet}.`} titel={`Hej ${k.namn.trim().split(' ')[0]}`}>
+    <Boenderam forening={k.forening} under={`Kön till ${s.flera}. ${Lgh(k.lagenhet)}.`} titel={`Hej ${k.namn.trim().split(' ')[0]}`}>
       <p aria-live="polite" className={status ? 'mb-5 flex items-center gap-2 font-bold text-ok' : ''}>{status && <><Ikon namn="klar" className="size-5 shrink-0" />{status}</>}</p>
 
       {k.status === 'star' && k.nummer != null && (

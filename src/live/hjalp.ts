@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { filLank, type Dok, type LiveAvtal, type LiveBeslut } from './data'
+import { periodText } from './avtal'
 import { dag, dagarText, dagarTill, datumMedAr, felText } from './text'
 
 // Filen öppnas i en ny flik med en länk som gäller i fem minuter. Fliken öppnas direkt vid klicket,
@@ -67,13 +68,28 @@ export function gallande(dok: Dok[]): Map<string, boolean> {
   return svar
 }
 
-// Hur det ser ut med uppsägningen, så som man säger det.
+// Dagen styrelsen behöver bestämma sig: sista dagen att säga upp, eller slutet för ett avtal som inte förlängs.
+export const avtalsdag = (a: LiveAvtal): string | null => (a.uppsagd ? null : a.forlangs ? a.sagUppSenast : a.loperTill)
+
+// Hur det ser ut med avtalet, så som man säger det.
 export const uppsagningText = (a: LiveAvtal) => {
-  if (!a.sagUppSenast) return a.slut ? `Löper ut ${datumMedAr(a.slut)}.` : 'Inget slutdatum är inskrivet.'
+  if (a.uppsagd) return `Uppsagt ${datumMedAr(a.uppsagd)}.${a.loperTill ? ` Löper till ${datumMedAr(a.loperTill)}.` : ''}`
+  if (!a.forlangs) {
+    if (!a.loperTill) return 'Inget slutdatum är inskrivet.'
+    const d = dagarTill(a.loperTill)
+    return d < 0 ? `Löpte ut ${datumMedAr(a.loperTill)}.` : d === 0 ? 'Löper ut i dag.' : `Löper ut ${datumMedAr(a.loperTill)}, om ${dagarText(d)}, utan att någon säger upp det.`
+  }
+  if (!a.sagUppSenast) return `Löper tills vidare${a.uppsagningstid ? `, med ${periodText(a.uppsagningstid)}s uppsägningstid` : ''}.`
   const d = dagarTill(a.sagUppSenast)
-  if (d < 0) return `Sista dagen att säga upp var ${dag(a.sagUppSenast)}. Har avtalet automatisk förlängning löper det nu vidare.`
-  if (d === 0) return 'Sista dagen att säga upp är i dag.'
-  return `Säg upp senast ${dag(a.sagUppSenast)}, om ${dagarText(d)}.`
+  if (d < 0) return `Sista dagen att säga upp var ${datumMedAr(a.sagUppSenast)}. Skriv in hur länge det förlängs, så räknar Styrsam fram nästa dag.`
+  const annars = a.forlangning ? ` Annars förlängs det ${periodText(a.forlangning)}.` : ''
+  return d === 0 ? `Sista dagen att säga upp är i dag.${annars}` : `Säg upp senast ${datumMedAr(a.sagUppSenast)}, om ${dagarText(d)}.${annars}`
+}
+// Kort, för listor och sökträffar: säg upp senast 3 mars, eller löper ut 3 mars.
+export const avtalKort = (a: LiveAvtal) => {
+  if (a.uppsagd) return 'uppsagt'
+  const d = avtalsdag(a)
+  return !d ? 'löper tills vidare' : a.forlangs ? `säg upp senast ${dag(d)}` : `löper ut ${dag(d)}`
 }
 
 export const uppfoljText = (b: LiveBeslut) => {

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { lgh } from './lgh'
 import { Knapp, Kort, Punktlista, Sidhuvud, Sigill, Skelett, useApp } from '../ui'
 import {
   hamtaAnsokningar, hamtaPlatser, hamtaArenden, hamtaAret, hamtaAttestgrans, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFakturor, hamtaLeverantorer, hamtaStyrelsen, hamtaVemBetalar, lokalIdag,
@@ -7,7 +8,7 @@ import {
 import { kolla, underlagsrad, vantar, type Ansokan } from './ansokan'
 import { platsnamn, vantarPaStyrelsen, type Vantar } from './platser'
 import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, gemen, kr } from './text'
-import { uppsagningText } from './hjalp'
+import { avtalsdag, uppsagningText } from './hjalp'
 
 // Hur långt fram underlaget ser: det som ska vara gjort före mötet efter nästa.
 const FRAMAT_DAGAR = 60
@@ -54,7 +55,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   // En ansökan står en gång, under Ansökningar, och inte också som ärende.
   const arenden = (d?.a ?? []).filter((a) => !ansokningar.some((x) => x.arendeId === a.id)).sort((x, y) => x.skapad.localeCompare(y.skapad))
   const beslut = d?.b ?? []
-  const avtal = d?.av.filter((a) => a.sagUppSenast && dagarTill(a.sagUppSenast) <= FRAMAT_DAGAR + 30) ?? []
+  const avtal = d?.av.filter((a) => { const n = avtalsdag(a); return !!n && dagarTill(n) <= FRAMAT_DAGAR + 30 && dagarTill(n) >= -30 }) ?? []
   const aret = d?.ar.filter((u) => dagarTill(u.datum) <= FRAMAT_DAGAR) ?? []
   const bankgiron = d?.lev.filter((l) => l.foreslagetBankgiro) ?? []
   const radering = d?.d.filter((x) => x.borttagen && x.raderingBegardAv) ?? []
@@ -117,7 +118,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               {platser.map(({ typ, plats, ko }) => (
                 <li key={plats.id} data-test="underlag-plats">
                   <p className="font-bold">{platsnamn(plats)}</p>
-                  <p className="text-muted">{typ === 'ja' ? `${ko.namn}, lägenhet ${ko.lagenhet}, har tackat ja och väntar på platsen.` : typ === 'sent' ? `${ko.namn} skulle ha svarat ${dag(ko.svaraSenast!)}.` : `Ledig. ${ko.namn}, lägenhet ${ko.lagenhet}, står på tur och har köat sedan ${datumMedAr(ko.kodatum)}.`}</p>
+                  <p className="text-muted">{typ === 'ja' ? `${ko.namn}, ${lgh(ko.lagenhet)}, har tackat ja och väntar på platsen.` : typ === 'sent' ? `${ko.namn} skulle ha svarat ${dag(ko.svaraSenast!)}.` : `Ledig. ${ko.namn}, ${lgh(ko.lagenhet)}, står på tur och har köat sedan ${datumMedAr(ko.kodatum)}.`}</p>
                 </li>
               ))}
             </Punkt>}
@@ -153,7 +154,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
               {avtal.map((a) => (
                 <li key={a.id}>
                   <p className="font-bold">{a.motpart}</p>
-                  <p className={dagarTill(a.sagUppSenast!) <= 30 ? 'font-bold text-err' : 'text-muted'}>{uppsagningText(a)}</p>
+                  <p className={dagarTill(avtalsdag(a)!) <= 30 ? 'font-bold text-err' : 'text-muted'}>{uppsagningText(a)}</p>
                 </li>
               ))}
             </Punkt>

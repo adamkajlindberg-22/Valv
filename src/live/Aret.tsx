@@ -16,9 +16,28 @@ const UPPREPNING: [string, string][] = [
 ]
 const upprepning = (u: string) => UPPREPNING.find(([id]) => id === u)?.[1] ?? 'Varje år'
 
-// Ett förslag för en bostadsrättsförening med kalenderår som räkenskapsår. Dagarna är vanliga, inte regler:
+// Förslag för en förening med kalenderår som räkenskapsår. Dagarna är vanliga, inte regler:
 // styrelsen ändrar dem efter stadgarna och efter hur föreningen arbetar.
-const FORSLAG: { text: string; manad: number; dag: number; typ: string; upprepning?: string }[] = [
+type Arsforslag = { text: string; manad: number; dag: number; typ: string; upprepning?: string }
+const SAMF_FORSLAG: Arsforslag[] = [
+  { text: 'Stäm av föreningens konto mot attestlistan', manad: 1, dag: 10, typ: 'ekonomi', upprepning: 'manadsvis' },
+  { text: 'Sista dagen för motioner till stämman. Se dagen i stadgarna', manad: 1, dag: 31, typ: 'mote' },
+  { text: 'Årsredovisning och räkenskaper klara för revisorn', manad: 2, dag: 15, typ: 'ekonomi' },
+  { text: 'Budget och debiteringslängd klara till stämman', manad: 2, dag: 28, typ: 'ekonomi' },
+  { text: 'Gå igenom ekonomin mot budgeten', manad: 3, dag: 31, typ: 'ekonomi', upprepning: 'kvartalsvis' },
+  { text: 'Kallelse till föreningsstämman. Se tiden i stadgarna', manad: 4, dag: 1, typ: 'mote' },
+  { text: 'Föreningsstämma', manad: 4, dag: 30, typ: 'mote' },
+  { text: 'Se över vägar, belysning och lekplats efter vintern', manad: 4, dag: 30, typ: 'hus' },
+  { text: 'Anmäl ändringar i styrelsen till Lantmäteriet', manad: 5, dag: 15, typ: 'lag' },
+  { text: 'Skicka ut årets avgifter enligt debiteringslängden', manad: 5, dag: 15, typ: 'ekonomi' },
+  { text: 'Gå igenom vem som kan betala från kontot och har kort och nycklar, under Behörigheter', manad: 5, dag: 31, typ: 'ekonomi' },
+  { text: 'Varje ledamot lämnar sin jävsdeklaration och läser rutinen mot bedrägerier', manad: 5, dag: 31, typ: 'mote' },
+  { text: 'Kontrollera om föreningen ska deklarera, och lämna då deklarationen', manad: 6, dag: 15, typ: 'ekonomi' },
+  { text: 'Gå igenom underhålls- och förnyelseplanen och vad som ska sättas av till fonden', manad: 9, dag: 30, typ: 'hus' },
+  { text: 'Avtal om snöröjning och sandning inför vintern', manad: 10, dag: 1, typ: 'avtal' },
+  { text: 'Gå igenom föreningens försäkring', manad: 12, dag: 1, typ: 'avtal' },
+]
+const BRF_FORSLAG: Arsforslag[] = [
   { text: 'Stäm av föreningens konto mot attestlistan', manad: 1, dag: 10, typ: 'ekonomi', upprepning: 'manadsvis' },
   { text: 'Kontrolluppgifter om överlåtelser till Skatteverket', manad: 1, dag: 31, typ: 'lag' },
   { text: 'Gå igenom ekonomin mot budgeten', manad: 3, dag: 31, typ: 'ekonomi', upprepning: 'kvartalsvis' },
@@ -108,11 +127,12 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   }
   const klart = (u: Arsuppgift) => senare(u, 'klar', u.upprepning === 'ingen'
     ? `”${u.text}” är klart och sparas om ${angraTid()}. Det försvinner ur listan.`
-    : `”${u.text}” är klart och sparas om ${angraTid()}. Sedan flyttas det till nästa gång det ska göras.`, () => arsuppgiftKlar(u.id))
+    : `”${u.text}” är klart och sparas om ${angraTid()}. Sedan flyttas det till nästa gång det ska göras.`, () => arsuppgiftKlar(u.id, u.datum))
   const taBort = (u: Arsuppgift) => senare(u, 'bort', `”${u.text}” tas bort ur årets uppgifter om ${angraTid()}.`, () => taBortArsuppgift(u.id))
 
   const finns = new Set((lista ?? []).map((u) => u.text.toLowerCase()))
-  const forslag = FORSLAG.filter((f) => !finns.has(f.text.toLowerCase())).sort((a, b) => forslagDag(a).localeCompare(forslagDag(b)))
+  const samf = !!mig.forening?.samfallighet
+  const forslag = (samf ? SAMF_FORSLAG : BRF_FORSLAG).filter((f) => !finns.has(f.text.toLowerCase())).sort((a, b) => forslagDag(a).localeCompare(forslagDag(b)))
   const tom = !!lista && lista.length === 0
   // På telefonen ligger listan under klockan. Då rullar sidan precis så långt att månadens första uppgift syns.
   const manadRubrik = useRef<HTMLHeadingElement>(null)
@@ -143,7 +163,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
           avbryt={() => setForm('')} />
       )}
       {lista && farSkriva && forslag.length > 0 && (tom || visaForslag) && form !== 'ny' && (
-        <Forslag forslag={forslag} primar={tom} annat={tom ? () => setForm('ny') : undefined} stang={tom ? undefined : () => setVisaForslag(false)}
+        <Forslag samf={samf} forslag={forslag} primar={tom} annat={tom ? () => setForm('ny') : undefined} stang={tom ? undefined : () => setVisaForslag(false)}
           spara={async (valda) => {
             await sparaArsuppgifter(foreningId, valda.map((f) => ({ text: f.text, datum: forslagDag(f), upprepning: f.upprepning ?? 'arligen', typ: f.typ, ansvarigId: null })))
             meddela(`${valda.length === 1 ? 'En uppgift' : `${valda.length} uppgifter`} är inlagda. Ändra dagarna så att de stämmer med era stadgar, och välj vem som är ansvarig.`)
@@ -211,8 +231,8 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   )
 }
 
-function Forslag({ forslag, primar, spara, annat, stang }: {
-  forslag: typeof FORSLAG; primar: boolean; spara: (valda: typeof FORSLAG) => Promise<void>; annat?: () => void; stang?: () => void
+function Forslag({ samf, forslag, primar, spara, annat, stang }: {
+  samf: boolean; forslag: Arsforslag[]; primar: boolean; spara: (valda: Arsforslag[]) => Promise<void>; annat?: () => void; stang?: () => void
 }) {
   const [valda, setValda] = useState<Set<string>>(() => new Set(forslag.filter((f) => f.upprepning !== 'vart_sjatte_ar' && f.upprepning !== 'vart_tionde_ar').map((f) => f.text)))
   const [fel, setFel] = useState('')
@@ -228,7 +248,7 @@ function Forslag({ forslag, primar, spara, annat, stang }: {
   return (
     <form onSubmit={skicka} noValidate className="mb-10 kort rounded-card border border-ink bg-card p-5 sm:p-6">
       <h2 className="text-h3">Ett förslag att börja med</h2>
-      <p className="mt-1 text-muted">Det här gör de flesta bostadsrättsföreningar, varje år eller oftare. Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
+      <p className="mt-1 text-muted">{samf ? 'Det här är vanligt i samfällighetsföreningar, varje år eller oftare. Ta bort det som inte rör er.' : 'Det här gör de flesta bostadsrättsföreningar, varje år eller oftare.'} Dagarna är ett förslag för en förening som har kalenderår som räkenskapsår. Ändra dem efteråt så att de stämmer med era stadgar.</p>
       <ul className="mt-4 ark">
         {forslag.map((f) => (
           <li key={f.text}>

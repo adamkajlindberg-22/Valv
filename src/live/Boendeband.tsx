@@ -34,6 +34,9 @@ export function Boenderam({ forening, titel, under, children }: { forening: stri
 }
 
 // Felen från databasen är skrivna för människor. Allt annat är oftast att uppkopplingen brast.
+// När föreningen har bytt länken till formuläret får den som har en gammal länk inte den nya här.
+export const NY_LANK = 'Skanna QR-koden på anslaget där du bor, eller fråga styrelsen efter den nya länken.'
+
 export const boendeFel = (e: unknown) => (e instanceof Error && e.message ? e.message.replace(/\.$/, '') + '.' : 'Det gick inte. Kontrollera att du är uppkopplad och försök igen.')
 
 // Den boendes egen länk. Visas en gång, här, och går att spara innan sidan stängs.

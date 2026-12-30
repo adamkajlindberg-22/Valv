@@ -160,7 +160,7 @@ export function tolkaPlatser(text: string, finns: string[]): Platsrad[] {
     const rad: Platsrad = { beteckning: v('beteckning'), lagenhet: v('lagenhet'), namn: v('namn'), kontakt: v('kontakt'), fran: v('fran') ? tolkaDag(v('fran')) : null, avgift: kr ? Number(kr) : null, fel: '' }
     const nyckel = rad.beteckning.toLowerCase()
     rad.fel = !rad.beteckning ? 'Platsens nummer saknas' : rad.beteckning.length > 12 ? 'Platsens nummer är för långt' : sedda.has(nyckel) ? 'Platsen finns redan'
-      : (rad.lagenhet || rad.namn) && !(rad.lagenhet && rad.namn) ? 'Både lägenhet och namn behövs' : rad.lagenhet.length > 20 ? 'Lägenheten är för lång' : v('fran') && !rad.fran ? 'Datumet går inte att läsa' : rad.avgift != null && rad.avgift > 100000 ? 'Avgiften är för hög' : ''
+      : (rad.lagenhet || rad.namn) && !(rad.lagenhet && rad.namn) ? 'Både lägenhet och namn behövs' : rad.lagenhet.length > 60 ? 'Lägenheten eller adressen är för lång' : v('fran') && !rad.fran ? 'Datumet går inte att läsa' : rad.avgift != null && rad.avgift > 100000 ? 'Avgiften är för hög' : ''
     if (nyckel) sedda.add(nyckel)
     return rad
   })
@@ -173,7 +173,7 @@ export function tolkaKo(text: string, idag: string): Korad[] {
     // Utan rubriker kan datumet stå på kontaktens plats.
     const flyttat = !v('kodatum') && !!tolkaDag(v('kontakt')), dag = flyttat ? v('kontakt') : v('kodatum')
     const rad: Korad = { lagenhet: v('lagenhet'), namn: v('namn'), kontakt: flyttat ? '' : v('kontakt'), kodatum: dag ? tolkaDag(dag) : null, fel: '' }
-    rad.fel = !rad.lagenhet || !rad.namn ? 'Både lägenhet och namn behövs' : rad.lagenhet.length > 20 ? 'Lägenheten är för lång' : dag && !rad.kodatum ? 'Datumet går inte att läsa' : rad.kodatum && rad.kodatum > idag ? 'Datumet är framåt i tiden' : ''
+    rad.fel = !rad.lagenhet || !rad.namn ? 'Både lägenhet och namn behövs' : rad.lagenhet.length > 60 ? 'Lägenheten eller adressen är för lång' : dag && !rad.kodatum ? 'Datumet går inte att läsa' : rad.kodatum && rad.kodatum > idag ? 'Datumet är framåt i tiden' : ''
     return rad
   })
 }

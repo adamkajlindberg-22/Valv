@@ -31,7 +31,7 @@ export function forslag(finns: string[]): string[] {
   return rader
 }
 
-export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: string; finns: string[]; klar: (nya: NyLank[]) => void }) {
+export function BjudInStyrelsen({ samf, foreningId, finns, klar }: { samf: boolean; foreningId: string; finns: string[]; klar: (nya: NyLank[]) => void }) {
   const { meddelaFel } = useApp()
   const [rader, setRader] = useState<Rad[]>(() => forslag(finns).map(ny))
   const [fel, setFel] = useState('')
@@ -123,7 +123,7 @@ export function BjudInStyrelsen({ foreningId, finns, klar }: { foreningId: strin
         </Knapp>
       </div>
       <div className="mt-4">
-        <Etikett>Varje person får en egen länk. Den gäller i 14 dagar och fungerar bara när personen loggar in med sin egen adress. Vilka som är firmatecknare ändras inte här. När Bolagsverket har registrerat den nya styrelsen hör ni av er till Styrsam, så ändrar vi det.{horAvDig('för att ändra firmatecknarna')}</Etikett>
+        <Etikett>Varje person får en egen länk. Den gäller i 14 dagar och fungerar bara när personen loggar in med sin egen adress. Vilka som är firmatecknare ändras inte här. När {samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen hör ni av er till Styrsam, så ändrar vi det.{horAvDig('för att ändra firmatecknarna')}</Etikett>
       </div>
     </form>
   )

@@ -1,6 +1,7 @@
 import type { Handelsetyp } from './handelse'
 import { arVisning, supabase } from './klient'
 import type { Grund } from './bedrageri'
+import type { Avtalsuppgifter, Avtalsvillkor } from './avtal'
 import type { Forklaringstyp, Utbetalning } from './bank'
 import type { Budget, Budgetrad, Firma, Kostnad, Slag } from './budget'
 import type { Arbete, NyttArbete, NyOffert, Offert } from './offert'
@@ -83,6 +84,12 @@ export const kasta = (e: { message: string; code?: string } | null) => {
     throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
   throw new Fel(/[.?]$/.test(e.message.trim()) ? e.message.trim() : e.message.trim() + '.')
+}
+// Databasens regler hoppar över rader man inte får ändra, utan att säga till. Kommer ingen rad tillbaka har inget sparats,
+// till exempel när någon annan hann ta bort den eller Styrsam har gått över i läsläge.
+export const nagotSparat = (s: { data: unknown[] | null; error: Parameters<typeof kasta>[0] }) => {
+  kasta(s.error)
+  if (s.data && s.data.length === 0) throw new Fel('Det finns inte kvar, eller så går det inte att ändra just nu. Ladda om sidan och försök igen.')
 }
 
 // Styrelseroller med pågående mandat. Ordförande först, så att den som har flest uppdrag hamnar rätt.
@@ -400,7 +407,8 @@ export type Dok = {
   borttagen: string | null; borttagenAv: string | null; raderingBegard: string | null; raderingBegardAv: string | null
   forBoende?: boolean
 }
-export type LiveAvtal = { id: string; motpart: string; slut: string | null; sagUppSenast: string | null; uppsagningstid: number | null; dokumentId: string | null }
+// slut är dagen som skrevs in. loperTill är slutet på den period avtalet löper i nu, när det förlängs av sig självt.
+export type LiveAvtal = Avtalsvillkor & { id: string; motpart: string; loperTill: string | null; sagUppSenast: string | null; dokumentId: string | null }
 
 export async function hamtaDokument(foreningId: string): Promise<Dok[]> {
   const data = await helaListan((fran, till) => supabase.from('dokument')
@@ -414,27 +422,30 @@ export async function hamtaDokument(foreningId: string): Promise<Dok[]> {
 }
 
 // Avtal som inte är uppsagda, det som ska sägas upp först överst. Ett avtal vars dokument ligger
-// i papperskorgen påminner inte.
-export async function hamtaAvtal(foreningId: string): Promise<LiveAvtal[]> {
+// i papperskorgen påminner inte. Med alla kommer också de uppsagda, till listan och till fakturor som kommer medan de löper ut.
+export async function hamtaAvtal(foreningId: string, alla = false): Promise<LiveAvtal[]> {
+  const fraga = supabase.from('avtal_uppsagning')
+    .select('id, motpart, slut, loper_till, sag_upp_senast, uppsagningstid_manader, forlangs_automatiskt, forlangning_manader, uppsagd, dokument_id')
+    .eq('forening_id', foreningId)
   const [{ data, error }, kastade] = await Promise.all([
-    supabase.from('avtal_uppsagning')
-      .select('id, motpart, slut, sag_upp_senast, uppsagningstid_manader, dokument_id')
-      .eq('forening_id', foreningId).is('uppsagd', null).order('sag_upp_senast', { ascending: true, nullsFirst: false }),
+    (alla ? fraga : fraga.is('uppsagd', null)).order('sag_upp_senast', { ascending: true, nullsFirst: false }),
     supabase.from('dokument').select('id').eq('forening_id', foreningId).not('borttagen', 'is', null),
   ])
   kasta(error)
   kasta(kastade.error)
   const borta = new Set((kastade.data ?? []).map((d) => d.id))
   return (data ?? []).filter((a) => !a.dokument_id || !borta.has(a.dokument_id)).map((a) => ({
-    id: a.id, motpart: a.motpart, slut: a.slut, sagUppSenast: a.sag_upp_senast, uppsagningstid: a.uppsagningstid_manader, dokumentId: a.dokument_id,
+    id: a.id, motpart: a.motpart, slut: a.slut, loperTill: a.loper_till ?? a.slut, sagUppSenast: a.sag_upp_senast, uppsagningstid: a.uppsagningstid_manader,
+    forlangs: a.forlangs_automatiskt !== false, forlangning: a.forlangning_manader ?? null, uppsagd: a.uppsagd ?? null, dokumentId: a.dokument_id,
   }))
 }
 
 // Dokumentet och dess avtal sparas i ett steg i databasen, så att det aldrig blir ett utan det andra.
-export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: { motpart: string; slut: string; uppsagningstid: number } }): Promise<string> {
+export async function sparaDokument(foreningId: string, d: { filvag: string; typ: string; titel: string; datum: string | null; avtal?: Avtalsuppgifter }): Promise<string> {
   const { data, error } = await supabase.rpc('spara_dokument', {
     p_forening: foreningId, p_filvag: d.filvag, p_typ: d.typ, p_titel: d.titel.trim(), p_datum: d.datum || null,
     p_motpart: d.avtal ? d.avtal.motpart.trim() : null, p_slut: d.avtal?.slut ?? null, p_uppsagningstid: d.avtal?.uppsagningstid ?? null,
+    p_forlangs: d.avtal?.forlangs ?? true, p_forlangning: d.avtal?.forlangning ?? null,
   })
   kasta(error)
   return data as string
@@ -463,8 +474,18 @@ export async function raderaDokument(id: string): Promise<'begard' | 'raderat'> 
 
 // Dagen uppsägningen skickades. Avtalet försvinner då ur listan över det som ska sägas upp.
 export async function avtalUppsagt(id: string) {
-  const { error } = await supabase.from('avtal').update({ uppsagd: lokalIdag() }).eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('avtal').update({ uppsagd: lokalIdag() }).eq('id', id).select('id'))
+}
+export async function avtalInteUppsagt(id: string) {
+  nagotSparat(await supabase.from('avtal').update({ uppsagd: null }).eq('id', id).select('id'))
+}
+export async function andraAvtal(id: string, d: Avtalsuppgifter) {
+  nagotSparat(await supabase.from('avtal').update({
+    motpart: d.motpart, slut: d.slut, uppsagningstid_manader: d.uppsagningstid, forlangs_automatiskt: d.forlangs, forlangning_manader: d.forlangning,
+  }).eq('id', id).select('id'))
+}
+export async function taBortAvtal(id: string) {
+  nagotSparat(await supabase.from('avtal').delete().eq('id', id).select('id'))
 }
 
 /* ---------------------------------------------------------------- beslut att följa upp */
@@ -517,22 +538,21 @@ export async function hamtaGenomfordaBeslut(foreningId: string): Promise<LiveBes
 // Text är null när beslutet står i ett klart protokoll. Då ändras bara vem som ansvarar och när det följs upp.
 export async function andraBeslut(id: string, d: { text: string | null; ansvarigId: string | null; uppfoljning: string | null }) {
   const rad = { ansvarig_person_id: d.ansvarigId, uppfoljning: d.uppfoljning || null }
-  kasta(d.text === null
-    ? (await supabase.from('beslut').update(rad).eq('id', id)).error
-    : (await supabase.from('beslut').update({ ...rad, beslutstext: d.text.trim() }).eq('id', id)).error)
+  nagotSparat(d.text === null
+    ? await supabase.from('beslut').update(rad).eq('id', id).select('id')
+    : await supabase.from('beslut').update({ ...rad, beslutstext: d.text.trim() }).eq('id', id).select('id'))
 }
 
 export async function beslutGenomfort(id: string) {
-  const { error } = await supabase.from('beslut').update({ status: 'genomfort' }).eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('beslut').update({ status: 'genomfort' }).eq('id', id).select('id'))
 }
 // Avbrutet är ett beslut som inte gäller längre. Beslutat lägger tillbaka det i listan.
 export async function sattBeslutsstatus(id: string, status: 'avbrutet' | 'beslutat') {
-  kasta((await supabase.from('beslut').update({ status }).eq('id', id)).error)
+  nagotSparat(await supabase.from('beslut').update({ status }).eq('id', id).select('id'))
 }
 // Ett beslut som skrevs in av misstag. Det som står i ett klart protokoll går inte att ta bort.
 export async function taBortBeslut(id: string) {
-  kasta((await supabase.from('beslut').delete().eq('id', id)).error)
+  nagotSparat(await supabase.from('beslut').delete().eq('id', id).select('id'))
 }
 
 /* ---------------------------------------------------------------- ärenden */
@@ -555,19 +575,21 @@ export type LiveArende = {
   harLank: boolean
   // Medlemmen vill ha mejl när styrelsen skriver. Bara att det finns en adress, inte adressen.
   mejlas: boolean
+  // Den i styrelsen som tar hand om ärendet.
+  ansvarigId: string | null
 }
 
-const ARENDE_KOLUMNER = 'id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av, vantar_pa_svar, har_lank, avisera_epost'
+const ARENDE_KOLUMNER = 'id, rubrik, kategori, meddelande, avsandare_namn, avsandare_kontakt, skapad, svar, svar_via, besvarad, besvarad_av, vantar_pa_svar, har_lank, avisera_epost, ansvarig_person_id'
 type ArendeRad = {
   id: string; rubrik: string; kategori: string; meddelande: string | null; avsandare_namn: string | null; avsandare_kontakt: string | null
   skapad: string; svar: string | null; svar_via: LiveArende['svarVia'] | null; besvarad: string | null; besvarad_av: string | null
-  vantar_pa_svar: boolean | null; har_lank: boolean | null; avisera_epost: string | null
+  vantar_pa_svar: boolean | null; har_lank: boolean | null; avisera_epost: string | null; ansvarig_person_id?: string | null
 }
 const tillArende = (a: ArendeRad): LiveArende => ({
   id: a.id, rubrik: a.rubrik, kategori: a.kategori, meddelande: a.meddelande,
   avsandare: a.avsandare_namn, kontakt: a.avsandare_kontakt, skapad: a.skapad,
   svar: a.svar ?? null, svarVia: a.svar_via ?? null, besvarad: a.besvarad ?? null, besvaradAv: a.besvarad_av ?? null,
-  vantar: a.vantar_pa_svar ?? !a.besvarad, harLank: !!a.har_lank, mejlas: !!a.avisera_epost,
+  vantar: a.vantar_pa_svar ?? !a.besvarad, harLank: !!a.har_lank, mejlas: !!a.avisera_epost, ansvarigId: a.ansvarig_person_id ?? null,
 })
 
 // Avslutade ärenden, det senast besvarade först, så att styrelsen kan se vad som sades.
@@ -597,12 +619,12 @@ export async function hamtaArenden(foreningId: string): Promise<LiveArende[]> {
 
 export type Arendemeddelande = { id: string; arendeId: string; fran: 'medlem' | 'styrelsen'; personId: string | null; text: string; skapad: string }
 
-// Tråden för de ärenden som visas, i ett anrop.
+// Trådarna för de ärenden som visas. Databasen lämnar högst 1 000 rader i taget, så resten hämtas efter hand.
+type Meddelanderad = { id: string; arende_id: string; fran: 'medlem' | 'styrelsen'; person_id: string | null; text: string; skapad: string }
 export async function hamtaArendemeddelanden(ids: string[]): Promise<Arendemeddelande[]> {
   if (ids.length === 0) return []
-  const { data, error } = await supabase.rpc('arendemeddelanden', { p_arenden: ids.slice(0, 500) })
-  kasta(error)
-  return ((data ?? []) as { id: string; arende_id: string; fran: 'medlem' | 'styrelsen'; person_id: string | null; text: string; skapad: string }[])
+  const data = await helaListan<Meddelanderad>((fran, till) => supabase.rpc('arendemeddelanden', { p_arenden: ids.slice(0, 500) }).range(fran, till))
+  return data
     .map((m) => ({ id: m.id, arendeId: m.arende_id, fran: m.fran, personId: m.person_id, text: m.text, skapad: m.skapad }))
 }
 
@@ -684,13 +706,11 @@ export async function hamtaMejllage(foreningId: string): Promise<Record<string, 
 }
 
 export async function andraNyhet(id: string, d: { rubrik: string; text: string; visasTill: string | null }) {
-  const { error } = await supabase.from('nyheter').update({ rubrik: d.rubrik.trim(), text: d.text.trim(), visas_till: d.visasTill || null }).eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('nyheter').update({ rubrik: d.rubrik.trim(), text: d.text.trim(), visas_till: d.visasTill || null }).eq('id', id).select('id'))
 }
 
 export async function taBortNyhet(id: string) {
-  const { error } = await supabase.from('nyheter').delete().eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('nyheter').delete().eq('id', id).select('id'))
 }
 
 // Bara antalet. Styrelsen ser aldrig adresserna.
@@ -701,8 +721,7 @@ export async function antalNyhetsmejl(foreningId: string): Promise<number> {
 }
 
 export async function visaForBoende(dokumentId: string, visa: boolean) {
-  const { error } = await supabase.from('dokument').update({ for_boende: visa }).eq('id', dokumentId)
-  kasta(error)
+  nagotSparat(await supabase.from('dokument').update({ for_boende: visa }).eq('id', dokumentId).select('id'))
 }
 
 export type Boendesida = {
@@ -745,10 +764,16 @@ export async function svaraArende(id: string, svar: string, via: 'epost' | 'brev
   kasta(error)
 }
 
-// Bara status skickas. Databasen sätter själv dagen och vem som avslutade.
+// Databasen sätter själv dagen och vem som avslutade. Går också de dagar i läsläget då styrelsen får svara medlemmar.
 export async function avslutaArende(id: string) {
-  const { error } = await supabase.from('arenden').update({ status: 'klart' }).eq('id', id)
-  kasta(error)
+  kasta((await supabase.rpc('avsluta_arende', { p_arende: id })).error)
+}
+export async function oppnaArende(id: string) {
+  kasta((await supabase.rpc('oppna_arende', { p_arende: id })).error)
+}
+// Vem i styrelsen som tar hand om ärendet. Medlemmen ser det inte.
+export async function taHandOmArende(id: string, personId: string | null) {
+  nagotSparat(await supabase.from('arenden').update({ ansvarig_person_id: personId }).eq('id', id).select('id'))
 }
 
 // Byter nyckeln i formulärets länk och QR-kod. Den gamla slutar fungera direkt.
@@ -782,13 +807,11 @@ export async function hamtaForeningsuppgifter(foreningId: string): Promise<Foren
   return { jourTelefon: data?.jour_telefon ?? '', forvaltare: data?.forvaltare ?? '', betalarSjalv: data?.betalar_sjalv ?? null, samfallighet: data?.typ === 'samfallighet' }
 }
 export async function sparaForeningsuppgifter(foreningId: string, u: Foreningsuppgifter) {
-  const { error } = await supabase.from('foreningar')
-    .update({ jour_telefon: u.jourTelefon.trim() || null, forvaltare: u.forvaltare.trim() || null, betalar_sjalv: u.betalarSjalv }).eq('id', foreningId)
-  kasta(error)
+  nagotSparat(await supabase.from('foreningar')
+    .update({ jour_telefon: u.jourTelefon.trim() || null, forvaltare: u.forvaltare.trim() || null, betalar_sjalv: u.betalarSjalv }).eq('id', foreningId).select('id'))
 }
 export async function sparaVemBetalar(foreningId: string, sjalv: boolean) {
-  const { error } = await supabase.from('foreningar').update({ betalar_sjalv: sjalv }).eq('id', foreningId)
-  kasta(error)
+  nagotSparat(await supabase.from('foreningar').update({ betalar_sjalv: sjalv }).eq('id', foreningId).select('id'))
 }
 export async function hamtaVemBetalar(foreningId: string): Promise<boolean | null> {
   const { data, error } = await supabase.from('foreningar').select('betalar_sjalv').eq('id', foreningId).maybeSingle()
@@ -940,17 +963,16 @@ export async function sparaArsuppgifter(foreningId: string, rader: NyArsuppgift[
   kasta(error)
 }
 export async function andraArsuppgift(id: string, d: NyArsuppgift) {
-  const { error } = await supabase.from('arshjul')
-    .update({ handelse: d.text.trim(), datum: d.datum, upprepning: d.upprepning, typ: d.typ, ansvarig_person_id: d.ansvarigId }).eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('arshjul')
+    .update({ handelse: d.text.trim(), datum: d.datum, upprepning: d.upprepning, typ: d.typ, ansvarig_person_id: d.ansvarigId }).eq('id', id).select('id'))
 }
 export async function taBortArsuppgift(id: string) {
-  const { error } = await supabase.from('arshjul').delete().eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('arshjul').delete().eq('id', id).select('id'))
 }
 // Svaret är dagen uppgiften kommer tillbaka, eller tomt om den inte kommer tillbaka.
-export async function arsuppgiftKlar(id: string): Promise<string | null> {
-  const { data, error } = await supabase.rpc('arshjul_klart', { p_uppgift: id })
+// Dagen skickas med, så att två som trycker samtidigt inte hoppar över en gång.
+export async function arsuppgiftKlar(id: string, datum: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('arshjul_klart', { p_uppgift: id, p_datum: datum })
   kasta(error)
   return (data as string | null) ?? null
 }
@@ -1008,20 +1030,19 @@ export async function kallelsenSkickad(stammaId: string, skickad: boolean) {
 export type NyMotion = { rubrik: string; text: string; inlamnadAv: string; inkom: string }
 export async function sparaMotion(foreningId: string, stammaId: string, id: string | null, m: NyMotion) {
   const rad = { rubrik: m.rubrik.trim(), text: m.text.trim(), inlamnad_av: m.inlamnadAv.trim() || null, inkom: m.inkom }
-  kasta(id
-    ? (await supabase.from('motioner').update(rad).eq('id', id)).error
-    : (await supabase.from('motioner').insert({ ...rad, forening_id: foreningId, stamma_id: stammaId })).error)
+  nagotSparat(id
+    ? await supabase.from('motioner').update(rad).eq('id', id).select('id')
+    : await supabase.from('motioner').insert({ ...rad, forening_id: foreningId, stamma_id: stammaId }).select('id'))
 }
 export async function taBortMotion(id: string) {
-  kasta((await supabase.from('motioner').delete().eq('id', id)).error)
+  nagotSparat(await supabase.from('motioner').delete().eq('id', id).select('id'))
 }
 export async function sparaYttrande(motionId: string, yttrande: string) {
-  const { error } = await supabase.from('motioner').update({ styrelsens_yttrande: yttrande.trim() || null }).eq('id', motionId)
-  kasta(error)
+  nagotSparat(await supabase.from('motioner').update({ styrelsens_yttrande: yttrande.trim() || null }).eq('id', motionId).select('id'))
 }
 // Vad stämman beslutade om motionen.
 export async function sparaMotionsbeslut(motionId: string, beslut: Motion['beslut']) {
-  kasta((await supabase.from('motioner').update({ beslut }).eq('id', motionId)).error)
+  nagotSparat(await supabase.from('motioner').update({ beslut }).eq('id', motionId).select('id'))
 }
 
 /* ---------------------------------------------------------------- kom igång */
@@ -1169,8 +1190,7 @@ export async function bytUppdrag(rollId: string, ny: string) {
 }
 
 export async function dragTillbaka(id: string) {
-  const { error } = await supabase.from('inbjudningar').delete().eq('id', id)
-  kasta(error)
+  nagotSparat(await supabase.from('inbjudningar').delete().eq('id', id).select('id'))
 }
 
 /* ---------------------------------------------------------------- att tacka ja */
@@ -1285,7 +1305,7 @@ export async function hamtaAllt(foreningId: string, { tillRapport = false } = {}
     allaRader('attester', 'faktura_id, person_id, attesterad', foreningId, 'attesterad'),
     allaRader('arenden', '*', foreningId, 'skapad'),
     allaRader('dokument', 'id, typ, titel, datum, filvag, uppladdad, uppladdad_av, borttagen, borttagen_av, for_boende', foreningId, 'uppladdad'),
-    allaRader('avtal', 'id, motpart, dokument_id, start, slut, uppsagningstid_manader, forlangs_automatiskt, kategori, kostnad_per_ar, uppsagd', foreningId, 'motpart'),
+    allaRader('avtal', 'id, motpart, dokument_id, start, slut, uppsagningstid_manader, forlangs_automatiskt, forlangning_manader, kategori, kostnad_per_ar, uppsagd', foreningId, 'motpart'),
     allaRader('beslut', 'id, mote_id, dokument_id, paragraf, beslutstext, ansvarig_person_id, uppfoljning, status, reservationer', foreningId, 'id'),
     allaRader('arshjul', 'id, handelse, datum, upprepning, typ, ansvarig_person_id, senast_klar, klar_av, avslutad', foreningId, 'datum'),
     tillRapport ? inget : allaRader('logg', 'tid, tabell, rad_id, handling, andrade_falt, person_id', foreningId, 'tid'),
@@ -1720,16 +1740,16 @@ export async function hamtaUnderhall(foreningId: string): Promise<Underhall[]> {
 }
 export async function sparaUnderhall(foreningId: string, id: string | null, d: NyttUnderhall) {
   const rad = { komponent: d.del.trim(), atgard: d.atgard.trim(), planerat_ar: d.ar, kostnad: d.kostnad }
-  kasta(id
-    ? (await supabase.from('underhall').update({ ...rad, andrad: new Date().toISOString() }).eq('id', id).eq('forening_id', foreningId)).error
-    : (await supabase.from('underhall').insert({ ...rad, forening_id: foreningId })).error)
+  nagotSparat(id
+    ? await supabase.from('underhall').update({ ...rad, andrad: new Date().toISOString() }).eq('id', id).eq('forening_id', foreningId).select('id')
+    : await supabase.from('underhall').insert({ ...rad, forening_id: foreningId }).select('id'))
 }
 export async function underhallKlart(foreningId: string, id: string, klar: boolean) {
-  kasta((await supabase.from('underhall').update({ genomfort: klar, genomfort_ar: klar ? Number(lokalIdag().slice(0, 4)) : null, andrad: new Date().toISOString() })
-    .eq('id', id).eq('forening_id', foreningId)).error)
+  nagotSparat(await supabase.from('underhall').update({ genomfort: klar, genomfort_ar: klar ? Number(lokalIdag().slice(0, 4)) : null, andrad: new Date().toISOString() })
+    .eq('id', id).eq('forening_id', foreningId).select('id'))
 }
 export async function taBortUnderhall(foreningId: string, id: string) {
-  kasta((await supabase.from('underhall').delete().eq('id', id).eq('forening_id', foreningId)).error)
+  nagotSparat(await supabase.from('underhall').delete().eq('id', id).eq('forening_id', foreningId).select('id'))
 }
 
 /* ---------------------------------------------------------------- avstämning mot banken */
@@ -2006,12 +2026,12 @@ export async function hamtaLan(foreningId: string): Promise<Lan[]> {
 }
 export async function sparaLan(foreningId: string, id: string | null, d: NyttLan) {
   const rad = { namn: d.namn.trim(), kreditgivare: d.kreditgivare, belopp: d.belopp, ranta: d.ranta, bunden_till: d.bundenTill, amortering: d.amortering, anteckning: d.anteckning }
-  kasta(id
-    ? (await supabase.from('lan').update(rad).eq('id', id).eq('forening_id', foreningId)).error
-    : (await supabase.from('lan').insert({ ...rad, forening_id: foreningId })).error)
+  nagotSparat(id
+    ? await supabase.from('lan').update(rad).eq('id', id).eq('forening_id', foreningId).select('id')
+    : await supabase.from('lan').insert({ ...rad, forening_id: foreningId }).select('id'))
 }
 export async function taBortLan(foreningId: string, id: string) {
-  kasta((await supabase.from('lan').delete().eq('id', id).eq('forening_id', foreningId)).error)
+  nagotSparat(await supabase.from('lan').delete().eq('id', id).eq('forening_id', foreningId).select('id'))
 }
 export async function hamtaBoarea(foreningId: string): Promise<number | null> {
   const { data, error } = await supabase.from('foreningar').select('boarea').eq('id', foreningId).maybeSingle()
@@ -2019,7 +2039,7 @@ export async function hamtaBoarea(foreningId: string): Promise<number | null> {
   return data?.boarea == null ? null : Number(data.boarea)
 }
 export async function sparaBoarea(foreningId: string, boarea: number | null) {
-  kasta((await supabase.from('foreningar').update({ boarea }).eq('id', foreningId)).error)
+  nagotSparat(await supabase.from('foreningar').update({ boarea }).eq('id', foreningId).select('id'))
 }
 
 /* ---------------------------------------------------------------- om något händer */
@@ -2032,12 +2052,12 @@ export async function hamtaHandelseuppgifter(foreningId: string): Promise<Handel
 }
 export async function sparaHandelseuppgift(foreningId: string, id: string | null, d: NyHandelseuppgift) {
   const rad = { slag: d.slag, typ: d.typ, rubrik: d.rubrik, telefon: d.telefon, text: d.text, for_boende: d.forBoende }
-  kasta(id
-    ? (await supabase.from('handelseuppgifter').update({ ...rad, andrad: new Date().toISOString() }).eq('id', id).eq('forening_id', foreningId)).error
-    : (await supabase.from('handelseuppgifter').insert({ ...rad, forening_id: foreningId })).error)
+  nagotSparat(id
+    ? await supabase.from('handelseuppgifter').update({ ...rad, andrad: new Date().toISOString() }).eq('id', id).eq('forening_id', foreningId).select('id')
+    : await supabase.from('handelseuppgifter').insert({ ...rad, forening_id: foreningId }).select('id'))
 }
 export async function taBortHandelseuppgift(foreningId: string, id: string) {
-  kasta((await supabase.from('handelseuppgifter').delete().eq('id', id).eq('forening_id', foreningId)).error)
+  nagotSparat(await supabase.from('handelseuppgifter').delete().eq('id', id).eq('forening_id', foreningId).select('id'))
 }
 
 /* ---------------------------------------------------------------- budget och årsavgift */
@@ -2107,10 +2127,10 @@ export async function taBortBudget(id: string) {
   if (!data?.length) throw new Fel('En antagen budget går inte att ta bort. Öppna den igen först.')
 }
 export async function sattKostnadsslag(leverantorId: string, slag: Slag | null) {
-  kasta((await supabase.from('leverantorer').update({ kostnadsslag: slag }).eq('id', leverantorId)).error)
+  nagotSparat(await supabase.from('leverantorer').update({ kostnadsslag: slag }).eq('id', leverantorId).select('id'))
 }
 export async function sparaRakenskapsar(foreningId: string, manad: number) {
-  kasta((await supabase.from('foreningar').update({ rakenskapsar_startmanad: manad }).eq('id', foreningId)).error)
+  nagotSparat(await supabase.from('foreningar').update({ rakenskapsar_startmanad: manad }).eq('id', foreningId).select('id'))
 }
 
 /* ---------------------------------------------------------------- ansökningar */
@@ -2210,21 +2230,21 @@ export async function andraPlats(id: string, beteckning: string, d: Platsuppgift
   kasta(error)
   if (!data?.length) throw new Fel('Platsen finns inte kvar. Ladda om sidan.')
 }
-export async function taBortPlats(id: string) { kasta((await supabase.from('platser').delete().eq('id', id)).error) }
+export async function taBortPlats(id: string) { nagotSparat(await supabase.from('platser').delete().eq('id', id).select('id')) }
 export type Innehavsuppgifter = Pick<Innehav, 'lagenhet' | 'namn' | 'kontakt' | 'fran' | 'till' | 'momsklausul'>
 const innehavRad = (d: Innehavsuppgifter) => ({ lagenhet: d.lagenhet.trim(), namn: d.namn.trim(), kontakt: d.kontakt?.trim() || null, fran: d.fran || null, till: d.till || null, momsklausul: d.momsklausul })
 export async function sparaInnehav(foreningId: string, platsId: string, id: string | null, d: Innehavsuppgifter) {
-  const { error } = id ? await supabase.from('platsinnehav').update(innehavRad(d)).eq('id', id) : await supabase.from('platsinnehav').insert({ forening_id: foreningId, plats_id: platsId, ...innehavRad(d) })
-  if (error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
-  kasta(error)
+  const svar = id ? await supabase.from('platsinnehav').update(innehavRad(d)).eq('id', id).select('id') : await supabase.from('platsinnehav').insert({ forening_id: foreningId, plats_id: platsId, ...innehavRad(d) }).select('id')
+  if (svar.error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
+  nagotSparat(svar)
 }
 export async function sattSistaDag(id: string, till: string | null) {
-  const { error } = await supabase.from('platsinnehav').update({ till }).eq('id', id)
-  if (error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
-  kasta(error)
+  const svar = await supabase.from('platsinnehav').update({ till }).eq('id', id).select('id')
+  if (svar.error?.code === '23514') throw new Fel('Sista dagen kan inte ligga före den första.')
+  nagotSparat(svar)
 }
-export async function sattMomsklausul(ids: string[], finns: boolean | null) { kasta((await supabase.from('platsinnehav').update({ momsklausul: finns }).in('id', ids)).error) }
-export async function taBortInnehav(id: string) { kasta((await supabase.from('platsinnehav').delete().eq('id', id)).error) }
+export async function sattMomsklausul(ids: string[], finns: boolean | null) { nagotSparat(await supabase.from('platsinnehav').update({ momsklausul: finns }).in('id', ids).select('id')) }
+export async function taBortInnehav(id: string) { nagotSparat(await supabase.from('platsinnehav').delete().eq('id', id).select('id')) }
 // Raderna från Excel: först platserna, sedan vem som har dem.
 export async function laggInPlatsrader(foreningId: string, slag: Platsslag, rader: Platsrad[]) {
   const { data, error } = await supabase.from('platser').insert(rader.map((r) => ({ forening_id: foreningId, slag, beteckning: r.beteckning.trim(), avgift: r.avgift }))).select('id, beteckning')
@@ -2237,13 +2257,13 @@ export async function laggInPlatsrader(foreningId: string, slag: Platsslag, rade
 export type Kouppgifter = Pick<Kopost, 'lagenhet' | 'namn' | 'kontakt' | 'laddning' | 'onskemal' | 'kodatum'>
 const koRad = (d: Kouppgifter) => ({ lagenhet: d.lagenhet.trim(), namn: d.namn.trim(), kontakt: d.kontakt?.trim() || null, laddning: d.laddning, onskemal: d.onskemal?.trim() || null, kodatum: d.kodatum })
 export async function sparaKo(foreningId: string, slag: Platsslag, id: string | null, d: Kouppgifter) {
-  kasta((id ? await supabase.from('platsko').update(koRad(d)).eq('id', id) : await supabase.from('platsko').insert({ forening_id: foreningId, slag, ...koRad(d) })).error)
+  nagotSparat(id ? await supabase.from('platsko').update(koRad(d)).eq('id', id).select('id') : await supabase.from('platsko').insert({ forening_id: foreningId, slag, ...koRad(d) }).select('id'))
 }
 export async function laggInKorader(foreningId: string, slag: Platsslag, rader: Korad[]) {
   kasta((await supabase.from('platsko').insert(rader.map((r) => ({ forening_id: foreningId, slag, lagenhet: r.lagenhet.trim(), namn: r.namn.trim(), kontakt: r.kontakt.trim() || null, kodatum: r.kodatum ?? lokalIdag() })))).error)
 }
-export async function sattKostatus(id: string, status: 'star' | 'ute') { kasta((await supabase.from('platsko').update({ status }).eq('id', id)).error) }
-export async function sattSvarsdag(id: string, dag: string) { kasta((await supabase.from('platsko').update({ svara_senast: dag }).eq('id', id)).error) }
+export async function sattKostatus(id: string, status: 'star' | 'ute') { nagotSparat(await supabase.from('platsko').update({ status }).eq('id', id).select('id')) }
+export async function sattSvarsdag(id: string, dag: string) { nagotSparat(await supabase.from('platsko').update({ svara_senast: dag }).eq('id', id).select('id')) }
 // Funktionerna svarar om den boende fick ett mejl.
 export async function erbjudPlats(koId: string, platsId: string, senast: string, skal: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('erbjud_plats', { p_ko: koId, p_plats: platsId, p_senast: senast, p_skal: skal.trim() || null })
@@ -2306,21 +2326,21 @@ export async function taBortArbete(id: string) {
 }
 // Bara rutan som kryssades. Annars skrivs det någon annan har ändrat i samma offert över.
 export async function kryssaOffert(id: string, falt: 'fskatt' | 'forsakring' | 'referenser', pa: boolean) {
-  kasta((await supabase.from('offerter').update({ [falt]: pa }).eq('id', id)).error)
+  nagotSparat(await supabase.from('offerter').update({ [falt]: pa }).eq('id', id).select('id'))
 }
 export async function sparaOffert(foreningId: string, arbeteId: string, id: string | null, d: NyOffert) {
   const rad = {
     anbudsgivare: d.firma.trim(), orgnr: d.orgnr?.trim() || null, pris: d.pris, moms: d.moms, prisform: d.prisform, villkor: d.ingar?.trim() || null, ingar_inte: d.ingarInte?.trim() || null, giltig_till: d.giltigTill || null,
     kan_borja: d.kanBorja?.trim() || null, garanti: d.garanti?.trim() || null, fskatt: d.fskatt, forsakring: d.forsakring, referenser: d.referenser, dokument_id: d.dokumentId,
   }
-  kasta(id
-    ? (await supabase.from('offerter').update(rad).eq('id', id)).error
-    : (await supabase.from('offerter').insert({ ...rad, forening_id: foreningId, forfragan_id: arbeteId })).error)
+  nagotSparat(id
+    ? await supabase.from('offerter').update(rad).eq('id', id).select('id')
+    : await supabase.from('offerter').insert({ ...rad, forening_id: foreningId, forfragan_id: arbeteId }).select('id'))
 }
 export async function taBortOffert(id: string) {
-  kasta((await supabase.from('offerter').delete().eq('id', id)).error)
+  nagotSparat(await supabase.from('offerter').delete().eq('id', id).select('id'))
 }
 // Med null ångras valet, och då går offerterna att ändra igen.
 export async function valjOffert(arbeteId: string, offertId: string | null, motivering: string | null) {
-  kasta((await supabase.from('offertforfragningar').update(offertId ? { vald_offert: offertId, motivering: motivering?.trim() || null } : { vald_offert: null }).eq('id', arbeteId)).error)
+  nagotSparat(await supabase.from('offertforfragningar').update(offertId ? { vald_offert: offertId, motivering: motivering?.trim() || null } : { vald_offert: null }).eq('id', arbeteId).select('id'))
 }

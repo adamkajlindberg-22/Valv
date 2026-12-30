@@ -9,7 +9,7 @@ const faktura = (d) => ({ id: 'f1', leverantor: 'Exempel AB', belopp: 1250.5, fo
 
 test('betalda och avvisade fakturor och passerade uppsägningar är inte med', () => {
   const l = kommande({ ...tomt, f: [faktura(), faktura({ id: 'f2', betald: '2026-12-01' }), faktura({ id: 'f3', status: 'avvisad' })],
-    av: [{ id: 'a1', motpart: 'Hiss AB', sagUppSenast: '2026-12-01' }, { id: 'a2', motpart: 'Städ AB', sagUppSenast: '2026-12-22' }] }, IDAG)
+    av: [{ id: 'a1', motpart: 'Hiss AB', forlangs: true, sagUppSenast: '2026-12-01' }, { id: 'a2', motpart: 'Städ AB', forlangs: true, sagUppSenast: '2026-12-22' }] }, IDAG)
   assert.deepEqual(l.map((x) => x.id), ['a2', 'f1'])
   assert.match(l[1].titel, /Exempel AB, 1\s250,50\skr/)
 })

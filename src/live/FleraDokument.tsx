@@ -3,6 +3,7 @@ import { Falt, Ikon, inmatning, Knapp } from '../ui'
 import { Fel, FIL_MAX, laddaUpp, lokalIdag, sparaDokument, taBortFil, type Dok } from './data'
 import { gissaDokument } from './gissning'
 import { DOKTYPER } from './hjalp'
+import { avtalFel, periodText, PERIODER, tillUppgifter, tomtAvtal, type Avtalsval } from './avtal'
 import { nySida, sidorTillPdf } from './sidor'
 import { felText } from './text'
 
@@ -11,7 +12,7 @@ import { felText } from './text'
 
 const FLEST = 40
 type Lage = 'vantar' | 'sparar' | 'sparat' | 'fel'
-type Rad = { id: string; fil: File; typ: string; titel: string; datum: string; motpart: string; slut: string; tid: string; lage: Lage; fel: string }
+type Rad = { id: string; fil: File; typ: string; titel: string; datum: string; motpart: string; loper: Avtalsval['loper']; slut: string; tid: string; period: string; lage: Lage; fel: string }
 
 const arPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
 const arBild = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)
@@ -33,12 +34,12 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
       if (fil.size > FIL_MAX) { problem.push(`”${fil.name}” är större än 20 MB. Dela upp den.`); continue }
       if (rader.some((r) => r.fil.name === fil.name && r.fil.size === fil.size)) continue
       if (rader.length + nya.length >= FLEST) { problem.push(`Högst ${FLEST} filer på en gång. Spara de här först och lägg in resten sedan.`); break }
-      nya.push({ id: crypto.randomUUID(), fil, ...gissaDokument(fil.name, lokalIdag()), motpart: '', slut: '', tid: '3', lage: 'vantar', fel: '' })
+      nya.push({ id: crypto.randomUUID(), fil, ...gissaDokument(fil.name, lokalIdag()), ...tomtAvtal, lage: 'vantar', fel: '' })
     }
     setRader((l) => [...l, ...nya]); setFel(problem.join(' '))
   }
 
-  const brist = (r: Rad) => !r.titel.trim() ? 'Skriv vad dokumentet heter.' : r.typ === 'avtal' && (!r.motpart.trim() || !r.slut) ? 'Skriv vem avtalet är med och när det löper ut.' : ''
+  const brist = (r: Rad) => !r.titel.trim() ? 'Skriv vad dokumentet heter.' : r.typ === 'avtal' ? avtalFel(r) : ''
   const kvar = rader.filter((r) => r.lage !== 'sparat')
   const sparade = rader.length - kvar.length
 
@@ -69,7 +70,7 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
         vag = await laddaUpp(foreningId, 'dokument', fil)
         await sparaDokument(foreningId, {
           filvag: vag, typ: r.typ, titel: r.titel, datum: r.datum || null,
-          avtal: r.typ === 'avtal' ? { motpart: r.motpart, slut: r.slut, uppsagningstid: Math.max(0, Math.min(120, parseInt(r.tid, 10) || 0)) } : undefined,
+          avtal: r.typ === 'avtal' ? tillUppgifter(r) : undefined,
         })
         andra(r.id, { lage: 'sparat' }); ok++
       } catch (x) {
@@ -117,10 +118,14 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
                       <Falt etikett="Datum"><input type="date" className={inmatning} value={r.datum} onChange={(e) => andra(r.id, { datum: e.target.value })} /></Falt>
                     </div>
                     {r.typ === 'avtal' && (
-                      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem_11.5rem]">
+                      <div className="mt-4 grid gap-4 md:grid-cols-2">
                         <Falt etikett="Vem avtalet är med"><input className={inmatning} maxLength={200} value={r.motpart} onChange={(e) => andra(r.id, { motpart: e.target.value, fel: '' })} /></Falt>
-                        <Falt etikett="När det löper ut"><input type="date" className={inmatning} value={r.slut} onChange={(e) => andra(r.id, { slut: e.target.value, fel: '' })} /></Falt>
-                        <Falt etikett="Uppsägning, mån"><input inputMode="numeric" className={inmatning} value={r.tid} onChange={(e) => andra(r.id, { tid: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Falt>
+                        <Falt etikett="När avtalstiden är slut"><select className={inmatning} value={r.loper} onChange={(e) => andra(r.id, { loper: e.target.value as Avtalsval['loper'], fel: '' })}>
+                          <option value="forlangs">Förlängs av sig självt</option><option value="upphor">Upphör</option><option value="tillsvidare">Ingen slutdag</option></select></Falt>
+                        {r.loper !== 'tillsvidare' && <Falt etikett="När det löper ut"><input type="date" className={inmatning} value={r.slut} onChange={(e) => andra(r.id, { slut: e.target.value, fel: '' })} /></Falt>}
+                        {r.loper === 'forlangs' && <Falt etikett="Förlängs varje gång med"><select className={inmatning} value={r.period} onChange={(e) => andra(r.id, { period: e.target.value })}>
+                          <option value="">Vet inte än</option>{PERIODER.map((m) => <option key={m} value={m}>{periodText(m)}</option>)}</select></Falt>}
+                        {r.loper !== 'upphor' && <Falt etikett="Uppsägningstid i månader"><input inputMode="numeric" className={inmatning} value={r.tid} onChange={(e) => andra(r.id, { tid: e.target.value.replace(/\D/g, '').slice(0, 3) })} /></Falt>}
                       </div>
                     )}
                     {r.fel && <p role="alert" className="mt-3 flex items-start gap-2 font-bold text-err"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />{r.fel}</p>}

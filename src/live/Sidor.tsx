@@ -5,7 +5,7 @@ import { useHitta } from './nyhetforslag'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   visaForBoende,
-  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, avtalUppsagt, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllaUppdrag, pagarDen, sattBeslutsstatus, taBortBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
+  STYRELSEROLLER, arOrdinarie, aterstallDokument, attestlista, beslutGenomfort, andraBeslut, finnsAvslutat, hamtaGenomfordaBeslut, hamtaAllaUppdrag, pagarDen, sattBeslutsstatus, taBortBeslut, hamtaAllt, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaFil, hamtaStyrelsen,
   kastaDokument, hamtaMotesdokumentAttTaBort, laddaUpp, lokalIdag, raderaDokument, sparaBeslut, sparaDokument, taBortFil,
   type Dok, type Ledamot, type LiveAvtal, type LiveBeslut, type Mig, type MinForening,
   hamtaForeningsuppgifter, sparaForeningsuppgifter, type Foreningsuppgifter, hamtaPaminnelser, sattPaminnelser,
@@ -15,7 +15,9 @@ import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { dag, dagarTill, felText, ihop, kr } from './text'
 import { FleraDokument } from './FleraDokument'
 import { traffVantar } from './genvag'
-import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText, uppsagningText } from './hjalp'
+import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText } from './hjalp'
+import { avtalFel, tillUppgifter, tomtAvtal, type Avtalsval } from './avtal'
+import { Avtalsfalt, Avtalslista } from './Avtal'
 import { filnamnFor, zip, type ZipFil } from './zip'
 import { Kontakt, harKontakt } from './Kontakt'
 import { ROLLNAMN } from './BjudIn'
@@ -470,7 +472,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
 
   useEffect(() => {
     let slut = false
-    Promise.all([hamtaDokument(foreningId), hamtaAvtal(foreningId), hamtaStyrelsen(foreningId).catch(() => []), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[])])
+    Promise.all([hamtaDokument(foreningId), hamtaAvtal(foreningId, true), hamtaStyrelsen(foreningId).catch(() => []), hamtaMotesdokumentAttTaBort(foreningId).catch(() => [] as string[])])
       .then(([d, a, l, m]) => {
         if (slut) return
         setDok(d); setAvtal(a); setLedamoter(l); setFranMoten(new Set(m)); setFel('')
@@ -574,26 +576,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         </Kort></div>
       )}
 
-      {dok && attSaga.length > 0 && !baraGallra && (
-        <section aria-labelledby="avtal-rubrik" className="mb-10">
-          <h2 id="avtal-rubrik" className="text-h3">Avtal och när de ska sägas upp</h2>
-          <ul className="mt-3 ark">
-            {attSaga.map((a) => {
-              const d = a.sagUppSenast ? dagarTill(a.sagUppSenast) : null
-              return (
-                <li key={a.id} data-traff={a.id} className="flex flex-wrap items-center gap-3">
-                  <span className="min-w-48 flex-1">
-                    <span className="block font-bold">{a.motpart}</span>
-                    <span className={`text-help ${d !== null && d <= 30 ? 'font-bold text-err' : 'text-muted'}`}>{uppsagningText(a)}</span>
-                  </span>
-                  {farSkriva && <Knapp onClick={() => senare(a.id, `Avtalet med ${a.motpart} markeras som uppsagt om ${angraTid()}. Spara bekräftelsen på uppsägningen som ett dokument.`,
-                    () => avtalUppsagt(a.id), 'Det är redan sparat som uppsagt.')}>Det är uppsagt</Knapp>}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
+      {dok && attSaga.length > 0 && !baraGallra && <Avtalslista avtal={attSaga} farSkriva={farSkriva} senare={senare} andrat={() => setVersion((v) => v + 1)} />}
 
       {dok && aktiva.length > 0 && (
         <section aria-labelledby="dok-rubrik">
@@ -708,9 +691,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
   const [typ, setTyp] = useState('protokoll')
   const [titel, setTitel] = useState('')
   const [datum, setDatum] = useState('')
-  const [motpart, setMotpart] = useState('')
-  const [slut, setSlut] = useState('')
-  const [tid, setTid] = useState('3')
+  const [avtal, setAvtal] = useState<Avtalsval>(tomtAvtal)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState('')
 
@@ -724,7 +705,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
     if (valFel(val)) { setFel(valFel(val)); return }
     if (!titel.trim()) { setFel('Skriv vad dokumentet heter.'); return }
     const arAvtal = typ === 'avtal'
-    if (arAvtal && (!motpart.trim() || !slut)) { setFel('Skriv vem avtalet är med och när det löper ut, så att Styrsam kan påminna om uppsägningen.'); return }
+    if (arAvtal && avtalFel(avtal)) { setFel(avtalFel(avtal)); return }
     setFel(''); setSparar(val.sidor.length > 0 ? 'Gör om fotona till en pdf' : 'Sparar dokumentet')
     let vag = ''
     try {
@@ -733,10 +714,10 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
       vag = await laddaUpp(foreningId, 'dokument', fil)
       await sparaDokument(foreningId, {
         filvag: vag, typ, titel, datum: datum || null,
-        avtal: arAvtal ? { motpart, slut, uppsagningstid: Math.max(0, Math.min(120, parseInt(tid, 10) || 0)) } : undefined,
+        avtal: arAvtal ? tillUppgifter(avtal) : undefined,
       })
       klar(arAvtal
-        ? `”${titel.trim()}” är sparat. Avtalet med ${motpart.trim()} syns överst, och på Idag när det är dags att säga upp det.`
+        ? `”${titel.trim()}” är sparat. Avtalet med ${avtal.motpart.trim()} syns överst${avtal.loper === 'tillsvidare' ? '.' : avtal.loper === 'upphor' ? ', och på Idag innan det löper ut.' : ', och på Idag när det är dags att säga upp det.'}`
         : typ === 'protokoll'
           ? `”${titel.trim()}” är sparat. Tryck Skriv in besluten vid protokollet, så påminner Styrsam om det som ska göras.`
           : `”${titel.trim()}” är sparat. Alla i styrelsen och revisorn kan läsa det.`)
@@ -766,15 +747,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
       {typ === 'avtal' && (
         <fieldset className="space-y-5 border-t border-line pt-5">
           <legend className="sr-only">Avtalet</legend>
-          <Falt etikett="Vem avtalet är med">
-            <input required value={motpart} onChange={(e) => setMotpart(e.target.value)} maxLength={200} className={inmatning} />
-          </Falt>
-          <Falt etikett="När avtalet löper ut" hjalp="Står ofta under avtalstid eller giltighet.">
-            <input type="date" required value={slut} onChange={(e) => setSlut(e.target.value)} className={inmatning} />
-          </Falt>
-          <Falt etikett="Uppsägningstid i månader" hjalp="Styrsam räknar ut sista dagen att säga upp och visar den på Idag i god tid.">
-            <input inputMode="numeric" value={tid} onChange={(e) => setTid(e.target.value.replace(/\D/g, '').slice(0, 3))} className={inmatning} />
-          </Falt>
+          <Avtalsfalt v={avtal} satt={(nytt) => setAvtal((v) => ({ ...v, ...nytt }))} />
         </fieldset>
       )}
       <FelRad text={fel} />

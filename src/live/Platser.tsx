@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Lgh, lgh } from './lgh'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, useApp, useFler } from '../ui'
 import {
   andraPlats, erbjudPlats, hamtaPlatser, laggInKorader, laggInPlatser, laggInPlatsrader, lamnaOverPlats, lokalIdag, platslank, sattKostatus, sattMomsklausul, sattSistaDag, sattSvarsdag, skrivInPlatssvar,
@@ -148,9 +149,9 @@ const kortNr = (l: string) => { const t = l.trim(); return t.length <= 5 ? t : /
 const kortDag = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`
 export function lagetext(l: Lage): string {
   if (l.typ === 'ledig') return 'ledig'
-  if (l.typ === 'har') return `lägenhet ${l.vem.lagenhet}, ${l.vem.namn}`
-  if (l.typ === 'slutar') return `lägenhet ${l.vem.lagenhet}, ${l.vem.namn}, till och med ${datumMedAr(l.till)}`
-  if (l.typ === 'kommer') return `lägenhet ${l.vem.lagenhet}, ${l.vem.namn}, från och med ${datumMedAr(l.vem.fran!)}`
+  if (l.typ === 'har') return `${lgh(l.vem.lagenhet)}, ${l.vem.namn}`
+  if (l.typ === 'slutar') return `${lgh(l.vem.lagenhet)}, ${l.vem.namn}, till och med ${datumMedAr(l.till)}`
+  if (l.typ === 'kommer') return `${lgh(l.vem.lagenhet)}, ${l.vem.namn}, från och med ${datumMedAr(l.vem.fran!)}`
   return `${l.typ === 'ja' ? `${l.ko.namn} har tackat ja` : `erbjuden till ${l.ko.namn}`}${l.vem ? `, har den nu: ${l.vem.namn}` : ''}`
 }
 function Bas({ p, l, onClick }: { p: Plats; l: Lage; onClick?: () => void }) {
@@ -198,7 +199,7 @@ function Slagpanel({ slag, allt, idag, far, sok, setSok, oppna, rubrik }: { slag
                   <span className="konr" aria-hidden="true">{nr}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-serif text-h4 font-semibold"><span className="sr-only">Nummer {nr}, </span>{k.namn}</span>
-                    <span className="block text-muted">Lägenhet {k.lagenhet}. I kön sedan {datumIhop(k.kodatum)}.{k.laddning ? ' Vill kunna ladda.' : ''}</span>
+                    <span className="block text-muted">{Lgh(k.lagenhet)}. I kön sedan {datumIhop(k.kodatum)}.{k.laddning ? ' Vill kunna ladda.' : ''}</span>
                     {k.status !== 'star' && <span className="block font-bold">{k.status === 'ja' ? 'Har tackat ja' : svarstidUte(k, idag) ? `Skulle ha svarat ${dagIhop(k.svaraSenast!)}` : `Har ett erbjudande, svarar senast ${dagIhop(k.svaraSenast!)}`}</span>}
                   </span>
                   <Ikon namn="pil" className="size-5 shrink-0 text-muted" />
@@ -233,8 +234,8 @@ function EnPlats({ p, ...g }: { p: Plats } & Gemensamt) {
             <div className={`gard gard-${p.slag} gard-en`}><Bas p={p} l={l} /></div>
             <div className="min-w-0 flex-1">
               {l.typ === 'ledig' && <><h2 className="text-h3">Ledig</h2><p className="mt-1 text-muted">{koar ? `${antalEller(koar, 'En')} står i kö.` : 'Ingen står i kö.'}</p></>}
-              {l.typ === 'erbjuden' && <><h2 className="text-h3">Erbjuden till {l.ko.namn}</h2><p className="mt-1">Lägenhet {l.ko.lagenhet}. {svarstidUte(l.ko, idag) ? `Svaret skulle ha kommit ${dagIhop(l.ko.svaraSenast!)}.` : `Svarar senast ${dagIhop(l.ko.svaraSenast!)}.`}</p></>}
-              {l.typ === 'ja' && <><h2 className="text-h3">{l.ko.namn} har tackat ja</h2><p className="mt-1">Lägenhet {l.ko.lagenhet}.{l.ko.svarade ? ` Svarade ${dagIhop(l.ko.svarade)}.` : ''}</p></>}
+              {l.typ === 'erbjuden' && <><h2 className="text-h3">Erbjuden till {l.ko.namn}</h2><p className="mt-1">{Lgh(l.ko.lagenhet)}. {svarstidUte(l.ko, idag) ? `Svaret skulle ha kommit ${dagIhop(l.ko.svaraSenast!)}.` : `Svarar senast ${dagIhop(l.ko.svaraSenast!)}.`}</p></>}
+              {l.typ === 'ja' && <><h2 className="text-h3">{l.ko.namn} har tackat ja</h2><p className="mt-1">{Lgh(l.ko.lagenhet)}.{l.ko.svarade ? ` Svarade ${dagIhop(l.ko.svarade)}.` : ''}</p></>}
               {(l.typ === 'erbjuden' || l.typ === 'ja') && l.ko.skal && <p className="mt-2 max-w-prose text-muted">Går före i kön: {gemen(l.ko.skal)}</p>}
               {vem && <Vem v={vem} rubrik={l.typ === 'har' || l.typ === 'slutar' || l.typ === 'kommer'} />}
               {p.anteckning && <p className="mt-3 max-w-prose border-t border-line pt-3">{p.anteckning}</p>}
@@ -262,7 +263,7 @@ function EnPlats({ p, ...g }: { p: Plats } & Gemensamt) {
         {forr.length > 0 && (
           <section aria-labelledby="pl-forr">
             <h2 id="pl-forr" className="text-h3">Har haft platsen</h2>
-            <ul className="ark mt-3">{forr.map((v) => <li key={v.id}><span className="font-bold">{v.namn}, lägenhet {v.lagenhet}</span><span className="block text-muted">{v.fran ? `${datumIhop(v.fran)} till ` : 'Till '}{datumIhop(v.till!)}</span></li>)}</ul>
+            <ul className="ark mt-3">{forr.map((v) => <li key={v.id}><span className="font-bold">{v.namn}, {lgh(v.lagenhet)}</span><span className="block text-muted">{v.fran ? `${datumIhop(v.fran)} till ` : 'Till '}{datumIhop(v.till!)}</span></li>)}</ul>
             <p className="mt-3 text-help text-muted">Uppgifterna raderas två år efter att platsen lämnades.</p>
           </section>
         )}
@@ -275,8 +276,8 @@ const Kontakt = ({ k }: { k: string }) => (epost(k) ? <a className="-my-2 inline
 function Vem({ v, rubrik }: { v: Innehav; rubrik: boolean }) {
   const tid = v.till ? `Har platsen till och med ${datumIhop(v.till)}.` : v.fran ? (v.fran > lokalIdag() ? `Får platsen ${datumIhop(v.fran)}.` : `Har haft platsen sedan ${datumIhop(v.fran)}.`) : ''
   return rubrik
-    ? <><h2 className="text-h3">{v.namn}</h2><p className="mt-1">Lägenhet {v.lagenhet}. {tid}</p>{v.kontakt && <p className="mt-1"><Kontakt k={v.kontakt} /></p>}</>
-    : <p className="mt-3 border-t border-line pt-3 text-muted">Nu: {v.namn}, lägenhet {v.lagenhet}. {tid}</p>
+    ? <><h2 className="text-h3">{v.namn}</h2><p className="mt-1">{Lgh(v.lagenhet)}. {tid}</p>{v.kontakt && <p className="mt-1"><Kontakt k={v.kontakt} /></p>}</>
+    : <p className="mt-3 border-t border-line pt-3 text-muted">Nu: {v.namn}, {lgh(v.lagenhet)}. {tid}</p>
 }
 
 // Den som har platsen: när den lämnas, rätta uppgifterna och beskedet om vad som gäller.
@@ -284,7 +285,7 @@ function Innehavaren({ p, v, idag, allt, foreningNamn, mig, gor, ...rest }: { p:
   const [steg, setSteg] = useState<'slutar' | 'andra' | 'brev' | 'fel' | null>(null)
   const [dag, setDag] = useState(() => { const d = new Date(`${idag.slice(0, 7)}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return plusDagar(d.toISOString().slice(0, 10), -1) })
   if (steg === 'andra') return <Innehavform p={p} v={v} {...{ idag, allt, foreningNamn, mig, gor, ...rest }} stang={() => setSteg(null)} />
-  if (steg === 'brev') return <Brev rubrik="Besked om platsen" till={v} text={platsbrev(v, p, { forening: foreningNamn, vem: mig.namn, regler: allt.regler.regler })} titel={`${platsnamn(p)}, lägenhet ${v.lagenhet}`} foreningNamn={foreningNamn} stang={() => setSteg(null)} />
+  if (steg === 'brev') return <Brev rubrik="Besked om platsen" till={v} text={platsbrev(v, p, { forening: foreningNamn, vem: mig.namn, regler: allt.regler.regler })} titel={`${platsnamn(p)}, ${lgh(v.lagenhet)}`} foreningNamn={foreningNamn} stang={() => setSteg(null)} />
   return (
     <section aria-labelledby="pl-inne" data-test="innehavaren">
       <h2 id="pl-inne" className="sr-only">Den som har platsen</h2>
@@ -327,12 +328,12 @@ function Erbjud({ p, l, allt, idag, mig, gor }: { p: Plats; l: Lage } & Gemensam
       {fran && <p className="mt-1 text-muted">Den blir ledig {datumIhop(fran)}, men går att erbjuda redan nu.</p>}
       <form onSubmit={spara} noValidate className="mt-3"><Kort><div className="space-y-6">
         <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_13rem]">
-          <Falt etikett="Till"><select className={inmatning} value={vemId} onChange={(e) => { setVemId(e.target.value); setFel('') }}>{!forst && <option value="">Välj</option>}{star.map((x) => <option key={x.id} value={x.id}>{ko.indexOf(x) + 1}. {x.namn}, lägenhet {x.lagenhet}{x.id === forst?.id ? ', står på tur' : x.nejPlatser.includes(p.id) ? ', har sagt nej till platsen' : ''}</option>)}</select></Falt>
+          <Falt etikett="Till"><select className={inmatning} value={vemId} onChange={(e) => { setVemId(e.target.value); setFel('') }}>{!forst && <option value="">Välj</option>}{star.map((x) => <option key={x.id} value={x.id}>{ko.indexOf(x) + 1}. {x.namn}, {lgh(x.lagenhet)}{x.id === forst?.id ? ', står på tur' : x.nejPlatser.includes(p.id) ? ', har sagt nej till platsen' : ''}</option>)}</select></Falt>
           <Falt etikett="Svara senast"><input type="date" className={inmatning} value={senast} min={idag} max={plusDagar(idag, 90)} onChange={(e) => setSenast(e.target.value)} /></Falt>
         </div>
         {k && (redan.length > 0 || k.onskemal || (k.laddning && !p.laddning)) && (
           <ul className="space-y-1" data-test="attveta">
-            {redan.length > 0 && <li>Lägenhet {k.lagenhet} har redan {redan.map((x) => gemen(platsnamn(x))).join(' och ')}.</li>}
+            {redan.length > 0 && <li>{Lgh(k.lagenhet)} har redan {redan.map((x) => gemen(platsnamn(x))).join(' och ')}.</li>}
             {k.laddning && !p.laddning && <li>{fornamn(k.namn)} vill kunna ladda, men platsen har ingen laddare.</li>}
             {k.onskemal && <li>Önskemål: {k.onskemal}</li>}
           </ul>
@@ -407,7 +408,7 @@ function Brev({ rubrik, till, text: forslag, titel, foreningNamn, stang }: { rub
   const [text, setText] = useState(forslag), post = epost(till.kontakt)
   useEffect(() => { setText(forslag) }, [forslag])
   const kopiera = async () => { try { await navigator.clipboard.writeText(text); meddela('Texten är kopierad.') } catch { meddelaFel('Det gick inte att kopiera. Skriv ut den i stället.') } }
-  const skrivUt = () => { if (!skrivUtPapper(window.open('', '_blank'), pappersark({ titel, forening: foreningNamn, hoger: datumMedAr(lokalIdag()), extra: 'body{font-size:12.5pt}.till{margin-bottom:8mm}.rader{overflow-wrap:anywhere}', kropp: `<p class="till"><strong>Till ${skydda(till.namn)}</strong><br>Lägenhet ${skydda(till.lagenhet)}</p><h1>${skydda(titel)}</h1><p class="rader">${skydda(text)}</p>` }))) meddelaFel('Webbläsaren stoppade den nya fliken. Tillåt popup-fönster för Styrsam och försök igen.') }
+  const skrivUt = () => { if (!skrivUtPapper(window.open('', '_blank'), pappersark({ titel, forening: foreningNamn, hoger: datumMedAr(lokalIdag()), extra: 'body{font-size:12.5pt}.till{margin-bottom:8mm}.rader{overflow-wrap:anywhere}', kropp: `<p class="till"><strong>Till ${skydda(till.namn)}</strong><br>${skydda(Lgh(till.lagenhet))}</p><h1>${skydda(titel)}</h1><p class="rader">${skydda(text)}</p>` }))) meddelaFel('Webbläsaren stoppade den nya fliken. Tillåt popup-fönster för Styrsam och försök igen.') }
   return (
     <section aria-labelledby="pl-brev" data-test="platsbrev">
       <h2 id="pl-brev" className="text-h3">{rubrik}</h2>
@@ -436,7 +437,7 @@ function Innehavform({ p, v, foreningId, idag, samf, gor, stang }: { p: Plats; v
   }
   return (
     <form onSubmit={spara} noValidate data-test="innehavform"><h2 className="text-h3">{v ? 'Rätta uppgifterna' : 'Vem har platsen?'}</h2><Kort className="mt-3"><div className="space-y-6">
-      <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]"><Falt etikett={samf ? 'Adress eller fastighet' : 'Lägenhet'}><input className={inmatning} maxLength={20} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt><Falt etikett="Namn"><input className={inmatning} maxLength={200} autoComplete="off" value={d.namn} onChange={(e) => satt({ namn: e.target.value })} /></Falt></div>
+      <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]"><Falt etikett={samf ? 'Adress eller fastighet' : 'Lägenhet'}><input className={inmatning} maxLength={60} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt><Falt etikett="Namn"><input className={inmatning} maxLength={200} autoComplete="off" value={d.namn} onChange={(e) => satt({ namn: e.target.value })} /></Falt></div>
       <Falt etikett="E-post eller telefon"><input className={inmatning} maxLength={200} autoComplete="off" value={d.kontakt} onChange={(e) => satt({ kontakt: e.target.value })} /></Falt>
       <div className="grid gap-5 sm:grid-cols-2"><Falt etikett="Från och med" hjalp="Lämna tomt om ni inte vet."><input type="date" className={inmatning} value={d.fran} onChange={(e) => satt({ fran: e.target.value })} /></Falt>{v?.till && <Falt etikett="Till och med"><input type="date" className={inmatning} value={d.till} onChange={(e) => satt({ till: e.target.value })} /></Falt>}</div>
       {momsRor(p, samf) && <Momsfraga v={d.momsklausul} satt={(momsklausul) => satt({ momsklausul })} />}
@@ -569,7 +570,7 @@ type Kofalt = { lagenhet: string; namn: string; kontakt: string; laddning: boole
 const koFel = (d: Kofalt, idag: string) => (!d.lagenhet.trim() || d.namn.trim().length < 2 ? 'Skriv lägenheten och namnet.' : !d.kodatum || d.kodatum > idag ? 'Välj ett ködatum som inte ligger framåt i tiden.' : '')
 const Kofalten = ({ slag, samf, idag, d, satt, last }: { slag: Slag; samf: boolean; idag: string; d: Kofalt; satt: (x: Partial<Kofalt>) => void; last?: boolean }) => (
   <>
-    <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]"><Falt etikett={samf ? 'Adress eller fastighet' : 'Lägenhet'}><input className={inmatning} maxLength={20} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt><Falt etikett="Namn"><input className={inmatning} maxLength={200} autoComplete="off" value={d.namn} onChange={(e) => satt({ namn: e.target.value })} /></Falt></div>
+    <div className="grid gap-5 sm:grid-cols-[11rem_minmax(0,1fr)]"><Falt etikett={samf ? 'Adress eller fastighet' : 'Lägenhet'}><input className={inmatning} maxLength={60} autoComplete="off" value={d.lagenhet} onChange={(e) => satt({ lagenhet: e.target.value })} /></Falt><Falt etikett="Namn"><input className={inmatning} maxLength={200} autoComplete="off" value={d.namn} onChange={(e) => satt({ namn: e.target.value })} /></Falt></div>
     <div className="grid gap-5 sm:grid-cols-2"><Falt etikett="E-post eller telefon"><input className={inmatning} maxLength={200} autoComplete="off" value={d.kontakt} onChange={(e) => satt({ kontakt: e.target.value })} /></Falt>
       <Falt etikett="I kön sedan" hjalp={last ? 'Ditt eget ködatum ändrar en annan i styrelsen.' : undefined}><input type="date" className={inmatning} max={idag} value={d.kodatum} disabled={last} onChange={(e) => satt({ kodatum: e.target.value })} /></Falt></div>
     {SLAG[slag].laddas && <label className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" checked={d.laddning} onChange={(e) => satt({ laddning: e.target.checked })} className="size-6 shrink-0 accent-[var(--c-ink)]" /><span>Vill kunna ladda elbil</span></label>}

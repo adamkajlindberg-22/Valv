@@ -134,7 +134,8 @@ export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null
         koer: slagen.map((s) => ({ slag: s, platser: db.platser.filter((p) => p.slag === s).length, laddning: db.platser.some((p) => p.slag === s && p.laddning), ko: iOrdning(m, s).length })) })
     }
     if (r?.oppen === false || !slagen.includes(a.p_slag as Slag)) return fel('Det går inte att ställa sig i den kön här. Fråga styrelsen', '22023')
-    if (!text(a.p_lagenhet) || !text(a.p_namn)) return fel('Fyll i lägenhet och namn. Önskemålet får vara högst 500 tecken', '22023')
+    if (!text(a.p_lagenhet) || !text(a.p_namn) || text(a.p_lagenhet).length > 60 || text(a.p_namn).length > 100 || text(a.p_kontakt).length > 200 || text(a.p_onskemal).length > 500)
+      return fel(`Fyll i ${db.foreningar[0].typ === 'samfallighet' ? 'adress' : 'lägenhet'} och namn. Önskemålet får vara högst 500 tecken`, '22023')
     const kontakt = text(a.p_kontakt) || null, epost = kontakt && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(kontakt) ? kontakt.toLowerCase() : null
     const rad = platsInfoga(m, 'platsko', { slag: a.p_slag, lagenhet: text(a.p_lagenhet), namn: text(a.p_namn), kontakt, avisera_epost: a.p_avisera ? epost : null, laddning: !!a.p_laddning && SLAG[a.p_slag as Slag].laddas, onskemal: text(a.p_onskemal) || null, kalla: 'formular' }, null) as Rad
     // Visningsläget skickar inga mejl.
@@ -160,7 +161,7 @@ export function platsfunktion(m: Miljo, namn: string, a: Rad, pid: string | null
     }
     const f = db.foreningar[0], p = db.platser.find((x) => x.id === k.plats_id), l = iOrdning(m, k.slag)
     const slutar = p ? db.platsinnehav.filter((x) => x.plats_id === p.id && x.till && String(x.till) >= idag()).map((x) => String(x.till)).sort().pop() : null
-    return ok({ forening: f.namn, samfallighet: f.typ === 'samfallighet', formular: f.formular_nyckel, slag: k.slag, namn: k.namn, lagenhet: k.lagenhet, status: k.status, kodatum: k.kodatum, laddning: k.laddning, onskemal: k.onskemal,
+    return ok({ forening: f.namn, samfallighet: f.typ === 'samfallighet', formular: f.formular_bytt && String(k.skapad ?? k.kodatum) < String(f.formular_bytt) ? null : f.formular_nyckel, slag: k.slag, namn: k.namn, lagenhet: k.lagenhet, status: k.status, kodatum: k.kodatum, laddning: k.laddning, onskemal: k.onskemal,
       nummer: k.status === 'star' ? l.findIndex((x) => x.id === k.id) + 1 : null, antal: l.length, svara_senast: k.svara_senast, fran: k.fran, avslutad: k.avslutad, epost: k.avisera_epost,
       plats: p ? { beteckning: p.beteckning, laddning: p.laddning, avgift: p.avgift, avgift_per: p.avgift_per, ledig_fran: slutar ? plusDagar(slutar, 1) : null } : null, regler: r?.regler ?? null, vid_nej: r?.vid_nej ?? 'behall' })
   }

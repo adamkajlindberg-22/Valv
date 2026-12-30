@@ -47,7 +47,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
   useEffect(() => {
     let borta = false
     Promise.all([hamtaBesiktningar(foreningId), hamtaDokument(foreningId).catch(() => [] as Dok[])])
-      .then(([b, d]) => { if (!borta) { setLista(b); setDok(d.filter((x) => !x.borttagen)); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
+      .then(([b, d]) => { if (!borta) { setLista(b); setDok(d); setFel('') } }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
   }, [foreningId, version])
 
@@ -87,7 +87,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
 
   const rad = (b: Besiktning, historik = false) => {
     const lage = besiktningLage(b)
-    const d = b.dokumentId ? dok.find((x) => x.id === b.dokumentId) : null
+    const d = b.dokumentId ? dok.find((x) => x.id === b.dokumentId && !x.borttagen) : null
     const klara = b.anmarkningar.filter((a) => a.atgardad)
     return (
       <li key={b.id} data-traff={b.id} data-test="besiktning-rad">
@@ -272,7 +272,7 @@ function BesiktningForm({ foreningId, rad, mall, dok, klar }: { foreningId: stri
           <Falt etikett="Protokoll eller intyg" hjalp="Välj bland föreningens dokument. Lägg först in det under Dokument om det inte finns där.">
             <select className={inmatning} value={dokument} onChange={(e) => setDokument(e.target.value)}>
               <option value="">Inget valt</option>
-              {dok.map((d) => <option key={d.id} value={d.id}>{d.titel}{d.datum ? `, ${datumMedAr(d.datum)}` : ''}</option>)}
+              {dok.filter((d) => !d.borttagen || d.id === rad?.dokumentId).map((d) => <option key={d.id} value={d.id}>{d.titel}{d.datum ? `, ${datumMedAr(d.datum)}` : ''}{d.borttagen ? ' (i papperskorgen)' : ''}</option>)}
             </select>
           </Falt>
           <Falt etikett="Anteckning, om du vill">

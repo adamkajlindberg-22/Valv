@@ -1,4 +1,5 @@
 import type { Ansokan } from './ansokan'
+import { lgh } from './lgh.ts'
 import { platsnamn, type Allt as Platser } from './platser.ts'
 import type { Arbete } from './offert'
 import type { Arsuppgift, Besiktning, Forslag, Lan, LiveAvtal, LiveBeslut, LiveFaktura, Mote, Stamma } from './data'
@@ -29,7 +30,10 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   }
   for (const x of k.b) if (x.uppfoljning) ut.push({ id: x.id, slag: 'beslut', sida: 'beslut', datum: x.uppfoljning, titel: x.text, text: 'Beslutet ska följas upp.', ansvarigId: x.ansvarigId })
   // En dag för uppsägning som har passerat går inte att göra något åt längre, så den visas inte som försenad.
-  for (const x of k.av) if (x.sagUppSenast && x.sagUppSenast >= idag) ut.push({ id: x.id, slag: 'avtal', sida: 'dokument', datum: x.sagUppSenast, titel: `Avtalet med ${x.motpart}`, text: 'Sista dagen att säga upp avtalet.' })
+  for (const x of k.av) {
+    const datum = x.uppsagd ? null : x.forlangs ? x.sagUppSenast : x.loperTill
+    if (datum && datum >= idag) ut.push({ id: x.id, slag: 'avtal', sida: 'dokument', datum, titel: `Avtalet med ${x.motpart}`, text: x.forlangs ? 'Sista dagen att säga upp avtalet.' : 'Avtalet löper ut.' })
+  }
   for (const x of k.ar) {
     // Stämman har en egen rad med klockslag och plats.
     if (/stämma/i.test(x.text) && k.st.some((s) => s.datum === x.datum)) continue
@@ -48,9 +52,9 @@ export function kommande(k: Kallor, idag: string): Handelse[] {
   // Ansökningar: sista dagen att svara, dagen en uthyrning tar slut och dagen ett bygge ska vara klart. Kalendern delas ibland, så inga namn.
   for (const x of k.ans ?? []) {
     const rad = { id: x.id, slag: 'ansokan' as const, sida: 'ansokningar', oppna: x.id }
-    if ((x.status === 'ny' || x.status === 'kompletteras') && x.svarSenast) ut.push({ ...rad, datum: x.svarSenast, titel: `Svara på ansökan från lägenhet ${x.lagenhet}`, text: 'Sista dagen att svara på ansökan.' })
-    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'andrahand') ut.push({ ...rad, datum: x.till, titel: `Uthyrningen av lägenhet ${x.lagenhet} tar slut`, text: 'Tillståndet gäller till och med den här dagen.' })
-    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'ombyggnad') ut.push({ ...rad, datum: x.till, titel: `Ombyggnaden i lägenhet ${x.lagenhet} ska vara klar`, text: 'Be om intygen när arbetet är färdigt.' })
+    if ((x.status === 'ny' || x.status === 'kompletteras') && x.svarSenast) ut.push({ ...rad, datum: x.svarSenast, titel: `Svara på ansökan från ${lgh(x.lagenhet)}`, text: 'Sista dagen att svara på ansökan.' })
+    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'andrahand') ut.push({ ...rad, datum: x.till, titel: `Uthyrningen av ${lgh(x.lagenhet)} tar slut`, text: 'Tillståndet gäller till och med den här dagen.' })
+    if (x.status === 'beviljad' && !x.avslutad && x.till && x.slag === 'ombyggnad') ut.push({ ...rad, datum: x.till, titel: `Ombyggnaden i ${lgh(x.lagenhet)} ska vara klar`, text: 'Be om intygen när arbetet är färdigt.' })
   }
   // Platser: sista dagen att svara på ett erbjudande, och dagen en plats lämnas.
   for (const x of k.pl?.ko ?? []) { const p = x.status === 'erbjuden' ? k.pl!.platser.find((y) => y.id === x.platsId) : null; if (p && x.svaraSenast) ut.push({ id: x.id, slag: 'plats', sida: 'platser', oppna: p.id, datum: x.svaraSenast, titel: platsnamn(p), text: 'Sista dagen att svara på erbjudandet om platsen.' }) }

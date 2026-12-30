@@ -40,7 +40,7 @@ function MittNummer({ nummer, klar }: { nummer: string | null; klar: (text?: str
 }
 
 // Efter stämman eller det konstituerande mötet: samma person, ett nytt uppdrag. Ingen ny inbjudan behövs.
-function BytUppdrag({ l, harRoller, klar }: { l: Ledamot; harRoller: string[]; klar: (text?: string) => void }) {
+function BytUppdrag({ samf, l, harRoller, klar }: { samf: boolean; l: Ledamot; harRoller: string[]; klar: (text?: string) => void }) {
   const val = STYRELSEROLLER.filter((r) => !harRoller.includes(r))
   const [ny, setNy] = useState('')
   const [fel, setFel] = useState('')
@@ -54,7 +54,7 @@ function BytUppdrag({ l, harRoller, klar }: { l: Ledamot; harRoller: string[]; k
   }
   return (
     <form noValidate onSubmit={spara} className="mt-2 w-full max-w-md space-y-4" data-test="byt-uppdrag">
-      <Falt etikett={`Nytt uppdrag för ${l.namn}`} hjalp="Det nya gäller från i dag. Firmatecknare ändras först när Bolagsverket har registrerat den nya styrelsen.">
+      <Falt etikett={`Nytt uppdrag för ${l.namn}`} hjalp={`Det nya gäller från i dag. Firmatecknare ändras först när ${samf ? 'Lantmäteriet' : 'Bolagsverket'} har registrerat den nya styrelsen.`}>
         <select value={ny} onChange={(e) => setNy(e.target.value)} className={inmatning}>
           <option value="">Välj uppdrag</option>
           {val.map((r) => <option key={r} value={r}>{rollnamn(r)}</option>)}
@@ -197,7 +197,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
                   </span>
                 ))}
               {andra && byter === l.rollId && !avslutas.has(l.rollId) && (
-                <BytUppdrag l={l} harRoller={ledamoter.filter((x) => x.personId === l.personId).map((x) => x.roll)}
+                <BytUppdrag samf={!!mig.forening?.samfallighet} l={l} harRoller={ledamoter.filter((x) => x.personId === l.personId).map((x) => x.roll)}
                   klar={(text) => { setByter(''); if (text) { meddela(text); setVersion((v) => v + 1) } }} />
               )}
               {bekraftaRevisor === l.rollId && !avslutas.has(l.rollId) && (
@@ -226,7 +226,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
           <h2 id="bjud-in" className="scroll-mt-24 text-h3">{(ledamoter.length <= 1) ? 'Bjud in hela styrelsen' : 'Bjud in till styrelsen'}</h2>
           {nya
             ? <NyaLankar lankar={nya.lankar} igen={nya.igen} foreningNamn={foreningNamn} minNamn={mig.namn} fler={() => setNya(null)} />
-            : <BjudInStyrelsen foreningId={foreningId} finns={ledamoter.map((l) => l.roll)} klar={(l) => visaNya(l)} />}
+            : <BjudInStyrelsen samf={!!mig.forening?.samfallighet} foreningId={foreningId} finns={ledamoter.map((l) => l.roll)} klar={(l) => visaNya(l)} />}
 
           {synliga.length > 0 && (
             <div className="mt-10">

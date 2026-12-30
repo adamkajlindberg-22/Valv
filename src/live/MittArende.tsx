@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, Stampel } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
-import { boendeFel as felText, Boenderam as Sida, Mejlval } from './Boendeband'
+import { boendeFel as felText, Boenderam as Sida, Mejlval, NY_LANK } from './Boendeband'
 import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
 import { dagOchTid } from './text'
 
@@ -39,6 +39,10 @@ export function MittArende({ nyckel }: { nyckel: string }) {
   const styrelsenHarSkrivit = !!a.tidigtSvar || a.meddelanden.some((m) => m.fran === 'styrelsen')
   const steg = a.status === 'klart' ? 3 : a.status === 'pagar' || styrelsenHarSkrivit ? 2 : 1
   const jourTel = a.jour?.replace(/[^\d+]/g, '')
+  // Ett svar med brev, e-post eller telefon står på sin plats i tiden bland det som skrivits här.
+  const svarNar = a.tidigtSvar?.nar ? Date.parse(a.tidigtSvar.nar) : 0
+  const fore = a.meddelanden.filter((m) => svarNar > 0 && Date.parse(m.skapad) < svarNar)
+  const inlagg = (m: Arende['meddelanden'][number]) => <Inlagg key={m.skapad + m.fran} fran={m.fran === 'styrelsen' ? 'Styrelsen' : 'Du'} nar={m.skapad} text={m.text} egen={m.fran === 'medlem'} />
 
   return (
     <Sida forening={a.forening} under={`Ärende ${a.kod}. ${KATEGORI[a.kategori] ?? 'Meddelande'}`} titel={a.namn ? `Hej ${a.namn.trim().split(' ')[0]}` : 'Ditt ärende'}>
@@ -53,10 +57,11 @@ export function MittArende({ nyckel }: { nyckel: string }) {
         <h2 id="skrivet" className="text-h3">Det som har skrivits</h2>
         <ol className="mt-4 space-y-4">
           <Inlagg fran="Du" nar={a.skapad} text={a.meddelande ?? ''} egen />
+          {fore.map(inlagg)}
           {a.tidigtSvar && (a.tidigtSvar.via === 'telefon'
             ? <li className="text-muted">Styrelsen ringde dig{a.tidigtSvar.nar ? ` ${dag(a.tidigtSvar.nar)}` : ''}.</li>
             : <Inlagg fran={a.tidigtSvar.via === 'brev' ? 'Styrelsen, med brev' : 'Styrelsen, med e-post'} nar={a.tidigtSvar.nar} text={a.tidigtSvar.text ?? ''} />)}
-          {a.meddelanden.map((m, i) => <Inlagg key={i} fran={m.fran === 'styrelsen' ? 'Styrelsen' : 'Du'} nar={m.skapad} text={m.text} egen={m.fran === 'medlem'} />)}
+          {a.meddelanden.slice(fore.length).map(inlagg)}
         </ol>
       </section>
 
@@ -65,7 +70,8 @@ export function MittArende({ nyckel }: { nyckel: string }) {
           <div className="mt-10 rounded-card border border-line bg-card p-5">
             <p className="font-bold">Ärendet är avslutat</p>
             <p className="mt-1">Har du något nytt att ta upp skriver du ett nytt ärende.</p>
-            {a.formular && <div className="mt-4"><a href={`?formular=${a.formular}`} className={LANK_SOM_KNAPP}>Skriv ett nytt ärende</a></div>}
+            {a.formular ? <div className="mt-4"><a href={`?formular=${a.formular}`} className={LANK_SOM_KNAPP}>Skriv ett nytt ärende</a></div>
+              : <p className="mt-2">Föreningen har bytt länk till formuläret. {NY_LANK}</p>}
           </div>
         )
         : <Skriv nyckel={nyckel} klar={hamta} />}
