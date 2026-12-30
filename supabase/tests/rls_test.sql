@@ -4,6 +4,17 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 begin;
+
+-- Funktioner som appen inte använder är stängda. De öppnas här, bara i testet, så att deras egna regler fortsätter att provas.
+do $$ begin
+  if has_function_privilege('anon', 'public.hamta_profil(text)', 'execute') or has_function_privilege('authenticated', 'public.hamta_profil(text)', 'execute')
+     or has_function_privilege('authenticated', 'public.skapa_profillank(uuid, text)', 'execute') or has_function_privilege('authenticated', 'public.jamfor_avtal(uuid, text)', 'execute') then
+    raise exception 'FEL: en funktion som appen inte använder är öppen';
+  end if;
+end $$;
+grant execute on function public.hamta_profil(text) to anon, authenticated;
+grant execute on function public.skapa_profillank(uuid, text), public.jamfor_avtal(uuid, text) to authenticated;
+
 -- Dagens datum räknas som i Sverige, precis som i funktionerna. Annars fallerar testerna kring midnatt.
 set local timezone = 'Europe/Stockholm';
 

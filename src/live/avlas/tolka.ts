@@ -2,6 +2,8 @@
 // webbläsaren. Allt här är ett förslag som ledamoten kontrollerar mot fakturan: hellre ett tomt fält än ett
 // felaktigt. Bankgiro, OCR-nummer och organisationsnummer tas därför bara med när kontrollsiffran stämmer.
 
+import { monster } from '../monster.ts'
+
 export type Avlast = {
   leverantor?: string; orgnr?: string; fakturanummer?: string; belopp?: string
   bankgiro?: string; ocr?: string; forfaller?: string
@@ -42,7 +44,7 @@ const iso = (ar: number, manad: number, dag: number) => {
   return `${ar}-${String(manad).padStart(2, '0')}-${String(dag).padStart(2, '0')}`
 }
 // Datum så som de står på svenska fakturor: 2026-12-30, 30.12.2026, 30/12 2026, 30 december 2026, 20261230 och 261230.
-const DATUM = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)|(\d{1,2})[-./](\d{1,2})[-./ ]\s?(\d{4}|\d{2})(?!\d)|(\d{1,2})[ .]{1,2}(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]*\.?\s+(\d{4})|(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)|(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)/
+const DATUM = monster(String.raw`(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)|(\d{1,2})[-./](\d{1,2})[-./ ]\s?(\d{4}|\d{2})(?!\d)|(\d{1,2})[ .]{1,2}(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)[a-z]*\.?\s+(\d{4})|(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)|(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)`)
 const tolkaDatum = (m: RegExpMatchArray) => {
   if (m[1]) return iso(+m[1], +m[2], +m[3])
   if (m[4]) return iso(+m[6], +m[5], +m[4])
@@ -52,7 +54,7 @@ const tolkaDatum = (m: RegExpMatchArray) => {
 }
 
 // Belopp: 12 480,00  12.480,00  12480.00  1 250:-  980 kr. Tusental får skiljas med mellanslag eller punkt.
-const BELOPP = /(?<![\p{L}\d,.\-/])(\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.](\d{2})(?!\d)|\s?(:-))?(?![\d\-/]|\s?%)/u
+const BELOPP = monster(String.raw`(?<![\p{L}\d,.\-/])(\d{1,3}(?:[ .]\d{3})+|\d+)(?:[,.](\d{2})(?!\d)|\s?(:-))?(?![\d\-/]|\s?%)`, 'u')
 // Ett belopp som står under sin rubrik, och inte efter den, tas bara med när det har ören eller ":-".
 // Annars kan en annan siffra på raden under tas för beloppet.
 const tolkaBelopp = (m: RegExpMatchArray, under = false) => {
@@ -135,12 +137,12 @@ export function tolkaFaktura(text: string, eget: { orgnr?: string | null } = {})
     const s = m[0].replace(/\D/g, '')
     return (s.length === 7 || s.length === 8) && kontrollsiffraStammer(s) ? bankgiroSkrivet(s) : ''
   }
-  ut.bankgiro ??= efter(rader, /\b(?:bankgiro(?:nr|nummer)?|bankgironr|bg)(?![a-z])/, /(?<!\d)\d{3,4}\s?-\s?\d{4}(?!\d)|(?<!\d)\d{7,8}(?!\d)/, bg)
+  ut.bankgiro ??= efter(rader, /\b(?:bankgiro(?:nr|nummer)?|bankgironr|bg)(?![a-z])/, monster(String.raw`(?<!\d)\d{3,4}\s?-\s?\d{4}(?!\d)|(?<!\d)\d{7,8}(?!\d)`), bg)
   if (!ut.bankgiro) {
     // Utan rubrik: ett enda nummer i bankgirots form med rätt kontrollsiffra, och inte ett plusgiro eller telefonnummer.
     const alla = new Set<string>()
     for (const r of rader) {
-      for (const m of r.platt.matchAll(/(?<![\d-])\d{3,4}-\d{4}(?![\d-])/g)) {
+      for (const m of r.platt.matchAll(monster(String.raw`(?<![\d-])\d{3,4}-\d{4}(?![\d-])`, 'g'))) {
         if (/plusgiro|\bpg\b|tel|fax|mobil|vxl/.test(r.platt.slice(Math.max(0, m.index - 24), m.index))) continue
         const b = bg(m)
         if (b) alla.add(b)
@@ -172,7 +174,7 @@ export function tolkaFaktura(text: string, eget: { orgnr?: string | null } = {})
     const s = m[0].replace(/\D/g, '').slice(-10)
     return s.length === 10 && Number(s[2]) >= 2 && kontrollsiffraStammer(s) && s !== egetOrgnr ? `${s.slice(0, 6)}-${s.slice(6)}` : ''
   }
-  ut.orgnr = efter(rader, /\borg(?:anisations)?\.? ?(?:nr|nummer)\b\.?/, /(?<!\d)\d{6}\s?-?\s?\d{4}(?!\d)/, orgnr)
+  ut.orgnr = efter(rader, /\borg(?:anisations)?\.? ?(?:nr|nummer)\b\.?/, monster(String.raw`(?<!\d)\d{6}\s?-?\s?\d{4}(?!\d)`), orgnr)
   if (!ut.orgnr) {
     // Momsregistreringsnumret är organisationsnumret med SE före och 01 efter.
     const moms = allt.match(/\bse ?(\d{6}) ?-?(\d{4}) ?01\b/)

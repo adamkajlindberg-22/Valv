@@ -1,7 +1,7 @@
 // Öppningen: loggan ritas fram, namnet tonar fram och skärmen lyfts undan. Visas en gång per besök,
 // på hemsidan eller i appen, och går att hoppa över med ett tryck eller en tangent.
 // Den visas inte för den som har bett om mindre rörelse, inte när en länk från ett mejl eller en QR-kod
-// ska öppna något direkt (formuläret, ett ärende, en inbjudan, sidan för de boende), och inte i automatiska tester.
+// ska öppna något direkt (formuläret, ett ärende, en inbjudan, en plats i kön, sidan för de boende), och inte i automatiska tester.
 // Ligger i en egen fil så att säkerhetspolicyn kan förbjuda skript skrivna direkt i sidan.
 (function () {
   var NYCKEL = 'styrsam-oppning'
@@ -11,7 +11,7 @@
     if (sessionStorage.getItem(NYCKEL)) return
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     var q = new URLSearchParams(location.search)
-    if (q.has('formular') || q.has('inbjudan') || q.has('arende') || q.has('boende') || q.has('nyheter')) return
+    if (q.has('formular') || q.has('inbjudan') || q.has('arende') || q.has('boende') || q.has('nyheter') || q.has('ko') || q.has('plats')) return
     if (document.documentElement.style.visibility === 'hidden') return
   } catch (e) { return }
 

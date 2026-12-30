@@ -1,6 +1,8 @@
 // Gissar vad ett dokument är av filnamnet, när en ny förening lägger in sina papper på en gång.
 // Bara ett förslag: styrelsen ser varje rad och rättar den innan något sparas.
 
+import { monster } from './monster.ts'
+
 export type Gissning = { typ: string; titel: string; datum: string }
 
 const ORD: [RegExp, string][] = [
@@ -24,9 +26,9 @@ const giltigt = (ar: number, m: number, d: number): string => {
 // Datumet i namnet: 2024-03-15, 20240315, 240315 eller 15 mars 2024. Bara ett årtal räcker inte, och ett datum i framtiden är något annat.
 function datumI(namn: string, idag: string): { datum: string; ta: string } {
   const prov: [RegExp, (m: RegExpMatchArray) => string][] = [
-    [/(?<!\d)((?:19|20)\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)(?!\d)/, (m) => giltigt(+m[1], +m[2], +m[3])],
-    [/(?<!\d)(\d\d)(\d\d)(\d\d)(?!\d)/, (m) => giltigt(2000 + +m[1], +m[2], +m[3])],
-    [new RegExp(`(?<!\\d)(\\d{1,2})[ _-]+(${MANADER.join('|')})[ _-]+((?:19|20)\\d\\d)(?!\\d)`, 'i'), (m) => giltigt(+m[3], MANADER.indexOf(m[2].toLowerCase()) + 1, +m[1])],
+    [monster(String.raw`(?<!\d)((?:19|20)\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)(?!\d)`), (m) => giltigt(+m[1], +m[2], +m[3])],
+    [monster(String.raw`(?<!\d)(\d\d)(\d\d)(\d\d)(?!\d)`), (m) => giltigt(2000 + +m[1], +m[2], +m[3])],
+    [monster(`(?<!\\d)(\\d{1,2})[ _-]+(${MANADER.join('|')})[ _-]+((?:19|20)\\d\\d)(?!\\d)`, 'i'), (m) => giltigt(+m[3], MANADER.indexOf(m[2].toLowerCase()) + 1, +m[1])],
   ]
   for (const [re, gor] of prov) {
     const m = namn.match(re), datum = m ? gor(m) : ''

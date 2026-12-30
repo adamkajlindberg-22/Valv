@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { copyFileSync, createReadStream, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { hamtaForst } from './scripts/hamta-forst.ts'
+import { WEBBLASARE } from './scripts/webblasare.ts'
 
 // Säkerhetspolicy för sidan (CSP). Skript får bara komma från Styrsams egen adress, och appen får bara
 // prata med den egna databasen. Stilar tillåts inline eftersom animationerna sätter dem direkt på elementen.
@@ -75,6 +76,7 @@ function avlasFiler(mode: string): Plugin {
 // base './' så att bygget fungerar från vilken sökväg som helst (även som artifact)
 export default defineConfig(({ mode }) => ({
   base: './',
+  build: { target: WEBBLASARE },
   // Appen lyssnar inte i realtid. Den delen av Supabase byts mot en tom, så att mindre behöver hämtas.
   resolve: { alias: { '@supabase/realtime-js': resolve('src/live/utan-realtid.ts') } },
   plugins: [react(), tailwindcss(), sakerhetspolicy(mode), avlasFiler(mode), hamtaForst(!!loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL)],

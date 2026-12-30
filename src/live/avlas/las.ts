@@ -67,8 +67,10 @@ async function lasBilder(dukar: HTMLCanvasElement[], avbruten: () => boolean): P
 }
 
 async function lasPdf(fil: File, avbruten: () => boolean): Promise<string> {
-  const pdfjs = await import('pdfjs-dist')
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  // Den vanliga utgåvan av pdf.js kräver webbläsare från det senaste året. "legacy" har med det som äldre telefoner saknar,
+  // och arbetaren byggs med samma mål som resten av appen.
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url')).default
   const uppgift = pdfjs.getDocument({ data: new Uint8Array(await fil.arrayBuffer()), disableFontFace: true, useSystemFonts: false })
   const pdf = await uppgift.promise
   try {

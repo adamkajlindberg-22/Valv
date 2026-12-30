@@ -70,10 +70,27 @@ const synlig = (p) => p.locator('#oppning:not(.op-ut)').count();
     ok(await p.locator('#oppning').count() === 0, 'med mindre rörelse visas ingen öppning');
     await c.close();
   }
-  for (const [q, vad] of [['?formular=b7c2e91a4d6f48a3a0e5c1d29f8b7a64', 'formuläret'], ['?boende=b7c2e91a4d6f48a3a0e5c1d29f8b7a64', 'sidan för de boende'], ['?arende=' + 'a'.repeat(64), 'ett ärende'], ['?inbjudan=' + 'b'.repeat(64), 'en inbjudan']]) {
+  for (const [q, vad] of [['?formular=b7c2e91a4d6f48a3a0e5c1d29f8b7a64', 'formuläret'], ['?boende=b7c2e91a4d6f48a3a0e5c1d29f8b7a64', 'sidan för de boende'], ['?arende=' + 'a'.repeat(64), 'ett ärende'], ['?inbjudan=' + 'b'.repeat(64), 'en inbjudan'], ['?ko=' + 'b'.repeat(64), 'platsen i kön'], ['?plats=' + 'c'.repeat(64), 'ett erbjudande om en plats']]) {
     const { c, p } = await ny();
     await p.goto(APP + q); await p.waitForTimeout(150);
     ok(await p.locator('#oppning').count() === 0, `länken till ${vad} öppnas direkt, utan öppning`);
+    await c.close();
+  }
+  // Appen öppnas inte: då ska det stå varför, i stället för en tom sida.
+  for (const lage of ['gammal', 'segt', 'utan skript']) {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE', javaScriptEnabled: lage !== 'utan skript' });
+    if (lage === 'gammal') await c.addInitScript(() => { delete Array.prototype.at; delete window.structuredClone });
+    // En gammal webbläsare läser filen men förstår den inte. På ett dåligt nät kommer den inte fram.
+    await c.route(/\/assets\/index-.*\.js/, (r) => lage === 'gammal' ? r.fulfill({ contentType: 'text/javascript', body: 'var = 1' }) : new Promise(() => {}));
+    const p = await c.newPage();
+    await p.goto(APP, { waitUntil: 'commit' });
+    const text = { gammal: /för gammal för Styrsam.*iOS 15\.4/, segt: /längre tid än vanligt/, 'utan skript': /behöver JavaScript/ }[lage];
+    const rad = p.locator('#start .rad');
+    await rad.waitFor({ state: 'visible', timeout: 11000 }).catch(() => {});
+    ok(await rad.count() === 1 && text.test(await rad.innerText()), `${lage}: sidan säger varför appen inte öppnas`);
+    const knapp = p.locator('#start button');
+    ok(await knapp.count() === (lage === 'segt' ? 1 : 0), `${lage}: ${lage === 'segt' ? 'det går att ladda om' : 'ingen knapp som inte hjälper'}`);
+    if (process.env.KONTROLL_UT) await p.screenshot({ path: `${process.env.KONTROLL_UT}/oppning-${lage.replace(' ', '-')}.png` });
     await c.close();
   }
   {

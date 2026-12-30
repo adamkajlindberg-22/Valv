@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { PRISER, inklMoms } from './src/pris'
 import { hamtaForst } from './scripts/hamta-forst.ts'
+import { WEBBLASARE } from './scripts/webblasare.ts'
 
 // Hemsidan på roten, med samma färger och typsnitt som appen. Huset ritas av hemsida/resa.ts
 // och filmerna sköts av hemsida/film.ts. Utan skript eller med minskade rörelser står allt stilla och går att läsa.
@@ -61,6 +62,7 @@ export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: '../public',
   envDir: '..',
-  build: { outDir: '../dist-hemsida', emptyOutDir: true },
+  // Samma webbläsare som appen, se vite.config.ts.
+  build: { outDir: '../dist-hemsida', emptyOutDir: true, target: WEBBLASARE },
   plugins: [tailwindcss(), innehall(mode), sakerhetspolicy(mode), hamtaForst()],
 }))
