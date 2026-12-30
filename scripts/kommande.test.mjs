@@ -16,9 +16,10 @@ test('betalda och avvisade fakturor och passerade uppsägningar är inte med', (
 test('stämman står en gång, med klockslaget, även när den finns i Årets uppgifter', () => {
   const st = { id: 's1', datum: '2027-05-20', tid: '18:30', plats: 'Lokalen', kallelseSkickad: null }
   const ar = [{ id: 'u1', text: 'Föreningsstämma', datum: '2027-05-20', ansvarigId: null }, { id: 'u2', text: 'Budget', datum: '2027-05-20', ansvarigId: 'p1' }]
-  const l = kommande({ ...tomt, st, ar }, IDAG)
-  assert.deepEqual(l.map((x) => x.id), ['u2', 's1'])
-  assert.equal(l[1].tid, '18:30')
+  const l = kommande({ ...tomt, st: [st, { ...st, id: 's2', extra: true, datum: '2027-03-01' }], ar }, IDAG)
+  assert.deepEqual(l.map((x) => x.id), ['s2', 'u2', 's1'])
+  assert.match(l[0].titel, /Extra föreningsstämma/)
+  assert.equal(l[2].tid, '18:30')
 })
 test('grupperna är passerat, närmaste veckan och sedan månad för månad', () => {
   const b = (id, d) => ({ id, text: id, uppfoljning: d, ansvarigId: null })

@@ -36,7 +36,7 @@ const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' 
   await p.getByRole('button', { name: 'Spara stämman' }).click(); await vanta(p, 300);
   ok(await p.getByText('Sista dag för motioner måste vara före stämman.').isVisible(), 'motioner efter stämman stoppas');
   await p.getByLabel('Sista dag för motioner').fill(iso(new Date(nu + 60 * 864e5)));
-  ok(await p.getByText('Senast fyra veckor före, enligt stadgarna').isVisible(), 'förhandsvisningen räknar med fyra veckors kallelse');
+  ok(await p.getByText('Senast fyra veckor före, om stadgarna inte säger något annat').isVisible(), 'förhandsvisningen räknar med fyra veckors kallelse');
   ok(/Från den här dagen får kallelsen skickas/.test(await p.locator('form').innerText()), 'förhandsvisningen visar fristerna');
   await p.getByRole('button', { name: 'Spara stämman' }).click(); await vanta(p, 2000);
   ok(await p.getByText(/Stämman .* är sparad. Fristerna ligger i Årets uppgifter/).isVisible(), 'stämman sparas');

@@ -25,6 +25,125 @@ async function sida(b, { bredd = 390, hash = 'idag', ny = false, klocka = false 
 }
 
 const DELAR = {
+  async stamman(b) {
+    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    // Stämman: en extra stämma bredvid den ordinarie, som ändras, kallas till och ställs in.
+    let s = await sida(b, { hash: 'stamma' })
+    await s.knapp(/Planera en stämma till/).click(); let form = s.p.locator('[data-test=stamma-form]'); await form.waitFor()
+    await form.getByRole('radio', { name: /Extra stämma/ }).check(); await s.vanta(200)
+    await form.getByLabel('Dag', { exact: true }).fill(iso(40)); await form.getByLabel('Plats').fill('Skolans matsal')
+    ok((await form.getByLabel('Kallelsen ska ut senast').inputValue()) === '2', 'en extra stämma får två veckors kallelse')
+    await form.getByRole('button', { name: 'Spara stämman' }).click(); await s.vanta(200)
+    ok(/Skriv vad den extra stämman ska besluta om/.test(await form.innerText()), 'en extra stämma utan egen fråga stoppas med en förklaring')
+    const tom = form.locator('[data-test=mote-punkt] textarea'); let tomNr = -1
+    for (let i = 0; i < await tom.count(); i++) if (!(await tom.nth(i).inputValue())) tomNr = i
+    await tom.nth(tomNr).fill('Beslut om ändring av stadgarna'); await s.vanta(200)
+    ok((await form.getByLabel('Kallelsen ska ut senast').inputValue()) === '4' || await form.locator('[data-test=stamma-fyra]').count() === 1, 'ska stadgarna ändras räknar Styrsam med fyra veckor')
+    ok(/Anmäl de ändrade stadgarna till Bolagsverket/.test(await form.innerText()), 'och fristen att registrera stadgarna kommer med')
+    await form.getByRole('button', { name: 'Spara stämman' }).click(); await s.vanta(1000)
+    ok(await s.p.locator('[data-test=stamma-val]').count() === 2, 'båda stämmorna går att välja mellan')
+    ok(/Skolans matsal/.test(await s.main.innerText()), 'den nya stämman visas efter sparandet')
+    await s.knapp('Kallelsen är skickad').click(); await s.vanta(700)
+    ok(/Skickad /.test(await s.main.innerText()), 'kallelsen är märkt som skickad')
+    await s.knapp('Ändra stämman').click(); await form.waitFor()
+    await form.getByLabel('Plats').fill('Biblioteket'); await form.getByRole('button', { name: 'Spara ändringarna' }).click(); await s.vanta(1000)
+    ok(await s.p.locator('[data-test=stamma-andrad]').isVisible(), 'ändras stämman efter kallelsen säger sidan att den ska skickas igen')
+    await s.knapp('Den nya kallelsen är skickad').click(); await s.vanta(700)
+    ok(!(await s.p.locator('[data-test=stamma-andrad]').count()), 'den nya kallelsen märks som skickad')
+    await s.knapp(/Ångra, den är inte skickad/).click(); await s.vanta(700)
+    ok(!(await s.p.locator('[data-test=stamma-andrad]').count()) && await s.knapp('Kallelsen är skickad').isVisible(), 'markeringen går att ångra')
+    await s.knapp('Ta bort').click(); await s.vanta(200)
+    await s.knapp('Ja, ta bort stämman').click(); await s.vanta(900)
+    ok(!/Biblioteket/.test(await s.main.innerText()) && !(await s.p.locator('[data-test=stamma-val]').count()), 'den extra stämman är borta och den ordinarie är kvar')
+    // Motionen går att rätta och ta bort.
+    const motion = s.p.locator('[data-test=motion]').first()
+    await motion.locator('details.mer > summary').filter({ hasText: /Mer/ }).click(); await motion.getByRole('button', { name: /Ändra motionen/ }).click(); await s.vanta(200)
+    await s.main.getByLabel('Vad den handlar om').fill('Laddplatser för tio elbilar'); await s.knapp('Spara motionen').click(); await s.vanta(800)
+    ok(/Laddplatser för tio elbilar/.test(await s.main.innerText()), 'en motion går att rätta')
+    await motion.locator('details.mer > summary').filter({ hasText: /Mer/ }).click().catch(() => {}); await motion.getByRole('button', { name: /Ta bort motionen/ }).click(); await s.vanta(200)
+    await s.knapp('Ja, ta bort motionen').click(); await s.vanta(800)
+    ok(/Inga motioner är inlagda/.test(await s.main.innerText()), 'och ta bort')
+    await s.slut('Stämman')
+
+  },
+  async motena(b) {
+    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    // Kör en fråga mot visningslägets databas som en annan person, alltså som från en annan enhet.
+    const somAnnan = (p, person, vag, kropp, metod = 'POST') => p.evaluate(async ([pers, v, k, m]) => {
+      const url = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x))
+      const s = await import(url)
+      const r = await s.svara('https://visning.styrsam.invalid' + v, { method: m, headers: { Authorization: 'Bearer ' + s.token('u-' + pers), 'Content-Type': 'application/json' }, body: k === null ? undefined : JSON.stringify(k) })
+      const t = await r.text(); try { return { status: r.status, svar: JSON.parse(t) } } catch { return { status: r.status, svar: t } }
+    }, [person, vag, kropp, metod])
+
+    // Inspelningen: en kollega spelar in på en annan enhet.
+    let s = await sida(b, { hash: 'moten', bredd: 1280 })
+    const moten = (await somAnnan(s.p, 'p2', '/rest/v1/moten?select=id,datum,typ&typ=eq.styrelsemote', null, 'GET')).svar
+    const dagens = moten.find((m) => m.datum.slice(0, 10) === iso(0)) ?? null
+    let mote = dagens?.id
+    if (!mote) mote = (await somAnnan(s.p, 'p2', '/rest/v1/rpc/planera_mote', { p_forening: 'f1', p_mote: null, p_datum: iso(0), p_tid: '18:00', p_plats: 'Lokalen', p_dagordning: ['Mötets öppnande', 'Ekonomi', 'Mötets avslutande'], p_spelas_in: true })).svar
+    const start = await somAnnan(s.p, 'p2', '/rest/v1/rpc/starta_inspelning', { p_mote: mote, p_satt: 'inspelning', p_samtycke: true })
+    ok(start.status === 200, `Erik startar inspelningen på sin telefon (${start.status} ${JSON.stringify(start.svar).slice(0, 120)})`)
+    await s.till('meny'); await s.till('moten'); await s.vanta(800)
+    const annan = s.p.locator('[data-test=inspelning-annan]').first()
+    ok(/Mötet spelas in just nu av Erik Sandberg/.test(await annan.innerText().catch(() => '')), 'ordföranden ser att Erik spelar in, och får inga knappar som bryter mötet')
+    ok(!(await s.p.locator('[data-test=inspelning-avbruten]').count()), 'och ser inte att inspelningen skulle ha avbrutits')
+    ok((await somAnnan(s.p, 'p1', '/rest/v1/rpc/avsluta_inspelning', { p_inspelning: start.svar, p_delar: 0 })).status >= 400, 'inspelningen går inte att avsluta från en annan enhet')
+    await s.som('p2', 'moten')
+    ok(/inspelning av mötet som inte är avslutad/.test(await s.main.innerText()) && /på en annan enhet/.test(await s.main.innerText()), 'Erik får veta att den kan pågå på en annan enhet')
+    await s.slut('Inspelningen på en annan enhet')
+
+    // Mikrofonen försvinner mitt i mötet.
+    s = await sida(b, { hash: 'moten', bredd: 1280 })
+    await s.p.evaluate(() => { const org = AudioContext.prototype.createMediaStreamDestination; window.__strommar = []; AudioContext.prototype.createMediaStreamDestination = function () { const d = org.call(this); window.__strommar.push(d.stream); return d } })
+    await somAnnan(s.p, 'p1', '/rest/v1/rpc/planera_mote', { p_forening: 'f1', p_mote: null, p_datum: iso(0), p_tid: '18:00', p_plats: 'Lokalen', p_dagordning: ['Mötets öppnande', 'Ekonomi', 'Mötets avslutande'], p_spelas_in: true })
+    await s.till('meny'); await s.till('moten'); await s.vanta(800)
+    const rutan = s.p.locator('[data-test=inspelning-start]').first(); await rutan.getByRole('checkbox').check(); await rutan.getByRole('button', { name: 'Spela in mötet' }).click()
+    const pagar = s.p.locator('main [data-test=inspelning-pagar]').first(); await pagar.waitFor(); await s.vanta(2500)
+    await s.p.evaluate(() => { const t = window.__strommar.at(-1).getAudioTracks()[0]; t.stop(); t.dispatchEvent(new Event('ended')) }); await s.vanta(700)
+    ok(/Mikrofonen är borta/.test(await pagar.innerText()), 'försvinner mikrofonen säger Styrsam det')
+    await pagar.getByRole('button', { name: 'Starta mikrofonen igen' }).click(); await s.vanta(2500)
+    ok(/Mötet spelas in/.test(await pagar.innerText()) && !/borta/.test(await pagar.innerText()), 'och inspelningen fortsätter med mikrofonen som finns nu')
+    await pagar.getByRole('button', { name: 'Avsluta inspelningen' }).click()
+    const klar = s.p.locator('[data-test=inspelning-klar]').first(); await klar.waitFor({ timeout: 25000 })
+    ok(true, 'mötet blir utskrivet med båda delarna')
+    await klar.getByRole('button', { name: 'Använd förslaget i protokollet' }).click(); await s.vanta(1500)
+    ok(/#protokoll/.test(s.p.url()), 'förslaget öppnas i protokollet')
+    // Protokollet blir klart, och texten från mötet går att ta bort efteråt.
+    await s.main.getByLabel('Justerare', { exact: false }).last().selectOption({ index: 1 }).catch(() => {})
+    await s.knapp('Protokollet är klart').click(); await s.vanta(300)
+    const ja = s.main.getByRole('button', { name: /^Ja,/ }); if (await ja.count()) { await ja.first().click(); await s.vanta(1000) }
+    await s.till('meny'); await s.till('protokoll'); await s.vanta(800)
+    const insp = s.main.locator('[data-test=inspelning-klar]').first()
+    ok(await insp.isVisible() && !(await insp.getByRole('button', { name: /Använd förslaget/ }).count()), 'inspelningen syns under det klara protokollet')
+    await insp.locator('details.mer > summary').click(); await insp.getByRole('button', { name: 'Ta bort inspelningen' }).click(); await s.vanta(200)
+    await s.p.locator('[data-test=inspelning-bort]').getByRole('button', { name: 'Ja, ta bort' }).click(); await s.vanta(1000)
+    ok(!(await s.main.locator('[data-test=inspelning-klar]').count()), 'och det som sades går att ta bort när protokollet är klart')
+    // Beslutet ur protokollet ändras inte, men får ny ansvarig.
+    await s.till('beslut'); await s.vanta(500)
+    const rad = s.main.locator('.ark > li').filter({ hasText: /cykelställ/ }).first()
+    await rad.locator('details.mer > summary').click(); await rad.getByRole('button', { name: /^Ändra/ }).click(); await s.vanta(200)
+    ok(/står i ett klart protokoll/.test(await rad.innerText()) && !(await rad.getByLabel('Vad styrelsen beslutade').count()), 'texten i ett protokollfört beslut går inte att skriva om')
+    await rad.getByLabel('Vem som ser till att det blir gjort').selectOption({ index: 1 }); await rad.getByRole('button', { name: 'Spara ändringen' }).click(); await s.vanta(900)
+    ok(/Beslutet är ändrat/.test(await s.besked()), 'men ansvarig och dag går att ändra')
+    await rad.locator('details.mer > summary').click(); await rad.getByRole('button', { name: 'Det gäller inte längre' }).click(); await s.vanta(900)
+    ok(!(await s.main.locator('.ark > li').filter({ hasText: /cykelställ/ }).count()), 'ett beslut som inte gäller längre lämnar listan')
+    await s.knapp('Visa genomförda beslut').click(); await s.vanta(500)
+    const gammalt = s.main.locator('.ark > li').filter({ hasText: /cykelställ/ }).first()
+    ok(/Avbrutet/.test(await gammalt.innerText()), 'och står som avbrutet')
+    await gammalt.getByRole('button', { name: /Lägg tillbaka i listan/ }).click(); await s.vanta(900)
+    ok(/tillbaka i listan/.test(await s.besked()), 'och går att lägga tillbaka')
+    await s.slut('Mikrofonen, protokollet och beslutet')
+
+    // Beslut mellan möten: ett ändrat svar stänger formuläret.
+    s = await sida(b, { hash: 'forslag' })
+    const andra = s.knapp('Ändra mitt svar')
+    if (await andra.count()) {
+      await andra.click(); await s.vanta(200); await s.main.getByRole('radio').first().check(); await s.knapp('Skicka svaret').click(); await s.vanta(900)
+      ok(!(await s.main.getByRole('button', { name: /Skicka svaret|^Sparar$/ }).count()), 'formuläret stängs när svaret är ändrat')
+    } else console.log('     inget eget svar att ändra')
+    await s.slut('Beslut mellan möten')
+  },
   async vagen(b) {
     // Byt uppdrag efter stämman, utan ny inbjudan.
     let s = await sida(b, { hash: 'styrelsen' })

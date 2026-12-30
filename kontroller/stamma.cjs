@@ -24,7 +24,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   await p.locator('[data-test=alla-frister] > summary').click(); await vanta(p, 200);
   for (const t of ['Årsredovisningen till revisorn', 'Revisionsberättelsen från revisorn', 'Skicka kallelsen till stämman', 'Skicka årsredovisningen till Bolagsverket', 'Justerat stämmoprotokoll tillgängligt för medlemmarna'])
     ok(await p.getByText(t, { exact: true }).isVisible(), `fristen visas: ${t}`);
-  ok(await p.getByText('Laddplatser för elbil på gården').isVisible() && await p.getByText('Yttrande saknas').isVisible(), 'motionen visas och yttrandet saknas');
+  ok(await p.getByText('Laddplatser för elbil på gården', { exact: true }).isVisible() && await p.getByText('Yttrande saknas').isVisible(), 'motionen visas och yttrandet saknas');
 
   // Yttrandet
   await p.getByRole('button', { name: 'Skriv styrelsens yttrande' }).click(); await vanta(p, 300);
