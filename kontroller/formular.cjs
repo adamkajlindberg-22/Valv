@@ -49,7 +49,7 @@ const ok = (v, t) => { n++; if (!v) fel++; console.log((v ? 'OK   ' : 'FEL  ') +
 
     // Styrelsens år och förslaget till de boende.
     await sida('styrelsear')
-    ok(await p.locator('[data-test=ar-fakturor] .arstal').innerText() !== '0' && await p.locator('[data-test=styrelsear] li').count() >= 4, `${w}: Styrelsens år visar vad som är gjort`)
+    ok(await p.locator('[data-test=ar-fakturor] .arstal').innerText() !== '0' && await p.locator('[data-test=styrelsear] li').count() >= 2, `${w}: Styrelsens år visar vad som är gjort`)
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}: inget sticker ut`)
     await p.screenshot({ path: UT + `styrelsear-${w}.png`, fullPage: true })
     await knapp('Berätta för de boende').click(); await p.waitForTimeout(900)

@@ -12,7 +12,7 @@ import {
 import { platsAttVisa } from './nyhetforslag'
 import { pappersark, skrivUtPapper, skydda } from './papper'
 import { krTal as tal } from './belopp'
-import { dagIhop, datumIhop, datumMedAr, felText, gemen } from './text'
+import { dagarTill, dagIhop, datumIhop, datumMedAr, felText, gemen } from './text'
 import { useVersion } from './nat'
 
 /* Platser och kö: p-platser, garage, förråd och annat som föreningen fördelar. Platserna ritas som de ligger, sedda uppifrån.
@@ -405,6 +405,7 @@ function Overlamning({ p, l, idag, samf, gor }: { p: Plats; l: Extract<Lage, { t
   const spara = async (e: FormEvent) => {
     e.preventDefault()
     if (!fran) { setFel('Välj från vilken dag platsen gäller.'); return }
+    if (Math.abs(dagarTill(fran)) > 366) { setFel('Dagen ska vara högst ett år bort. Kontrollera årtalet.'); return }
     if (tidigast && fran < tidigast) { setFel(`${l.vem!.namn} har platsen till och med ${datumMedAr(l.vem!.till!)}.`); return }
     setFel(''); setSparar(true)
     if (!(await gor(async () => ((await lamnaOverPlats(k.id, fran, moms)) ? `Platsen är ${f}s, och ${f} har fått ett mejl.` : `Platsen är ${f}s från och med ${datumMedAr(fran)}.`), ''))) setSparar(false)

@@ -81,6 +81,9 @@ export const kasta = (e: { message: string; code?: string } | null) => {
   if (/^[a-z]/.test(e.message)) {
     if (e.code === '42501') throw new Fel('Du har inte behörighet att göra det här. Fråga ordföranden.')
     if (e.code === '23505') { const t = 'Det här finns redan sparat.'; andratAvNagon(t); throw new Fel(t) }
+    if (e.code === '22007' || e.code === '22008') throw new Fel('En dag saknas eller är fel. Kontrollera dagarna.')
+    if (e.code === '22003') throw new Fel('Ett tal är för stort. Kontrollera siffrorna.')
+    if (e.code === '22001') throw new Fel('Texten är för lång. Korta den och försök igen.')
     if (e.code.startsWith('23')) throw new Fel('Uppgifterna kunde inte sparas. Kontrollera det du har skrivit.')
     throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
@@ -1601,7 +1604,7 @@ export async function hamtaProtokoll(foreningId: string): Promise<Protokoll[]> {
 
 // Har någon annan sparat utkastet sedan det lästes in (sedan) sparas ingenting, och svaret säger att det krockar.
 export async function sparaProtokoll(foreningId: string, id: string | null, datum: string, plats: string, innehall: ProtokollInnehall, sedan: string | null): Promise<{ id: string; andrad: string } | { krock: true }> {
-  const { data, error } = await supabase.rpc('spara_protokollutkast', { p_forening: foreningId, p_protokoll: id, p_datum: datum, p_plats: plats, p_innehall: innehall, p_sedan: sedan })
+  const { data, error } = await supabase.rpc('spara_protokollutkast', { p_forening: foreningId, p_protokoll: id, p_datum: datum || null, p_plats: plats, p_innehall: innehall, p_sedan: sedan })
   if (error?.code === 'PT409') return { krock: true }
   kasta(error)
   return data as { id: string; andrad: string }

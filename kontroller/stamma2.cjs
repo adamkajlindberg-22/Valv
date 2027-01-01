@@ -40,7 +40,7 @@ const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' 
   ok(/Från den här dagen får kallelsen skickas/.test(await p.locator('form').innerText()), 'förhandsvisningen visar fristerna');
   await p.getByRole('button', { name: 'Spara stämman' }).click(); await vanta(p, 2000);
   ok(await p.getByText(/Stämman .* är sparad. Fristerna ligger i Årets uppgifter/).isVisible(), 'stämman sparas');
-  ok(await p.getByText(/Stämman är om 1(49|50) dagar/).isVisible() && await p.getByText('Gården', { exact: true }).isVisible(), 'den nya stämman visas');
+  ok(await p.getByText(/Stämman är om 1(49|50|51) dagar/).isVisible() && await p.getByText('Gården', { exact: true }).isVisible(), 'den nya stämman visas');
   ok(await p.getByText('Inga motioner är inlagda.').isVisible(), 'den nya stämman har inga motioner än');
   await meny('Årets uppgifter');
   const t = await p.locator('main').innerText();

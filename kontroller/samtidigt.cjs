@@ -20,7 +20,7 @@ const ok = (v, t, mer = '') => { n++; if (!v) fail++; console.log((v ? 'OK   ' :
     const besked = async () => (await p.locator('.pointer-events-none[aria-live]').allInnerTexts()).join(' ').replace(/\s+/g, ' ')
     const text = async () => (await m.innerText()).replace(/\s+/g, ' ')
     // Som att telefonen legat i fickan en stund och appen tas fram igen.
-    const taFram = async () => { await p.evaluate(() => { const nu = Date.now; Date.now = () => nu() + 90000; dispatchEvent(new Event('focus')) }); await p.waitForTimeout(900) }
+    const taFram = async () => { await p.evaluate(() => { const D = new Date().constructor, nu = D.now.bind(D); D.now = () => nu() + 90000; dispatchEvent(new Event('focus')) }); await p.waitForTimeout(900) }
     return { p, m, kollega, besked, text, taFram, slut: async (namn) => { ok(sidfel.length === 0, `${namn}: inga fel i sidan`, sidfel[0]); await ctx.close() } }
   }
   const fall = {

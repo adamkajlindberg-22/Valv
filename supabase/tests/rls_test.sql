@@ -6872,4 +6872,55 @@ set local role anon;
 do $$ begin perform pg_temp.nekas('select public.mitt_uppdrag_utanfor()', 'en utomstående frågar om uppdrag'); raise notice 'ok 92: den vars uppdrag är slut eller inte har börjat får veta vilket, och ser inget annat'; end $$;
 reset role;
 
+-- ---------------------------------------------------------------- en sparning tas emot en gång
+-- Samma nummer en gång till gör ingenting nytt, och svaret från första gången lämnas igen. Ett nej från databasen förbrukar inget nummer.
+do $$ declare namn text; begin
+  select string_agg(p.proname, ', ') into namn from pg_proc p join pg_language l on l.oid = p.prolang
+  where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.provolatile = 'v' and l.lanname = 'plpgsql'
+    and p.prorettype not in ('void'::regtype, 'trigger'::regtype) and p.proname not like 'admin\_%' and p.proname <> 'minns'
+    and p.proname not in ('hamta_profil', 'skapa_profillank')   -- stängda i produktionen, öppnas bara av provet ovan
+    and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))
+    and p.prosrc not like '%public.minns(%';
+  if namn is not null then raise exception 'FEL: ändrar något och svarar, men minns inte svaret: %', namn; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+select set_config('request.headers', '{"x-styrsam-nyckel":"93000000-0000-4000-8000-000000000001"}', true) \g /dev/null
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ee1'; svar uuid; kod text; tips text; detalj text; n int;
+begin
+  perform public.fore_anrop();
+  svar := public.foresla_leverantor(f, 'Nittiotre Snöröjning', null, '5402-9681');
+  if svar is null then raise exception 'FEL: svaret försvann på vägen'; end if;
+  perform set_config('styrsam.nyckel', '', true);
+  begin perform public.fore_anrop(); exception when others then get stacked diagnostics kod = returned_sqlstate, tips = pg_exception_hint, detalj = pg_exception_detail; end;
+  if kod is distinct from 'PT409' or tips <> 'redan_sparat' or detalj::jsonb #>> '{}' <> svar::text then raise exception 'FEL: samma nummer två gånger: % % %', kod, tips, detalj; end if;
+
+  -- Ett nej rullar tillbaka numret, så att det går att rätta och försöka igen.
+  perform set_config('request.headers', '{"x-styrsam-nyckel":"93000000-0000-4000-8000-000000000002"}', true);
+  begin perform public.fore_anrop(); raise exception 'nej'; exception when others then null; end;
+  perform public.fore_anrop();
+
+  -- Utan nummer, eller med något som inte är ett nummer, går anropet rakt igenom.
+  perform set_config('request.headers', '{"x-styrsam-nyckel":"93; drop table"}', true); perform public.fore_anrop(); perform public.fore_anrop();
+  perform set_config('request.headers', '{}', true); perform public.fore_anrop();
+  perform set_config('request.headers', '', true); perform public.fore_anrop();
+  perform pg_temp.nekas('select 1 from public.sparnycklar', 'en inloggad läser numren');
+  perform pg_temp.nekas('select public.rensa_sparnycklar()', 'en inloggad tömmer numren');
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  perform public.fore_anrop();
+  perform pg_temp.nekas('select 1 from public.sparnycklar', 'en utomstående läser numren');
+end $$;
+reset role;
+do $$ begin
+  update public.sparnycklar set skapad = now() - interval '2 hours' where nyckel = '93000000-0000-4000-8000-000000000001';
+  perform public.rensa_sparnycklar();
+  if exists (select 1 from public.sparnycklar where nyckel = '93000000-0000-4000-8000-000000000001') or not exists (select 1 from public.sparnycklar where nyckel = '93000000-0000-4000-8000-000000000002') then
+    raise exception 'FEL: gallringen av numren'; end if;
+  raise notice 'ok 93: en sparning tas emot en gång, också när svaret försvann på vägen';
+end $$;
+
 rollback;
