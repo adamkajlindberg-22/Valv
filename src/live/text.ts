@@ -1,4 +1,5 @@
 import { Fel, lokalIdag } from './data'
+import { TAPPAD } from './sparnyckel'
 
 // Små hjälpare för hur tal, datum och fel skrivs i det riktiga läget.
 export const kr = (n: number) => n.toLocaleString('sv-SE', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0kr'
@@ -14,7 +15,9 @@ export const datumIhop = (iso: string) => datumMedAr(iso).replace(' ', '\u00a0')
 // En tidpunkt som ÅÅÅÅ-MM-DD i Sverige, för att räkna dagar.
 export const svDatum = (iso: string) => iso.length > 10 ? new Date(iso).toLocaleDateString('sv-SE', sv) : iso
 export const INGET_SVAR = 'Styrsam fick inget svar. Kontrollera att du är uppkopplad och försök igen.'
-export const felText = (e: unknown) => e instanceof Fel ? e.message : INGET_SVAR
+// Kom sparningen kanske fram ändå ska ingen behöva undra om det är farligt att trycka igen, se sparnyckel.ts.
+export const felText = (e: unknown) => e instanceof Fel ? e.message
+  : String((e as Error | null)?.message).includes(TAPPAD) ? `${INGET_SVAR} Inget görs två gånger om du trycker igen.` : INGET_SVAR
 // Hela dagar från i dag till ett datum. Samma dag är 0.
 export const dagarTill = (iso: string) => {
   const idag = new Date(lokalIdag() + 'T12:00:00').getTime()

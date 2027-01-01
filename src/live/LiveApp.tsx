@@ -1408,7 +1408,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
         if (f && f.attesterare.length === 0 && tvaKravs(f) && await arAttesterad(id)) meddela(`Din attest är sparad. En kollega hann före, så fakturan från ${f.leverantor} är nu färdigattesterad.`)
       }
       else if (typ === 'betald') await fakturaBetald(id)
-      else if (f) await bekraftaBankgiro(foreningId, f, samtalet.current.get(id) ?? { nummer: 'avtalets nummer', person: 'leverantören' })
+      else if (f) await bekraftaBankgiro(f, samtalet.current.get(id) ?? { nummer: 'avtalets nummer', person: 'leverantören' })
     } catch (e) {
       // Markeringen tas bort direkt, så att det aldrig ser ut som att något sparades när det inte gjorde det.
       setVantar((v) => { const n = { ...v }; delete n[id]; return n })
@@ -1796,7 +1796,7 @@ function NyFaktura({ foreningId, klar, fran }: { foreningId: string; klar: (text
         : lage.sparrTyp === 'varnat_bankgiro' ? `Fakturan från ${vem} är sparad men spärrad. Bankgirot har stoppats som misstänkt bedrägeri tidigare. Ring leverantören på numret i avtalet.`
         : `Fakturan från ${vem} är sparad men spärrad, eftersom bankgirot är nytt för Styrsam. Ring leverantören på numret i avtalet. Sedan behövs två attester.`)
     } catch (err) {
-      if (vag) await taBortFil(vag)
+      if (vag) await taBortFil(vag, err)
       setFel(`Fakturan sparades inte. ${felText(err)}`)
       setSparar(false)
     }

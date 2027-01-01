@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { enGang } from '../src/live/sparnyckel.ts'
+import { enGang, TAPPAD } from '../src/live/sparnyckel.ts'
 
 const BAS = 'https://valv.test/rest/v1/'
 const snabbt = { pauser: [1, 1], svarstid: 40, uppkopplad: () => true }
@@ -34,7 +34,7 @@ test('misslyckas alla försök används samma nummer när man trycker igen', asy
   const d = databas({ tappa: 3 }), f = enGang(d.hamta, snabbt)
   // Första försöket sparar. De två nästa får veta det, men de svaren tappas också.
   const tappar = enGang(async (a, i) => { const s = await d.hamta(a, i).catch((e) => e); throw s instanceof Error ? s : new TypeError('Failed to fetch') }, snabbt)
-  await assert.rejects(posta(tappar, 'rpc/planera_mote', '{"b":2}'), TypeError)
+  await assert.rejects(posta(tappar, 'rpc/planera_mote', '{"b":2}'), (e) => e instanceof TypeError && e.message.includes(TAPPAD))
   assert.equal(d.rader.length, 1); assert.equal(new Set(d.nycklar).size, 1)
   const r = await posta(f, 'rpc/planera_mote', '{"b":2}')
   assert.equal(await r.json(), 'rad-1'); assert.equal(d.rader.length, 1)
@@ -46,7 +46,7 @@ test('det som ändrats i formuläret är en ny sparning', async () => {
   assert.notEqual(d.nycklar[0], d.nycklar[3])
 })
 test('utan nät väntar den inte, och ett nej från databasen skickas inte om', async () => {
-  let d = databas({ dod: 9 }); await assert.rejects(posta(enGang(d.hamta, { ...snabbt, uppkopplad: () => false }), 'rpc/x', '{"d":1}')); assert.equal(d.nycklar.length, 1)
+  let d = databas({ dod: 9 }); await assert.rejects(posta(enGang(d.hamta, { ...snabbt, uppkopplad: () => false }), 'rpc/x', '{"d":1}'), (e) => !e.message.includes(TAPPAD)); assert.equal(d.nycklar.length, 1)
   let n = 0; const r = await posta(enGang(async () => { n++; return json({ code: '22023', message: 'Välj en dag' }, 400) }, snabbt), 'rpc/x', '{"d":2}'); assert.equal(r.status, 400); assert.equal(n, 1)
   n = 0; const k = await posta(enGang(async () => { n++; return json({ code: 'PT409', message: 'Mötet finns inte kvar' }, 409) }, snabbt), 'rpc/x', '{"d":3}'); assert.equal(k.status, 409); assert.equal(n, 1)
   n = 0; await posta(enGang(async () => (++n < 2 ? json({}, 503) : json(1)), snabbt), 'rpc/x', '{"d":4}'); assert.equal(n, 2)

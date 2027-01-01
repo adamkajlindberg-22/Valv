@@ -1024,9 +1024,25 @@ begin
     raise exception 'FEL: ett framtida samtal räknades som kontroll';
   exception when insufficient_privilege then null;
   end;
-  insert into public.leverantorskontroller (forening_id, leverantor_id, typ, resultat, detalj, kalla)
-    values (f, l, 'ringd_pa_avtalets_nummer', 'stammer', 'Bytt bank i november', 'ledamot');
-  perform public.bekrafta_bankgiro(x);
+  -- Samtalet och bekräftelsen är ett steg. Utan nummer och namn sparas inget.
+  begin
+    perform public.bekrafta_bankgiro(x, ' ', 'Kundtjänst');
+    raise exception 'FEL: samtalet sparades utan nummer';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.bekrafta_bankgiro(x, '010-000 00 00', 'Kundtjänst');
+  if not exists (select 1 from public.leverantorskontroller where leverantor_id = l and detalj = 'Bankgiro 5512-0937 bekräftat i telefon. Ringde 010-000 00 00 och talade med Kundtjänst.') then
+    raise exception 'FEL: samtalet sparades inte med bekräftelsen';
+  end if;
+  -- Säger databasen nej till bankgirot sparas inte samtalet heller.
+  declare fore int := (select count(*) from public.leverantorskontroller where leverantor_id = l); begin
+    begin
+      perform public.bekrafta_bankgiro(x, '010-000 00 00', 'Kundtjänst');
+      raise exception 'FEL: bankgirot bekräftades två gånger';
+    exception when invalid_parameter_value then null;
+    end;
+    if (select count(*) from public.leverantorskontroller where leverantor_id = l) <> fore then raise exception 'FEL: samtalet sparades fast bankgirot inte bekräftades'; end if;
+  end;
   -- Samtalet släpper fakturan, men det kända bankgirot byts först när en annan ledamot säger ja.
   if (select bankgiro from public.leverantorer where id = l) = '5512-0937'
      or (select foreslaget_bankgiro from public.leverantorer where id = l) <> '5512-0937' then

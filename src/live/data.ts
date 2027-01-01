@@ -288,16 +288,10 @@ export async function arAttesterad(fakturaId: string): Promise<boolean> {
   return data?.status === 'attesterad'
 }
 
-// Samtalet sparas först som kontroll, sedan bekräftar databasen bankgirot. Båda syns i loggen.
 // Samtalet sparas med numret som ringdes och vem som svarade, så att revisorn kan följa kontrollen.
-export async function bekraftaBankgiro(foreningId: string, f: LiveFaktura, samtal: { nummer: string; person: string }) {
-  const { error } = await supabase.from('leverantorskontroller').insert({
-    forening_id: foreningId, leverantor_id: f.leverantorId, typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer',
-    detalj: `Bankgiro ${f.bankgiro} bekräftat i telefon. Ringde ${samtal.nummer.trim()} och talade med ${samtal.person.trim()}.`, kalla: 'ledamot',
-  })
-  kasta(error)
-  const { error: e2 } = await supabase.rpc('bekrafta_bankgiro', { p_faktura: f.id })
-  kasta(e2)
+// Samtalet och bekräftelsen är ett steg i databasen: säger den nej till bankgirot står samtalet inte heller som bekräftat.
+export async function bekraftaBankgiro(f: LiveFaktura, samtal: { nummer: string; person: string }) {
+  kasta((await supabase.rpc('bekrafta_bankgiro', { p_faktura: f.id, p_nummer: samtal.nummer, p_person: samtal.person })).error)
 }
 
 // En faktura som är fel avvisas med ett skäl. Den som lade in den, eller en ledamot som attesterar, gör det.
@@ -386,15 +380,22 @@ export async function fakturaStatus(id: string): Promise<{ status: string; sparr
 export const FIL_MAX = 20 * 1024 * 1024
 const FILTYPER = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp']
 
+// Samma fil får samma plats om man trycker igen. Kom den första uppladdningen fram, men inte svaret, blir det ändå en enda fil,
+// och databasen känner igen att det är samma sparning.
+const plats = new WeakMap<Blob, string>()
+const finnsRedan = (e: { message: string; status?: number; statusCode?: string }) => String(e.statusCode ?? e.status) === '409' || /already exists|duplicate/i.test(e.message)
+
 // Filen läggs under föreningens mapp med ett slumpat namn. Det ursprungliga namnet sparas aldrig i sökvägen.
 export async function laddaUpp(foreningId: string, mapp: string, fil: File): Promise<string> {
   if (fil.size > FIL_MAX) throw new Fel('Filen är större än 20 MB. Ta ett nytt foto eller dela upp pdf:en.')
   if (fil.type && !FILTYPER.includes(fil.type)) throw new Fel('Styrsam tar emot pdf och foton. Spara filen som pdf och försök igen.')
   const slut = (fil.name.split('.').pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
-  const vag = `${foreningId}/${mapp}/${crypto.randomUUID()}.${slut}`
+  const vag = plats.get(fil) ?? `${foreningId}/${mapp}/${crypto.randomUUID()}.${slut}`
+  plats.set(fil, vag)
   const { error } = await supabase.storage.from('dokument').upload(vag, fil, { contentType: fil.type || undefined, upsert: false })
   if (error) {
     const e = error as { message: string; status?: number; statusCode?: string }
+    if (finnsRedan(e)) return vag
     if (e.status || e.statusCode) throw new Fel('Filen kunde inte sparas. Kontrollera att det är en pdf eller ett foto under 20 MB.')
     throw new Error(e.message)
   }
@@ -419,7 +420,9 @@ export async function hamtaFil(vag: string): Promise<Uint8Array> {
 }
 
 // Ett fel här stoppar ingenting: en fil utan rad syns inte för någon och kan städas bort senare.
-export async function taBortFil(vag: string) {
+// Skickas felet med tas filen bort bara när databasen har sagt nej. Kom inget svar kan raden vara sparad, och då behövs filen.
+export async function taBortFil(vag: string, fel?: unknown) {
+  if (fel !== undefined && !(fel instanceof Fel)) return
   try { await supabase.storage.from('dokument').remove([vag]) } catch { /* filen städas bort senare */ }
 }
 
@@ -2131,7 +2134,7 @@ export async function sparaMotesdokument(foreningId: string, inspelningId: strin
   const { error } = await supabase.storage.from('dokument').upload(vag, new Blob([pdf as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false })
   if (error) throw new Fel('Dokumentet kunde inte sparas. Försök igen.')
   const { data, error: e2 } = await supabase.rpc('spara_motesdokument', { p_inspelning: inspelningId, p_slag: slag, p_filvag: vag, p_titel: titel })
-  if (e2) { await taBortFil(vag); kasta(e2) }
+  try { kasta(e2) } catch (e) { await taBortFil(vag, e); throw e }
   if (data !== null && data !== undefined) {
     // Fanns dokumentet redan behövs inte den nya filen.
     const { data: rad } = await supabase.from('dokument').select('filvag').eq('id', data as string).maybeSingle()

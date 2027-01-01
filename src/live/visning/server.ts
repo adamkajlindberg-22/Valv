@@ -823,12 +823,6 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
       logga('attester', rad.id, 'insert', pid)
       continue
     }
-    if (namn === 'leverantorskontroller') {
-      if (!farSkriva(pid)) return ingenRatt(namn)
-      const rad = { id: nyttId(), ...in_, kontrollerad: nu(), kontrollerad_av: pid }
-      db.leverantorskontroller.push(rad); sparade.push(rad)
-      continue
-    }
     if (namn === 'arenden') {
       if (!farSkriva(pid)) return ingenRatt(namn)
       if (!String(in_.rubrik ?? '').trim() || String(in_.avsandare_namn ?? '').length > 100 || String(in_.avsandare_kontakt ?? '').length > 200) return fel('new row for relation "arenden" violates check constraint', '23514')
@@ -1288,6 +1282,11 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (f.sparr_typ === 'blockerad') return fel('Leverantören är spärrad som misstänkt bedrägeri. Häv spärren under Leverantörer om det var fel.', '42501')
       if (f.sparr_typ === 'okand_grund') return fel('Fakturan väntar på att någon säger vad den gäller, inte på ett samtal', '22023')
       if (f.inlagd_av && f.inlagd_av === pid) return fel('Du lade in fakturan själv. En annan ledamot ringer och bekräftar bankgirot.', '42501')
+      if (!String(a.p_nummer ?? '').trim() || !String(a.p_person ?? '').trim()) return fel('Skriv numret du ringde och vem du talade med', '22023')
+      db.leverantorskontroller.push({
+        id: nyttId(), forening_id: f.forening_id, leverantor_id: f.leverantor_id, typ: 'ringd_pa_avtalets_nummer', resultat: 'stammer', kalla: 'ledamot', kontrollerad: nu(), kontrollerad_av: pid,
+        detalj: `Bankgiro ${f.bankgiro} bekräftat i telefon. Ringde ${String(a.p_nummer).trim()} och talade med ${String(a.p_person).trim()}.`,
+      })
       if (!db.leverantorskontroller.some((k) => k.leverantor_id === f.leverantor_id && k.typ === 'ringd_pa_avtalets_nummer' && k.resultat === 'stammer' && (k.kontrollerad as string) >= (f.inkom as string)))
         return fel('Ring leverantören på avtalets nummer och spara samtalet innan bankgirot bekräftas', '42501')
       const l = db.leverantorer.find((x) => x.id === f.leverantor_id)!

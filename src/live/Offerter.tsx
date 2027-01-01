@@ -359,7 +359,7 @@ function Offertform({ foreningId, arbete: a, offert, dok, firmor, klar }: { fore
       await sparaOffert(foreningId, a.id, offert?.id ?? null, { ...d, orgnr: d.orgnr ? d.orgnr.replace(/\D/g, '').replace(/^(\d{6})(\d{4})$/, '$1-$2') : null, pris: n == null ? null : Math.round(n), dokumentId })
       slang(); klar(offert ? `Offerten från ${d.firma.trim()} är ändrad.` : `Offerten från ${d.firma.trim()} är inlagd.`)
     } catch (err) {
-      if (vag) await taBortFil(vag)
+      if (vag) await taBortFil(vag, err)
       setFel(`Offerten sparades inte. ${felText(err)}`); setSparar('')
     }
   }

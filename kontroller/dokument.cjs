@@ -19,7 +19,7 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   const b = await chromium.launch(); const fel = []; const anrop = []; const uppladdat = {};
   const ok = (v, t) => console.log((v ? 'OK   ' : 'FEL  ') + t);
   const svara = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
-  let lage = 'aktiv', vagra = '';
+  let lage = 'aktiv', vagra = '', tappa = 0; const nummer = new Map();
   const dokument = [
     { id: 'd1', titel: 'Protokoll styrelsemöte oktober', typ: 'protokoll', datum: '2026-10-14', filvag: 'f1/dokument/p1.pdf', uppladdad: tid(-50) },
     { id: 'd2', titel: 'Stadgar 2019', typ: 'stadgar', datum: '2019-05-01', filvag: 'f1/dokument/s19.pdf', uppladdad: tid(-40) },
@@ -67,10 +67,21 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
       if (d.radering_begard_av && d.radering_begard_av !== 'p1') { dokument.splice(dokument.indexOf(d), 1); return svara(route, 200, d.filvag); }
       Object.assign(d, { radering_begard: new Date().toISOString(), radering_begard_av: 'p1' }); return svara(route, 200, 'begard');
     }
-    if (p === '/rest/v1/rpc/spara_dokument') { const d = JSON.parse(kropp()); if (vagra && d.p_titel === vagra) { vagra = ''; return svara(route, 500, { message: 'databasen svarade inte' }); } dokument.unshift({ id: 'd9', titel: d.p_titel, typ: d.p_typ, datum: d.p_datum, filvag: d.p_filvag, uppladdad: new Date().toISOString() }); return svara(route, 200, 'd9'); }
+    if (p === '/rest/v1/rpc/spara_dokument') {
+      const d = JSON.parse(kropp()), nr = req.headers()['x-styrsam-nyckel'];
+      if (vagra && d.p_titel === vagra) { vagra = ''; return svara(route, 400, { code: '22023', message: 'Avtalet måste ha ett slutdatum', details: null, hint: null }); }
+      // Som databasen: samma nummer en gång till sparar inget nytt. tappa är svar som försvinner på vägen tillbaka.
+      const igen = nummer.has(nr); if (!igen) nummer.set(nr, 'd9');
+      if (igen && !tappa) return svara(route, 409, { code: 'PT409', message: 'Det är redan sparat', details: '"d9"', hint: 'redan_sparat' });
+      if (igen) { tappa--; return route.abort('failed'); }
+      dokument.unshift({ id: 'd9', titel: d.p_titel, typ: d.p_typ, datum: d.p_datum, filvag: d.p_filvag, uppladdad: new Date().toISOString() });
+      if (tappa) { tappa--; return route.abort('failed'); }
+      return svara(route, 200, 'd9');
+    }
     if (p.startsWith('/storage/v1/object/sign/dokument/')) { kropp(); return svara(route, 200, { signedURL: '/object/sign/dokument/' + p.slice('/storage/v1/object/sign/dokument/'.length) + '?token=tillfallig' }); }
     if (p.startsWith('/storage/v1/object/sign/')) return route.fulfill({ status: 200, contentType: 'text/plain', body: 'filen' });
     if (p.startsWith('/storage/v1/object/dokument/') && m === 'POST') {
+      if (uppladdat[p]) return svara(route, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
       { const ct = req.headers()['content-type'] || ''; let data = req.postDataBuffer(), typ = ct;
         const m = /boundary=(.+)$/.exec(ct);
         if (m) { const del = Buffer.from('--' + m[1]); const delar = []; let i = data.indexOf(del);
@@ -185,7 +196,13 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   await filfalt.setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }, bild('skarp')]); await p.waitForTimeout(400);
   ok(await p.getByText(/Välj en pdf, eller ett eller flera foton. Har ni flera dokument/).isVisible(), 'pdf och foton på en gång förklaras');
   if (process.env.BILD) await p.screenshot({ path: S + 'dok-sidor.png', fullPage: true });
+  // Dokumentet kommer fram men svaret försvinner, tre gånger. Ett tryck till sparar inget nytt.
+  tappa = 3; const innan = dokument.length, anropInnan = anrop.length;
+  await p.getByRole('button', { name: 'Spara dokumentet' }).click();
+  ok(await p.getByText(/Dokumentet sparades inte\. Styrsam fick inget svar\..*Inget görs två gånger om du trycker igen\./).waitFor({ timeout: 15000 }).then(() => true, () => false), 'försvinner svaret sägs det, och att det går bra att trycka igen');
+  ok(tappa === 0 && !anrop.slice(anropInnan).some((x) => x.startsWith('DELETE /storage/')), 'filen ligger kvar när ingen vet om dokumentet kom fram');
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(3000);
+  ok(dokument.length === innan + 1 && await p.getByText('”Ritning tvättstugan” är sparat.', { exact: false }).count() > 0, 'andra trycket säger att det är sparat, och dokumentet finns en enda gång');
   const vagar = Object.keys(uppladdat);
   ok(vagar.length === 1 && /\/f1\/dokument\/[0-9a-f-]{36}\.pdf$/.test(vagar[0]), 'en pdf laddas upp i föreningens mapp: ' + vagar.join(', '));
   const pdf = uppladdat[vagar[0]] || { data: Buffer.alloc(0) };

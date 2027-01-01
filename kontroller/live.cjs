@@ -52,8 +52,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
       if (f.attester.length >= kravs) f.status = 'attesterad';
       return svara(route, 201);
     }
-    if (u.pathname === '/rest/v1/leverantorskontroller' && m === 'POST') { anrop.push('BODY ' + req.postData()); return svara(route, 201); }
     if (u.pathname === '/rest/v1/rpc/bekrafta_bankgiro') {
+      anrop.push('BODY ' + req.postData());
       const body = JSON.parse(req.postData()); const f = fakturor.find((x) => x.id === body.p_faktura);
       f.status = 'att_attestera'; f.sparr_skal = null; f.bankgiro_bekraftat_av = 'p1'; return svara(route, 204);
     }
@@ -117,10 +117,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   await hiss.getByLabel('Numret du ringde').fill('010-000 00 00');
   await hiss.getByLabel('Vem du talade med').fill('Kundtjänst');
   await hiss.getByRole('button', { name: 'Bankgirot stämmer' }).click(); await p.waitForTimeout(11000);
-  ok(anrop.some((a) => a.startsWith('BODY ') && a.includes('ringd_pa_avtalets_nummer') && a.includes('010-000 00 00') && a.includes('Kundtjänst')), 'samtalet sparas med nummer och namn');
-  const ki = anrop.findIndex((a) => a.startsWith('POST /rest/v1/leverantorskontroller'));
-  const ri = anrop.findIndex((a) => a.startsWith('POST /rest/v1/rpc/bekrafta_bankgiro'));
-  ok(ki > -1 && ri > ki, 'samtalet sparas före bekräftelsen');
+  ok(anrop.some((a) => a.startsWith('BODY ') && a.includes('p_faktura') && a.includes('010-000 00 00') && a.includes('Kundtjänst')), 'samtalet sparas med nummer och namn');
+  ok(anrop.filter((a) => a.startsWith('POST /rest/v1/rpc/bekrafta_bankgiro')).length === 1 && !anrop.some((a) => a.startsWith('POST /rest/v1/leverantorskontroller')), 'samtalet och bekräftelsen är ett enda steg');
   await hiss.getByRole('button', { name: 'Attestera' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/Sedan behövs en ledamot till/).isVisible(), 'nytt bankgiro kräver två attester');
   await p.waitForTimeout(10800);
@@ -173,8 +171,8 @@ const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ka
   await m2.getByLabel('Ditt namn').fill('Prova Lind');
   await m2.getByLabel('Meddelande').fill('När sotas ventilationen?');
   formularSvar = 'natfel';
-  await m2.getByRole('button', { name: 'Skicka till styrelsen' }).click(); await m2.waitForTimeout(800);
-  ok(await m2.getByText(/Styrsam fick inget svar.*Det du skrev finns kvar/).isVisible(), 'utan uppkoppling: svensk förklaring, och texten finns kvar');
+  await m2.getByRole('button', { name: 'Skicka till styrelsen' }).click();
+  ok(await m2.getByText(/Styrsam fick inget svar.*Det du skrev finns kvar/).waitFor({ timeout: 15000 }).then(() => true, () => false), 'utan uppkoppling: svensk förklaring, och texten finns kvar');
   ok(await m2.getByLabel('Meddelande').inputValue() === 'När sotas ventilationen?', 'meddelandet är inte borta');
   formularSvar = 'mycket';
   await m2.getByRole('button', { name: 'Skicka till styrelsen' }).click(); await m2.waitForTimeout(800);

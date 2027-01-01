@@ -6,6 +6,7 @@
 // Det här gör ingen skada om det görs om, och ska inte försöka igen i bakgrunden. Det administratören gör vaktar sig självt.
 const UTAN = /\/rest\/v1\/rpc\/(registrera_besok|rapportera_fel|inspelning_lever|admin_\w+)/
 const MINNS_I = 30 * 60_000
+export const TAPPAD = 'sparningen kan ha kommit fram'
 const SVARSTID = 30_000
 
 type Val = { pauser?: number[]; svarstid?: number; uppkopplad?: () => boolean }
@@ -54,7 +55,8 @@ export function enGang(hamta: typeof fetch, { pauser = [700, 2200], svarstid = S
       if (utifran?.aborted) throw fel
       if (forsok >= pauser.length || !uppkopplad()) {
         if (svar) return svar
-        throw (fel as Error)?.name === 'AbortError' ? new TypeError('Failed to fetch') : fel
+        // Utan uppkoppling redan från början har inget kunnat komma fram. Annars kan det vara sparat, och det säger beskedet.
+        throw forsok === 0 && !uppkopplad() ? fel : new TypeError(`Failed to fetch, ${TAPPAD}`)
       }
       await new Promise((klar) => setTimeout(klar, pauser[forsok]))
     }

@@ -14,9 +14,13 @@ export function valFel(v: Val): string {
   return ''
 }
 
+const gjorda = new WeakMap<Sida[], File>()
 export async function valTillFil(v: Val): Promise<File> {
   if (v.pdf) return v.pdf
-  return sidorTillPdf(v.sidor)
+  // Samma foton blir samma fil om man trycker igen, se laddaUpp.
+  const fil = gjorda.get(v.sidor) ?? await sidorTillPdf(v.sidor)
+  gjorda.set(v.sidor, fil)
+  return fil
 }
 
 // Filväljare med svensk text oavsett webbläsarens språk. Flera foton läggs i ordning och blir en pdf.

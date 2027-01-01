@@ -485,7 +485,7 @@ function useBilaga(foreningId: string) {
       if (!harVal(val)) return undefined
       if (sparad.current) return sparad.current.id
       const vag = await laddaUpp(foreningId, 'dokument', await valTillFil(val))
-      try { sparad.current = { val, id: await sparaDokument(foreningId, { filvag: vag, ...d }) } } catch (e) { await taBortFil(vag); throw e }
+      try { sparad.current = { val, id: await sparaDokument(foreningId, { filvag: vag, ...d }) } } catch (e) { await taBortFil(vag, e); throw e }
       return sparad.current.id
     },
     // Ansökan är sparad och äger filen.

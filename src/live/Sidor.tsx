@@ -735,7 +735,7 @@ function NyttDokument({ foreningId, klar }: { foreningId: string; klar: (text: s
           ? `”${titel.trim()}” är sparat. Tryck Skriv in besluten vid protokollet, så påminner Styrsam om det som ska göras.`
           : `”${titel.trim()}” är sparat. Alla i styrelsen och revisorn kan läsa det.`)
     } catch (err) {
-      if (vag) await taBortFil(vag)
+      if (vag) await taBortFil(vag, err)
       setFel(`Dokumentet sparades inte. ${felText(err)}`)
       setSparar('')
     }

@@ -14,6 +14,7 @@ const FLEST = 40
 type Lage = 'vantar' | 'sparar' | 'sparat' | 'fel'
 type Rad = { id: string; fil: File; typ: string; titel: string; datum: string; motpart: string; loper: Avtalsval['loper']; slut: string; tid: string; period: string; lage: Lage; fel: string }
 
+const gjorda = new WeakMap<File, File>()   // fotot som pdf, samma fil om man trycker igen
 const arPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
 const arBild = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)
 
@@ -60,12 +61,13 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
       andra(r.id, { lage: 'sparar', fel: '' })
       let vag = ''
       try {
-        let fil = r.fil
+        let fil = gjorda.get(r.fil) ?? r.fil
         if (!arPdf(fil)) {
           const sida = await nySida(fil)
           URL.revokeObjectURL(sida.url)
           if (sida.trasig) throw new Fel(sida.varning)
           fil = await sidorTillPdf([sida])
+          gjorda.set(r.fil, fil)
         }
         vag = await laddaUpp(foreningId, 'dokument', fil)
         await sparaDokument(foreningId, {
@@ -74,7 +76,7 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
         })
         andra(r.id, { lage: 'sparat' }); ok++
       } catch (x) {
-        if (vag) await taBortFil(vag)
+        if (vag) await taBortFil(vag, x)
         andra(r.id, { lage: 'fel', fel: `Sparades inte. ${felText(x)}` }); misslyckade++
       }
     }
