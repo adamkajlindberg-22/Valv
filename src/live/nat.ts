@@ -45,7 +45,7 @@ export const useOmgang = () => useSyncExternalStore(prenumerera, () => bild.omga
 // Flera i styrelsen arbetar samtidigt. Sidorna hämtas om i tysthet när något visar sig vara ändrat av en kollega, och när
 // appen tas fram igen efter en stund. Det som visas står kvar under tiden. Har någon skrivit något som inte är sparat väntar
 // omhämtningen tills det är sparat eller stängt, så att formuläret inte försvinner under händerna.
-let ark = 0, senast = Date.now(), senastAndrat = 0, upptagen = false, vantar = false, inloggad = false
+let ark = 0, senast = Date.now(), senastAndrat = 0, rort = 0, upptagen = false, vantar = false, inloggad = false
 const arklyssnare = new Set<() => void>()
 let visaBesked: ((text: string) => void) | null = null
 export function hamtaOm(): boolean {
@@ -62,8 +62,8 @@ export const sattBesked = (f: typeof visaBesked) => { visaBesked = f }
 // Svaret säger om sidan hämtas om nu. Då syns beskedet också längst ned, för raden det gällde kan vara borta strax.
 export function andratAvNagon(text?: string): boolean {
   if (!inloggad) return false
-  // Högst en gång varannan sekund, så att ett svar som upprepas aldrig kan få sidan att hämta om och om igen.
-  if (Date.now() - senastAndrat < 2000) return !upptagen
+  // En gång för varje tryck, så att ett svar som upprepas aldrig kan få sidan att hämta om och om igen.
+  if (rort <= senastAndrat) return !upptagen
   senastAndrat = Date.now()
   const nu = hamtaOm()
   if (nu && text) visaBesked?.(text)
@@ -77,10 +77,13 @@ export function useVersion(): [number, Dispatch<SetStateAction<number>>] {
 }
 export function startaOmhamtning() {
   const framme = () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - senast > 60_000) hamtaOm() }
+  const rorde = () => { rort = Date.now() }
   inloggad = true
+  addEventListener('click', rorde, true)
+  addEventListener('keydown', rorde, true)
   document.addEventListener('visibilitychange', framme)
   addEventListener('focus', framme)
-  return () => { inloggad = false; document.removeEventListener('visibilitychange', framme); removeEventListener('focus', framme) }
+  return () => { inloggad = false; removeEventListener('click', rorde, true); removeEventListener('keydown', rorde, true); document.removeEventListener('visibilitychange', framme); removeEventListener('focus', framme) }
 }
 
 // Sant först när kontakten har varit borta en stund. Ett enstaka avbrott rättar sig oftast själv.

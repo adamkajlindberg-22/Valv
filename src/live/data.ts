@@ -85,7 +85,9 @@ export const kasta = (e: { message: string; code?: string } | null) => {
     throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
   const text = /[.?]$/.test(e.message.trim()) ? e.message.trim() : e.message.trim() + '.'
-  if (e.code === 'PT409' || (e.code === '42501' && /finns inte\.$/.test(text))) andratAvNagon(text)
+  // Ett nej kan bero på att någon annan hann före. Då ska sidan visa hur det är nu. Är raden borta syns beskedet också längst ned.
+  const borta = e.code === 'PT409' || /finns inte\.$/.test(text)
+  if (borta || ['42501', '22023', '23505'].includes(e.code)) andratAvNagon(borta ? text : undefined)
   throw new Fel(text)
 }
 // Någon annan hann före: säg det, och hämta om sidan så att den visar hur det är nu.
@@ -268,6 +270,13 @@ export async function hamtaNamn(ids: string[]): Promise<Record<string, string>> 
 export async function attestera(foreningId: string, fakturaId: string) {
   const { error } = await supabase.from('attester').insert({ forening_id: foreningId, faktura_id: fakturaId })
   kasta(error)
+}
+
+// Uppdraget för den som inte har något just nu: det som tog slut sist, eller det som börjar framåt.
+export type UppdragUtanfor = { forening: string; roll: string; fran: string; till: string | null }
+export async function hamtaUppdragUtanfor(): Promise<UppdragUtanfor | null> {
+  const { data } = await supabase.rpc('mitt_uppdrag_utanfor')
+  return (data as UppdragUtanfor[] | null)?.[0] ?? null
 }
 
 // Går det inte att läsa sägs inget. Listan hämtas ändå om efter varje attest.

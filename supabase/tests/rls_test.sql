@@ -6842,4 +6842,34 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------- uppdraget som är slut
+-- Den som har slutat får veta vilket uppdrag det gällde. Den som har ett uppdrag, och den som aldrig har haft något, får inget svar.
+do $$ declare f uuid := '20000000-0000-0000-0000-000000000ee1'; begin
+  insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000920', 'slut92@exempel.se');
+  insert into public.personer (id, namn, auth_user_id) values ('92000000-0000-0000-0000-000000000001', 'Slut Slutsson', '00000000-0000-0000-0000-000000000920');
+  insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values (f, '92000000-0000-0000-0000-000000000001', 'ledamot', pg_temp.idag() - 400, pg_temp.idag() - 1);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000920"}', true) \g /dev/null
+do $$ declare r record; begin
+  if exists (select 1 from public.foreningar) or exists (select 1 from public.roller) then raise exception 'FEL: den som har slutat ser föreningen'; end if;
+  select * into r from public.mitt_uppdrag_utanfor();
+  if r.roll is distinct from 'ledamot' or r.till is distinct from pg_temp.idag() - 1 or r.forening is null then raise exception 'FEL: uppdraget som är slut: %', r; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$ begin
+  if exists (select 1 from public.mitt_uppdrag_utanfor() u where u.roll <> 'ordforande' and u.forening is not null and u.till is null) then raise exception 'FEL: ett pågående uppdrag räknades som slut'; end if;
+end $$;
+reset role;
+update public.roller set mandat_fran = pg_temp.idag() + 10, mandat_till = null where person_id = '92000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000920"}', true) \g /dev/null
+do $$ begin
+  if (select u.fran from public.mitt_uppdrag_utanfor() u) is distinct from pg_temp.idag() + 10 then raise exception 'FEL: uppdraget som inte har börjat'; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin perform pg_temp.nekas('select public.mitt_uppdrag_utanfor()', 'en utomstående frågar om uppdrag'); raise notice 'ok 92: den vars uppdrag är slut eller inte har börjat får veta vilket, och ser inget annat'; end $$;
+reset role;
+
 rollback;

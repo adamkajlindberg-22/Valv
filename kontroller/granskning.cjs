@@ -127,7 +127,7 @@ const S = UT;
   // 2. Ärenden: e-post som inte är en riktig adress blir ingen länk, brev kan skrivas ut igen, popup som stoppas sägs.
   await p.evaluate(() => { location.hash = 'arenden'; }); await p.waitForTimeout(900);
   ok(!(await p.locator('a[href^="mailto:x@exempel.se?cc"]').count()) && await p.getByText('x@exempel.se?cc=elak@exempel.se').isVisible(), 'en kontakt med inbakade fält blir ingen e-postlänk');
-  ok(/Kom in \d+ december/.test(await p.locator('li', { hasText: 'Felanmälan från lägenhet 1102' }).innerText()) && !(await p.locator('li', { hasText: 'Felanmälan från lägenhet 1102' }).getByText(/Har väntat/).count()), 'ett besvarat ärende säger när det kom in, inte hur länge det väntat');
+  ok(/Kom in \d+ [a-z]+/.test(await p.locator('li', { hasText: 'Felanmälan från lägenhet 1102' }).innerText()) && !(await p.locator('li', { hasText: 'Felanmälan från lägenhet 1102' }).getByText(/Har väntat/).count()), 'ett besvarat ärende säger när det kom in, inte hur länge det väntat');
   await p.evaluate(() => { window.open = () => null; });
   await p.locator('li', { hasText: 'Fråga från lägenhet 1501' }).getByRole('button', { name: 'Skriv ut brevet igen' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText(/Webbläsaren stoppade fönstret med brevet/).isVisible(), 'stoppar webbläsaren brevet sägs det, och hur man gör');

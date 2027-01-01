@@ -1235,6 +1235,11 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'abonnemang_lage': return ok(harRoll(pid) ? abonnemangLage() : null)
     case 'respit_till': return ok(respitTill())
     case 'raderas_den': return ok(harRoll(pid) ? raderasDen() : null)
+    case 'mitt_uppdrag_utanfor': {
+      const idag = dagStr(new Date()), r = tabell('roller').filter((x) => x.person_id === pid && ((x.mandat_fran as string) > idag || (!!x.mandat_till && (x.mandat_till as string) < idag)))
+        .sort((x, y) => Number((y.mandat_fran as string) > idag) - Number((x.mandat_fran as string) > idag) || String(y.mandat_till ?? '').localeCompare(String(x.mandat_till ?? '')))[0]
+      return ok(r ? [{ forening: tabell('foreningar').find((f) => f.id === r.forening_id)?.namn, roll: r.roll, fran: r.mandat_fran, till: r.mandat_till ?? null }] : [])
+    }
     case 'far_hantera_roller': return ok(farHantera(pid))
     case 'registrera_besok': return ok(undefined, 204)
 

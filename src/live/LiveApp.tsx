@@ -64,7 +64,7 @@ import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
 import {
-  arLasLage, iRespit, hamtaAttestregler, arAttesterad, finnsAvslutat, hamtaAvslutadeArenden, oppnaArende, taHandOmArende, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, harRoll, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, inbjudanUte, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, arAttesterad, hamtaUppdragUtanfor, type UppdragUtanfor, finnsAvslutat, hamtaAvslutadeArenden, oppnaArende, taHandOmArende, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, harRoll, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, inbjudanUte, Fel, forberedKonto, formularForening,
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -710,8 +710,7 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
       <Ram hoger={loggaUt}>
         {admin && sida === 'drift' ? <DriftSida /> : (
           <>
-            <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening ännu." />
-            <Kort><p>Be ordföranden eller en firmatecknare bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
+            <UtanUppdrag />
             {admin && <div className="mt-6"><Lankkort ikon="verktyg" titel="Styrsams drift" text="Det som saknas, nya registreringar, fel i appen och synpunkter." onClick={() => ga('drift')} /></div>}
           </>
         )}
@@ -789,6 +788,35 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
       </OmradeCtx.Provider>
       <Huvudmeny plats="nere" />
     </Ram>
+  )
+}
+
+// Den som är inloggad men inte har något uppdrag i dag: uppdraget är slut, har inte börjat, eller så har ingen bjudit in personen än.
+function UtanUppdrag() {
+  const [u, setU] = useState<UppdragUtanfor | null | undefined>(undefined)
+  useEffect(() => { let borta = false; hamtaUppdragUtanfor().catch(() => null).then((x) => { if (!borta) setU(x) }); return () => { borta = true } }, [])
+  if (u === undefined) return <Skelett rader={2} />
+  const som = u ? `${gemen(rollnamn(u.roll))} i ${u.forening}` : ''
+  if (u && u.fran > lokalIdag()) return (
+    <>
+      <Sidhuvud titel="Snart är det dags" ingress={`Ditt uppdrag som ${som} börjar den ${datumMedAr(u.fran)}.`} />
+      <Kort><p>Då öppnas föreningen här. Stämmer inte dagen, säg till ordföranden.</p></Kort>
+    </>
+  )
+  if (u) return (
+    <>
+      <Sidhuvud titel="Ditt uppdrag är avslutat" ingress={`Uppdraget som ${som} tog slut den ${datumMedAr(u.till ?? u.fran)}.`} />
+      <Kort>
+        <p>Har du blivit omvald? Be ordföranden eller en firmatecknare bjuda in dig igen, så öppnas föreningen här.</p>
+        <p className="mt-3 text-muted">Det du har gjort finns kvar hos föreningen med ditt namn. Ditt konto tas bort tolv månader efter uppdraget.</p>
+      </Kort>
+    </>
+  )
+  return (
+    <>
+      <Sidhuvud titel="Du är inloggad" ingress="Ditt konto är inte kopplat till någon förening." />
+      <Kort><p>Be ordföranden eller en firmatecknare bjuda in dig till styrelsen i Styrsam. När du har tackat ja syns föreningen här.</p></Kort>
+    </>
   )
 }
 
