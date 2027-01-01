@@ -85,6 +85,7 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 62. `20270124100000_styrsam_mitt_uppdrag.sql`: den vars uppdrag är slut, eller inte har börjat, får veta vilket (`mitt_uppdrag_utanfor`).
 63. `20270125100000_styrsam_en_gang.sql`: varje sparning har ett nummer och tas emot en enda gång (`fore_anrop`, `minns`, `sparnycklar`). Försvinner svaret på vägen försöker appen igen med samma nummer, se `src/live/sparnyckel.ts`. En ny funktion som ändrar något och svarar med ett värde avslutas med `return public.minns(svaret)`. Databastestet säger till om den glömmer det.
 64. `20270126100000_styrsam_samtalet.sql`: samtalet till leverantören och bekräftelsen av bankgirot är ett enda steg.
+65. `20270127100000_styrsam_videomote.sql`: platsen för ett möte får vara en länk till ett videomöte, upp till tusen tecken.
 
 ## Riktigt läge
 

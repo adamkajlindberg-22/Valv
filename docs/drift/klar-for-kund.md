@@ -74,6 +74,26 @@ sju är uppfyllda och det finns en kontroll som skulle bli röd om den gick sön
 Alla 53 delarna gicks igenom i december 2026. Kontrollen `klar` använder verktygen som en styrelse gör: lägger in, ändrar,
 ångrar, tar bort och skriver ut. De andra kontrollerna prövar varje del för sig.
 
+## Varv 2, nyåret 2027
+
+Samma delar gicks igenom en gång till, med sådant som det första varvet inte prövade. Varje rad har en kontroll som blir röd om
+det går sönder igen.
+
+| Prövat | Det som inte höll, och är rättat | Kontroll |
+|---|---|---|
+| Två kollegor samtidigt | Den som sparade sist skrev över den andra, eller fick ett fel utan förklaring. Nu står det att en kollega hann före | samtidigt, databasens prov |
+| Svaret försvinner på vägen | Samma sak kunde sparas två gånger när man tryckte igen. Nu tas varje sparning emot en enda gång | test:regler, databasens prov 93 |
+| Skottdagen, nyårsnatten, sommartid och vintertid, och en telefon i en annan tidszon | Databasen räknade dagen i fel tidszon mellan midnatt och ett eller två på natten | databasens prov, KONTROLL_DATUM och KONTROLL_ZON |
+| Lämna ett halvskrivet formulär | Texten försvann utan fråga i flera formulär | halvskrivet |
+| En app som har legat öppen i dagar | Den gamla versionen låg kvar tills någon laddade om | utannat |
+| Mycket långa ord och länkar | Sidan blev bredare än telefonen på Stämman, Beslut mellan möten, Ansökningar och Abonnemanget | langa |
+| Möte på distans | Länken stod som en lång adress som inte gick att trycka på, och klipptes vid 200 tecken. Nu finns knappen Anslut till mötet | moten, databasens prov 94 |
+| Webbläsarens översättning | Det som ändrades på en översatt sida syntes inte | oversatt |
+| Filer som är tomma, felaktigt döpta eller låsta med lösenord | De sparades, och märktes först när en kollega försökte öppna dem | dokument, klar, test:regler |
+| En boende med dåligt nät | Sidan sa att länken var fel, fast det var nätet som brast | klar |
+| Webbläsare utan lagring | Höll redan | |
+| Delad dator | Höll redan: utkast och kopior tas bort när man loggar ut | konto |
+
 ## Det som väntar på något utanför koden
 
 Delarna nedan är byggda och provade, men börjar fungera skarpt först när det här är gjort.
