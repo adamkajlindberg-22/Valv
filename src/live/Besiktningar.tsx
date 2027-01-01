@@ -58,9 +58,9 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
 
   const gor = async (id: string, f: () => Promise<void>, klart: string) => {
     setArbetar(id)
-    try { await f(); meddela(klart); setVersion((v) => v + 1) }
-    catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`) }
-    setArbetar('')
+    try { await f(); meddela(klart); setVersion((v) => v + 1); return true }
+    catch (e) { meddelaFel(`Det sparades inte. ${felText(e)}`); return false }   // rutan och det som skrevs står kvar
+    finally { setArbetar('') }
   }
 
   if (redigerar) {
@@ -73,7 +73,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
       <p className="max-w-prose"><span className="font-bold">{b.namn}.</span> {a.text}</p>
       <p className="mt-1 text-muted">Från besiktningen {datumMedAr(b.utford)}.</p>
       {farSkriva && (atgardar === a.id ? (
-        <form className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); gor(a.id, () => anmarkningAtgardad(a.id, true, atgard), 'Anmärkningen är märkt som åtgärdad.').then(() => { setAtgardar(null); setAtgard('') }) }}>
+        <form className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); gor(a.id, () => anmarkningAtgardad(a.id, true, atgard), 'Anmärkningen är märkt som åtgärdad.').then((ok) => { if (ok) { setAtgardar(null); setAtgard('') } }) }}>
           <Falt etikett="Vad som gjordes, om du vill" hjalp="Till exempel vem som åtgärdade det och när.">
             <input className={inmatning} maxLength={300} value={atgard} onChange={(e) => setAtgard(e.target.value)} />
           </Falt>
@@ -108,7 +108,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
           </ul>
         )}
         {farSkriva && nyAnm === b.id && (
-          <form noValidate className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); if (!nyText.trim()) { setAnmFel('Skriv vad som ska åtgärdas.'); return } setAnmFel(''); gor(b.id, () => nyAnmarkning(b.id, nyText), 'Anmärkningen är tillagd.').then(() => { setNyAnm(null); setNyText('') }) }}>
+          <form noValidate className="utskrift-dold mt-3" onSubmit={(e) => { e.preventDefault(); if (!nyText.trim()) { setAnmFel('Skriv vad som ska åtgärdas.'); return } setAnmFel(''); gor(b.id, () => nyAnmarkning(b.id, nyText), 'Anmärkningen är tillagd.').then((ok) => { if (ok) { setNyAnm(null); setNyText('') } }) }}>
             <Falt etikett="Anmärkning"><input required className={inmatning} maxLength={300} value={nyText} onChange={(e) => setNyText(e.target.value)} /></Falt>
             {anmFel && <p className="mt-3 font-bold text-err" role="alert">{anmFel}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -120,7 +120,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
         {tarBort === b.id ? (
           <div className="utskrift-dold mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
             <span className="font-bold">Ta bort besiktningen och dess anmärkningar?</span>
-            <Knapp disabled={arbetar === b.id} onClick={() => gor(b.id, () => taBortBesiktning(b.id), `${b.namn}: besiktningen från ${datumMedAr(b.utford)} är borttagen.`).then(() => setTarBort(null))}>Ja, ta bort</Knapp>
+            <Knapp disabled={arbetar === b.id} onClick={() => gor(b.id, () => taBortBesiktning(b.id), `${b.namn}: besiktningen från ${datumMedAr(b.utford)} är borttagen.`).then((ok) => { if (ok) setTarBort(null) })}>Ja, ta bort</Knapp>
             <Knapp variant="lank" onClick={() => setTarBort(null)}>Avbryt</Knapp>
           </div>
         ) : (
