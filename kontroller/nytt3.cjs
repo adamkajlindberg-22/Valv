@@ -139,7 +139,7 @@ const vanta = (p, ms = 900) => p.waitForTimeout(ms);
   ok(new RegExp('Gå igenom föreningens försäkring\\s+\\d+\\s+\\w+ ' + ar).test(t), 'nästa gång är om ett år');
   await p.getByRole('button', { name: 'Lägg till en uppgift' }).click(); await vanta(p, 300);
   await p.getByLabel('Vad som ska göras').fill('Hissbesiktning');
-  await p.getByLabel('Nästa gång det ska vara klart').fill(new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE'));
+  await p.getByLabel('Nästa gång det ska vara klart').fill(new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + 9 * 864e5).toISOString().slice(0, 10));
   await p.getByLabel('Vem som ser till att det blir gjort').selectOption({ label: 'Johan Nilsson' });
   await p.getByRole('button', { name: 'Spara uppgiften' }).click(); await vanta(p, 1100);
   ok((await text()).includes('Hissbesiktning') && (await text()).includes('Johan Nilsson är ansvarig'), 'egen uppgift sparas');

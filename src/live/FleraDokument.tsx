@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp } from '../ui'
+import { heterPdf, kollaPdf } from './filkoll'
 import { Fel, FIL_MAX, laddaUpp, lokalIdag, sparaDokument, taBortFil, type Dok } from './data'
 import { gissaDokument } from './gissning'
 import { DOKTYPER } from './hjalp'
@@ -15,7 +16,6 @@ type Lage = 'vantar' | 'sparar' | 'sparat' | 'fel'
 type Rad = { id: string; fil: File; typ: string; titel: string; datum: string; motpart: string; loper: Avtalsval['loper']; slut: string; tid: string; period: string; lage: Lage; fel: string }
 
 const gjorda = new WeakMap<File, File>()   // fotot som pdf, samma fil om man trycker igen
-const arPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
 const arBild = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)
 
 export function FleraDokument({ foreningId, finns, klar }: { foreningId: string; finns: Dok[]; klar: (text: string) => void }) {
@@ -26,14 +26,17 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
   const input = useRef<HTMLInputElement>(null)
   const andra = (id: string, nytt: Partial<Rad>) => setRader((l) => l.map((r) => (r.id === id ? { ...r, ...nytt } : r)))
 
-  const taEmot = (lista: File[]) => {
+  const taEmot = async (lista: File[]) => {
     if (sparar) return
     const problem: string[] = []
     const nya: Rad[] = []
     for (const fil of lista) {
-      if (!arPdf(fil) && !arBild(fil)) { problem.push(`”${fil.name}” är varken en pdf eller ett foto. Spara den som pdf först.`); continue }
+      if (!heterPdf(fil) && !arBild(fil)) { problem.push(`”${fil.name}” är varken en pdf eller ett foto. Spara den som pdf först.`); continue }
       if (fil.size > FIL_MAX) { problem.push(`”${fil.name}” är större än 20 MB. Dela upp den.`); continue }
       if (rader.some((r) => r.fil.name === fil.name && r.fil.size === fil.size)) continue
+      const koll = heterPdf(fil) ? await kollaPdf(fil) : null
+      if (koll?.fel) { problem.push(koll.fel); continue }
+      if (koll?.varning) problem.push(`”${fil.name}”: ${koll.varning}`)
       if (rader.length + nya.length >= FLEST) { problem.push(`Högst ${FLEST} filer på en gång. Spara de här först och lägg in resten sedan.`); break }
       nya.push({ id: crypto.randomUUID(), fil, ...gissaDokument(fil.name, lokalIdag()), ...tomtAvtal, lage: 'vantar', fel: '' })
     }
@@ -62,7 +65,7 @@ export function FleraDokument({ foreningId, finns, klar }: { foreningId: string;
       let vag = ''
       try {
         let fil = gjorda.get(r.fil) ?? r.fil
-        if (!arPdf(fil)) {
+        if (!heterPdf(fil)) {
           const sida = await nySida(fil)
           URL.revokeObjectURL(sida.url)
           if (sida.trasig) throw new Fel(sida.varning)

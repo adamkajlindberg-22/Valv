@@ -6,8 +6,10 @@ import { Felgrans } from './Felgrans'
 // Webbläsaren frågar om installation tidigt. Frågan ska fångas innan appen har ritats.
 import './live/Hemskarm'
 import { startaDatumfalt } from './datumfalt'
+import { startaOversattningsskydd } from './oversattning'
 
 startaDatumfalt()
+startaOversattningsskydd()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

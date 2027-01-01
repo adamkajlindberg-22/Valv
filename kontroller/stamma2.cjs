@@ -19,7 +19,7 @@ const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' 
   await p.goto(B + '#idag'); await vanta(p, 1500);
   await p.getByLabel('Du ser appen som').selectOption({ label: 'Birgitta Holm, ordförande' }); await vanta(p, 1100);
   // Trettio dagar efter stämman.
-  const nu = Date.now() + 200 * 864e5;
+  const nu = Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + 200 * 864e5;
   await p.clock.setSystemTime(new Date(nu));
   await meny('Stämman');
   ok(await p.getByText(/Stämman var för 30 dagar sedan/).isVisible(), 'stämman som har varit visas med fristerna efter');

@@ -7,7 +7,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const jwt = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: 'u1', exp, role: 'authenticated', aud: 'authenticated' }) + '.x';
 const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'karin@exempel.se', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
-const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const S = UT;
 
 (async () => {
@@ -111,7 +111,7 @@ const S = UT;
   ok(anrop.some((a) => a.startsWith('BODY /rest/v1/attester') && a.includes('fa2')), 'attesten sparades när tiden gick ut');
   await p.getByRole('button', { name: 'Lägg in en faktura' }).click(); await p.waitForTimeout(300);
   ok(await p.getByText('Välj foto eller fil').isVisible() && await p.getByText('Ingen fil vald ännu').isVisible(), 'filväljaren är på svenska');
-  await p.locator('input[type=file]').setInputFiles({ name: 'faktura-mars.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await p.locator('input[type=file]').setInputFiles({ name: 'faktura-mars.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.getByText('faktura-mars.pdf').waitFor({ timeout: 5000 }).catch(() => {});
   ok(await p.getByText('faktura-mars.pdf').isVisible() && await p.getByText('Välj en annan fil').isVisible(), 'det valda filnamnet syns');
   await p.getByLabel('Leverantör', { exact: true }).fill('Test AB'); await p.getByLabel('Fakturanummer').fill('9');
   await p.getByLabel('Belopp att betala, i kronor').fill('1e3'); await p.getByLabel('Bankgiro').fill('1112222'); await p.getByLabel('Förfallodag').fill(iso(10));

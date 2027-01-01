@@ -26,7 +26,7 @@ async function sida(b, { bredd = 390, hash = 'idag', ny = false, klocka = false 
 
 const DELAR = {
   async stamman(b) {
-    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
     // Stämman: en extra stämma bredvid den ordinarie, som ändras, kallas till och ställs in.
     let s = await sida(b, { hash: 'stamma' })
     await s.knapp(/Planera en stämma till/).click(); let form = s.p.locator('[data-test=stamma-form]'); await form.waitFor()
@@ -67,7 +67,7 @@ const DELAR = {
 
   },
   async motena(b) {
-    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
     // Kör en fråga mot visningslägets databas som en annan person, alltså som från en annan enhet.
     const somAnnan = (p, person, vag, kropp, metod = 'POST') => p.evaluate(async ([pers, v, k, m]) => {
       const url = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x))
@@ -196,8 +196,14 @@ const DELAR = {
     await s.main.getByText(/Styrsam har fyllt i/).waitFor({ timeout: 30000 })
     ok(await falt('belopp').inputValue() !== '' && await falt('bankgiro').inputValue() !== '', 'fakturan läses av')
     await falt('fakturanummer').fill('EGET-1')
+    const filer = (n) => require('path').join(__dirname, 'filer', n), lasvarning = s.main.locator('[data-test=fil-varning]')
     await s.p.locator('input[type=file]').first().setInputFiles(tom); await s.vanta(1500)
     ok(await falt('belopp').inputValue() === '' && await falt('bankgiro').inputValue() === '' && await falt('fakturanummer').inputValue() === 'EGET-1', 'en annan fil tar bort det som lästes av från den förra, men inte det man skrev själv')
+    // En pdf med lösenord går att spara, men styrelsen får veta att ingen annan kan öppna den. En som bara är skyddad mot ändringar är som vanligt.
+    await s.p.locator('input[type=file]').first().setInputFiles(filer('last.pdf')); await lasvarning.waitFor({ timeout: 15000 }).catch(() => {})
+    ok(/låst med ett lösenord/.test(await lasvarning.innerText().catch(() => '')), 'en pdf med lösenord ger en varning innan den sparas')
+    await s.p.locator('input[type=file]').first().setInputFiles(filer('skyddad.pdf')); await s.vanta(2500)
+    ok(await lasvarning.count() === 0 && /skyddad\.pdf/.test(await s.main.innerText()), 'en pdf som bara är skyddad mot ändringar tas emot som vanligt')
     await falt('leverantor').fill('Lyftkraft Hiss AB'); await falt('belopp').fill('12.450,50'); await falt('bankgiro').fill('55120937')
     await falt('forfaller').fill(await s.p.evaluate(() => new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10))); await s.vanta(600)
     await s.till('meny'); await s.till('ekonomi')
@@ -286,7 +292,7 @@ const DELAR = {
     await s.slut('Budget')
   },
   async huset(b) {
-    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
     // Avtalen: läggs in, ändras, sägs upp, ångras och tas bort.
     let s = await sida(b, { hash: 'dokument' })
     const rad = (namn) => s.main.locator('[data-test=avtal-rad]').filter({ hasText: namn })
@@ -358,7 +364,7 @@ const DELAR = {
 
   async kontrollen(b) {
     const { deflateRawSync } = require('node:zlib')
-    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
     // Ett kontoutdrag som Excel, så som internetbankerna lämnar det: rubriker en bit ned och dagarna som tal.
     const xlsx = (rader) => {
       const u32 = (n) => { const x = Buffer.alloc(4); x.writeUInt32LE(n); return x }, u16 = (n) => { const x = Buffer.alloc(2); x.writeUInt16LE(n); return x }
@@ -487,7 +493,7 @@ const DELAR = {
     await s.slut('Dina uppgifter')
   },
   async foreningen(b) {
-    const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+    const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
     // Platser och kö: från ingenting till en plats med ägare, historik, efterträdare och en kö utan dubbletter.
     let s = await sida(b, { hash: 'platser', ny: true })
     await s.knapp(/^Garage/).click(); await s.vanta(300)
@@ -570,9 +576,11 @@ const DELAR = {
     for (const [adress, vad] of [[`?boende=${nyckel}`, 'sidan'], [`?arende=${nyckel}`, 'ärendet'], [`?formular=${nyckel}`, 'formuläret'], [`?ko=${nyckel}`, 'kön'], [`?plats=${nyckel}`, 'platsen'], [`?nyheter=${nyckel}`, 'mejlen']]) {
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE' }), p = await c.newPage()
       await p.route('https://valv.test/**', (r) => r.abort())
-      await p.goto(B.replace('?visning', '') + adress); await p.waitForTimeout(1500)
+      await p.goto(B.replace('?visning', '') + adress)
+      // Appen försöker själv två gånger till innan den säger något.
+      await p.getByRole('button', { name: 'Försök igen' }).waitFor({ timeout: 10000 }).catch(() => {})
       const t = await p.locator('main, body').first().innerText()
-      ok(/Styrsam fick inget svar/.test(t) && !/hittades inte|Länken fungerar inte|fetch/i.test(t) && await p.getByRole('button', { name: 'Försök igen' }).count() > 0, `utan nät säger ${vad} att nätet brast, och erbjuder ett nytt försök`)
+      ok(/Styrsam fick inget svar/.test(t) && !/hittades inte|Länken fungerar inte|fetch|två gånger/i.test(t) && await p.getByRole('button', { name: 'Försök igen' }).count() > 0, `utan nät säger ${vad} att nätet brast, och erbjuder ett nytt försök`)
       await c.close()
     }
   },

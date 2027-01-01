@@ -67,12 +67,22 @@ async function lasBilder(dukar: HTMLCanvasElement[], avbruten: () => boolean): P
   }
 }
 
-async function lasPdf(fil: File, avbruten: () => boolean): Promise<string> {
+const pdfjsKlar = async () => {
   // Den vanliga utgåvan av pdf.js kräver webbläsare från det senaste året. "legacy" har med det som äldre telefoner saknar,
   // och arbetaren byggs med samma mål som resten av appen.
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url')).default
-  const uppgift = pdfjs.getDocument({ data: new Uint8Array(await fil.arrayBuffer()), disableFontFace: true, useSystemFonts: false })
+  return pdfjs
+}
+
+// Kräver filen ett lösenord för att öppnas? Används av filkoll.ts.
+export async function arLast(fil: File): Promise<boolean> {
+  const uppgift = (await pdfjsKlar()).getDocument({ data: new Uint8Array(await fil.arrayBuffer()), disableFontFace: true, useSystemFonts: false })
+  try { await uppgift.promise; return false } catch (e) { return (e as Error).name === 'PasswordException' } finally { await uppgift.destroy().catch(() => {}) }
+}
+
+async function lasPdf(fil: File, avbruten: () => boolean): Promise<string> {
+  const uppgift = (await pdfjsKlar()).getDocument({ data: new Uint8Array(await fil.arrayBuffer()), disableFontFace: true, useSystemFonts: false })
   const pdf = await uppgift.promise
   try {
     // Första sidan har uppgifterna, sista sidan har ofta inbetalningsavin.

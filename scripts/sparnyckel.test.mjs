@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { enGang, TAPPAD } from '../src/live/sparnyckel.ts'
+import { readdirSync, readFileSync } from 'node:fs'
+import { enGang, LASER, TAPPAD } from '../src/live/sparnyckel.ts'
 
 const BAS = 'https://valv.test/rest/v1/'
 const snabbt = { pauser: [1, 1], svarstid: 40, uppkopplad: () => true }
@@ -60,4 +61,18 @@ test('hämtningar, filer och felrapporter har inget nummer', async () => {
   const sedda = []; const f = enGang(async (a, i) => { sedda.push(new Headers(i?.headers).get('x-styrsam-nyckel')); return json([]) }, snabbt)
   await f(BAS + 'lan?select=*'); await posta(f, 'rpc/rapportera_fel'); await posta(f, 'rpc/admin_driftlage'); await f('https://valv.test/storage/v1/object/x', { method: 'POST' })
   assert.deepEqual(sedda, [null, null, null, null])
+})
+
+test('det som bara läser försöker igen utan nummer, och säger inte att något kan vara sparat', async () => {
+  const anrop = [], f = enGang(async (a, i) => { anrop.push(i.headers.get('x-styrsam-nyckel')); throw new TypeError('Failed to fetch') }, snabbt)
+  await assert.rejects(posta(f, 'rpc/formular_info'), (e) => e instanceof TypeError && !e.message.includes(TAPPAD))
+  assert.deepEqual(anrop, [null, null, null])
+})
+test('varje funktion på listan över det som läser är också läsande i databasen', () => {
+  const sql = readdirSync('supabase/migrations').sort().map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n')
+  for (const namn of LASER.source.match(/rpc\\\/\(([^)]+)\)/)[1].split('|')) {
+    const delar = sql.split(new RegExp(`create (?:or replace )?function public\\.${namn}\\s*\\(`, 'i')).slice(1)
+    assert.ok(delar.length, `${namn} finns`)
+    assert.match(delar.at(-1).split(/\bas \$/)[0], /\b(stable|immutable)\b/, `${namn} ändrar inget`)
+  }
 })

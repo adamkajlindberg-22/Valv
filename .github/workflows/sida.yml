@@ -48,48 +48,9 @@ jobs:
       - run: npm ci
       - name: Prototypen
         run: npm run build
-      - name: Säkerhetskopians regler
-        run: npm run test:kopia
-      - name: Reglerna för avläsning av fakturor
-        run: npm run test:avlas
-      - name: Reglerna för kontrollrapporten
-        run: npm run test:kontroll
-      - name: Stämmans frister
-        run: npm run test:stamma
-      - name: Varningstecken på fakturor
-        run: npm run test:bedrageri
-      - name: Reglerna som läser bankens kontoutdrag
-        run: npm run test:bank
-      - name: Underlaget till förvaltningsberättelsen
-        run: npm run test:forvaltning
-      - name: Styrelsens år och förslaget till de boende
-        run: npm run test:styrelsear
-      - name: Appens bilder, klockan, bordet och tioårsplanen
-        run: npm run test:bilder
-      - name: Svar på kallelsen och beslutsförhet
-        run: npm run test:infor
-      - name: Utskriften av inspelade möten och förslaget till protokoll
-        run: npm run test:utskrift
-      - name: Kommande, kalenderfilen och föreningens lån
-        run: npm run test:kommande && npm run test:avtal
-      - name: Gissningen av sort och datum ur filnamn
-        run: npm run test:gissning
-      - name: Budgeten och årsavgiften
-        run: npm run test:budget
-      - name: Prova hur belopp tolkas
-        run: npm run test:belopp
-      - name: Jämförelsen av offerter
-        run: npm run test:offert
-      - name: Ansökningarnas räkning och besked
-        run: npm run test:ansokan
-      - name: Platserna och kön
-        run: npm run test:platser
-      - name: Beställ hjälp från ett ärende
-        run: npm run test:bestallning
-      - name: Påminnelser till en kollega
-        run: npm run test:paminnelse
-      - name: Listan till förvaltaren
-        run: npm run test:forvaltarlista
+      # Alla filer som heter något.test.mjs, så att en ny aldrig glöms bort här.
+      - name: Reglerna i appen, räkningen och säkerhetskopian
+        run: npm run test:regler
       - name: Språkvakten
         run: |
           npm i --no-save playwright

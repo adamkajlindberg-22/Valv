@@ -379,6 +379,7 @@ export async function fakturaStatus(id: string): Promise<{ status: string; sparr
 
 export const FIL_MAX = 20 * 1024 * 1024
 const FILTYPER = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp']
+const TYP_AV_NAMN: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp' }
 
 // Samma fil får samma plats om man trycker igen. Kom den första uppladdningen fram, men inte svaret, blir det ändå en enda fil,
 // och databasen känner igen att det är samma sparning.
@@ -388,11 +389,14 @@ const finnsRedan = (e: { message: string; status?: number; statusCode?: string }
 // Filen läggs under föreningens mapp med ett slumpat namn. Det ursprungliga namnet sparas aldrig i sökvägen.
 export async function laddaUpp(foreningId: string, mapp: string, fil: File): Promise<string> {
   if (fil.size > FIL_MAX) throw new Fel('Filen är större än 20 MB. Ta ett nytt foto eller dela upp pdf:en.')
-  if (fil.type && !FILTYPER.includes(fil.type)) throw new Fel('Styrsam tar emot pdf och foton. Spara filen som pdf och försök igen.')
   const slut = (fil.name.split('.').pop() ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'
+  // En del telefoner och datorer säger fel typ, eller ingen alls. Då avgör filens namn.
+  const typ = FILTYPER.includes(fil.type) ? fil.type : TYP_AV_NAMN[slut]
+  if (!typ) throw new Fel('Styrsam tar emot pdf och foton. Spara filen som pdf och försök igen.')
   const vag = plats.get(fil) ?? `${foreningId}/${mapp}/${crypto.randomUUID()}.${slut}`
   plats.set(fil, vag)
-  const { error } = await supabase.storage.from('dokument').upload(vag, fil, { contentType: fil.type || undefined, upsert: false })
+  const ratt = fil.type === typ ? fil : new File([fil], fil.name, { type: typ })
+  const { error } = await supabase.storage.from('dokument').upload(vag, ratt, { contentType: typ, upsert: false })
   if (error) {
     const e = error as { message: string; status?: number; statusCode?: string }
     if (finnsRedan(e)) return vag

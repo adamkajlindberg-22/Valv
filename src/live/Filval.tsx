@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ikon, Knapp } from '../ui'
+import { heterPdf, kollaPdf } from './filkoll'
 import { FLEST_SIDOR, nySida, sidorTillPdf, type Sida } from './sidor'
 
 // Det som ska sparas: antingen en färdig pdf eller ett eller flera foton som blir en pdf.
@@ -27,6 +28,7 @@ export async function valTillFil(v: Val): Promise<File> {
 // Själva fältet är osynligt men nåbart med tangentbordet, och ringen syns runt knappen när det har fokus.
 export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: string; val: Val; satt: (v: Val) => void }) {
   const [fel, setFel] = useState('')
+  const [varning, setVarning] = useState('')
   const [laser, setLaser] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const senaste = useRef(val)
@@ -39,11 +41,16 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
     const filer = [...(lista ?? [])]
     if (input.current) input.current.value = ''
     if (filer.length === 0) return
-    setFel('')
-    const pdfer = filer.filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+    setFel(''); setVarning('')
+    const pdfer = filer.filter(heterPdf)
     if (pdfer.length > 0) {
       if (filer.length > 1) { setFel('Välj en pdf, eller ett eller flera foton. Har ni flera dokument, tryck på Avbryt och sedan på Lägg in flera på en gång under Dokument.'); return }
-      val.sidor.forEach((s) => URL.revokeObjectURL(s.url))
+      setLaser('Läser filen')
+      const koll = await kollaPdf(pdfer[0])
+      setLaser('')
+      if (koll.fel) { setFel(koll.fel); return }
+      setVarning(koll.varning)
+      senaste.current.sidor.forEach((s) => URL.revokeObjectURL(s.url))
       satt({ pdf: pdfer[0], sidor: [] })
       return
     }
@@ -100,6 +107,7 @@ export function Filval({ etikett, hjalp, val, satt }: { etikett: string; hjalp: 
       </label>
       <span className="mt-2 block text-help text-muted">{hjalp}</span>
       {fel && <p role="alert" className="mt-2 font-bold text-err">{fel}</p>}
+      {varning && val.pdf && <p role="status" className="mt-2 flex items-start gap-2 font-bold" data-test="fil-varning"><Ikon namn="varning" className="mt-1 size-5 shrink-0" />{varning}</p>}
     </fieldset>
   )
 }

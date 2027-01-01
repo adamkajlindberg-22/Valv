@@ -7,7 +7,7 @@ const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') 
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 // Dagen i Sverige, som appen räknar den, även strax efter midnatt.
 const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
-const dagOm = (k) => iso(new Date(Date.now() + k * 864e5));
+const dagOm = (k) => iso(new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + k * 864e5));
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [1280, 900]]) {

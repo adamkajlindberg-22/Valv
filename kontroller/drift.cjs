@@ -13,7 +13,7 @@ let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 900) => p.waitForTimeout(ms);
 const dagar = (d) => new Date(Date.now() - d * 864e5).toISOString();
-const dag = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+const dag = (d) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10);
 
 (async () => {
   const b = await chromium.launch();

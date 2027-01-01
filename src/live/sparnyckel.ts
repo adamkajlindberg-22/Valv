@@ -5,6 +5,8 @@
 
 // Det här gör ingen skada om det görs om, och ska inte försöka igen i bakgrunden. Det administratören gör vaktar sig självt.
 const UTAN = /\/rest\/v1\/rpc\/(registrera_besok|rapportera_fel|inspelning_lever|admin_\w+)/
+// Det här läser bara. Det försöker igen som allt annat, men behöver inget nummer, och ingen har något att trycka på en gång till.
+export const LASER = /\/rest\/v1\/rpc\/(abonnemang_lage|ar_styrsam_admin|arendemeddelanden|boendesidan|far_hantera_roller|formular_info|inbjudan_info|min_koplats|mina_paminnelser|mitt_arende|mitt_uppdrag_utanfor|motesdokument_att_ta_bort|nyhetsmejl_antal|nyhetsmejl_lage|nyhetsmejl_status|platskoer|platslank|raderas_den|respit_till|styrelsens_epost|styrelsens_kontakt)(\?|$)/
 const MINNS_I = 30 * 60_000
 export const TAPPAD = 'sparningen kan ha kommit fram'
 const SVARSTID = 30_000
@@ -37,7 +39,8 @@ export function enGang(hamta: typeof fetch, { pauser = [700, 2200], svarstid = S
     const forra = misslyckade.get(vad)
     const nyckel = forra && Date.now() - forra.tid < MINNS_I ? forra.nyckel : crypto.randomUUID()
     const headers = new Headers(init?.headers)
-    headers.set('x-styrsam-nyckel', nyckel)
+    const laser = LASER.test(adress)
+    if (!laser) headers.set('x-styrsam-nyckel', nyckel)
 
     for (let forsok = 0; ; forsok++) {
       // Kommer inget svar alls räknas det som tappat, i stället för att knappen säger Sparar i flera minuter.
@@ -56,7 +59,7 @@ export function enGang(hamta: typeof fetch, { pauser = [700, 2200], svarstid = S
       if (forsok >= pauser.length || !uppkopplad()) {
         if (svar) return svar
         // Utan uppkoppling redan från början har inget kunnat komma fram. Annars kan det vara sparat, och det säger beskedet.
-        throw forsok === 0 && !uppkopplad() ? fel : new TypeError(`Failed to fetch, ${TAPPAD}`)
+        throw laser || (forsok === 0 && !uppkopplad()) ? fel : new TypeError(`Failed to fetch, ${TAPPAD}`)
       }
       await new Promise((klar) => setTimeout(klar, pauser[forsok]))
     }

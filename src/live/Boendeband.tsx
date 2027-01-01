@@ -41,10 +41,11 @@ export const boendeFel = felText
 
 // En länk som inte finns och ett nät som brast är två olika saker. Den som bara tappat nätet ska inte leta efter en ny länk.
 export function Laddfel({ fel, titel, igen, children }: { fel: string; titel: string; igen: () => void; children: ReactNode }) {
-  const nat = fel === INGET_SVAR
+  // felText kan lägga till en mening om att trycka igen. Den hör till knappar som sparar, inte till en sida som hämtas.
+  const nat = fel.startsWith(INGET_SVAR)
   return (
     <Boenderam forening="" titel={nat ? 'Sidan gick inte att hämta' : titel}>
-      <p>{fel}</p>
+      <p>{nat ? INGET_SVAR : fel}</p>
       {nat ? <div className="mt-5" data-test="laddfel-igen"><Knapp variant="primar" onClick={igen}>Försök igen</Knapp></div> : <p className="mt-4">{children}</p>}
     </Boenderam>
   )

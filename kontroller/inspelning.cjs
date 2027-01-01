@@ -154,7 +154,7 @@ function wav(sekunder) {
       ok((await kort.innerText()).includes('Spelas in') && await p.locator('[data-test=spela-in-presentation]').count() === 0, t('mötet är märkt som inspelat'));
       // Ett möte om en vecka som spelas in: kallelsen säger det.
       await p.getByRole('button', { name: /^Bestäm (nästa möte|ett möte till)$/ }).click(); await vanta(p, 600);
-      const sen = await p.evaluate(() => new Date(Date.now() + 7 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }));
+      const sen = await p.evaluate(() => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + 7 * 864e5).toISOString().slice(0, 10));
       await p.getByLabel('Dag', { exact: true }).fill(sen);
       await p.locator('[data-test=mote-spelas-in] input').check();
       await p.getByRole('button', { name: 'Spara mötet' }).click(); await vanta(p, 1500);

@@ -7,7 +7,7 @@ const B = 'http://localhost:4180/?visning';
 let fail = 0, n = 0;
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t); };
 const vanta = (p, ms = 700) => p.waitForTimeout(ms);
-const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+const iso = (k) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
 (async () => {
   const b = await chromium.launch();
   for (const [bredd, hojd] of [[390, 844], [820, 1100], [1280, 900]]) {

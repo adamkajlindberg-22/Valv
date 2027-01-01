@@ -11,7 +11,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const jwt = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: 'u1', exp, role: 'authenticated', aud: 'authenticated' }) + '.x';
 const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'karin@exempel.se', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
-const iso = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
+const iso = (n) => new Date(Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const tid = (n) => new Date(Date.now() + n * 864e5).toISOString();
 const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(__dirname + '/filer/' + n + '.jpg') });
 
@@ -193,6 +193,12 @@ const bild = (n) => ({ name: n + '.jpg', mimeType: 'image/jpeg', buffer: fs.read
   await p.getByRole('button', { name: 'Spara dokumentet' }).click(); await p.waitForTimeout(400);
   ok(await p.getByText('En av bilderna går inte att läsa. Ta bort den och ta fotot igen.').isVisible() && !Object.keys(uppladdat).length, 'med en trasig bild sparas inget');
   await p.locator('form li', { hasText: 'Sida 4' }).getByRole('button', { name: 'Ta bort sidan' }).click(); await p.waitForTimeout(200);
+  // Filer som inte är vad de heter, eller som ingen annan kan öppna, sägs ifrån om när de väljs.
+  const filer = (n) => require('path').join(__dirname, 'filer', n), fotona = await p.locator('form li', { hasText: /^Sida/ }).count();
+  await filfalt.setInputFiles([{ name: 'tom.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }]); await p.waitForTimeout(400);
+  ok(await p.getByText('”tom.pdf” är tom. Hämta hem den igen och välj den på nytt.').isVisible(), 'en tom fil sägs till om');
+  await filfalt.setInputFiles([{ name: 'avtal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('PK\u0003\u0004 word') }]); await p.waitForTimeout(400);
+  ok(await p.getByText(/”avtal.pdf” heter pdf men är något annat/).isVisible() && await p.locator('form li', { hasText: /^Sida/ }).count() === fotona, 'en fil som inte är en pdf tas inte emot, och fotona är kvar');
   await filfalt.setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }, bild('skarp')]); await p.waitForTimeout(400);
   ok(await p.getByText(/Välj en pdf, eller ett eller flera foton. Har ni flera dokument/).isVisible(), 'pdf och foton på en gång förklaras');
   if (process.env.BILD) await p.screenshot({ path: S + 'dok-sidor.png', fullPage: true });
