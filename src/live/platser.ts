@@ -36,6 +36,11 @@ export const antalPlatser = (slag: Slag, n: number) => `${n} ${n === 1 ? SLAG[sl
 const DYGN = 864e5
 const tid = (iso: string) => Date.parse(iso + 'T12:00:00Z')
 export const plusDagar = (iso: string, n: number) => new Date(tid(iso) + n * DYGN).toISOString().slice(0, 10)
+// Samma dag ett antal år senare. Från skottdagen blir det den sista februari, och inte den 1 mars.
+export const plusAr = (iso: string, n: number) => {
+  const [a, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(a + n, m - 1, Math.min(d, new Date(Date.UTC(a + n, m, 0)).getUTCDate()))).toISOString().slice(0, 10)
+}
 const langdag = (iso: string) => new Date(tid(iso)).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const krText = (n: number) => `${Math.round(n).toLocaleString('sv-SE').replace(/\u00a0|\u202f/g, ' ')} kronor`
 export const avgiftText = (p: Pick<Plats, 'avgift' | 'avgiftPer'>) => (p.avgift == null ? '' : p.avgift === 0 ? 'Ingen avgift' : `${krText(p.avgift)} ${p.avgiftPer === 'ar' ? 'om året' : 'i månaden'}`)

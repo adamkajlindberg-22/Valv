@@ -213,8 +213,9 @@ const dagOm = (k) => iso(new Date(Date.parse(new Date().toLocaleDateString('sv-S
     await p.getByRole('button', { name: /Ny besiktning är gjord\s*: Hissen/ }).click(); await vanta(p, 500);
     ok(await p.getByLabel('Vad som besiktades').inputValue() === 'Hissen i trapphus A' && await p.getByLabel('Vilken besiktning').inputValue() === 'hiss', t('en ny besiktning börjar från den förra'));
     await p.getByLabel('Besiktningen gjordes').fill(dagOm(0)); await vanta(p, 150);
-    const om1 = dagOm(365).slice(0, 4);
-    ok((await p.getByLabel(/^Nästa besiktning senast/).inputValue()).startsWith(om1), t('nästa dag följer dagen för besiktningen, med det vanliga intervallet'));
+    // Hissen besiktas varje år: samma dag nästa år. Från skottdagen blir det den 28 februari.
+    const om1 = `${Number(dagOm(0).slice(0, 4)) + 1}${dagOm(0).slice(4).replace('-02-29', '-02-28')}`;
+    ok(await p.getByLabel(/^Nästa besiktning senast/).inputValue() === om1, t('nästa dag följer dagen för besiktningen, med det vanliga intervallet'));
     await p.getByLabel(/^Anmärkningar/).count().then((c) => ok(c === 0, t('anmärkningar visas inte när besiktningen är utan anmärkning')));
     await p.locator('[data-test=besiktning-form] label', { hasText: 'Med anmärkningar' }).click(); await vanta(p, 200);
     await p.getByLabel(/^Anmärkningar/).fill('Dörren stänger för hårt\nSkylten i maskinrummet är oläslig');

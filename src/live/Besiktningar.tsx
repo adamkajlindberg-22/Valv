@@ -7,6 +7,7 @@ import {
 import { oppnaFil } from './hjalp'
 import { dagarTill, datumIhop as datumMedAr, felText } from './text'
 import { useVersion } from './nat'
+import { plusAr } from './platser'
 
 // Husets besiktningar: när de gjordes, när de ska göras igen, intyget och det som ska åtgärdas.
 // Intervallen är de vanliga. Föreningens egna står i det senaste protokollet från besiktningen.
@@ -23,7 +24,6 @@ export const BESIKTNING: Record<Besiktningstyp, { namn: string; forslag: string;
   annat: { namn: 'Annat', forslag: '', ar: null, hjalp: 'Välj själva när ni vill bli påminda.', lag: false },
 }
 const RESULTAT: Record<Besiktning['resultat'], string> = { utan: 'Utan anmärkning', med: 'Med anmärkningar', underkand: 'Inte godkänd' }
-const plusAr = (iso: string, ar: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + ar); return d.toISOString().slice(0, 10) }
 
 // Hur bråttom nästa besiktning är: försenad, inom 60 dagar eller längre fram.
 export const besiktningLage = (b: Besiktning): 'sen' | 'snart' | 'lugnt' | 'okant' =>

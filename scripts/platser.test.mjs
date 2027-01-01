@@ -86,3 +86,9 @@ test('texterna till den boende', () => {
   assert.equal(m.platsmening([plats(), plats({ slag: 'pplats' }), plats({ slag: 'pplats' })]), 'Föreningen har 2 p-platser och 1 garageplats att fördela.'); assert.equal(m.platsmening([]), '')
   for (const x of [t, b, m.REGELFORSLAG]) assert.doesNotMatch(x, /!/)
 })
+
+test('samma dag nästa år, också från skottdagen och till ett skottår', () => {
+  assert.equal(m.plusAr('2028-01-01', 1), '2029-01-01'); assert.equal(m.plusAr('2027-12-31', 1), '2028-12-31')
+  assert.equal(m.plusAr('2028-02-29', 1), '2029-02-28'); assert.equal(m.plusAr('2028-02-29', 4), '2032-02-29')
+  assert.equal(m.plusAr('2027-02-28', 1), '2028-02-28'); assert.equal(m.plusAr('2027-06-30', 6), '2033-06-30')
+})
