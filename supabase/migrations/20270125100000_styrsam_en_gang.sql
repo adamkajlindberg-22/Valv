@@ -12,7 +12,7 @@ create table public.sparnycklar (
   skapad timestamptz not null default now(),
   svar jsonb
 );
-comment on table public.sparnycklar is 'Nummer på sparningar som har tagits emot, och vad de svarade. Töms varje timme.';
+comment on table public.sparnycklar is 'Nummer på sparningar som har tagits emot, och vad de svarade. Tas bort efter 40 minuter.';
 create index sparnycklar_skapad on public.sparnycklar (skapad);
 alter table public.sparnycklar enable row level security;
 revoke all on public.sparnycklar from public, anon, authenticated;
@@ -107,14 +107,14 @@ end $$;
 
 create function public.rensa_sparnycklar() returns void
 language sql security definer set search_path = '' as $$
-  delete from public.sparnycklar where skapad < now() - interval '1 hour';
+  delete from public.sparnycklar where skapad < now() - interval '40 minutes';
 $$;
 revoke all on function public.rensa_sparnycklar() from public, anon, authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('styrsam-rensa-sparnycklar', '17 * * * *', 'select public.rensa_sparnycklar()');
+    perform cron.schedule('styrsam-rensa-sparnycklar', '*/10 * * * *', 'select public.rensa_sparnycklar()');
   end if;
   -- Rollen finns i Supabase. Inställningen följer inte med i en kopia av databasen, se docs/drift/sakerhetskopia.md.
   if exists (select 1 from pg_roles where rolname = 'authenticator') then

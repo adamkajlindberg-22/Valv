@@ -11,7 +11,7 @@
 # som om telefonen var på resa. Se kontroller/tid.cjs.
 set -u
 cd "$(dirname "$0")/.."
-ALLA="fokus klar samtidigt bilder formular papper nystart skydd live folj boende bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv stilla ram anmalan registrering moten nytt8 nytt9 nytt10 ekonomi meny foreningar tillganglighet inspelning oppning hemskarm drift vardag nat liggande konto utannat stor ansokningar platser bestall kollega"
+ALLA="fokus klar samtidigt halvskrivet bilder formular papper nystart skydd live folj boende bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv stilla ram anmalan registrering moten nytt8 nytt9 nytt10 ekonomi meny foreningar tillganglighet inspelning oppning hemskarm drift vardag nat liggande konto utannat stor ansokningar platser bestall kollega"
 VIKTIGAST="skydd live visning meny foreningar hemsida registrering tillganglighet"
 VAL="${*:-$ALLA}"
 [ "$VAL" = "viktigast" ] && VAL="$VIKTIGAST"

@@ -1,6 +1,7 @@
 // Håller reda på om Styrsam får svar. Allt appen hämtar och sparar går genom den här filen, så att ett enda besked
 // kan säga att kontakten är borta, på alla sidor. Utan det ser en tom lista ut som att inget väntar.
 import { useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
+import { osparadeFormular } from '../formularvakt'
 
 const missade = new Map<string, boolean>()   // adressen, och om det var en hämtning
 let omgang = 0
@@ -76,7 +77,7 @@ export function useVersion(): [number, Dispatch<SetStateAction<number>>] {
   return [egen + gemensam, setEgen]
 }
 export function startaOmhamtning() {
-  const framme = () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - senast > 60_000) hamtaOm() }
+  const framme = () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - senast > 60_000 && !osparadeFormular()) hamtaOm() }
   const rorde = () => { rort = Date.now() }
   inloggad = true
   addEventListener('click', rorde, true)

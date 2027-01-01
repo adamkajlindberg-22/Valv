@@ -18,7 +18,7 @@ Varför det behövs:
 - Efter 90 dagar tas gamla versioner och databaskopior bort för gott, så att personuppgifter inte sparas längre än så.
 - Om mer än en femtedel av filerna verkar ha försvunnit på en natt markeras inget som borttaget, och körningen slutar med fel. Det är troligare att något är fel inställt än att föreningarna har raderat allt. Filer från en förening som har raderats på sidan Styrsams drift räknas inte dit: de markeras som borttagna och försvinner efter 90 dagar.
 - Mejl som väntar på att skickas tas inte med. De innehåller privata länkar, och efter en återställning skulle de annars gå iväg en gång till.
-- Numren som gör att en sparning tas emot en enda gång tas inte heller med. De töms varje timme och behövs bara medan någon väntar på ett svar.
+- Numren som gör att en sparning tas emot en enda gång tas inte heller med. De tas bort inom en timme och behövs bara medan någon väntar på ett svar.
 - Om körningen misslyckas skickar GitHub ett mejl till den som senast ändrade filen med körschemat.
 - Inga filnamn och inget innehåll skrivs i loggen, bara antal.
 - När kopian har lyckats sparas ett kvitto i databasen (`notera_sakerhetskopia`). Sidan Styrsams drift i appen visar när den senaste kopian lyckades, och blir röd om det gått mer än ett och ett halvt dygn. Misslyckas en körning efter att databasen gick att nå sparas det också.
@@ -89,7 +89,7 @@ Utan datum hämtas det senaste. Med datum hämtas varje fil som den var vid slut
 
 **Allt, efter en olycka:**
 
-1. Skapa ett nytt projekt i Supabase i Stockholm och kör migreringarna, se README.
+1. Skapa ett nytt projekt i Supabase i Stockholm och kör migreringarna, se README. Läggs kopian in utan migreringarna saknas en inställning som hör till en roll och inte till databasen. Kör då `alter role authenticator set pgrst.db_pre_request = 'public.fore_anrop'; notify pgrst, 'reload config';` i SQL Editor. Utan den kan en sparning göras två gånger när uppkopplingen bryts.
 2. Lägg tillbaka uppgifterna från databaskopian:
    ```
    scripts/aterstall-databas.sh kopia/databas/<datum>.dump "<adressen till det nya projektet>"

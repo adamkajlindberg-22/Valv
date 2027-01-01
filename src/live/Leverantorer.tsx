@@ -324,7 +324,7 @@ function TelefonRad({ l, farSkriva, vem, klar }: { l: Leverantor; farSkriva: boo
   if (oppen) return (
     <form onSubmit={spara} noValidate className="mt-2 w-full" data-test="telefon-form">
       <Falt etikett={`Telefonnummer till ${l.namn}`} hjalp="Ta numret från avtalet eller från leverantörens webbplats, aldrig från en faktura eller ett mejl.">
-        <input className={inmatning} type="tel" inputMode="tel" autoComplete="off" value={nr} onChange={(e) => setNr(e.target.value)} />
+        <input className={inmatning} type="tel" inputMode="tel" maxLength={20} autoComplete="off" value={nr} onChange={(e) => setNr(e.target.value)} />
       </Falt>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <Knapp type="submit" disabled={sparar}>Spara numret</Knapp>

@@ -80,6 +80,11 @@ Skärmar: inloggning med BankID (simulerad), Idag, Möten med inspelning och pro
 57. `20270119100000_styrsam_abonnemanget.sql`: ändra fakturauppgifterna, säga upp, ångra och beställa igen. `admin_abonnemang`, `admin_fakturerad`, `admin_betald` och `admin_forlang_prov` för den som driver Styrsam. Radering av en förening som har slutat: `begar_radering`, `angra_radering`, beskedet en månad före (`varna_om_radering`) och `admin_radera_forening`.
 58. `20270120100000_styrsam_stangda_vagar.sql`: tre funktioner från prototypen som appen inte använder går inte längre att anropa.
 59. `20270121100000_styrsam_konton.sql`: `rensa_konton` tar varje natt bort konton tolv månader efter det sista uppdraget, och gamla inbjudningar.
+60. `20270122100000_styrsam_svensk_dag.sql`: dagen räknas efter svensk tid, också mellan midnatt och klockan två på natten.
+61. `20270123100000_styrsam_finns_inte_kvar.sql`: den som trycker på något en kollega har tagit bort får veta det.
+62. `20270124100000_styrsam_mitt_uppdrag.sql`: den vars uppdrag är slut, eller inte har börjat, får veta vilket (`mitt_uppdrag_utanfor`).
+63. `20270125100000_styrsam_en_gang.sql`: varje sparning har ett nummer och tas emot en enda gång (`fore_anrop`, `minns`, `sparnycklar`). Försvinner svaret på vägen försöker appen igen med samma nummer, se `src/live/sparnyckel.ts`. En ny funktion som ändrar något och svarar med ett värde avslutas med `return public.minns(svaret)`. Databastestet säger till om den glömmer det.
+64. `20270126100000_styrsam_samtalet.sql`: samtalet till leverantören och bekräftelsen av bankgirot är ett enda steg.
 
 ## Riktigt läge
 

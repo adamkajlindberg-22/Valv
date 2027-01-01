@@ -178,7 +178,9 @@ function SkrivNyhet({ foreningId, antal, klar }: { foreningId: string; antal: nu
   const [mejla, setMejla] = useState(false)
   const skrivet = rubrik.trim() !== '' || text.trim() !== ''
   const slang = useUtkast(`nyhet:${foreningId}`, { rubrik, text, visasTill }, skrivet)
-  useOsparat(skrivet, slang)
+  // Förslaget som Styrsam har skrivit åt en är inget att fråga om förrän man har ändrat i det.
+  const orort = !!forslag && !undan && !visasTill && rubrik === forslag.rubrik.slice(0, RUBRIK_MAX) && text === forslag.text.slice(0, TEXT_MAX)
+  useOsparat(skrivet && !orort, slang)
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
   const skicka = async (e: FormEvent) => {
