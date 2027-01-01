@@ -36,7 +36,7 @@ const tal = (t) => Number((t.match(/-?[\d ]+/g) || ['NaN']).map((x) => x.replace
 
     /* ---- budgeten ---- */
     await p.goto(B + '#idag'); await m.locator('h1').waitFor(); await p.waitForTimeout(1000);
-    const ar = await p.evaluate(() => new Date().getFullYear());
+    const ar = await p.evaluate(() => Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }).slice(0, 4)));
     await till('budget'); await m.getByRole('tab').nth(1).waitFor({ timeout: 10000 }).catch(() => {});
     ok((await text(m.locator('h1'))) === 'Budget och årsavgift' && (await m.getByRole('tab').count()) === 2, t('förra årets och årets budget finns som flikar'));
     ok((await svar()) === 'Det går ihop' && (await text()).includes('Antagen'), t('årets budget är antagen och går ihop'));

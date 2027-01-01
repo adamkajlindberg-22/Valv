@@ -34,7 +34,7 @@ const NY = 'd'.repeat(64);
     if (u.pathname === '/rest/v1/roller' && u.search.includes('forening_id')) return svara(route, 200, [
       { id: 'r2', person_id: 'p3', roll: 'ledamot', firmatecknare: false, mandat_fran: '2026-01-01', mandat_till: null, personer: { namn: 'Bertil Testberg' } },
       { id: 'r1', person_id: 'p1', roll: 'kassor', firmatecknare: true, mandat_fran: '2026-01-01', mandat_till: null, personer: { namn: 'Karin Kassör' } },
-      { id: 'r3', person_id: 'p4', roll: 'ordforande', firmatecknare: false, mandat_fran: '2025-06-01', mandat_till: `${new Date().getFullYear() + 1}-06-30`, personer: { namn: 'Olle Provsson' } },
+      { id: 'r3', person_id: 'p4', roll: 'ordforande', firmatecknare: false, mandat_fran: '2025-06-01', mandat_till: `${Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }).slice(0, 4)) + 1}-06-30`, personer: { namn: 'Olle Provsson' } },
       { id: 'r4', person_id: 'p5', roll: 'ledamot', firmatecknare: false, mandat_fran: '2024-01-01', mandat_till: '2025-06-30', personer: { namn: 'Gammal Avgången' } },
       { id: 'r5', person_id: 'p6', roll: 'boende', firmatecknare: false, mandat_fran: '2024-01-01', mandat_till: null, personer: { namn: 'Boende Exempel' } },
     ]);

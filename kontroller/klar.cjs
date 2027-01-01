@@ -265,7 +265,7 @@ const DELAR = {
 
     // Budgeten: det som är inskrivet om hur året har gått ligger kvar när budgeten öppnas och sparas igen.
     // Det prövas i oktober, för i januari finns inget att följa upp än.
-    const budgetar = new Date().getFullYear()
+    const budgetar = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }).slice(0, 4))
     s = await sida(b, { hash: 'budget', klocka: `${budgetar}-10-15T09:00:00Z` })
     const fore = await s.p.evaluate(() => document.querySelector('[data-test=folj]')?.textContent ?? '')
     await s.main.locator('.mer summary').first().click().catch(() => {})
@@ -349,7 +349,7 @@ const DELAR = {
     const glid = await s.p.evaluate(async () => {
       const url = performance.getEntriesByType('resource').map((x) => x.name).find((x) => /\/server-[^/]+\.js/.test(x)), v = await import(url)
       const f = async (vag, kropp, metod = 'POST') => { const r = await v.svara('https://visning.styrsam.invalid' + vag, { method: metod, headers: { Authorization: 'Bearer ' + v.token('u-p1'), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(kropp) }); return r.json ? r.json() : r }
-      const ar = new Date().getFullYear() + 2
+      const ar = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }).slice(0, 4)) + 2
       const ny = await f('/rest/v1/arshjul?select=id', { handelse: 'Månadens sista dag', datum: `${ar}-01-31`, upprepning: 'manadsvis', typ: 'ekonomi' })
       const id = (Array.isArray(ny) ? ny[0] : ny).id
       const ett = await f('/rest/v1/rpc/arshjul_klart', { p_uppgift: id, p_datum: `${ar}-01-31` })
