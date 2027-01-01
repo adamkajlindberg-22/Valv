@@ -7,6 +7,8 @@ import { rutinVersion } from './rutin'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useFler, useOsparat, DelaKnapp, UtkastRad, sparaVantande, vantarPaAttSparas } from '../ui'
+import { platsText } from './motesplats'
+import { Motesknapp } from './Motesknapp'
 import { hamtaUtkast, rensaUtkast, sattUtkastagare, useUtkast } from '../utkast'
 import { arVisning, supabase } from './klient'
 const Meny = lat(() => import('./Sidor').then((m) => m.Meny))
@@ -922,8 +924,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     // Ett möte i dag kan inte vänta. Det står direkt efter varningarna om fakturor, före det övriga.
     if (moteIdag) uppgifter.splice(uppgifter.filter((u) => u.id === 'sparrad' || u.id === 'bedrageri').length, 0, {
       id: 'mote-idag', sida: 'moten', knapp: 'Gå till mötet',
-      titel: `Styrelsemöte i dag klockan ${moteIdag.tid.replace(':', '.')}`,
-      text: `${moteIdag.plats ? `${moteIdag.plats}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? '. Där spelar du in mötet och börjar på protokollet' : ''}.`,
+      titel: `Styrelsemöte i dag klockan ${moteIdag.tid.replace(':', '.')}`, anslut: moteIdag.plats,
+      text: `${moteIdag.plats ? `${platsText(moteIdag.plats)}. ` : ''}Dagordningen och underlaget finns under Styrelsemöten${farSkriva ? '. Där spelar du in mötet och börjar på protokollet' : ''}.`,
     })
     if (utanKallelse) uppgifter.push({
       id: 'mote-kallelse', sida: 'moten', knapp: 'Gå till mötet',
@@ -939,7 +941,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       if (farSkriva && !svaren.some((x) => x.personId === mig.personId)) uppgifter.push({
         id: 'mote-svar', egen: true, sida: 'moten', knapp: 'Svara',
         titel: `Svara om du kommer på styrelsemötet ${dag(kallat.datum)}`,
-        text: `Mötet är ${nar}${kallat.plats ? `, ${kallat.plats}` : ''}. Hela styrelsen ser svaret, så att ni vet i god tid om mötet blir beslutsfört.`,
+        text: `Mötet är ${nar}${kallat.plats ? `, ${platsText(kallat.plats)}` : ''}. Hela styrelsen ser svaret, så att ni vet i god tid om mötet blir beslutsfört.`,
       })
       const lage = svarslage(data.sty, svaren)
       if (farSkriva && harRoll(mig, 'ordforande', 'sekreterare') && n <= 3 && lage.ordinarie > 0 && !lage.beslutsfort) uppgifter.push({
@@ -1221,6 +1223,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
                     <p className="font-bold">{u.varning && <span className="sr-only">Varning: </span>}{u.titel}</p>
                     <p className="mt-1 text-muted">{u.text}</p>
                     <div className="mt-4"><Knapp variant={i === 0 && !nystart && (!las || iRespit(ab)) ? 'primar' : undefined} onClick={() => oppna(u)}>{u.knapp}</Knapp></div>
+                    <Motesknapp plats={u.anslut} />
                   </div>
                 </div>
               </Kort>
@@ -1257,7 +1260,8 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
           {nastaMote && (
             <section aria-labelledby="idag-mote" className="ark-ruta" data-test="idag-mote">
               <h2 id="idag-mote" className="text-h4">Nästa styrelsemöte</h2>
-              <p className="mt-1">{moteRubrik(nastaMote)}{nastaMote.plats ? `, ${nastaMote.plats}` : ''}.</p>
+              <p className="mt-1">{moteRubrik(nastaMote)}{nastaMote.plats ? `, ${platsText(nastaMote.plats)}` : ''}.</p>
+              <Motesknapp plats={nastaMote.plats} rad />
               <button className="min-h-12 font-bold underline decoration-brass decoration-2 underline-offset-4" onClick={() => ga('moten')}>Se dagordningen</button>
             </section>
           )}

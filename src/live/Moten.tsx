@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { lgh } from './lgh'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, DelaKnapp, LANK_SOM_KNAPP } from '../ui'
+import { lankrad, motesplats, platsText } from './motesplats'
+import { Motesknapp } from './Motesknapp'
 import {
   hamtaAnsokningar, hamtaArenden, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaFakturor, hamtaMoten, hamtaStyrelsensEpost, lokalIdag, markeraKallelse, planeraMote, protokollForMote, taBortMote,
   attAnmala, hamtaForslag, type Forslag, hamtaDokument, hamtaInforMotet, hamtaAllaUppdrag, pagarDen, type Dok, type Handling, type InforMotet, type Ledamot,
@@ -61,7 +63,7 @@ export function kallelseText(m: { datum: string; tid: string; plats: string; dag
   const h = handlingarText(m.dagordning, handlingar)
   return [
     `Kallelse till styrelsemöte i ${forening}`, '',
-    `Dag: ${veckodag(m.datum, true)}`, `Tid: klockan ${klockan(m.tid)}`, ...(m.plats ? [`Plats: ${m.plats}`] : []), '',
+    `Dag: ${veckodag(m.datum, true)}`, `Tid: klockan ${klockan(m.tid)}`, ...(m.plats ? [`Plats: ${platsText(m.plats)}`] : []), ...(lankrad(m.plats) ? [lankrad(m.plats)] : []), '',
     'Dagordning', ...m.dagordning.map((p, i) => `${i + 1}. ${p}`), '',
     ...(h.length ? ['Handlingar', ...h, ''] : []),
     ...(m.spelasIn ? [INSPELNING_I_KALLELSEN, ''] : []),
@@ -104,7 +106,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   const kommande = planerade.filter((m) => dagarTill(m.datum) >= 0 && m.protokollStatus !== 'for_justering' && m.protokollStatus !== 'justerat')
   // Ett möte som har varit och saknar ett klart protokoll, upp till två månader bakåt.
   const attSkriva = planerade.filter((m) => dagarTill(m.datum) < 0 && dagarTill(m.datum) >= -60 && (!m.protokollStatus || m.protokollStatus === 'utkast')).reverse()
-  const senastePlats = [...(moten ?? [])].reverse().find((m) => m.plats)?.plats ?? ''
+  // En länk hör till ett enda möte, så den följer inte med till nästa.
+  const senast = [...(moten ?? [])].reverse().find((m) => m.plats)?.plats ?? '', senastePlats = motesplats(senast).lank ? '' : senast
 
   const skrivProtokoll = async (m: Mote) => {
     setArbetar(true)
@@ -180,7 +183,8 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
                 <p className="mb-2 text-help font-bold text-muted">{nr === 0 ? 'Nästa möte' : 'Mötet därefter'}</p>
                 <Kort>
                   <h2 id={`mote-${m.id}`} className="text-h3">{moteRubrik(m)}</h2>
-                  <p className="mt-1 text-muted">{m.plats ? `${m.plats}. ` : ''}{narText(m.datum)}.</p>
+                  <p className="mt-1 text-muted">{m.plats ? `${platsText(m.plats)}. ` : ''}{narText(m.datum)}.</p>
+                  <Motesknapp plats={m.plats} />
                   <p className="mt-3 flex flex-wrap gap-2">
                     {m.andratEfterKallelse ? <Markning ton="varning">Ändrat sedan kallelsen skickades {dag(m.kallelseSkickad!)}</Markning>
                       : m.kallelseSkickad ? <Markning ton="klar">Kallelsen skickades {dag(m.kallelseSkickad)}</Markning>
@@ -310,7 +314,7 @@ function MoteForm({ foreningId, mote, plats: senastePlats, vantar, klar }: {
           </div>
           <div className="mt-5">
             <Falt etikett="Plats" hjalp="Till exempel Föreningslokalen, hemma hos någon eller en länk till ett videomöte.">
-              <input className={inmatning} maxLength={200} value={plats} onChange={(e) => setPlats(e.target.value)} />
+              <input className={inmatning} maxLength={1000} value={plats} onChange={(e) => setPlats(e.target.value)} />
             </Falt>
           </div>
           <label className="mt-6 flex min-h-12 items-start gap-3" data-test="mote-spelas-in">

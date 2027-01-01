@@ -86,7 +86,7 @@ export function ForslagSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
       {svarande(f).map((l) => {
         const s = f.svar.find((x) => x.personId === l.personId)
         return (
-          <li key={l.personId} className="flex flex-wrap items-baseline gap-x-3" data-test="forslag-svar">
+          <li key={l.personId} className="flex flex-wrap items-baseline gap-x-3 [&>*]:min-w-0" data-test="forslag-svar">
             <span className="font-bold">{l.namn}{l.personId === mig.personId ? ' (du)' : ''}:</span>
             <span className={s ? (s.svar === 'nej' ? 'font-bold text-err' : '') : 'text-muted'}>{s ? SVAR[s.svar] : 'Har inte svarat'}</span>
             {s?.kommentar && <span className="text-muted">{s.kommentar}</span>}

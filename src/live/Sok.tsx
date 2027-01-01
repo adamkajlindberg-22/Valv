@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Lgh, lgh } from './lgh'
 import { inmatning, Knapp, Kort, Sidhuvud, Skelett, useApp } from '../ui'
+import { platsText } from './motesplats'
 import {
   hamtaAret, hamtaArenden, hamtaAvslutadeArenden, hamtaAvtal, hamtaBeslut, hamtaDokument, hamtaAllaFakturor, hamtaGenomfordaBeslut, hamtaLeverantorer, hamtaMoten, hamtaProtokoll, hamtaUnderhall,
   hamtaAvstamning, hamtaBesiktningar, hamtaForslag, hamtaRevisorsfragor, hamtaLan, hamtaHandelseuppgifter, hamtaArbeten, hamtaAnsokningar, hamtaPlatser, hamtaBudgetar, synsUnderFakturor, hamtaVemBetalar, lokalIdag, hamtaStyrelsen, hamtaKontakter,
@@ -51,7 +52,7 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const x of prot) ut.push({ id: 'p' + x.id, grupp: 'Protokoll', sida: 'protokoll', radId: x.id, titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
     rad: x.status === 'utkast' ? 'Utkast.' : `${x.innehall.punkter.length === 1 ? 'En punkt' : `${x.innehall.punkter.length} punkter`}.`, text: x.innehall.punkter.map((p) => `${p.rubrik} ${p.text} ${p.beslut.map((b) => b.text).join(' ')}`).join(' ') })
   for (const x of moten.filter((m) => m.planerat)) ut.push({ id: 'm' + x.id, grupp: 'Styrelsemöten', sida: 'moten', radId: x.id, titel: `Styrelsemöte ${datumMedAr(x.datum)}`,
-    rad: `${x.plats ? `${x.plats}. ` : ''}${x.dagordning.length === 1 ? 'En punkt' : `${x.dagordning.length} punkter`} på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
+    rad: `${x.plats ? `${platsText(x.plats)}. ` : ''}${x.dagordning.length === 1 ? 'En punkt' : `${x.dagordning.length} punkter`} på dagordningen.`, text: `${x.plats} ${x.dagordning.join(' ')}` })
   for (const x of dok.filter((d) => !d.borttagen)) ut.push({ id: 'd' + x.id, grupp: 'Dokument', sida: 'dokument', titel: x.titel, hitta: x.titel, rad: x.datum ? `${datumMedAr(x.datum)}.` : 'Utan datum.', text: `${x.titel} ${x.typ}` })
   for (const x of avtal) ut.push({ id: 'v' + x.id, grupp: 'Avtal', sida: 'dokument', radId: x.id, titel: `Avtalet med ${x.motpart}`, rad: `${avtalKort(x).replace(/^./, (t) => t.toUpperCase())}.`, text: x.motpart })
   for (const x of lev) ut.push({ id: 'l' + x.id, grupp: 'Leverantörer', sida: 'leverantorer', titel: x.namn, radId: x.id, hitta: x.bankgiro && !x.blockerad ? x.namn : undefined,

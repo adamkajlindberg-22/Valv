@@ -4,6 +4,8 @@
 // utom när stadgarna ska ändras eller föreningen ska upphöra eller gå ihop med en annan. En samfällighetsförening följer
 // sina stadgar. Allt räknas på hela dagar i svensk tid. Inget skickas: listan blir uppgifter i Årets uppgifter.
 
+import { lankrad, platsText } from './motesplats.ts'
+
 export type Frist = {
   id: string
   text: string
@@ -121,5 +123,5 @@ export const handlingarnaText = (s: Slag, senast: string) => (s.extra
 export function kallelseText(d: { forening: string; nar: string; plats: string | null; dagordning: string[]; motioner: { rubrik: string; inlamnadAv: string | null }[]; handlingar: string } & Slag): string {
   const motionsPunkt = d.dagordning.findIndex((p) => /motion/i.test(p))
   const punkter = d.dagordning.flatMap((p, i) => [`${i + 1}. ${p}`, ...(i === motionsPunkt ? d.motioner.map((m) => `   Motion: ${m.rubrik}${m.inlamnadAv ? `, från ${m.inlamnadAv}` : ''}`) : [])])
-  return [`Kallelse till ${stammansNamn(d)}`, '', `Medlemmarna i ${d.forening} kallas till föreningsstämma ${d.nar}${d.plats ? `, ${d.plats}` : ''}.`, '', 'Dagordning', ...punkter, '', d.handlingar, '', `Styrelsen i ${d.forening}`].join('\n')
+  return [`Kallelse till ${stammansNamn(d)}`, '', `Medlemmarna i ${d.forening} kallas till föreningsstämma ${d.nar}${d.plats ? `, ${platsText(d.plats)}` : ''}.`, ...(lankrad(d.plats) ? [lankrad(d.plats)] : []), '', 'Dagordning', ...punkter, '', d.handlingar, '', `Styrelsen i ${d.forening}`].join('\n')
 }

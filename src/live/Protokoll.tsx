@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Falt, Ikon, inmatning, Knapp, Kort, Markning, Sidhuvud, Skelett, useApp, useOsparat, Mer, UtkastRad } from '../ui'
+import { platsText } from './motesplats'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   STYRELSEROLLER, attAnmala, hamtaDokument, hamtaForslag, hamtaAllaUppdrag, hamtaInforMotet, hamtaInspelningar, hamtaMoten, hamtaProtokoll, kopplaUnderskrivet, pagarDen, protokollForMote, type Mote, lokalIdag, protokollKlart, sparaProtokoll, taBortProtokollutkast,
@@ -53,7 +54,7 @@ ${pk.beslut.map((b) => `<p class="beslut"><strong>Beslut:</strong> ${skydda(b.te
     titel: `Protokoll ${p.datum}, ${forening}`, forening, hoger: datumMedAr(p.datum),
     extra: `h2{margin-top:4.6mm}.huvud{margin-bottom:9mm}.beslut{border-left:2pt solid #A8853F;padding-left:3.5mm}.signaturer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm;margin-top:6mm}.linje{border-bottom:.8pt solid #161B24;height:10mm}.sign p{margin:1.5mm 0 0;font-size:10.5pt}`,
     kropp: `<h1>Protokoll fört vid styrelsemöte</h1>
-<p>${skydda(datumMedAr(p.datum))}${p.plats ? `, ${skydda(p.plats)}` : ''}</p>
+<p>${skydda(datumMedAr(p.datum))}${p.plats ? `, ${skydda(platsText(p.plats))}` : ''}</p>
 <p><strong>Närvarande:</strong> ${i.narvarande.length ? skydda(i.narvarande.map((id) => namn(id)).join(', ')) : 'inte angivet'}.</p>
 ${paragrafer.slice(0, -1).join('')}
 <div class="ihop">${paragrafer.at(-1) ?? ''}
@@ -101,7 +102,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const forening = mig.forening?.namn ?? 'Föreningen'
 
   if (redigerar) {
-    return <Skrivare mig={mig} foreningId={foreningId} senastePlats={(lista ?? []).find((p) => p.plats)?.plats ?? ''} styrelsen={styrelsen} alla={alla} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
+    return <Skrivare mig={mig} foreningId={foreningId} senastePlats={platsText((lista ?? []).find((p) => p.plats)?.plats)} styrelsen={styrelsen} alla={alla} oanmalda={oanmalda} protokoll={redigerar === 'ny' ? null : redigerar}
       klar={(text) => { setRedigerar(null); setVersion((v) => v + 1); if (text) meddela(text) }} skrivUt={(p) => skrivUt(p, forening, namn, meddela)} />
   }
 
@@ -453,7 +454,7 @@ function Skrivare({ mig, foreningId, senastePlats, styrelsen, alla, oanmalda, pr
         <Kort>
           <div className="grid gap-5 sm:grid-cols-2">
             <Falt etikett="Mötets datum"><input type="date" required className={inmatning} value={datum} onChange={(e) => { setDatum(e.target.value); setAndrat(true) }} /></Falt>
-            <Falt etikett="Plats" hjalp="Till exempel Föreningslokalen."><input className={inmatning} maxLength={200} value={plats} onChange={(e) => { setPlats(e.target.value); setAndrat(true) }} /></Falt>
+            <Falt etikett="Plats" hjalp="Till exempel Föreningslokalen."><input className={inmatning} maxLength={1000} value={plats} onChange={(e) => { setPlats(e.target.value); setAndrat(true) }} /></Falt>
           </div>
           <fieldset className="mt-6">
             <legend className="mb-2 font-bold">Närvarande</legend>

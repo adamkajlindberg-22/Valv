@@ -62,6 +62,28 @@ const idag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockhol
     m = await main();
     ok(m.includes('Hemma hos Erik, Lindvägen 6') && m.includes('Ändrat sedan kallelsen skickades'), t('det syns att mötet ändrades efter kallelsen'));
 
+    // Ett möte på distans: länken blir en knapp, och i texten står det videomöte i stället för adressen.
+    const LANK = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_' + 'NjM0ZTk2Y2It'.repeat(12) + '%40thread.v2/0?context=%7b%22Tid%22%3a%22' + '0'.repeat(36) + '%22%7d';
+    await p.getByRole('button', { name: 'Ändra mötet' }).click(); await vanta(p, 500);
+    await p.getByLabel(/^Plats/).fill(`Föreningslokalen eller ${LANK}`);
+    await p.getByRole('button', { name: 'Spara ändringarna' }).click(); await vanta(p, 1200);
+    m = await main();
+    const anslut = p.locator('[data-test=mote] [data-test=anslut]');
+    ok(m.includes('Föreningslokalen eller videomöte. ') && !m.includes('teams.microsoft.com'), t('platsen säger videomöte, inte hela adressen'));
+    ok(await anslut.count() === 1 && await anslut.getAttribute('href') === LANK && await anslut.getAttribute('target') === '_blank' && /noopener/.test(await anslut.getAttribute('rel')), t('hela länken öppnas i en egen flik'));
+    ok((await anslut.innerText()).startsWith('Anslut till mötet') && (await anslut.boundingBox()).height >= 44, t('knappen heter Anslut till mötet och är stor nog'));
+    ok(!(await bredare()), t('en lång länk gör inte sidan bredare'));
+    await p.getByRole('button', { name: /(Skicka|Visa) kallelsen/ }).first().click(); await vanta(p, 400);
+    const kl = await p.locator('[data-test=kallelse] pre').innerText();
+    ok(kl.includes('Plats: Föreningslokalen eller videomöte') && kl.includes(`\nAnslut till mötet: ${LANK}`), t('kallelsen har hela länken på en egen rad'));
+    await p.goto(B + '#idag'); await vanta(p, 1400);
+    const nasta = p.locator('[data-test=idag-mote]');
+    ok((await nasta.innerText()).includes('Föreningslokalen eller videomöte.') && await nasta.locator('[data-test=anslut]').getAttribute('href') === LANK, t('Idag har länken till mötet'));
+    ok(!(await main()).includes('teams.microsoft.com') && !(await bredare()), t('adressen står aldrig utskriven på Idag'));
+    await p.goto(B + '#kommande'); await vanta(p, 1400);
+    ok((await main()).includes('videomöte') && !(await main()).includes('teams.microsoft.com'), t('Kommande säger videomöte'));
+    await p.goto(B + '#moten'); await vanta(p, 1400);
+
     // Ett möte i dag: förslag på dagordning, fel utan dag, och protokollet börjar från dagordningen.
     await p.getByRole('button', { name: 'Bestäm ett möte till' }).click(); await vanta(p, 500);
     ok(/Styrsam har lagt till \d+ punkter om det som väntar på styrelsen just nu/.test(await p.locator('[data-test=mote-forslag]').innerText()), t('Styrsam säger vilka punkter som är tillagda'));

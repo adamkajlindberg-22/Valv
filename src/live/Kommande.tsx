@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Ikon, Knapp, Kort, Sidhuvud, Skelett, useApp, useFler } from '../ui'
+import { platsText } from './motesplats'
 import {
   hamtaAnsokningar, hamtaPlatser, hamtaAret, hamtaAvtal, hamtaBeslut, hamtaBesiktningar, hamtaFakturor, hamtaForslag, hamtaLan, hamtaArbeten, hamtaMoten, hamtaStammor, hamtaVemBetalar, lokalIdag, senasteBesiktningar,
   type Mig,
@@ -32,7 +33,7 @@ function Rad({ h, mig }: { h: Handelse; mig: Mig }) {
         <span className="min-w-0 flex-1">
           <span className="sr-only">{talat(h.datum)}. </span>
           <span className="block font-bold [overflow-wrap:anywhere]">{ihopBelopp(h.titel)}</span>
-          <span className="block text-muted">{h.tid ? `Klockan ${klockan(h.tid)}${h.plats ? `, ${h.plats}` : ''}. ` : ''}{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}<span className={`sm:hidden ${sen ? 'font-bold text-err' : ''}`}> {nar(h.datum).replace(/ /g, '\u00a0')}.</span></span>
+          <span className="block text-muted">{h.tid ? `Klockan ${klockan(h.tid)}${h.plats ? `, ${platsText(h.plats)}` : ''}. ` : ''}{h.text}{h.ansvarigId === mig.personId ? ' Du ansvarar.' : ''}<span className={`sm:hidden ${sen ? 'font-bold text-err' : ''}`}> {nar(h.datum).replace(/ /g, '\u00a0')}.</span></span>
         </span>
         <span className={`mt-0.5 hidden shrink-0 text-help sm:block ${sen ? 'font-bold text-err' : 'text-muted'}`}>{nar(h.datum)}</span>
         <Ikon namn={IKON[h.slag]} className="mt-0.5 hidden size-6 shrink-0 text-brass sm:block" />

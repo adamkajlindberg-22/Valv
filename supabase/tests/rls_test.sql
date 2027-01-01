@@ -6939,4 +6939,20 @@ do $$ begin
   raise notice 'ok 93: en sparning tas emot en gång, också när svaret försvann på vägen';
 end $$;
 
+-- ---------------------------------------------------------------- 94. En länk till ett videomöte som plats
+-- En riktig länk från Teams är ofta över 200 tecken och kapades förr av gränsen för platsen. Nu får den tusen.
+do $$
+declare f uuid := '20000000-0000-0000-0000-000000000ee1'; lank text := 'https://teams.microsoft.com/l/meetup-join/' || repeat('a', 300); m uuid; pr uuid;
+begin
+  perform set_config('request.headers', '{}', true);
+  m := public.planera_mote(f, null, pg_temp.idag() + 9, '18:00', lank, '["Mötet öppnas", "Mötet avslutas"]', false);
+  if (select plats from public.moten where id = m) is distinct from lank then raise exception 'FEL: länken till mötet kapades'; end if;
+  begin perform public.planera_mote(f, m, pg_temp.idag() + 9, '18:00', repeat('x', 1001), '["Mötet öppnas"]', false); raise exception 'FEL: platsen får vara hur lång som helst';
+  exception when sqlstate '22023' then null; end;
+  pr := public.spara_protokoll(f, null, pg_temp.idag(), lank, '{"narvarande":[],"punkter":[{"rubrik":"Mötet öppnas","text":"Ordföranden öppnade mötet.","beslut":[]}]}');
+  if not exists (select 1 from public.protokoll p join public.moten x on x.id = p.mote_id where p.id = pr and x.plats = lank) then raise exception 'FEL: länken i protokollet kapades'; end if;
+  if pg_get_functiondef('public.planera_stamma(uuid, uuid, text, date, time, text, jsonb, integer, date, jsonb)'::regprocedure) not like '%) > 1000 then%' then raise exception 'FEL: stämmans plats har kvar den gamla gränsen'; end if;
+  raise notice 'ok 94: en länk till ett videomöte får plats, i mötet, stämman och protokollet';
+end $$;
+
 rollback;

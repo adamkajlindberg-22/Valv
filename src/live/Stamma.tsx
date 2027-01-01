@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DelaKnapp, Falt, Ikon, inmatning, Knapp, Kort, Markning, Mer, Sidhuvud, Skelett, useApp, UtkastRad } from '../ui'
+import { lankrad, platsText } from './motesplats'
+import { Motesknapp } from './Motesknapp'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import {
   dagarFran, hamtaStammor, kallelsenSkickad, lokalIdag, planeraStamma, sparaMotion, sparaMotionsbeslut, sparaYttrande, taBortMotion, taBortStamma,
@@ -147,7 +149,7 @@ function Planera({ stamma, samfallighet, harOrdinarie, spara, avbryt }: {
     setFel(''); setSparar(true)
     try {
       await spara({ extra, datum, tid: tid.slice(0, 5), plats, kallelseVeckor: veckor, motionSistaDag: extra ? null : motion || null, dagordning: rena },
-        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `${f.text} ${klockan(tid.slice(0, 5))}${plats.trim() ? `, ${plats.trim()}` : ''}`.slice(0, 200) : f.text, datum: f.datum, typ: f.typ })))
+        frister.filter((f) => f.id !== 'kallelse-tidigast').map((f) => ({ text: f.id === 'stamma' ? `${f.text} ${klockan(tid.slice(0, 5))}${plats.trim() ? `, ${platsText(plats)}` : ''}`.slice(0, 200) : f.text, datum: f.datum, typ: f.typ })))
     } catch (err) { setFel(`Stämman sparades inte. ${felText(err)}`); setSparar(false) }
   }
 
@@ -172,7 +174,7 @@ function Planera({ stamma, samfallighet, harOrdinarie, spara, avbryt }: {
             <Falt etikett="Dag"><input type="date" required min={lokalIdag()} value={datum} onChange={(e) => setDatum(e.target.value)} className={inmatning} /></Falt>
             <Falt etikett="Klockan"><input type="time" required value={tid} onChange={(e) => setTid(e.target.value)} className={inmatning} /></Falt>
           </div>
-          <div className="mt-5"><Falt etikett="Plats" hjalp="Till exempel föreningslokalen eller en adress."><input value={plats} onChange={(e) => setPlats(e.target.value)} maxLength={200} className={inmatning} /></Falt></div>
+          <div className="mt-5"><Falt etikett="Plats" hjalp="Till exempel föreningslokalen, en adress eller en länk till ett videomöte."><input value={plats} onChange={(e) => setPlats(e.target.value)} maxLength={1000} className={inmatning} /></Falt></div>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Falt etikett="Kallelsen ska ut senast" hjalp={samfallighet ? 'Står i era stadgar. Många har två veckor.'
               : extra ? 'I lagen är det två veckor för en extra stämma, och fyra om stadgarna ska ändras.' : 'I lagen är det fyra veckor. Stadgarna får säga kortare tid, men minst två veckor.'}>
@@ -282,10 +284,10 @@ function Planerad({ stamma, foreningId, foreningNamn, samfallighet, farSkriva, a
       ? `<ul>${stamma.motioner.map((m) => `<li>Motion: ${skydda(m.rubrik)}${m.inlamnadAv ? `, från ${skydda(m.inlamnadAv)}` : ''}</li>`).join('')}</ul>` : ''}</li>`).join('')
     skrivUtPapper(flik, pappersark({
       titel: 'Kallelse till föreningsstämma', forening: foreningNamn, hoger: 'Kallelse',
-      extra: `.nar{border:.8pt solid #A8853F;border-radius:2mm;padding:5mm 6mm;margin:0 0 4mm}.nar b{display:block;font:300 18pt/1.25 "Jost Variable",Jost,sans-serif}ol{columns:1}ol>li::marker{color:#555}`,
+      extra: `.nar{border:.8pt solid #A8853F;border-radius:2mm;padding:5mm 6mm;margin:0 0 4mm}.nar b{display:block;font:300 18pt/1.25 "Jost Variable",Jost,sans-serif}.nar .lank{font-size:9pt;overflow-wrap:anywhere}ol{columns:1}ol>li::marker{color:#555}`,
       kropp: `<h1>Kallelse till ${stammansNamn(slag)}</h1>
 <p>Medlemmarna i ${skydda(foreningNamn)} kallas till föreningsstämma.</p>
-<p class="nar"><b>${skydda(nar)}</b>${stamma.plats ? skydda(stamma.plats) : ''}</p>
+<p class="nar"><b>${skydda(nar)}</b>${stamma.plats ? skydda(platsText(stamma.plats)) : ''}${lankrad(stamma.plats) ? `<br><span class="lank">${skydda(lankrad(stamma.plats))}</span>` : ''}</p>
 <h2>Dagordning</h2><ol>${punkter}</ol>
 <div class="ihop"><p>${skydda(handlingar)}</p>
 <p>Styrelsen i ${skydda(foreningNamn)}</p></div>`,
@@ -300,7 +302,8 @@ function Planerad({ stamma, foreningId, foreningNamn, samfallighet, farSkriva, a
       <Kort>
         <p className="text-help text-muted">{forbi ? 'Senaste stämman' : stamma.extra ? 'Extra stämma' : 'Nästa stämma'}</p>
         <p className="mt-1 font-serif text-h3">{nar}</p>
-        {stamma.plats && <p className="mt-1">{stamma.plats}</p>}
+        {stamma.plats && <p className="mt-1">{platsText(stamma.plats)}</p>}
+        {!forbi && <Motesknapp plats={stamma.plats} />}
         <p className="mt-2 text-muted">Stämman {forbi ? 'var' : 'är'} {narText(stamma.datum)}.</p>
         {farSkriva && !forbi && !tarBort && (
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">

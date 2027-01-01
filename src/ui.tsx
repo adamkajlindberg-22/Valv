@@ -28,6 +28,7 @@ const ikonVagar: Record<string, ReactNode> = {
   klar: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
   dokument: <><path d="M6 3h8l4 4v14H6Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,
+  video: <><rect x="3" y="6.5" width="12.5" height="11" rx="2" /><path d="m15.5 10.800 5.500-3.300v9l-5.500-3.300" /></>,
   hjul: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2" /><path d="M12 3.5v6.5" /></>,
   brev: <><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
   klocka: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,

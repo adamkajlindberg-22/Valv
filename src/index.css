@@ -144,6 +144,8 @@ body {
 }
 /* Rubriker avstavas bara när ett ord är för långt för raden: minst tolv bokstäver, och minst fem på var sida. */
 .font-serif, h1, h2, h3, h4 { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 12 5 5; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 5; }
+/* Ett rutnät får aldrig bli bredare än skärmen för att någon har klistrat in en lång länk. Då bryts länken i stället. */
+:where(.grid) > * { min-width: 0; }
 h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 500; line-height: 1.14; letter-spacing: -0.008em; text-wrap: balance; margin: 0; overflow-wrap: break-word; }
 h1 { font-weight: 400; letter-spacing: -0.015em; line-height: 1.08; }
 h2 { font-weight: 400; letter-spacing: -0.012em; }
