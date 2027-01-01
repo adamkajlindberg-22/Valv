@@ -3,7 +3,7 @@ import { Lgh } from './lgh'
 import { Ikon, inmatning, Knapp, Kort, LANK_SOM_KNAPP, Stampel, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { boendeFel, Boenderam, Laddfel, EgenLank, Mejlval, NY_LANK } from './Boendeband'
-import { andraPlatsmejl, formularForening, hamtaMinKoplats, hamtaPlatskoer, lamnaPlatsko, stallIKo, svaraOmPlats, type MinKoplats, type Platskoer } from './data'
+import { andraPlatsmejl, formularForening, hamtaMinKoplats, hamtaPlatskoer, lamnaPlatsko, lokalIdag, stallIKo, svaraOmPlats, type MinKoplats, type Platskoer } from './data'
 import { antalPlatser, krText, SLAG, type Slag } from './platser'
 import { datumIhop, gemen } from './text'
 
@@ -143,7 +143,7 @@ export function MinPlatsko({ nyckel, omigen }: { nyckel: string; omigen?: () => 
   if (fel && !k) return <Laddfel fel={fel} titel="Länken fungerar inte" igen={hamta}>Kontrollera att hela länken kom med, till exempel genom att öppna den direkt från mejlet. Fungerar det ändå inte frågar du styrelsen.</Laddfel>
   if (!k) return <Boenderam forening=""><p className="text-muted" role="status">Hämtar din plats i kön</p></Boenderam>
 
-  const s = SLAG[k.slag], p = k.plats, platsen = p ? `${s.nr} ${p.beteckning}` : '', ute = k.status === 'erbjuden' && !!k.svaraSenast && k.svaraSenast < new Date().toLocaleDateString('sv-SE')
+  const s = SLAG[k.slag], p = k.plats, platsen = p ? `${s.nr} ${p.beteckning}` : '', ute = k.status === 'erbjuden' && !!k.svaraSenast && k.svaraSenast < lokalIdag()
   const gor = async (vad: () => Promise<unknown>, text: string) => {
     setSkickar(true); setFel('')
     try { await vad(); setSteg(null); setStatus(text); await hamta() } catch (e) { setFel(boendeFel(e)) }

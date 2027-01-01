@@ -80,9 +80,9 @@ async function hamtaAlltSokbart(f: string): Promise<Traff[]> {
   for (const x of budgetar) ut.push({ id: 't' + x.id, grupp: 'Budget', sida: 'budget', titel: `Budgeten för ${x.ar}`, rad: x.antagen ? `Antagen ${datumMedAr(x.antagen)}.` : 'Ett utkast.', text: `budget ${x.ar} årsavgift avgift ${x.rader.map((r) => r.namn ?? SLAGNAMN[r.slag]).join(' ')}` })
   for (const x of hand) ut.push({ id: 'e' + x.id, grupp: 'Om något händer', sida: 'handelse', radId: x.id, titel: x.rubrik, rad: x.telefon ? `${TYPNAMN[x.typ]}.` : x.text ?? '', ring: x.telefon, text: `${x.rubrik} ${TYPNAMN[x.typ]} ${x.text ?? ''} ${x.telefon ?? ''}` })
   const LAGE: Record<string, string> = { oppet: 'Väntar på svar.', beslutat: 'Beslutat.', till_mote: 'Tas på nästa möte.', aterkallat: 'Tagen tillbaka.' }
-  for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', radId: x.id, titel: x.text, rad: `Ställd ${dag(x.skapad.slice(0, 10))}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
+  for (const x of fs) ut.push({ id: 'q' + x.id, grupp: 'Beslut mellan möten', sida: 'forslag', radId: x.id, titel: x.text, rad: `Ställd ${dag(x.skapad)}. ${LAGE[x.status]}`, text: `${x.text} ${x.bakgrund ?? ''}` })
   for (const x of rf) ut.push({ id: 'r' + x.id, grupp: 'Revisorns frågor', sida: 'revisorsfragor', radId: x.id, titel: x.text,
-    rad: `Ställd ${dag(x.stalld.slice(0, 10))}. ${x.svar ? 'Besvarad.' : 'Väntar på svar.'}`, text: `${x.text} ${x.galler ?? ''} ${x.svar ?? ''}` })
+    rad: `Ställd ${dag(x.stalld)}. ${x.svar ? 'Besvarad.' : 'Väntar på svar.'}`, text: `${x.text} ${x.galler ?? ''} ${x.svar ?? ''}` })
   for (const x of bank) ut.push({ id: 'k' + x.id, grupp: 'Utbetalningar från banken', sida: 'avstamning', radId: x.id, titel: `${x.text || 'Utbetalning utan text'}, ${kr(x.belopp)}`,
     rad: `${datumMedAr(x.datum)}.${x.forklaring ? ` ${x.forklaring}.` : ''}`, text: `${x.text} ${x.belopp} ${x.forklaring ?? ''}` })
   return ut

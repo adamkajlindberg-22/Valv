@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Ikon, Knapp, LANK_SOM_KNAPP, inmatning, Stampel } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { boendeFel as felText, Boenderam as Sida, Laddfel, Mejlval, NY_LANK } from './Boendeband'
-import { andraArendemejl, hamtaMittArende, skrivTillStyrelsen, type MittArende as Arende } from './data'
-import { dagOchTid } from './text'
+import { andraArendemejl, hamtaMittArende, lokalIdag, skrivTillStyrelsen, type MittArende as Arende } from './data'
+import { dagOchTid, datumMedAr, svDatum } from './text'
 
 // Medlemmens sida för ett ärende. Nås med den egna länken från formuläret eller mejlet, utan inloggning.
 // Visar bara det här ärendet: hur långt det har kommit och det medlemmen och styrelsen har skrivit.
@@ -11,7 +11,7 @@ import { dagOchTid } from './text'
 
 const KATEGORI: Record<string, string> = { felanmalan: 'Felanmälan', fraga: 'Fråga', storning: 'Störning', ovrigt: 'Meddelande', andrahand: 'Andrahand', renovering: 'Ombyggnad', overlatelse: 'Överlåtelse' }
 const tid = dagOchTid
-const dag = (iso: string) => new Date(iso.length > 10 ? iso : iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
+const dag = datumMedAr
 
 export function MittArende({ nyckel }: { nyckel: string }) {
   const [a, setA] = useState<Arende | null>(null)
@@ -120,8 +120,8 @@ function Ansokningslage({ a, s }: { a: Arende; s: NonNullable<Arende['ansokan']>
 }
 
 function Steg({ steg, skapad, mitten = 'Styrelsen arbetar med det', sist = 'Klart' }: { steg: number; skapad: string; mitten?: string; sist?: string }) {
-  const d = new Date(skapad), iAr = d.getFullYear() === new Date().getFullYear()   // året behövs bara när det är ett annat
-  const nar = d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', ...(iAr ? {} : { year: 'numeric' }) }).replace('.', '').replace(' ', '\u00a0')
+  const iAr = svDatum(skapad).slice(0, 4) === lokalIdag().slice(0, 4)   // året behövs bara när det är ett annat
+  const nar = new Date(skapad).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', ...(iAr ? {} : { year: 'numeric' }) }).replace('.', '').replace(' ', '\u00a0')
   const namn = [`Skickat ${nar}`, mitten, sist]
   return (
     <ol className="mt-8 grid grid-cols-3 gap-2" aria-label="Hur långt ärendet har kommit">

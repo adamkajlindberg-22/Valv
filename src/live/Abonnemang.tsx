@@ -28,7 +28,7 @@ function lageText(ab: Abonnemang): string {
   if (harSlutat(ab)) return `Föreningen sade upp Styrsam, och abonnemanget tog slut ${dag(ab.slutar ?? '')}. Styrsam är i läsläge. ${ab.raderas ? `Allt finns kvar till ${datumMedAr(ab.raderas)}` : 'Allt finns kvar'}, och ni kan beställa igen när ni vill.`
   // Uppsägningen syns överst så länge den gäller, så att alla i styrelsen vet.
   if (ab.uppsagd && (ab.lage === 'aktiv' || ab.lage === 'bestalld')) {
-    const vem = `Uppsagt ${datumMedAr(ab.uppsagd.slice(0, 10))}${ab.uppsagdAv ? ` av ${ab.uppsagdAv}` : ''}.`
+    const vem = `Uppsagt ${datumMedAr(ab.uppsagd)}${ab.uppsagdAv ? ` av ${ab.uppsagdAv}` : ''}.`
     return ab.slutar ? `${vem} Styrsam fungerar som vanligt till ${datumMedAr(ab.slutar)}.${ab.betaldTill && ab.slutar <= ab.betaldTill ? ' Ingen mer faktura kommer.' : ' En faktura till kommer, för året som börjar.'}`
       : `${vem} Fakturan för det första året kommer som vanligt, och Styrsam slutar när det året är slut.`
   }
@@ -193,7 +193,7 @@ function RaderaAllt({ ab, bestallRatt, foreningNamn, klar }: { ab: Abonnemang; b
       <div className="mt-2 max-w-prose space-y-4">
         {ab.raderingBegard ? (
           <>
-            <p>{ab.raderingBegardAv ?? 'Någon i styrelsen'} begärde {datumMedAr(ab.raderingBegard.slice(0, 10))} att allt om {foreningNamn} raderas. Det sker tidigast {datumMedAr(ab.raderas ?? '')}. Ladda ner det ni vill spara innan dess. Sedan går inget att få tillbaka.</p>
+            <p>{ab.raderingBegardAv ?? 'Någon i styrelsen'} begärde {datumMedAr(ab.raderingBegard)} att allt om {foreningNamn} raderas. Det sker tidigast {datumMedAr(ab.raderas ?? '')}. Ladda ner det ni vill spara innan dess. Sedan går inget att få tillbaka.</p>
             <FelRad text={fel} />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Knapp variant="primar" disabled={jobbar} onClick={() => gor(async () => { await angraRadering(ab.foreningId); return 'Begäran är tillbakatagen. Ingenting raderas.' })}>{jobbar ? 'Sparar' : 'Ta tillbaka begäran'}</Knapp>

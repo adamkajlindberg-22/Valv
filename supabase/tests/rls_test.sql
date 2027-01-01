@@ -15,8 +15,10 @@ end $$;
 grant execute on function public.hamta_profil(text) to anon, authenticated;
 grant execute on function public.skapa_profillank(uuid, text), public.jamfor_avtal(uuid, text) to authenticated;
 
--- Dagens datum räknas som i Sverige, precis som i funktionerna. Annars fallerar testerna kring midnatt.
-set local timezone = 'Europe/Stockholm';
+-- Testerna körs på databasens egen klocka, UTC, som i driften. Dagens datum är ändå den svenska dagen, som i appen.
+-- Förut ställde testerna om klockan till svensk tid, och då syntes det inte att funktionerna räknade på UTC.
+set local timezone = 'UTC';
+create function pg_temp.idag() returns date language sql stable as $$ select (now() at time zone 'Europe/Stockholm')::date $$;
 
 -- ---------------------------------------------------------------- testdata (som administratör)
 insert into auth.users (id) values
@@ -36,10 +38,10 @@ insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
   ('20000000-0000-0000-0000-00000000000b', 'Brf Eken', '769600-1975', 'brf', now());
 
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran, mandat_till) values
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a1', 'ordforande', true, current_date - 100, null),
-  ('20000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-0000000000b1', 'ordforande', true, current_date - 100, null),
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000c1', 'revisor', false, current_date - 100, current_date + 100),
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000d1', 'ledamot', false, current_date - 400, current_date - 1);
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a1', 'ordforande', true, pg_temp.idag() - 100, null),
+  ('20000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-0000000000b1', 'ordforande', true, pg_temp.idag() - 100, null),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000c1', 'revisor', false, pg_temp.idag() - 100, pg_temp.idag() + 100),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000d1', 'ledamot', false, pg_temp.idag() - 400, pg_temp.idag() - 1);
 
 -- En rad i varje tabell för båda föreningarna.
 do $$
@@ -279,7 +281,7 @@ grant select, insert on lank to authenticated, anon;
 insert into public.arsbokslut (forening_id, ar, boarea_bostadsratt, arsavgifter, totala_intakter, skuld, sparande, energikostnad)
   values ('20000000-0000-0000-0000-00000000000a', 2025, 2940, 2380000, 2600000, 18600000, 630000, 980000);
 insert into public.foreningsprofil (forening_id, fakta, godkand_datum)
-  values ('20000000-0000-0000-0000-00000000000a', '[{"fraga":"Pågående tvister","svar":"Inga"}]', current_date);
+  values ('20000000-0000-0000-0000-00000000000a', '[{"fraga":"Pågående tvister","svar":"Inga"}]', pg_temp.idag());
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
 do $$
@@ -426,7 +428,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   insert into lank values (nyckel);
-  update public.roller set mandat_till = current_date + 9999 where person_id = public.min_person_id();
+  update public.roller set mandat_till = pg_temp.idag() + 9999 where person_id = public.min_person_id();
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FEL: man kunde ändra sin egen roll'; end if;
   begin
@@ -584,12 +586,12 @@ begin
   insert into public.stammor (forening_id, form) values ('20000000-0000-0000-0000-00000000000a', 'hybrid') returning id into s;
   begin
     insert into public.fullmakter (forening_id, stamma_id, medlem_id, ombud_namn, utfardad, giltig_till)
-      values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', current_date, current_date + 400);
+      values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', pg_temp.idag(), pg_temp.idag() + 400);
     raise exception 'FEL: en fullmakt fick gälla längre än ett år';
   exception when check_violation then null;
   end;
   insert into public.fullmakter (forening_id, stamma_id, medlem_id, ombud_namn, giltig_till)
-    values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', current_date + 60);
+    values ('20000000-0000-0000-0000-00000000000a', s, m, 'Ombud', pg_temp.idag() + 60);
   begin
     update public.fullmakter set bankid_signerad = now() where stamma_id = s;
     raise exception 'FEL: en styrelseledamot kunde markera en fullmakt som signerad med BankID';
@@ -728,10 +730,10 @@ insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
 insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
   ('20000000-0000-0000-0000-00000000000c', 'Brf Aspen', '769600-2007', 'brf', now());
 insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000e1', 'ledamot', current_date - 100, null),
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f1', 'revisor', current_date - 100, null),
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f2', 'ledamot', current_date - 400, current_date - 1),
-  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b1', 'ordforande', current_date - 100, null);
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000e1', 'ledamot', pg_temp.idag() - 100, null),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f1', 'revisor', pg_temp.idag() - 100, null),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000f2', 'ledamot', pg_temp.idag() - 400, pg_temp.idag() - 1),
+  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b1', 'ordforande', pg_temp.idag() - 100, null);
 insert into public.medlemmar (forening_id, lagenhet, namn) values ('20000000-0000-0000-0000-00000000000a', '1206', 'Säljaren');
 create temp table forsaljning (id uuid);
 grant select, insert on forsaljning to authenticated;
@@ -743,11 +745,11 @@ declare o uuid; s uuid := (select id from public.medlemmar where lagenhet = '120
 begin
   insert into public.overlatelser (forening_id, lagenhet, saljare_medlem_id, kopare, pris, kontrakt_datum, tilltrade)
     values ('20000000-0000-0000-0000-00000000000a', '1206', s, '[{"namn":"Johanna Lund","andel":50},{"namn":"Viktor Lund","andel":50}]',
-            2450000, current_date - 4, current_date + 55)
+            2450000, pg_temp.idag() - 4, pg_temp.idag() + 55)
     returning id into o;
   insert into forsaljning values (o);
   begin
-    update public.overlatelser set status = 'beviljad', beslut_datum = current_date,
+    update public.overlatelser set status = 'beviljad', beslut_datum = pg_temp.idag(),
       beslut_signerare = array['10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000e1']::uuid[] where id = o;
     raise exception 'FEL: en inloggad ledamot kunde bevilja medlemskap utan BankID';
   exception when insufficient_privilege then null;
@@ -820,31 +822,31 @@ do $$
 declare f uuid := '20000000-0000-0000-0000-00000000000a'; n integer; r record;
 begin
   insert into public.pantsattningar (forening_id, lagenhet, panthavare, underrattad) values
-    (f, '1103', 'Mälarbanken', current_date - 60),
-    (f, '1104', 'Mälarbanken', current_date - 60),
-    (f, '1107', 'Mälarbanken', current_date - 60);
-  update public.pantsattningar set avregistrerad = current_date where lagenhet = '1107';
+    (f, '1103', 'Mälarbanken', pg_temp.idag() - 60),
+    (f, '1104', 'Mälarbanken', pg_temp.idag() - 60),
+    (f, '1107', 'Mälarbanken', pg_temp.idag() - 60);
+  update public.pantsattningar set avregistrerad = pg_temp.idag() where lagenhet = '1107';
   insert into public.avgifter (forening_id, lagenhet, typ, belopp, forfaller, betald) values
     -- 1103: mer än en månad obetald, äldsta förföll för 20 dagar sedan: banken ska varnas
-    (f, '1103', 'arsavgift', 4800, current_date - 20, null),
-    (f, '1103', 'pantsattningsavgift', 596, current_date - 20, null),
-    (f, '1103', 'arsavgift', 4800, current_date + 10, null),
+    (f, '1103', 'arsavgift', 4800, pg_temp.idag() - 20, null),
+    (f, '1103', 'pantsattningsavgift', 596, pg_temp.idag() - 20, null),
+    (f, '1103', 'arsavgift', 4800, pg_temp.idag() + 10, null),
     -- 1104: två månader obetalda men bara tio dagar sedan: inte än
-    (f, '1104', 'arsavgift', 4800, current_date - 10, null),
-    (f, '1104', 'arsavgift', 4800, current_date - 5, null),
+    (f, '1104', 'arsavgift', 4800, pg_temp.idag() - 10, null),
+    (f, '1104', 'arsavgift', 4800, pg_temp.idag() - 5, null),
     -- 1105: skuld men ingen pant. 1107: pant som är avregistrerad
-    (f, '1105', 'arsavgift', 4800, current_date - 50, null),
-    (f, '1105', 'arsavgift', 4800, current_date - 20, null),
-    (f, '1107', 'arsavgift', 4800, current_date - 50, null),
-    (f, '1107', 'arsavgift', 4800, current_date - 20, null),
+    (f, '1105', 'arsavgift', 4800, pg_temp.idag() - 50, null),
+    (f, '1105', 'arsavgift', 4800, pg_temp.idag() - 20, null),
+    (f, '1107', 'arsavgift', 4800, pg_temp.idag() - 50, null),
+    (f, '1107', 'arsavgift', 4800, pg_temp.idag() - 20, null),
     -- 1103 har också betalt en gammal avgift, som inte ska räknas
-    (f, '1103', 'arsavgift', 4800, current_date - 50, current_date - 45);
+    (f, '1103', 'arsavgift', 4800, pg_temp.idag() - 50, pg_temp.idag() - 45);
   select count(*) into n from public.pant_att_varna(f);
   select * into r from public.pant_att_varna(f);
   if n <> 1 or r.lagenhet <> '1103' or r.obetalt <> 5396 then
     raise exception 'FEL: fel lägenheter att varna banken om (% st, %, %)', n, r.lagenhet, r.obetalt;
   end if;
-  update public.pantsattningar set senast_varnad = current_date where lagenhet = '1103';
+  update public.pantsattningar set senast_varnad = pg_temp.idag() where lagenhet = '1103';
   if exists (select 1 from public.pant_att_varna(f)) then
     raise exception 'FEL: banken skulle varnas igen fast den redan fått veta';
   end if;
@@ -868,7 +870,7 @@ begin
   end if;
   begin
     insert into public.pantsattningar (forening_id, lagenhet, panthavare, underrattad)
-      values ('20000000-0000-0000-0000-00000000000a', '1101', 'Banken', current_date);
+      values ('20000000-0000-0000-0000-00000000000a', '1101', 'Banken', pg_temp.idag());
     raise exception 'FEL: revisorn kunde anteckna en pantsättning';
   exception when insufficient_privilege then null;
   end;
@@ -882,8 +884,8 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a7');
 insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
   ('10000000-0000-0000-0000-0000000000a7', '00000000-0000-0000-0000-0000000000a7', 'Per Suppleant', 'hmac-g1');
 insert into public.roller (forening_id, person_id, roll, mandat_fran) values
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a7', 'suppleant', current_date - 100);
-insert into public.attestordning (forening_id, grans, beslutad) values ('20000000-0000-0000-0000-00000000000a', 25000, current_date - 30);
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a7', 'suppleant', pg_temp.idag() - 100);
+insert into public.attestordning (forening_id, grans, beslutad) values ('20000000-0000-0000-0000-00000000000a', 25000, pg_temp.idag() - 30);
 create temp table attest (namn text, id uuid);
 grant select on attest to authenticated;
 do $$
@@ -892,21 +894,21 @@ declare f uuid := '20000000-0000-0000-0000-00000000000a';
         x uuid;
 begin
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-    values (f, l, '1001', 9400, '274-8810', current_date + 12) returning id into x;
+    values (f, l, '1001', 9400, '274-8810', pg_temp.idag() + 12) returning id into x;
   insert into attest values ('liten', x);
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-    values (f, l, '1002', 42000, '274-8810', current_date + 12) returning id into x;
+    values (f, l, '1002', 42000, '274-8810', pg_temp.idag() + 12) returning id into x;
   insert into attest values ('stor', x);
   -- Ett nytt bankgiro på en känd leverantörs faktura. Statusen som skickas med räknas inte.
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status)
-    values (f, l, '1003', 9400, '5512-0937', current_date + 12, 'attesterad') returning id into x;
+    values (f, l, '1003', 9400, '5512-0937', pg_temp.idag() + 12, 'attesterad') returning id into x;
   insert into attest values ('nytt bankgiro', x);
   if (select status from public.fakturor where id = x) <> 'sparrad' then
     raise exception 'FEL: en faktura till ett nytt bankgiro spärrades inte';
   end if;
   begin
     insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-      values (f, l, '1001', 9400, '274-8810', current_date + 12);
+      values (f, l, '1001', 9400, '274-8810', pg_temp.idag() + 12);
     raise exception 'FEL: samma faktura kunde läggas in två gånger';
   exception when unique_violation then null;
   end;
@@ -919,7 +921,7 @@ declare f uuid := '20000000-0000-0000-0000-00000000000a';
 begin
   begin
     insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-      select f, leverantor_id, '9999', 100, '111-2222', current_date from public.fakturor limit 1;
+      select f, leverantor_id, '9999', 100, '111-2222', pg_temp.idag() from public.fakturor limit 1;
     raise exception 'FEL: en ledamot kunde lägga in en egen faktura';
   exception when insufficient_privilege then null;
   end;
@@ -1065,7 +1067,7 @@ begin
     raise exception 'FEL: bankgirot blev inte det kända efter den andra ledamotens ja';
   end if;
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-    select forening_id, leverantor_id, '1004', 9400, '5512-0937', current_date + 40 from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')
+    select forening_id, leverantor_id, '1004', 9400, '5512-0937', pg_temp.idag() + 40 from public.fakturor where id = (select id from attest where namn = 'nytt bankgiro')
     returning id into x;
   if (select status from public.fakturor where id = x) <> 'att_attestera' then
     raise exception 'FEL: nästa faktura till det bekräftade bankgirot spärrades';
@@ -1092,7 +1094,7 @@ do $$
 declare f uuid := '20000000-0000-0000-0000-00000000000a'; w uuid; w2 uuid; o1 uuid; o2 uuid; o3 uuid; r record;
 begin
   insert into public.offertforfragningar (forening_id, rubrik, underlag) values (f, 'Snöröjning', 'Gården och trottoaren') returning id into w;
-  insert into public.offertforfragningar (forening_id, rubrik, sista_svarsdag) values (f, 'Trapphusmålning', current_date + 14) returning id into w2;
+  insert into public.offertforfragningar (forening_id, rubrik, sista_svarsdag) values (f, 'Trapphusmålning', pg_temp.idag() + 14) returning id into w2;
   insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris, moms) values (f, w, 'Snöab', 41000, 'exkl') returning id into o1;
   insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, w, 'Vinterservice', 48500) returning id into o2;
   insert into public.offerter (forening_id, forfragan_id, anbudsgivare, pris) values (f, w2, 'Målarna', 90000) returning id into o3;
@@ -1279,7 +1281,7 @@ begin
      or public.pris_per_ar('samfallighet', 300) <> 3600 then
     raise exception 'FEL: priset i databasen stämmer inte med src/pris.ts';
   end if;
-  if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date + 90 then
+  if (select prov_till from public.abonnemang where forening_id = '20000000-0000-0000-0000-00000000000a') <> pg_temp.idag() + 90 then
     raise exception 'FEL: en förening fick inte 90 dagars provperiod';
   end if;
   raise notice 'ok 35: priset är samma i databasen och appen, och varje förening får 90 dagars prov';
@@ -1294,7 +1296,7 @@ begin
   if public.abonnemang_lage(f) <> 'prov' then raise exception 'FEL: läget är inte prov'; end if;
   if not exists (select 1 from public.abonnemang where forening_id = f) then raise exception 'FEL: ledamoten ser inte abonnemanget'; end if;
   begin
-    update public.abonnemang set betald_till = current_date + 1000 where forening_id = f;
+    update public.abonnemang set betald_till = pg_temp.idag() + 1000 where forening_id = f;
     raise exception 'FEL: en ledamot kunde ändra abonnemanget';
   exception when insufficient_privilege then null;
   end;
@@ -1323,7 +1325,7 @@ end $$;
 reset role;
 
 -- 37. Läsläge när provet är slut utan beställning. Beställningen tar föreningen ur läsläget.
-update public.abonnemang set prov_till = current_date - 1 where forening_id = '20000000-0000-0000-0000-00000000000a';
+update public.abonnemang set prov_till = pg_temp.idag() - 1 where forening_id = '20000000-0000-0000-0000-00000000000a';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1"}', true) \g /dev/null
 do $$
@@ -1377,11 +1379,11 @@ set local role service_role;
 do $$
 declare f uuid := '20000000-0000-0000-0000-00000000000a'; till date;
 begin
-  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 61);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, pg_temp.idag() - 100, pg_temp.idag() - 61);
   if public.abonnemang_lage(f) <> 'last' then raise exception 'FEL: läget är inte läsläge efter 60 dagar'; end if;
-  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 60);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, pg_temp.idag() - 100, pg_temp.idag() - 60);
   if public.abonnemang_lage(f) <> 'obetald' then raise exception 'FEL: läget är inte obetald inom 60 dagar'; end if;
-  perform public.markera_fakturerad(f, 'V-1001', 4375, current_date - 100, current_date - 61);
+  perform public.markera_fakturerad(f, 'V-1001', 4375, pg_temp.idag() - 100, pg_temp.idag() - 61);
 end $$;
 reset role;
 set local role authenticated;
@@ -1397,7 +1399,7 @@ set local role service_role;
 do $$
 declare till date := public.markera_betald('20000000-0000-0000-0000-00000000000a');
 begin
-  if till <> current_date + interval '1 year' then raise exception 'FEL: betalt till %, väntat ett år från i dag', till; end if;
+  if till <> pg_temp.idag() + interval '1 year' then raise exception 'FEL: betalt till %, väntat ett år från i dag', till; end if;
   if public.abonnemang_lage('20000000-0000-0000-0000-00000000000a') <> 'aktiv' then raise exception 'FEL: läget är inte aktiv'; end if;
   begin
     perform public.markera_betald('20000000-0000-0000-0000-00000000000a');
@@ -1405,7 +1407,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.forlang_prov('20000000-0000-0000-0000-00000000000a', current_date + 91);
+    perform public.forlang_prov('20000000-0000-0000-0000-00000000000a', pg_temp.idag() + 91);
     raise exception 'FEL: provperioden kunde bli längre än 90 dagar';
   exception when invalid_parameter_value then null;
   end;
@@ -1460,7 +1462,7 @@ do $$
 declare f uuid := (select forening from upplagd);
 begin
   if (select verifierad from public.foreningar where id = f) is null then raise exception 'FEL: föreningen blev inte kontrollerad'; end if;
-  if (select prov_till from public.abonnemang where forening_id = f) <> current_date + 75 then raise exception 'FEL: provperioden blev fel'; end if;
+  if (select prov_till from public.abonnemang where forening_id = f) <> pg_temp.idag() + 75 then raise exception 'FEL: provperioden blev fel'; end if;
   if (select pilot.lage from public.pilot_lage() pilot where pilot.forening_id = f) <> 'prov' then raise exception 'FEL: piloten syns inte i pilot_lage'; end if;
   if (select giltig_till from public.inbjudningar where forening_id = f) > now() + interval '7 days 1 minute' then
     raise exception 'FEL: ordförandens inbjudan gäller längre än sju dagar';
@@ -1502,7 +1504,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   perform public.avsluta_uppdrag((select id from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a'));
-  if (select mandat_till from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a') <> current_date - 1 then
+  if (select mandat_till from public.roller where person_id = '10000000-0000-0000-0000-0000000000e1' and forening_id = '20000000-0000-0000-0000-00000000000a') <> pg_temp.idag() - 1 then
     raise exception 'FEL: uppdraget slutade inte i går';
   end if;
 end $$;
@@ -1523,7 +1525,7 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a9');
 insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
   ('10000000-0000-0000-0000-0000000000a9', '00000000-0000-0000-0000-0000000000a9', 'Karin Kassör', 'hmac-a9');
 insert into public.roller (forening_id, person_id, roll, mandat_fran) values
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a9', 'kassor', current_date - 10);
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000000a9', 'kassor', pg_temp.idag() - 10);
 create temp table hand (namn text, id uuid);
 grant select, insert on hand to authenticated;
 set local role authenticated;
@@ -1531,26 +1533,26 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare f uuid := '20000000-0000-0000-0000-00000000000a'; x uuid;
 begin
-  x := public.lagg_in_faktura(f, 'Takfirman Nord AB', '556677-1234', 'T-55', 18400, '5050-1234', current_date + 20, f || '/fakturor/t55.jpg');
+  x := public.lagg_in_faktura(f, 'Takfirman Nord AB', '556677-1234', 'T-55', 18400, '5050-1234', pg_temp.idag() + 20, f || '/fakturor/t55.jpg');
   insert into hand values ('ny leverantör', x);
   if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: en faktura från en ny leverantör spärrades inte'; end if;
   if (select inlagd_av from public.fakturor where id = x) <> '10000000-0000-0000-0000-0000000000a1' then raise exception 'FEL: Styrsam sparade inte vem som lade in fakturan'; end if;
-  x := public.lagg_in_faktura(f, 'hissbolaget', null, '2001', 3200, '5512-0937', current_date + 20, null);
+  x := public.lagg_in_faktura(f, 'hissbolaget', null, '2001', 3200, '5512-0937', pg_temp.idag() + 20, null);
   insert into hand values ('känd leverantör', x);
   if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: en faktura till ett känt bankgiro gick inte till attest'; end if;
   if (select count(*) from public.leverantorer where forening_id = f and lower(namn) = 'hissbolaget') <> 1 then raise exception 'FEL: leverantören kändes inte igen på namnet'; end if;
   begin
-    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2001', 3200, '5512-0937', current_date + 20, null);
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2001', 3200, '5512-0937', pg_temp.idag() + 20, null);
     raise exception 'FEL: samma faktura kunde läggas in två gånger';
   exception when unique_violation then null;
   end;
   begin
-    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2002', 3200, '5512-0937', current_date + 20, '20000000-0000-0000-0000-00000000000c/x.pdf');
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2002', 3200, '5512-0937', pg_temp.idag() + 20, '20000000-0000-0000-0000-00000000000c/x.pdf');
     raise exception 'FEL: bilden kunde ligga i en annan förenings mapp';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2003', 3200, '2748810', current_date + 20, null);
+    perform public.lagg_in_faktura(f, 'Hissbolaget', null, '2003', 3200, '2748810', pg_temp.idag() + 20, null);
     raise exception 'FEL: ett felskrivet bankgiro gick igenom';
   exception when invalid_parameter_value then null;
   end;
@@ -1558,14 +1560,14 @@ end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
 do $$
 begin
-  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Revisorns firma', null, 'R-1', 100, '111-2222', current_date + 5, null);
+  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Revisorns firma', null, 'R-1', 100, '111-2222', pg_temp.idag() + 5, null);
   raise exception 'FEL: revisorn kunde lägga in en faktura';
 exception when insufficient_privilege then null;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
 do $$
 begin
-  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Fel förening', null, 'B-1', 100, '111-2222', current_date + 5, null);
+  perform public.lagg_in_faktura('20000000-0000-0000-0000-00000000000a', 'Fel förening', null, 'B-1', 100, '111-2222', pg_temp.idag() + 5, null);
   raise exception 'FEL: en annan förenings ordförande kunde lägga in en faktura';
 exception when insufficient_privilege then null;
 end $$;
@@ -1642,7 +1644,7 @@ do $$
 declare d uuid;
 begin
   insert into public.dokument (forening_id, filvag, typ, titel, datum)
-    values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a/forsakring-2027.pdf', 'forsakring', 'Försäkringsbrev 2027', current_date) returning id into d;
+    values ('20000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a/forsakring-2027.pdf', 'forsakring', 'Försäkringsbrev 2027', pg_temp.idag()) returning id into d;
   insert into hand values ('dokument', d);
   if (select uppladdad_av from public.dokument where id = d) <> '10000000-0000-0000-0000-0000000000a9' then raise exception 'FEL: Styrsam sparade inte vem som laddade upp'; end if;
   begin
@@ -1651,7 +1653,7 @@ begin
   exception when check_violation then null;
   end;
   insert into public.beslut (forening_id, beslutstext, ansvarig_person_id, uppfoljning)
-    values ('20000000-0000-0000-0000-00000000000a', 'Byta lås till cykelrummet', '10000000-0000-0000-0000-0000000000a9', current_date + 30);
+    values ('20000000-0000-0000-0000-00000000000a', 'Byta lås till cykelrummet', '10000000-0000-0000-0000-0000000000a9', pg_temp.idag() + 30);
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1"}', true) \g /dev/null
 do $$
@@ -1665,8 +1667,8 @@ begin
 end $$;
 reset role;
 -- 31 dagar efter provperioden, så att respiten för attest och svar också är slut.
-insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 31)
-  on conflict (forening_id) do update set prov_till = current_date - 31, bestalld = null, betald_till = null;
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', pg_temp.idag() - 31)
+  on conflict (forening_id) do update set prov_till = pg_temp.idag() - 31, bestalld = null, betald_till = null;
 insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000c', 'Ärende i Aspen');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
@@ -1675,7 +1677,7 @@ declare c uuid := '20000000-0000-0000-0000-00000000000c';
 begin
   if public.abonnemang_lage(c) <> 'slut' then raise exception 'FEL: Aspen är inte i läsläge'; end if;
   begin
-    perform public.lagg_in_faktura(c, 'Städbolaget', null, 'S-1', 500, '111-2222', current_date + 5, null);
+    perform public.lagg_in_faktura(c, 'Städbolaget', null, 'S-1', 500, '111-2222', pg_temp.idag() + 5, null);
     raise exception 'FEL: en faktura kunde läggas in i läsläge';
   exception when insufficient_privilege then null;
   end;
@@ -1713,7 +1715,7 @@ begin
     raise exception 'FEL: den som lade in fakturan kunde själv häva spärren';
   exception when insufficient_privilege then null;
   end;
-  x := public.lagg_in_faktura(f, 'Hissbolaget', null, '2010', 4100, '1234-5678', current_date + 20, null);
+  x := public.lagg_in_faktura(f, 'Hissbolaget', null, '2010', 4100, '1234-5678', pg_temp.idag() + 20, null);
   if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: ett ändrat bankgiro hos en känd leverantör spärrades inte'; end if;
   begin
     insert into public.dokument (forening_id, filvag, typ, titel, uppladdad_av)
@@ -1726,10 +1728,10 @@ begin
     raise exception 'FEL: en sökväg med .. gick igenom';
   exception when check_violation then null;
   end;
-  x := public.spara_dokument(f, f || '/dokument/stad.pdf', 'avtal', 'Avtal städning', current_date, 'Städbolaget Syd AB', current_date + 400, 3);
+  x := public.spara_dokument(f, f || '/dokument/stad.pdf', 'avtal', 'Avtal städning', pg_temp.idag(), 'Städbolaget Syd AB', pg_temp.idag() + 400, 3);
   if not exists (select 1 from public.avtal where dokument_id = x and motpart = 'Städbolaget Syd AB') then raise exception 'FEL: avtalet sparades inte med dokumentet'; end if;
   begin
-    perform public.spara_dokument(f, f || '/dokument/trasig.pdf', 'avtal', 'Trasigt avtal', null, '', current_date + 400, 3);
+    perform public.spara_dokument(f, f || '/dokument/trasig.pdf', 'avtal', 'Trasigt avtal', null, '', pg_temp.idag() + 400, 3);
     raise exception 'FEL: ett avtal utan motpart gick igenom';
   exception when check_violation then null;
   end;
@@ -1848,8 +1850,8 @@ reset role;
 
 -- 48. Respit i läsläget, suppleanter som attesterar, ny formulärnyckel
 reset role;
-insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', current_date - 10)
-  on conflict (forening_id) do update set prov_till = current_date - 10, bestalld = null, betald_till = null,
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-00000000000c', pg_temp.idag() - 10)
+  on conflict (forening_id) do update set prov_till = pg_temp.idag() - 10, bestalld = null, betald_till = null,
     faktura_forfaller = null, faktura_betald = null;
 create temp table resp (namn text, id uuid);
 grant select on resp to authenticated;
@@ -1859,7 +1861,7 @@ begin
   insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-00000000000c', 'Snöröjning AB', '555-0101')
     returning id into l;
   with x as (insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-    values ('20000000-0000-0000-0000-00000000000c', l, 'S-48', 900, '555-0101', current_date + 10) returning id)
+    values ('20000000-0000-0000-0000-00000000000c', l, 'S-48', 900, '555-0101', pg_temp.idag() + 10) returning id)
   insert into resp select 'faktura', id from x;
   with x as (insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-00000000000c', 'Fråga under respiten') returning id)
   insert into resp select 'ärende', id from x;
@@ -1870,7 +1872,7 @@ do $$
 declare c uuid := '20000000-0000-0000-0000-00000000000c';
 begin
   if public.abonnemang_lage(c) <> 'slut' then raise exception 'FEL: Aspen är inte i läsläge'; end if;
-  if public.respit_till(c) <> current_date + 20 then raise exception 'FEL: respiten räknas fel: %', public.respit_till(c); end if;
+  if public.respit_till(c) <> pg_temp.idag() + 20 then raise exception 'FEL: respiten räknas fel: %', public.respit_till(c); end if;
   insert into public.attester (forening_id, faktura_id)
     values (c, (select id from resp where namn = 'faktura'));
   if (select status from public.fakturor where id = (select id from resp where namn = 'faktura')) <> 'attesterad' then
@@ -1878,19 +1880,19 @@ begin
   end if;
   perform public.svara_arende((select id from resp where namn = 'ärende'), 'Vi tittar på det i veckan', 'telefon');
   begin
-    perform public.lagg_in_faktura(c, 'Ny leverantör', null, 'N-1', 100, '111-2222', current_date + 5, null);
+    perform public.lagg_in_faktura(c, 'Ny leverantör', null, 'N-1', 100, '111-2222', pg_temp.idag() + 5, null);
     raise exception 'FEL: en ny faktura kunde läggas in i läsläge';
   exception when insufficient_privilege then null;
   end;
 end $$;
 reset role;
-update public.abonnemang set prov_till = current_date - 31 where forening_id = '20000000-0000-0000-0000-00000000000c';
+update public.abonnemang set prov_till = pg_temp.idag() - 31 where forening_id = '20000000-0000-0000-0000-00000000000c';
 update public.fakturor set status = 'att_attestera' where id = (select id from resp where namn = 'faktura');
 delete from public.attester where faktura_id = (select id from resp where namn = 'faktura');
 set local role authenticated;
 do $$
 begin
-  if public.respit_till('20000000-0000-0000-0000-00000000000c') >= current_date then raise exception 'FEL: respiten tog inte slut'; end if;
+  if public.respit_till('20000000-0000-0000-0000-00000000000c') >= pg_temp.idag() then raise exception 'FEL: respiten tog inte slut'; end if;
   begin
     insert into public.attester (forening_id, faktura_id)
       values ('20000000-0000-0000-0000-00000000000c', (select id from resp where namn = 'faktura'));
@@ -1900,12 +1902,12 @@ begin
 end $$;
 -- Suppleanter attesterar bara om styrelsen beslutat det
 reset role;
-update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-00000000000c';
+update public.abonnemang set prov_till = pg_temp.idag() + 30 where forening_id = '20000000-0000-0000-0000-00000000000c';
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000b8');
 insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
   ('10000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000b8', 'Sara Suppleant', 'hmac-b8');
 insert into public.roller (forening_id, person_id, roll, mandat_fran) values
-  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b8', 'suppleant', current_date - 10);
+  ('20000000-0000-0000-0000-00000000000c', '10000000-0000-0000-0000-0000000000b8', 'suppleant', pg_temp.idag() - 10);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b8"}', true) \g /dev/null
 do $$
@@ -1977,11 +1979,11 @@ insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
 insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
   ('20000000-0000-0000-0000-00000000000d', 'Brf Dungen', '769600-2002', 'brf', now());
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50),
-  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000093', 'ledamot', false, current_date - 50),
-  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000094', 'suppleant', false, current_date - 50),
-  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000095', 'revisor', false, current_date - 50);
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000091', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000092', 'kassor', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000093', 'ledamot', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000094', 'suppleant', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-00000000000d', '10000000-0000-0000-0000-000000000095', 'revisor', false, pg_temp.idag() - 50);
 create temp table bet (namn text primary key, id uuid);
 grant select, insert, update on bet to authenticated;
 
@@ -1991,7 +1993,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare d uuid := '20000000-0000-0000-0000-00000000000d'; x uuid; lev uuid;
 begin
-  x := public.lagg_in_faktura(d, 'Städ AB', null, 'S-1', 5000, '123-4567', current_date + 10, null, '  12345 67890 ');
+  x := public.lagg_in_faktura(d, 'Städ AB', null, 'S-1', 5000, '123-4567', pg_temp.idag() + 10, null, '  12345 67890 ');
   insert into bet values ('faktura', x);
   if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: första fakturan från en ny leverantör spärrades inte'; end if;
   if (select ocr from public.fakturor where id = x) <> '12345 67890' then raise exception 'FEL: OCR-numret sparades inte rensat'; end if;
@@ -2020,7 +2022,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    update public.fakturor set betald = current_date where id = x;
+    update public.fakturor set betald = pg_temp.idag() where id = x;
     raise exception 'FEL: betald kunde skrivas direkt';
   exception when insufficient_privilege then null;
   end;
@@ -2108,7 +2110,7 @@ begin
   insert into public.attester (forening_id, faktura_id) values (d, x);
   if (select status from public.fakturor where id = x) <> 'attesterad' then raise exception 'FEL: två attester räckte inte'; end if;
   -- Nästa faktura från samma leverantör med samma bankgiro spärras inte. Det gamla anropet utan OCR fungerar.
-  y := public.lagg_in_faktura(d, 'Städ AB', null, 'S-2', 100, '123-4567', current_date + 5, null);
+  y := public.lagg_in_faktura(d, 'Städ AB', null, 'S-2', 100, '123-4567', pg_temp.idag() + 5, null);
   insert into bet values ('faktura2', y);
   if (select status from public.fakturor where id = y) <> 'att_attestera' then raise exception 'FEL: en känd leverantör spärrades'; end if;
   -- Ett förslag som tas bort försvinner helt när leverantören inte har några fakturor.
@@ -2174,7 +2176,7 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 -- I läsläget, under respiten, går det att markera som betald men inte att lägga in leverantörer.
-update public.abonnemang set prov_till = current_date - 10 where forening_id = '20000000-0000-0000-0000-00000000000d';
+update public.abonnemang set prov_till = pg_temp.idag() - 10 where forening_id = '20000000-0000-0000-0000-00000000000d';
 set local role authenticated;
 do $$
 declare d uuid := '20000000-0000-0000-0000-00000000000d';
@@ -2193,7 +2195,7 @@ begin
   raise notice 'ok 49: OCR sparas, en känd leverantör kräver två i styrelsen, fakturan släpps med två attester, och betalningen markeras av styrelsen, också under respiten';
 end $$;
 reset role;
-update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-00000000000d';
+update public.abonnemang set prov_till = pg_temp.idag() + 30 where forening_id = '20000000-0000-0000-0000-00000000000d';
 
 -- 50. Årets uppgifter: styrelsen lägger in, bara databasen bockar av och flyttar fram dagen.
 set local role authenticated;
@@ -2202,15 +2204,15 @@ do $$
 declare d uuid := '20000000-0000-0000-0000-00000000000d'; u uuid;
 begin
   insert into public.arshjul (forening_id, handelse, datum, upprepning, ansvarig_person_id)
-    values (d, 'Årsstämma', current_date - 5, 'arligen', '10000000-0000-0000-0000-000000000093') returning id into u;
+    values (d, 'Årsstämma', pg_temp.idag() - 5, 'arligen', '10000000-0000-0000-0000-000000000093') returning id into u;
   insert into bet values ('stämma', u);
   if (select typ from public.arshjul where id = u) <> 'ovrigt' then raise exception 'FEL: en ny uppgift märks som lag'; end if;
-  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Byta lås i källaren', current_date + 20, 'ingen') returning id into u;
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Byta lås i källaren', pg_temp.idag() + 20, 'ingen') returning id into u;
   insert into bet values ('lås', u);
-  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Ventilationskontroll', (current_date - interval '4 years')::date, 'vart_tredje_ar') returning id into u;
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (d, 'Ventilationskontroll', (pg_temp.idag() - interval '4 years')::date, 'vart_tredje_ar') returning id into u;
   insert into bet values ('ovk', u);
   begin
-    insert into public.arshjul (forening_id, handelse, datum, ansvarig_person_id) values (d, 'Smyg', current_date, '10000000-0000-0000-0000-0000000000a1');
+    insert into public.arshjul (forening_id, handelse, datum, ansvarig_person_id) values (d, 'Smyg', pg_temp.idag(), '10000000-0000-0000-0000-0000000000a1');
     raise exception 'FEL: en person utan uppdrag i föreningen blev ansvarig';
   exception when insufficient_privilege then null;
   end;
@@ -2220,7 +2222,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    insert into public.arshjul (forening_id, handelse, datum) values (d, '', current_date);
+    insert into public.arshjul (forening_id, handelse, datum) values (d, '', pg_temp.idag());
     raise exception 'FEL: en uppgift utan text godtogs';
   exception when check_violation then null;
   end;
@@ -2253,7 +2255,7 @@ begin
   end if;
   gammal := (select datum from public.arshjul where id = (select id from bet where namn = 'ovk'));
   n := public.arshjul_klart((select id from bet where namn = 'ovk'));
-  if n <> (gammal + interval '6 years')::date or n <= current_date then raise exception 'FEL: en försenad uppgift vart tredje år hamnade på fel dag: %', n; end if;
+  if n <> (gammal + interval '6 years')::date or n <= pg_temp.idag() then raise exception 'FEL: en försenad uppgift vart tredje år hamnade på fel dag: %', n; end if;
   n := public.arshjul_klart((select id from bet where namn = 'lås'));
   if n is not null or not (select avslutad from public.arshjul where id = (select id from bet where namn = 'lås')) then
     raise exception 'FEL: en uppgift som inte kommer tillbaka avslutades inte';
@@ -2283,12 +2285,12 @@ insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
 insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) values
   ('20000000-0000-0000-0000-0000000000f0', 'Brf Gläntan', '769600-2003', 'brf', now(), true);
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000071', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000072', 'kassor', true, current_date - 50),
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000073', 'ledamot', false, current_date - 50),
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000074', 'suppleant', false, current_date - 50),
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000075', 'revisor', false, current_date - 50),
-  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000076', 'ledamot', false, current_date - 50);
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000071', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000072', 'kassor', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000073', 'ledamot', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000074', 'suppleant', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000075', 'revisor', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-0000000000f0', '10000000-0000-0000-0000-000000000076', 'ledamot', false, pg_temp.idag() - 50);
 
 do $$
 begin
@@ -2303,7 +2305,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0'; x uuid;
 begin
-  x := public.lagg_in_faktura(g, 'Tak och Plåt AB', null, 'T-1', 8000, '555-1234', current_date + 10, null, null);
+  x := public.lagg_in_faktura(g, 'Tak och Plåt AB', null, 'T-1', 8000, '555-1234', pg_temp.idag() + 10, null, null);
   if (select status from public.fakturor where id = x) <> 'sparrad' then raise exception 'FEL: fakturan spärrades inte'; end if;
   if not public.mina_paminnelser() then raise exception 'FEL: påminnelserna är inte på från början'; end if;
   begin
@@ -2337,9 +2339,9 @@ reset role;
 -- En medlem väntar på svar, ett beslut ska följas upp av ledamoten, och en av årets uppgifter är nära.
 insert into public.arenden (forening_id, rubrik) values ('20000000-0000-0000-0000-0000000000f0', 'Trasig lampa i trapphuset');
 insert into public.beslut (forening_id, beslutstext, ansvarig_person_id, uppfoljning)
-  values ('20000000-0000-0000-0000-0000000000f0', 'Ta in offert på taket', '10000000-0000-0000-0000-000000000073', current_date + 7);
+  values ('20000000-0000-0000-0000-0000000000f0', 'Ta in offert på taket', '10000000-0000-0000-0000-000000000073', pg_temp.idag() + 7);
 insert into public.arshjul (forening_id, handelse, datum, upprepning)
-  values ('20000000-0000-0000-0000-0000000000f0', 'Årsstämma', current_date + 20, 'arligen');
+  values ('20000000-0000-0000-0000-0000000000f0', 'Årsstämma', pg_temp.idag() + 20, 'arligen');
 
 do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0'; r record; n int;
@@ -2405,11 +2407,11 @@ begin
   if exists (select 1 from public.veckobrev_rader() where person_id = '10000000-0000-0000-0000-000000000073') then
     raise exception 'FEL: den som stängt av mejlen står kvar på listan';
   end if;
-  update public.abonnemang set prov_till = current_date - 10, bestalld = null, betald_till = null where forening_id = g;
+  update public.abonnemang set prov_till = pg_temp.idag() - 10, bestalld = null, betald_till = null where forening_id = g;
   if not exists (select 1 from public.veckobrev_rader() where forening_id = g) then
     raise exception 'FEL: under respiten ska mejlen fortsätta';
   end if;
-  update public.abonnemang set prov_till = current_date - 40 where forening_id = g;
+  update public.abonnemang set prov_till = pg_temp.idag() - 40 where forening_id = g;
   if exists (select 1 from public.veckobrev_rader() where forening_id = g) then
     raise exception 'FEL: en låst förening fick fortfarande mejl';
   end if;
@@ -2418,7 +2420,7 @@ end $$;
 
 -- 52. Attestreglerna ändras av två ordinarie ledamöter, aldrig av en ensam.
 reset role;
-update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+update public.abonnemang set prov_till = pg_temp.idag() + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
 insert into public.attestordning (forening_id, grans) values ('20000000-0000-0000-0000-0000000000f0', 25000)
   on conflict (forening_id) do update set grans = 25000, suppleanter_attesterar = false;
 set local role authenticated;
@@ -2483,7 +2485,7 @@ declare a public.attestordning;
 begin
   perform public.godkann_attestregler('20000000-0000-0000-0000-0000000000f0');
   select * into a from public.attestordning where forening_id = '20000000-0000-0000-0000-0000000000f0';
-  if a.grans <> 40000 or not a.suppleanter_attesterar or a.beslut <> 'Styrelsemöte 3 december, § 6' or a.beslutad <> current_date then
+  if a.grans <> 40000 or not a.suppleanter_attesterar or a.beslut <> 'Styrelsemöte 3 december, § 6' or a.beslutad <> pg_temp.idag() then
     raise exception 'FEL: reglerna blev inte de godkända: %', a;
   end if;
   if a.foreslagen_grans is not null or a.foreslaget_av is not null then raise exception 'FEL: förslaget låg kvar efter godkännandet'; end if;
@@ -2500,7 +2502,7 @@ begin
 end $$;
 -- I läsläge går reglerna inte att ändra.
 reset role;
-update public.abonnemang set prov_till = current_date - 40 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+update public.abonnemang set prov_till = pg_temp.idag() - 40 where forening_id = '20000000-0000-0000-0000-0000000000f0';
 set local role authenticated;
 do $$
 begin
@@ -2514,7 +2516,7 @@ end $$;
 reset role;
 
 -- 53. En faktura avvisas med skäl, ett ändrat bankgiro kräver ett samtal och en andra ledamot, och det som är svårt att ta tillbaka görs av ordinarie ledamöter.
-update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+update public.abonnemang set prov_till = pg_temp.idag() + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
 insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-0000000000f0', 'Städ Syd AB', '123-4567');
 insert into public.dokument (forening_id, filvag, typ, titel, borttagen)
   values ('20000000-0000-0000-0000-0000000000f0', '20000000-0000-0000-0000-0000000000f0/dokument/gammal.pdf', 'ovrigt', 'Gammal lapp', now());
@@ -2525,9 +2527,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0';
 begin
-  insert into av values ('bytt', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-90', 6200, '987-6543', current_date + 10, null, null));
+  insert into av values ('bytt', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-90', 6200, '987-6543', pg_temp.idag() + 10, null, null));
   if (select status from public.fakturor where id = (select id from av where namn = 'bytt')) <> 'sparrad' then raise exception 'FEL: ett ändrat bankgiro spärrades inte'; end if;
-  insert into av values ('egen', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-91', 300, '123-4567', current_date + 10, null, null));
+  insert into av values ('egen', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-91', 300, '123-4567', pg_temp.idag() + 10, null, null));
   -- Kassören avvisar sin egen faktura, med skäl.
   perform public.avvisa_faktura((select id from av where namn = 'egen'), 'Fel belopp, läggs in igen');
   if (select status from public.fakturor where id = (select id from av where namn = 'egen')) <> 'avvisad' then raise exception 'FEL: den som lade in fakturan kunde inte avvisa den'; end if;
@@ -2563,7 +2565,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   -- Nästa faktura till det nya bankgirot spärras tills någon annan har sagt ja.
-  insert into av values ('nasta', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-92', 6200, '987-6543', current_date + 40, null, null));
+  insert into av values ('nasta', public.lagg_in_faktura(g, 'Städ Syd AB', null, 'S-92', 6200, '987-6543', pg_temp.idag() + 40, null, null));
   if (select status from public.fakturor where id = (select id from av where namn = 'nasta')) <> 'sparrad' then raise exception 'FEL: nästa faktura släpptes utan ett andra ja'; end if;
   -- En beslutsansvarig måste sitta i styrelsen.
   begin
@@ -2682,7 +2684,7 @@ reset role;
 -- 55. Bedrägeriskyddet: varje faktura säger vad den gäller, uppdelade fakturor kräver två attester, och en falsk faktura
 --     spärrar leverantören och varnar bankgirot för andra föreningar när en andra ordinarie ledamot har bekräftat.
 reset role;
-update public.abonnemang set prov_till = current_date + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
+update public.abonnemang set prov_till = pg_temp.idag() + 30 where forening_id = '20000000-0000-0000-0000-0000000000f0';
 insert into public.attestordning (forening_id, grans) values ('20000000-0000-0000-0000-0000000000f0', 25000)
   on conflict (forening_id) do update set grans = 25000, foreslagen_grans = null, suppleanter_attesterar = false;
 insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-0000000000f0', 'Takfirman Norr AB', '555-1111');
@@ -2699,23 +2701,23 @@ declare g uuid := '20000000-0000-0000-0000-0000000000f0';
   annat uuid := (select id from public.avtal where motpart = 'Annan förenings avtal');
 begin
   begin
-    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'avtal', annat);
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', pg_temp.idag() + 10, null, null, 'avtal', annat);
     raise exception 'FEL: en faktura kunde peka på en annan förenings avtal';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'bestallning', null, null,
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', pg_temp.idag() + 10, null, null, 'bestallning', null, null,
                                    '10000000-0000-0000-0000-000000000075');
     raise exception 'FEL: revisorn angavs som den som beställde';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', current_date + 10, null, null, 'nagot');
+    perform public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-1', 900, '555-1111', pg_temp.idag() + 10, null, null, 'nagot');
     raise exception 'FEL: ett okänt svar om vad fakturan gäller godtogs';
   exception when invalid_parameter_value then null;
   end;
   -- Ingen vet vad fakturan gäller: den spärras, och ett samtal om bankgirot släpper den inte.
-  insert into bf values ('okand', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-2', 900, '555-1111', current_date + 10, null, null, 'okand'));
+  insert into bf values ('okand', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-2', 900, '555-1111', pg_temp.idag() + 10, null, null, 'okand'));
   if (select status || '/' || sparr_typ from public.fakturor where id = (select id from bf where namn = 'okand')) <> 'sparrad/okand_grund' then
     raise exception 'FEL: en faktura som ingen beställt spärrades inte';
   end if;
@@ -2725,17 +2727,17 @@ begin
   exception when invalid_parameter_value then null;
   end;
   -- Fakturor enligt avtal och beställningar.
-  insert into bf values ('avtal', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-3', 15000, '555-1111', current_date + 10, null, null, 'avtal', eget));
-  insert into bf values ('del1', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-4', 15000, '555-1111', current_date + 10, null, null,
+  insert into bf values ('avtal', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-3', 15000, '555-1111', pg_temp.idag() + 10, null, null, 'avtal', eget));
+  insert into bf values ('del1', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-4', 15000, '555-1111', pg_temp.idag() + 10, null, null,
                                                        'bestallning', null, null, '10000000-0000-0000-0000-000000000073'));
-  insert into bf values ('del2', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-5', 15000, '555-1111', current_date + 12, null, null,
+  insert into bf values ('del2', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-5', 15000, '555-1111', pg_temp.idag() + 12, null, null,
                                                        'bestallning', null, null, '10000000-0000-0000-0000-000000000073'));
   if (select grund_avtal from public.fakturor where id = (select id from bf where namn = 'avtal')) <> eget
      or (select bestalld_av from public.fakturor where id = (select id from bf where namn = 'del1')) <> '10000000-0000-0000-0000-000000000073' then
     raise exception 'FEL: vad fakturan gäller sparades inte';
   end if;
   -- En ny leverantör som styrelsen sedan tror är falsk.
-  insert into bf values ('falsk', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-1', 4900, '777-8888', current_date + 5, null, null, 'okand'));
+  insert into bf values ('falsk', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-1', 4900, '777-8888', pg_temp.idag() + 5, null, null, 'okand'));
 end $$;
 -- Ledamoten svarar på vad fakturan gäller. Revisorn kan inte.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000075"}', true) \g /dev/null
@@ -2791,7 +2793,7 @@ do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0';
 begin
   -- Nästa faktura från den spärrade leverantören stoppas, och ett samtal släpper den inte.
-  insert into bf values ('falsk2', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-2', 4900, '777-8888', current_date + 5, null, null,
+  insert into bf values ('falsk2', public.lagg_in_faktura(g, 'Exempelregistret Norden', null, 'FR-2', 4900, '777-8888', pg_temp.idag() + 5, null, null,
                                                          'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
   if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'falsk2')) <> 'blockerad' then
     raise exception 'FEL: en spärrad leverantörs nya faktura släpptes';
@@ -2802,7 +2804,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   -- Ett okänt bankgiro i en känd leverantörs namn: bankgirot rapporteras, leverantören spärras inte.
-  insert into bf values ('kapad', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-9', 8100, '777-9999', current_date + 5, null, null,
+  insert into bf values ('kapad', public.lagg_in_faktura(g, 'Takfirman Norr AB', null, 'T-9', 8100, '777-9999', pg_temp.idag() + 5, null, null,
                                                         'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
   perform public.misstankt_bedrageri((select id from bf where namn = 'kapad'), 'Takfirman Norr AB har inte bytt bankgiro');
   if (select blockerad from public.leverantorer where forening_id = g and namn = 'Takfirman Norr AB') is not null then
@@ -2833,7 +2835,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   -- Ett annat företagsnamn med samma bankgiro stoppas.
-  insert into bf values ('varnad', public.lagg_in_faktura(g, 'Nordisk Företagskatalog', null, 'NF-1', 3200, '777-8888', current_date + 5, null, null,
+  insert into bf values ('varnad', public.lagg_in_faktura(g, 'Nordisk Företagskatalog', null, 'NF-1', 3200, '777-8888', pg_temp.idag() + 5, null, null,
                                                          'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
   if (select sparr_typ from public.fakturor where id = (select id from bf where namn = 'varnad')) <> 'varnat_bankgiro' then
     raise exception 'FEL: ett varnat bankgiro stoppades inte under ett nytt namn';
@@ -2904,9 +2906,9 @@ begin
     raise exception 'FEL: en behörighet togs bort två gånger';
   exception when invalid_parameter_value then null;
   end;
-  insert into sk values ('f1', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-1', 900, '555-2222', current_date + 10, null, null,
+  insert into sk values ('f1', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-1', 900, '555-2222', pg_temp.idag() + 10, null, null,
                                                      'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
-  insert into sk values ('f2', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-2', 800, '555-2222', current_date + 10, null, null,
+  insert into sk values ('f2', public.lagg_in_faktura(g, 'Städfirman Norr AB', null, 'S-2', 800, '555-2222', pg_temp.idag() + 10, null, null,
                                                      'bestallning', null, null, '10000000-0000-0000-0000-000000000071'));
 end $$;
 -- Revisorn läser men ändrar inte.
@@ -3018,10 +3020,10 @@ begin
     'punkter', jsonb_build_array(
       jsonb_build_object('rubrik', 'Mötets öppnande', 'text', 'Ordföranden öppnade mötet.'),
       jsonb_build_object('rubrik', 'Cykelrummet', 'text', 'Låset är trasigt.', 'beslut', jsonb_build_array(
-        jsonb_build_object('text', 'Byta lås till cykelrummet', 'ansvarig', '10000000-0000-0000-0000-000000000072', 'uppfoljning', (current_date + 14)::text),
+        jsonb_build_object('text', 'Byta lås till cykelrummet', 'ansvarig', '10000000-0000-0000-0000-000000000072', 'uppfoljning', (pg_temp.idag() + 14)::text),
         jsonb_build_object('text', 'Sätta upp en lapp om det nya låset'))),
       jsonb_build_object('rubrik', 'Avslutning', 'text', '', 'okänt', 'tas bort')));
-  pr := public.spara_protokoll(g, null, current_date, 'Föreningslokalen', innehall);
+  pr := public.spara_protokoll(g, null, pg_temp.idag(), 'Föreningslokalen', innehall);
   insert into pk values ('pr', pr);
   if (select p.innehall #>> '{punkter,2,okänt}' from public.protokoll p where p.id = pr) is not null then
     raise exception 'FEL: okända fält sparades i protokollet';
@@ -3032,12 +3034,12 @@ begin
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_protokoll(g, pr, current_date, '', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-0000000000a1'));
+    perform public.spara_protokoll(g, pr, pg_temp.idag(), '', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-0000000000a1'));
     raise exception 'FEL: en justerare utanför föreningen godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_protokoll(g, pr, current_date, '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', ''))));
+    perform public.spara_protokoll(g, pr, pg_temp.idag(), '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', ''))));
     raise exception 'FEL: en punkt utan rubrik godtogs';
   exception when invalid_parameter_value then null;
   end;
@@ -3046,7 +3048,7 @@ begin
     raise exception 'FEL: protokollet gick att ändra utan funktionen';
   exception when insufficient_privilege then null;
   end;
-  perform public.spara_protokoll(g, pr, current_date, 'Föreningslokalen', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-000000000076'));
+  perform public.spara_protokoll(g, pr, pg_temp.idag(), 'Föreningslokalen', innehall || jsonb_build_object('justerare', '10000000-0000-0000-0000-000000000076'));
   begin
     perform public.koppla_underskrivet(pr, (select id from pk where namn = 'dok'));
     raise exception 'FEL: ett utkast kopplades till ett underskrivet protokoll';
@@ -3063,7 +3065,7 @@ begin
     raise exception 'FEL: protokollet sparades inte som klart med sin text';
   end if;
   begin
-    perform public.spara_protokoll(g, pr, current_date, '', innehall);
+    perform public.spara_protokoll(g, pr, pg_temp.idag(), '', innehall);
     raise exception 'FEL: ett klart protokoll gick att ändra';
   exception when insufficient_privilege then null;
   end;
@@ -3077,7 +3079,7 @@ begin
     raise exception 'FEL: det underskrivna protokollet kopplades inte';
   end if;
   -- Ett utkast som inte blev något tas bort med sitt möte.
-  pr := public.spara_protokoll(g, null, current_date, '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', 'Prov'))));
+  pr := public.spara_protokoll(g, null, pg_temp.idag(), '', jsonb_build_object('punkter', jsonb_build_array(jsonb_build_object('rubrik', 'Prov'))));
   n := (select count(*) from public.moten where forening_id = g);
   perform public.ta_bort_protokollutkast(pr);
   if exists (select 1 from public.protokoll where id = pr) or (select count(*) from public.moten where forening_id = g) <> n - 1 then
@@ -3092,7 +3094,7 @@ begin
     raise exception 'FEL: revisorn ser inte protokollet';
   end if;
   begin
-    perform public.spara_protokoll('20000000-0000-0000-0000-0000000000f0', null, current_date, '', '{"punkter":[]}');
+    perform public.spara_protokoll('20000000-0000-0000-0000-0000000000f0', null, pg_temp.idag(), '', '{"punkter":[]}');
     raise exception 'FEL: revisorn skrev ett protokoll';
   exception when insufficient_privilege then null;
   end;
@@ -3217,7 +3219,7 @@ begin
      or (select verifierad from public.foreningar where id = g.forening) is null then
     raise exception 'FEL: föreningen lades inte upp rätt';
   end if;
-  if (select prov_till from public.abonnemang where forening_id = g.forening) <> current_date + 90 then
+  if (select prov_till from public.abonnemang where forening_id = g.forening) <> pg_temp.idag() + 90 then
     raise exception 'FEL: provperioden blev fel';
   end if;
   if (select hanterad from public.intresseanmalningar where epost = 'karin@exempel.se') is null
@@ -3293,21 +3295,21 @@ do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid; m2 uuid; pr uuid; u uuid; n int;
 begin
   begin
-    perform public.planera_mote(g, null, current_date - 1, '18:30', 'Lokalen', '["Öppnande"]');
+    perform public.planera_mote(g, null, pg_temp.idag() - 1, '18:30', 'Lokalen', '["Öppnande"]');
     raise exception 'FEL: ett möte i går gick att bestämma';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '["", "  "]');
+    perform public.planera_mote(g, null, pg_temp.idag() + 10, '18:30', 'Lokalen', '["", "  "]');
     raise exception 'FEL: en tom dagordning godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '[{"rubrik":"x"}]');
+    perform public.planera_mote(g, null, pg_temp.idag() + 10, '18:30', 'Lokalen', '[{"rubrik":"x"}]');
     raise exception 'FEL: en dagordning som inte är text godtogs';
   exception when invalid_parameter_value then null;
   end;
-  m := public.planera_mote(g, null, current_date + 10, '18:30', ' Föreningslokalen ', '["Mötets öppnande", " Ekonomi ", "", "Mötets avslutande"]');
+  m := public.planera_mote(g, null, pg_temp.idag() + 10, '18:30', ' Föreningslokalen ', '["Mötets öppnande", " Ekonomi ", "", "Mötets avslutande"]');
   insert into mt values ('m', m);
   if (select jsonb_array_length(dagordning) from public.moten where id = m) <> 3
      or (select dagordning ->> 1 from public.moten where id = m) <> 'Ekonomi'
@@ -3319,7 +3321,7 @@ begin
   perform public.markera_kallelse(m);
   if (select kallelse_skickad from public.moten where id = m) is null then raise exception 'FEL: kallelsen märktes inte som skickad'; end if;
   perform pg_sleep(0.01);
-  perform public.planera_mote(g, m, current_date + 11, '19:00', 'Föreningslokalen', '["Mötets öppnande", "Ekonomi", "Taket", "Mötets avslutande"]');
+  perform public.planera_mote(g, m, pg_temp.idag() + 11, '19:00', 'Föreningslokalen', '["Mötets öppnande", "Ekonomi", "Taket", "Mötets avslutande"]');
   if (select andrad <= kallelse_skickad from public.moten where id = m) then
     raise exception 'FEL: det syns inte att mötet ändrades efter kallelsen';
   end if;
@@ -3329,7 +3331,7 @@ begin
   exception when invalid_parameter_value then null;
   end;
   -- Mötet i dag: protokollet börjar med dagordningen, och ett andra anrop ger samma protokoll.
-  m2 := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande", "Cykelrummet", "Mötets avslutande"]');
+  m2 := public.planera_mote(g, null, pg_temp.idag(), '00:01', '', '["Mötets öppnande", "Cykelrummet", "Mötets avslutande"]');
   pr := public.protokoll_for_mote(m2);
   if public.protokoll_for_mote(m2) <> pr then raise exception 'FEL: mötet fick två protokoll'; end if;
   if (select innehall #>> '{punkter,1,rubrik}' from public.protokoll where id = pr) <> 'Cykelrummet'
@@ -3340,7 +3342,7 @@ begin
     raise exception 'FEL: protokollet börjar inte med dagordningen, ordföranden och de ordinarie ledamöterna';
   end if;
   begin
-    perform public.planera_mote(g, m2, current_date + 3, '18:00', '', '["Öppnande"]');
+    perform public.planera_mote(g, m2, pg_temp.idag() + 3, '18:00', '', '["Öppnande"]');
     raise exception 'FEL: ett möte med protokoll gick att ändra';
   exception when insufficient_privilege then null;
   end;
@@ -3389,7 +3391,7 @@ begin
     raise exception 'FEL: revisorn ser inte mötet och underhållsplanen';
   end if;
   begin
-    perform public.planera_mote(g, m, current_date + 12, '18:00', '', '["Öppnande"]');
+    perform public.planera_mote(g, m, pg_temp.idag() + 12, '18:00', '', '["Öppnande"]');
     raise exception 'FEL: revisorn ändrade mötet';
   exception when insufficient_privilege then null;
   end;
@@ -3422,7 +3424,7 @@ begin
   end if;
   if exists (select 1 from public.styrelsens_epost(g)) then raise exception 'FEL: en utomstående fick styrelsens e-postadresser'; end if;
   begin
-    perform public.planera_mote(g, null, current_date + 5, '18:00', '', '["Öppnande"]');
+    perform public.planera_mote(g, null, pg_temp.idag() + 5, '18:00', '', '["Öppnande"]');
     raise exception 'FEL: en utomstående bestämde ett möte';
   exception when insufficient_privilege then null;
   end;
@@ -3450,11 +3452,11 @@ begin
   insert into public.leverantorer (forening_id, namn, bankgiro) values (g, 'Rörjouren Norr AB', '5050-1055') returning id into l;
   -- Tre fakturor: en attesterad i tid, en som väntar på attest, och en som attesterades först efter betalningen.
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
-  values (g, l, 'F-88001', 12500, '5050-1055', current_date - 20, now() - interval '40 days') returning id into f1;
+  values (g, l, 'F-88001', 12500, '5050-1055', pg_temp.idag() - 20, now() - interval '40 days') returning id into f1;
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
-  values (g, l, 'F-88002', 3300, '5050-1055', current_date - 10, now() - interval '30 days') returning id into f2;
+  values (g, l, 'F-88002', 3300, '5050-1055', pg_temp.idag() - 10, now() - interval '30 days') returning id into f2;
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom)
-  values (g, l, 'F-88003', 7000, '5050-1055', current_date - 15, now() - interval '30 days') returning id into f3;
+  values (g, l, 'F-88003', 7000, '5050-1055', pg_temp.idag() - 15, now() - interval '30 days') returning id into f3;
   update public.fakturor set status = 'attesterad' where id in (f1, f3);
   update public.fakturor set status = 'att_attestera' where id = f2;
   alter table public.attester disable trigger user;
@@ -3480,41 +3482,41 @@ declare g uuid := '20000000-0000-0000-0000-0000000000f0'; av uuid; av2 uuid; n i
   f1 uuid := (select id from t60 where namn = 'f1'); f3 uuid := (select id from t60 where namn = 'f3');
 begin
   begin
-    perform public.spara_avstamning(g, current_date - 60, current_date, '[]');
+    perform public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), '[]');
     raise exception 'FEL: ett tomt kontoutdrag godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 90, 'belopp', 100, 'text', 'x')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), jsonb_build_array(jsonb_build_object('datum', pg_temp.idag() - 90, 'belopp', 100, 'text', 'x')));
     raise exception 'FEL: en rad utanför perioden godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', 'i går', 'belopp', 100, 'text', 'x')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), jsonb_build_array(jsonb_build_object('datum', 'i går', 'belopp', 100, 'text', 'x')));
     raise exception 'FEL: en rad med oläsligt datum godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 5, 'belopp', -100, 'text', 'x')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), jsonb_build_array(jsonb_build_object('datum', pg_temp.idag() - 5, 'belopp', -100, 'text', 'x')));
     raise exception 'FEL: en insättning godtogs som utbetalning';
   exception when invalid_parameter_value then null;
   end;
   if exists (select 1 from public.avstamningar where forening_id = g) then raise exception 'FEL: en misslyckad inläsning lämnade spår'; end if;
 
-  av := public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(
-    jsonb_build_object('datum', current_date - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001'),
-    jsonb_build_object('datum', current_date - 19, 'belopp', 12500.00, 'text', 'RORJOUREN NORR'),
-    jsonb_build_object('datum', current_date - 12, 'belopp', 3300, 'text', 'Bg 5050-1055 88002'),
-    jsonb_build_object('datum', current_date - 14, 'belopp', 7000, 'text', 'Betalning BG 9999999'),
-    jsonb_build_object('datum', current_date - 8, 'belopp', 45.5, 'text', E'Bankavgift\tmånad'),
-    jsonb_build_object('datum', current_date - 8, 'belopp', 45.5, 'text', 'Bankavgift månad'),
-    jsonb_build_object('datum', current_date - 3, 'belopp', 18000, 'text', 'Okänd mottagare')));
+  av := public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), jsonb_build_array(
+    jsonb_build_object('datum', pg_temp.idag() - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001'),
+    jsonb_build_object('datum', pg_temp.idag() - 19, 'belopp', 12500.00, 'text', 'RORJOUREN NORR'),
+    jsonb_build_object('datum', pg_temp.idag() - 12, 'belopp', 3300, 'text', 'Bg 5050-1055 88002'),
+    jsonb_build_object('datum', pg_temp.idag() - 14, 'belopp', 7000, 'text', 'Betalning BG 9999999'),
+    jsonb_build_object('datum', pg_temp.idag() - 8, 'belopp', 45.5, 'text', E'Bankavgift\tmånad'),
+    jsonb_build_object('datum', pg_temp.idag() - 8, 'belopp', 45.5, 'text', 'Bankavgift månad'),
+    jsonb_build_object('datum', pg_temp.idag() - 3, 'belopp', 18000, 'text', 'Okänd mottagare')));
   insert into t60 values ('av', av);
   select * into r from public.avstamningar where id = av;
   if r.antal <> 7 or r.nya <> 7 or r.summa <> 53391 then raise exception 'FEL: avstämningen räknade fel (%, %, %)', r.antal, r.nya, r.summa; end if;
-  select * into r from public.bankrader where avstamning_id = av and datum = current_date - 21;
+  select * into r from public.bankrader where avstamning_id = av and datum = pg_temp.idag() - 21;
   if r.utfall <> 'attesterad' or r.faktura_id <> f1 then raise exception 'FEL: betalningen av en attesterad faktura kändes inte igen (%)', r.utfall; end if;
-  select * into r from public.bankrader where avstamning_id = av and datum = current_date - 19;
+  select * into r from public.bankrader where avstamning_id = av and datum = pg_temp.idag() - 19;
   if r.utfall <> 'dubbel' or r.faktura_id <> f1 then
     raise exception 'FEL: en andra betalning av samma faktura flaggades inte som möjlig dubbelbetalning (%)', r.utfall;
   end if;
@@ -3533,14 +3535,14 @@ begin
 
   -- Samma fil igen ger inga nya rader. En fil som överlappar ger bara de nya.
   begin
-    perform public.spara_avstamning(g, current_date - 60, current_date, jsonb_build_array(
-      jsonb_build_object('datum', current_date - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 60, pg_temp.idag(), jsonb_build_array(
+      jsonb_build_object('datum', pg_temp.idag() - 21, 'belopp', 12500, 'text', 'Rörjouren F-88001')));
     raise exception 'FEL: samma utbetalning lästes in två gånger';
   exception when unique_violation then null;
   end;
-  av2 := public.spara_avstamning(g, current_date - 10, current_date, jsonb_build_array(
-    jsonb_build_object('datum', current_date - 3, 'belopp', 18000, 'text', 'Okänd mottagare'),
-    jsonb_build_object('datum', current_date - 1, 'belopp', 900, 'text', 'Swish arvode')));
+  av2 := public.spara_avstamning(g, pg_temp.idag() - 10, pg_temp.idag(), jsonb_build_array(
+    jsonb_build_object('datum', pg_temp.idag() - 3, 'belopp', 18000, 'text', 'Okänd mottagare'),
+    jsonb_build_object('datum', pg_temp.idag() - 1, 'belopp', 900, 'text', 'Swish arvode')));
   if (select nya from public.avstamningar where id = av2) <> 1 or (select count(*) from public.bankrader where forening_id = g) <> 8 then
     raise exception 'FEL: en överlappande fil gav dubbletter';
   end if;
@@ -3567,7 +3569,7 @@ begin
     raise exception 'FEL: två bankavgifter förklarades inte på en gång';
   end if;
   begin
-    insert into public.bankrader (forening_id, avstamning_id, datum, belopp, text, utfall) values (g, av, current_date, 1, 'x', 'attesterad');
+    insert into public.bankrader (forening_id, avstamning_id, datum, belopp, text, utfall) values (g, av, pg_temp.idag(), 1, 'x', 'attesterad');
     raise exception 'FEL: en rad gick att skriva direkt i tabellen';
   exception when insufficient_privilege then null;
   end;
@@ -3585,16 +3587,16 @@ declare g uuid := '20000000-0000-0000-0000-0000000000f0'; fo uuid; fo2 uuid; fo3
 begin
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
   begin
-    perform public.foresla_beslut(g, 'Köpa snöslunga', null, current_date - 1, null, null);
+    perform public.foresla_beslut(g, 'Köpa snöslunga', null, pg_temp.idag() - 1, null, null);
     raise exception 'FEL: en svarstid i går godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.foresla_beslut(g, 'Köpa snöslunga', null, current_date + 5, '10000000-0000-0000-0000-000000000075', null);
+    perform public.foresla_beslut(g, 'Köpa snöslunga', null, pg_temp.idag() + 5, '10000000-0000-0000-0000-000000000075', null);
     raise exception 'FEL: revisorn blev ansvarig för ett beslut';
   exception when invalid_parameter_value then null;
   end;
-  fo := public.foresla_beslut(g, ' Köpa en ny snöslunga för högst 9 000 kronor ', 'Den gamla gick sönder i går.', current_date + 5, jag, current_date + 30);
+  fo := public.foresla_beslut(g, ' Köpa en ny snöslunga för högst 9 000 kronor ', 'Den gamla gick sönder i går.', pg_temp.idag() + 5, jag, pg_temp.idag() + 30);
   insert into t60 values ('fo', fo);
   if (select text from public.forslag where id = fo) <> 'Köpa en ny snöslunga för högst 9 000 kronor'
      or (select svar from public.forslag_svar where forslag_id = fo and person_id = jag) <> 'ja' then
@@ -3615,7 +3617,7 @@ begin
   end;
   -- De övriga ordinarie svarar ja, en i taget. Frågan är avgjord först efter den sista.
   for p in select distinct r.person_id from public.roller r where r.forening_id = g and r.roll in ('ordforande', 'sekreterare', 'kassor', 'ledamot')
-             and r.person_id <> jag and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date) order by 1 loop
+             and r.person_id <> jag and r.mandat_fran <= pg_temp.idag() and (r.mandat_till is null or r.mandat_till >= pg_temp.idag()) order by 1 loop
     if (select status from public.forslag where id = fo) <> 'oppet' then raise exception 'FEL: frågan avgjordes innan alla hade svarat'; end if;
     perform set_config('request.jwt.claims', json_build_object('sub', (select auth_user_id from public.personer where id = p))::text, true);
     -- Den första har jäv och deltar inte. Det hindrar inte beslutet, men ska stå i protokollet.
@@ -3625,7 +3627,7 @@ begin
   select beslut_id into b from public.forslag where id = fo;
   if b is null or (select paragraf from public.beslut where id = b) <> 'Mellan möten'
      or (select ansvarig_person_id from public.beslut where id = b) <> jag
-     or (select uppfoljning from public.beslut where id = b) <> current_date + 30 then
+     or (select uppfoljning from public.beslut where id = b) <> pg_temp.idag() + 30 then
     raise exception 'FEL: beslutet mellan möten blev inte en uppföljning med ansvarig och datum';
   end if;
   begin
@@ -3636,7 +3638,7 @@ begin
 
   -- Ett nej flyttar frågan till nästa möte, direkt.
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
-  fo2 := public.foresla_beslut(g, 'Byta förvaltare', null, current_date + 5, null, null);
+  fo2 := public.foresla_beslut(g, 'Byta förvaltare', null, pg_temp.idag() + 5, null, null);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true);
   utslag := public.svara_forslag(fo2, 'nej', 'Det här vill jag prata om');
   if utslag <> 'till_mote' or (select status from public.forslag where id = fo2) <> 'till_mote'
@@ -3647,7 +3649,7 @@ begin
 
   -- Bara den som frågade eller ordföranden drar tillbaka en fråga i förtid.
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000073"}', true);
-  fo3 := public.foresla_beslut(g, 'Måla om tvättstugan', null, current_date + 5, null, null);
+  fo3 := public.foresla_beslut(g, 'Måla om tvättstugan', null, pg_temp.idag() + 5, null, null);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000072"}', true);
   begin
     perform public.avsluta_forslag(fo3, 'aterkallat');
@@ -3670,7 +3672,7 @@ do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0'; m uuid; pr uuid; inn jsonb; ny jsonb; b record;
   fo uuid := (select id from t60 where namn = 'fo'); fo2 uuid := (select id from t60 where namn = 'fo2');
 begin
-  m := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande", "Anmälan av beslut mellan möten", "Taket", "Mötets avslutande"]');
+  m := public.planera_mote(g, null, pg_temp.idag(), '00:01', '', '["Mötets öppnande", "Anmälan av beslut mellan möten", "Taket", "Mötets avslutande"]');
   pr := public.protokoll_for_mote(m);
   select innehall into inn from public.protokoll where id = pr;
   if inn -> 'anmalda' <> jsonb_build_array(fo) or position('snöslunga' in inn #>> '{punkter,1,text}') = 0
@@ -3678,14 +3680,14 @@ begin
     raise exception 'FEL: protokollet anmäler inte beslutet som fattades mellan mötena (%)', inn -> 'anmalda';
   end if;
   begin
-    perform public.spara_protokoll(g, pr, current_date, '', inn || jsonb_build_object('anmalda', jsonb_build_array(fo, fo2)));
+    perform public.spara_protokoll(g, pr, pg_temp.idag(), '', inn || jsonb_build_object('anmalda', jsonb_build_array(fo, fo2)));
     raise exception 'FEL: en fråga som inte blev ett beslut gick att anmäla i protokollet';
   exception when invalid_parameter_value then null;
   end;
   ny := jsonb_set(inn, '{punkter,2,beslut}', jsonb_build_array(jsonb_build_object('text', 'Lägga om taket under våren',
           'reservationer', jsonb_build_array(jsonb_build_object('person', '10000000-0000-0000-0000-0000000000a1', 'skal', 'x')))));
   begin
-    perform public.spara_protokoll(g, pr, current_date, '', ny);
+    perform public.spara_protokoll(g, pr, pg_temp.idag(), '', ny);
     raise exception 'FEL: en utomstående gick att skriva in som reservant';
   exception when invalid_parameter_value then null;
   end;
@@ -3693,7 +3695,7 @@ begin
           jsonb_build_array(jsonb_build_object('text', 'Lägga om taket under våren', 'reservationer', jsonb_build_array(
             jsonb_build_object('person', '10000000-0000-0000-0000-000000000076', 'skal', ' För dyrt just nu '),
             jsonb_build_object('person', '10000000-0000-0000-0000-000000000076', 'skal', 'En gång till')))));
-  perform public.spara_protokoll(g, pr, current_date, '', ny);
+  perform public.spara_protokoll(g, pr, pg_temp.idag(), '', ny);
   select innehall into inn from public.protokoll where id = pr;
   if jsonb_array_length(inn #> '{punkter,2,beslut,0,reservationer}') <> 1
      or inn #>> '{punkter,2,beslut,0,reservationer,0,skal}' <> 'För dyrt just nu'
@@ -3721,32 +3723,32 @@ declare g uuid := '20000000-0000-0000-0000-0000000000f0'; d uuid := (select id f
   bs uuid; bs2 uuid; a uuid;
 begin
   begin
-    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date + 1, null, 'utan', null, null, null, null);
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', pg_temp.idag() + 1, null, 'utan', null, null, null, null);
     raise exception 'FEL: en besiktning i morgon godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', current_date - 40, null, null, null);
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', pg_temp.idag() - 30, null, 'utan', pg_temp.idag() - 40, null, null, null);
     raise exception 'FEL: nästa besiktning före den här godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', null, null, null, '["Smutsigt don"]');
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', pg_temp.idag() - 30, null, 'utan', null, null, null, '["Smutsigt don"]');
     raise exception 'FEL: utan anmärkning, men med anmärkningar, godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', current_date - 30, null, 'utan', null, dB, null, null);
+    perform public.spara_besiktning(g, null, 'ovk', 'Ventilationen', pg_temp.idag() - 30, null, 'utan', null, dB, null, null);
     raise exception 'FEL: ett intyg från en annan förening gick att koppla';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.spara_besiktning(g, null, 'bastu', 'Bastun', current_date - 30, null, 'utan', null, null, null, null);
+    perform public.spara_besiktning(g, null, 'bastu', 'Bastun', pg_temp.idag() - 30, null, 'utan', null, null, null, null);
     raise exception 'FEL: en okänd sorts besiktning godtogs';
   exception when invalid_parameter_value then null;
   end;
   if exists (select 1 from public.besiktningar where forening_id = g) then raise exception 'FEL: en misslyckad besiktning lämnade spår'; end if;
-  bs := public.spara_besiktning(g, null, 'ovk', ' Ventilationen i hus A ', current_date - 30, 'Sotaren i Norr AB', 'med', current_date - 30 + 1095, d, null,
+  bs := public.spara_besiktning(g, null, 'ovk', ' Ventilationen i hus A ', pg_temp.idag() - 30, 'Sotaren i Norr AB', 'med', pg_temp.idag() - 30 + 1095, d, null,
           '["Smutsigt don i lägenhet 1101", "  ", "Fläkten på vinden låter"]');
   insert into t60 values ('bs', bs);
   if (select namn from public.besiktningar where id = bs) <> 'Ventilationen i hus A'
@@ -3762,12 +3764,12 @@ begin
   end if;
   perform public.anmarkning_atgardad(a, false, null);
   if (select atgardad from public.besiktningsanmarkningar where id = a) is not null then raise exception 'FEL: märkningen gick inte att ta tillbaka'; end if;
-  perform public.spara_besiktning(g, bs, 'ovk', 'Ventilationen i hus A och B', current_date - 30, null, 'med', current_date + 700, d, 'Ny tid bokad', null);
+  perform public.spara_besiktning(g, bs, 'ovk', 'Ventilationen i hus A och B', pg_temp.idag() - 30, null, 'med', pg_temp.idag() + 700, d, 'Ny tid bokad', null);
   if (select namn from public.besiktningar where id = bs) <> 'Ventilationen i hus A och B'
      or (select count(*) from public.besiktningsanmarkningar where besiktning_id = bs) <> 2 then
     raise exception 'FEL: besiktningen gick inte att ändra utan att anmärkningarna försvann';
   end if;
-  bs2 := public.spara_besiktning(g, null, 'hiss', 'Hissen i trapphus B', current_date - 5, null, 'utan', current_date + 360, null, null, null);
+  bs2 := public.spara_besiktning(g, null, 'hiss', 'Hissen i trapphus B', pg_temp.idag() - 5, null, 'utan', pg_temp.idag() + 360, null, null, null);
   perform public.ny_anmarkning(bs2, 'Nödtelefonen svarar inte');
   if (select resultat from public.besiktningar where id = bs2) <> 'med' then raise exception 'FEL: en ny anmärkning ändrade inte resultatet'; end if;
   perform public.ta_bort_besiktning(bs2);
@@ -3775,7 +3777,7 @@ begin
     raise exception 'FEL: besiktningen togs inte bort med sina anmärkningar';
   end if;
   begin
-    insert into public.besiktningar (forening_id, typ, namn, utford, resultat) values (g, 'hiss', 'Hiss', current_date, 'utan');
+    insert into public.besiktningar (forening_id, typ, namn, utford, resultat) values (g, 'hiss', 'Hiss', pg_temp.idag(), 'utan');
     raise exception 'FEL: en besiktning gick att skriva direkt i tabellen';
   exception when insufficient_privilege then null;
   end;
@@ -3793,7 +3795,7 @@ begin
     raise exception 'FEL: revisorn ser inte avstämningen, frågorna och besiktningarna';
   end if;
   begin
-    perform public.spara_avstamning(g, current_date - 5, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 2, 'belopp', 10, 'text', 'x')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 5, pg_temp.idag(), jsonb_build_array(jsonb_build_object('datum', pg_temp.idag() - 2, 'belopp', 10, 'text', 'x')));
     raise exception 'FEL: revisorn läste in ett kontoutdrag';
   exception when insufficient_privilege then null;
   end;
@@ -3803,7 +3805,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.foresla_beslut(g, 'Revisorns fråga', null, current_date + 5, null, null);
+    perform public.foresla_beslut(g, 'Revisorns fråga', null, pg_temp.idag() + 5, null, null);
     raise exception 'FEL: revisorn ställde en fråga till styrelsen';
   exception when insufficient_privilege then null;
   end;
@@ -3813,7 +3815,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.spara_besiktning(g, bs, 'ovk', 'Ändrad av revisorn', current_date - 30, null, 'med', null, null, null, null);
+    perform public.spara_besiktning(g, bs, 'ovk', 'Ändrad av revisorn', pg_temp.idag() - 30, null, 'med', null, null, null, null);
     raise exception 'FEL: revisorn ändrade en besiktning';
   exception when insufficient_privilege then null;
   end;
@@ -3849,7 +3851,7 @@ begin
     raise exception 'FEL: en utomstående ser avstämningen, frågorna eller besiktningarna';
   end if;
   begin
-    perform public.spara_avstamning(g, current_date - 5, current_date, jsonb_build_array(jsonb_build_object('datum', current_date - 2, 'belopp', 10, 'text', 'x')));
+    perform public.spara_avstamning(g, pg_temp.idag() - 5, pg_temp.idag(), jsonb_build_array(jsonb_build_object('datum', pg_temp.idag() - 2, 'belopp', 10, 'text', 'x')));
     raise exception 'FEL: en utomstående läste in ett kontoutdrag';
   exception when insufficient_privilege then null;
   end;
@@ -3859,7 +3861,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.foresla_beslut(g, 'En utomståendes fråga', null, current_date + 5, null, null);
+    perform public.foresla_beslut(g, 'En utomståendes fråga', null, pg_temp.idag() + 5, null, null);
     raise exception 'FEL: en utomstående ställde en fråga';
   exception when insufficient_privilege then null;
   end;
@@ -3869,7 +3871,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.spara_besiktning(g, null, 'hiss', 'Hissen', current_date - 5, null, 'utan', null, null, null, null);
+    perform public.spara_besiktning(g, null, 'hiss', 'Hissen', pg_temp.idag() - 5, null, 'utan', null, null, null, null);
     raise exception 'FEL: en utomstående sparade en besiktning';
   exception when insufficient_privilege then null;
   end;
@@ -3898,7 +3900,7 @@ do $$
 declare g uuid := '20000000-0000-0000-0000-0000000000f0'; jag uuid := '10000000-0000-0000-0000-000000000073';
   m uuid; m0 uuid; h uuid; a uuid; e uuid; d uuid := (select id from hl where namn = 'd'); da uuid := (select id from hl where namn = 'd_annan');
 begin
-  m := public.planera_mote(g, null, current_date + 10, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
+  m := public.planera_mote(g, null, pg_temp.idag() + 10, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
   insert into hl values ('m', m);
   -- Svar på kallelsen
   begin
@@ -3922,7 +3924,7 @@ begin
     raise exception 'FEL: ett svar gick att skriva åt någon annan';
   exception when insufficient_privilege then null;
   end;
-  m0 := public.planera_mote(g, null, current_date, '00:01', '', '["Mötets öppnande"]');
+  m0 := public.planera_mote(g, null, pg_temp.idag(), '00:01', '', '["Mötets öppnande"]');
   begin
     perform public.svara_mote(m0, 'kommer', null);
     raise exception 'FEL: det gick att svara på ett möte som har börjat';
@@ -3989,28 +3991,28 @@ begin
   values (g, 'Hög musik på nätterna', 'storning', 'telefon', 'Grannen ringde ordföranden.', 'Lo Lind') returning id into a;
   insert into hl values ('a', a);
   begin
-    perform public.logga_handelse(a, current_date + 1, 'samtal', 'Ringde den som stör', null);
+    perform public.logga_handelse(a, pg_temp.idag() + 1, 'samtal', 'Ringde den som stör', null);
     raise exception 'FEL: en händelse i framtiden godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.logga_handelse(a, current_date, 'skvaller', 'Ringde den som stör', null);
+    perform public.logga_handelse(a, pg_temp.idag(), 'skvaller', 'Ringde den som stör', null);
     raise exception 'FEL: en händelse av okänt slag godtogs';
   exception when invalid_parameter_value then null;
   end;
   begin
-    perform public.logga_handelse(a, current_date, 'samtal', ' x ', null);
+    perform public.logga_handelse(a, pg_temp.idag(), 'samtal', ' x ', null);
     raise exception 'FEL: en händelse utan text godtogs';
   exception when invalid_parameter_value then null;
   end;
   if da is not null then
     begin
-      perform public.logga_handelse(a, current_date, 'brev', 'Skickade en rättelseanmaning', da);
+      perform public.logga_handelse(a, pg_temp.idag(), 'brev', 'Skickade en rättelseanmaning', da);
       raise exception 'FEL: en annan förenings dokument gick att koppla till händelsen';
     exception when invalid_parameter_value then null;
     end;
   end if;
-  e := public.logga_handelse(a, current_date - 3, 'samtal', ' Ringde den som stör. Lovade att sänka. ', d);
+  e := public.logga_handelse(a, pg_temp.idag() - 3, 'samtal', ' Ringde den som stör. Lovade att sänka. ', d);
   insert into hl values ('e', e);
   if (select text from public.arendehandelser where id = e) <> 'Ringde den som stör. Lovade att sänka.'
      or (select skapad_av from public.arendehandelser where id = e) <> jag then
@@ -4027,7 +4029,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    insert into public.arendehandelser (forening_id, arende_id, datum, typ, text) values (g, a, current_date, 'annat', 'Direkt in');
+    insert into public.arendehandelser (forening_id, arende_id, datum, typ, text) values (g, a, pg_temp.idag(), 'annat', 'Direkt in');
     raise exception 'FEL: en händelse gick att skriva förbi funktionen';
   exception when insufficient_privilege then null;
   end;
@@ -4045,13 +4047,18 @@ begin
   if (select count(*) from public.motesanteckningar where mote_id = m) <> 1 then raise exception 'FEL: ordföranden ser inte sin egen anteckning'; end if;
   perform public.svara_mote(m, 'kommer', null);
   -- Flyttas mötet gäller svaren inte längre. Handlingar och anteckningar står kvar.
-  perform public.planera_mote(g, m, current_date + 12, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
+  perform public.planera_mote(g, m, pg_temp.idag() + 12, '18:30', 'Lokalen', '["Mötets öppnande", "Ekonomi", "Mötets avslutande"]');
   if exists (select 1 from public.motessvar where mote_id = m) then raise exception 'FEL: svaren står kvar fast mötet flyttades'; end if;
   if (select count(*) from public.moteshandlingar where mote_id = m) <> 1 or (select count(*) from public.motesanteckningar where mote_id = m) <> 1 then
     raise exception 'FEL: handlingar eller anteckningar försvann när mötet flyttades';
   end if;
   -- Protokollet föreslår närvaro efter svaren: den som har svarat nej står inte med.
-  m2 := public.planera_mote(g, null, current_date, '23:59', '', '["Mötets öppnande", "Mötets avslutande"]');
+  -- Protokollet och inspelningen hör till mötets dag, hur många timmar det än är kvar dit.
+  m2 := public.planera_mote(g, null, pg_temp.idag() + 1, '00:05', '', '["Mötets öppnande", "Mötets avslutande"]');
+  perform pg_temp.nekas(format('select public.protokoll_for_mote(%L)', m2), 'protokollet går att börja på dagen före mötet');
+  perform pg_temp.nekas(format('select public.starta_inspelning(%L, ''inspelning'', true)', m2), 'mötet går att spela in dagen före');
+  perform public.ta_bort_mote(m2);
+  m2 := public.planera_mote(g, null, pg_temp.idag(), '23:59', '', '["Mötets öppnande", "Mötets avslutande"]');
   perform public.svara_mote(m2, 'kommer_inte', null);
   pr := public.protokoll_for_mote(m2);
   if (select jsonb_array_length(innehall -> 'narvarande') from public.protokoll where id = pr) <> 3
@@ -4079,7 +4086,7 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform public.spara_anteckning(m, 'Ekonomi', 'Från revisorn'); raise exception 'FEL: revisorn antecknade inför mötet';
   exception when insufficient_privilege then null; end;
-  begin perform public.logga_handelse(a, current_date, 'annat', 'Från revisorn', null); raise exception 'FEL: revisorn skrev i händelseloggen';
+  begin perform public.logga_handelse(a, pg_temp.idag(), 'annat', 'Från revisorn', null); raise exception 'FEL: revisorn skrev i händelseloggen';
   exception when insufficient_privilege then null; end;
 end $$;
 -- En utomstående ser ingenting och kan inget skriva. Händelserna följer ärendet när det tas bort.
@@ -4102,7 +4109,7 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform public.spara_anteckning(m, 'Ekonomi', 'Utifrån'); raise exception 'FEL: en utomstående antecknade';
   exception when insufficient_privilege then null; end;
-  begin perform public.logga_handelse(a, current_date, 'annat', 'Utifrån', null); raise exception 'FEL: en utomstående skrev i händelseloggen';
+  begin perform public.logga_handelse(a, pg_temp.idag(), 'annat', 'Utifrån', null); raise exception 'FEL: en utomstående skrev i händelseloggen';
   exception when insufficient_privilege then null; end;
   reset role;
   delete from public.arenden where id = a;
@@ -4266,12 +4273,12 @@ insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) 
   ('20000000-0000-0000-0000-000000000d02', 'Brf Dubbel Två', '769600-3102', 'brf', now(), true),
   ('20000000-0000-0000-0000-000000000d03', 'Brf Dubbel Tre', '769600-3103', 'brf', now(), true);
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d7', 'ledamot', false, current_date - 50),
-  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d7', 'revisor', false, current_date - 50),
-  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d7', 'sekreterare', false, current_date - 50);
+  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d8', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000d01', '10000000-0000-0000-0000-0000000000d7', 'ledamot', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000d02', '10000000-0000-0000-0000-0000000000d7', 'revisor', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000d03', '10000000-0000-0000-0000-0000000000d7', 'sekreterare', false, pg_temp.idag() - 50);
 create temp table dub (forening int, namn text, id uuid);
 grant select on dub to authenticated;
 do $$
@@ -4279,14 +4286,14 @@ declare f uuid; l uuid; x uuid; i int;
 begin
   for i in 1..3 loop
     f := ('20000000-0000-0000-0000-000000000d0' || i)::uuid;
-    insert into public.attestordning (forening_id, grans, beslutad) values (f, 25000, current_date - 30);
+    insert into public.attestordning (forening_id, grans, beslutad) values (f, 25000, pg_temp.idag() - 30);
     insert into public.leverantorer (forening_id, namn, bankgiro) values (f, 'Hissbolaget', '274-8810') returning id into l;
     insert into dub values (i, 'leverantor', l);
     insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-      values (f, l, '7001', 5000, '274-8810', current_date + 12) returning id into x;
+      values (f, l, '7001', 5000, '274-8810', pg_temp.idag() + 12) returning id into x;
     insert into dub values (i, 'faktura', x);
     insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller)
-      values (f, l, '7002', 6000, '274-8810', current_date + 12) returning id into x;
+      values (f, l, '7002', 6000, '274-8810', pg_temp.idag() + 12) returning id into x;
     insert into dub values (i, 'faktura2', x);
     insert into public.moten (forening_id, typ, datum, dagordning, planerat_av) values (f, 'styrelsemote', now() + interval '9 days', '["Ekonomi"]', '10000000-0000-0000-0000-0000000000d8') returning id into x;
     insert into dub values (i, 'mote', x);
@@ -4333,20 +4340,20 @@ begin
   -- I Två är hon revisor: inget går att skriva, varken direkt i tabellerna eller genom funktionerna.
   perform pg_temp.nekas(format('insert into public.beslut (forening_id, beslutstext) values (%L, %L)', tva, 'Revisorn bestämmer'), 'revisorn skrev ett beslut i Två');
   perform pg_temp.nekas(format('insert into public.attester (forening_id, faktura_id) values (%L, %L)', tva, (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn attesterade i Två');
-  perform pg_temp.nekas(format('insert into public.arshjul (forening_id, handelse, datum) values (%L, %L, current_date)', tva, 'Påhitt'), 'revisorn lade in en uppgift i Två');
+  perform pg_temp.nekas(format('insert into public.arshjul (forening_id, handelse, datum) values (%L, %L, pg_temp.idag())', tva, 'Påhitt'), 'revisorn lade in en uppgift i Två');
   perform pg_temp.nekas(format('select public.avvisa_faktura(%L, %L)', (select id from dub where forening = 2 and namn = 'faktura'), 'Stämmer inte'), 'revisorn avvisade en faktura i Två');
   perform pg_temp.nekas(format('select public.faktura_betald(%L)', (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn markerade en faktura som betald i Två');
   perform pg_temp.nekas(format('select public.bekrafta_bankgiro(%L)', (select id from dub where forening = 2 and namn = 'faktura')), 'revisorn bekräftade ett bankgiro i Två');
   perform pg_temp.nekas(format('select public.misstankt_bedrageri(%L, %L)', (select id from dub where forening = 2 and namn = 'faktura'), 'Okänd avsändare'), 'revisorn spärrade en faktura i Två');
   perform pg_temp.nekas(format('select public.ange_grund(%L, %L, null, %L, null)', (select id from dub where forening = 2 and namn = 'faktura'), 'beslut', (select id from dub where forening = 2 and namn = 'beslut')), 'revisorn angav grund för en faktura i Två');
   perform pg_temp.nekas(format('select public.svara_arende(%L, %L, %L)', (select id from dub where forening = 2 and namn = 'arende'), 'Vi byter lampan i veckan.', 'brev'), 'revisorn svarade en medlem i Två');
-  perform pg_temp.nekas(format('select public.logga_handelse(%L, current_date, %L, %L, null)', (select id from dub where forening = 2 and namn = 'arende'), 'samtal', 'Ringde medlemmen.'), 'revisorn loggade en händelse i Två');
-  perform pg_temp.nekas(format('select public.foresla_beslut(%L, %L, null, current_date + 5, null, null)', tva, 'Ska vi byta lås i källaren?'), 'revisorn ställde en fråga till styrelsen i Två');
-  perform pg_temp.nekas(format('select public.planera_mote(%L, null, current_date + 20, %L, %L, %L)', tva, '18:30', 'Föreningslokalen', '[]'), 'revisorn planerade ett möte i Två');
+  perform pg_temp.nekas(format('select public.logga_handelse(%L, pg_temp.idag(), %L, %L, null)', (select id from dub where forening = 2 and namn = 'arende'), 'samtal', 'Ringde medlemmen.'), 'revisorn loggade en händelse i Två');
+  perform pg_temp.nekas(format('select public.foresla_beslut(%L, %L, null, pg_temp.idag() + 5, null, null)', tva, 'Ska vi byta lås i källaren?'), 'revisorn ställde en fråga till styrelsen i Två');
+  perform pg_temp.nekas(format('select public.planera_mote(%L, null, pg_temp.idag() + 20, %L, %L, %L)', tva, '18:30', 'Föreningslokalen', '[]'), 'revisorn planerade ett möte i Två');
   perform pg_temp.nekas(format('select public.svara_mote(%L, %L, null)', (select id from dub where forening = 2 and namn = 'mote'), 'kommer'), 'revisorn svarade på kallelsen i Två');
   perform pg_temp.nekas(format('select public.spara_anteckning(%L, %L, %L)', (select id from dub where forening = 2 and namn = 'mote'), '1', 'Egen anteckning'), 'revisorn skrev mötesanteckningar i Två');
   perform pg_temp.nekas(format('select public.foresla_leverantor(%L, %L, null, %L)', tva, 'Nytt bolag', '5512-0937'), 'revisorn föreslog en leverantör i Två');
-  perform pg_temp.nekas(format('select public.lagg_in_faktura(%L, %L, null, %L, 100, %L, current_date + 10, null, null, null, null, null, null)', tva, 'Hissbolaget', '7999', '274-8810'), 'revisorn lade in en faktura i Två');
+  perform pg_temp.nekas(format('select public.lagg_in_faktura(%L, %L, null, %L, 100, %L, pg_temp.idag() + 10, null, null, null, null, null, null)', tva, 'Hissbolaget', '7999', '274-8810'), 'revisorn lade in en faktura i Två');
   perform pg_temp.nekas(format('select public.las_rutin(%L, %L)', tva, '1'), 'revisorn kvitterade styrelsens rutin i Två');
   update public.arenden set status = 'klart' where forening_id = tva;
   get diagnostics n = row_count;
@@ -4372,7 +4379,7 @@ begin
     raise exception 'FEL: ledamoten kunde inte attestera i Ett';
   end if;
   perform public.svara_mote((select id from dub where forening = 1 and namn = 'mote'), 'kommer', null);
-  perform public.logga_handelse((select id from dub where forening = 1 and namn = 'arende'), current_date, 'samtal', 'Ringde medlemmen om lampan.', null);
+  perform public.logga_handelse((select id from dub where forening = 1 and namn = 'arende'), pg_temp.idag(), 'samtal', 'Ringde medlemmen om lampan.', null);
 
   -- Hon sitter i styrelsen i både Ett och Tre, men en rad i Ett kan inte peka på något i Tre eller Två.
   perform pg_temp.nekas(format('insert into public.attester (forening_id, faktura_id) values (%L, %L)', ett, (select id from dub where forening = 3 and namn = 'faktura')), 'en attest i Ett pekade på en faktura i Tre');
@@ -4381,12 +4388,12 @@ begin
   perform pg_temp.nekas(format('select public.ange_grund(%L, %L, null, %L, null)', (select id from dub where forening = 1 and namn = 'faktura2'), 'beslut', (select id from dub where forening = 3 and namn = 'beslut')), 'en faktura i Ett fick ett beslut i Tre som grund');
   perform pg_temp.nekas(format('select public.lagg_till_handling(%L, %L, %L, null)', (select id from dub where forening = 1 and namn = 'mote'), 'Ekonomi', (select id from dub where forening = 3 and namn = 'dokument')), 'ett möte i Ett fick ett dokument i Tre som underlag');
   perform public.lagg_till_handling((select id from dub where forening = 1 and namn = 'mote'), 'Ekonomi', (select id from dub where forening = 1 and namn = 'dokument'), null);
-  perform pg_temp.nekas(format('select public.logga_handelse(%L, current_date, %L, %L, %L)', (select id from dub where forening = 1 and namn = 'arende'), 'brev', 'Skickade brev.', (select id from dub where forening = 3 and namn = 'dokument')), 'en händelse i Ett pekade på ett dokument i Tre');
-  perform pg_temp.nekas(format('select public.planera_mote(%L, %L, current_date + 20, %L, %L, %L)', ett, (select id from dub where forening = 3 and namn = 'mote'), '18:30', 'Föreningslokalen', '["Ekonomi"]'), 'ett möte i Tre planerades om som om det låg i Ett');
-  perform public.planera_mote(ett, (select id from dub where forening = 1 and namn = 'mote'), current_date + 20, '18:30', 'Föreningslokalen', '["Ekonomi", "Underhåll"]');
-  q := public.spara_protokoll(tre, null, current_date, 'Lokalen', '{}');
-  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, current_date, %L, %L)', ett, q, 'Lokalen', '{}'), 'ett protokoll i Tre sparades om som om det låg i Ett');
-  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, current_date, %L, %L)', tva, q, 'Lokalen', '{}'), 'revisorn i Två skrev i ett protokoll');
+  perform pg_temp.nekas(format('select public.logga_handelse(%L, pg_temp.idag(), %L, %L, %L)', (select id from dub where forening = 1 and namn = 'arende'), 'brev', 'Skickade brev.', (select id from dub where forening = 3 and namn = 'dokument')), 'en händelse i Ett pekade på ett dokument i Tre');
+  perform pg_temp.nekas(format('select public.planera_mote(%L, %L, pg_temp.idag() + 20, %L, %L, %L)', ett, (select id from dub where forening = 3 and namn = 'mote'), '18:30', 'Föreningslokalen', '["Ekonomi"]'), 'ett möte i Tre planerades om som om det låg i Ett');
+  perform public.planera_mote(ett, (select id from dub where forening = 1 and namn = 'mote'), pg_temp.idag() + 20, '18:30', 'Föreningslokalen', '["Ekonomi", "Underhåll"]');
+  q := public.spara_protokoll(tre, null, pg_temp.idag(), 'Lokalen', '{}');
+  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, pg_temp.idag(), %L, %L)', ett, q, 'Lokalen', '{}'), 'ett protokoll i Tre sparades om som om det låg i Ett');
+  perform pg_temp.nekas(format('select public.spara_protokoll(%L, %L, pg_temp.idag(), %L, %L)', tva, q, 'Lokalen', '{}'), 'revisorn i Två skrev i ett protokoll');
 
   -- Synpunkten sparas med rollen i den förening den lämnades i.
   perform public.lamna_synpunkt(ett, 'idag', 'Från ledamoten i Ett', false);
@@ -4424,9 +4431,9 @@ insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv) 
   ('20000000-0000-0000-0000-000000000ee1', 'Brf Inspelningen', '769600-3201', 'brf', now(), true),
   ('20000000-0000-0000-0000-000000000ee2', 'Brf Grannen', '769600-3202', 'brf', now(), true);
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee1', 'sekreterare', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee2', 'revisor', false, current_date - 50),
-  ('20000000-0000-0000-0000-000000000ee2', '10000000-0000-0000-0000-000000000ee3', 'ordforande', true, current_date - 50);
+  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee1', 'sekreterare', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000ee1', '10000000-0000-0000-0000-000000000ee2', 'revisor', false, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000ee2', '10000000-0000-0000-0000-000000000ee3', 'ordforande', true, pg_temp.idag() - 50);
 create temp table insp (namn text primary key, id uuid);
 grant all on insp to authenticated;
 do $$
@@ -4519,7 +4526,7 @@ begin
 
   -- Sekreteraren skriver egen text i protokollet. Då byts den bara mot förslaget om hon säger det.
   pr := public.protokoll_for_mote((select id from insp where namn = 'idag'));
-  perform public.spara_protokoll(f, pr, current_date, 'Lokalen', jsonb_build_object('narvarande', jsonb_build_array('10000000-0000-0000-0000-000000000ee1'),
+  perform public.spara_protokoll(f, pr, pg_temp.idag(), 'Lokalen', jsonb_build_object('narvarande', jsonb_build_array('10000000-0000-0000-0000-000000000ee1'),
     'punkter', jsonb_build_array(jsonb_build_object('rubrik', 'Ekonomi', 'text', 'Kassören redogjorde för ekonomin.', 'beslut', '[]'::jsonb))));
   perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, false)', i), 'förslaget skrev över sekreterarens egen text');
   if public.anvand_protokollforslag(i, true) <> pr then raise exception 'FEL: förslaget hamnade i ett annat protokoll'; end if;
@@ -4536,14 +4543,14 @@ begin
   if public.anvand_protokollforslag(i, false) <> pr then raise exception 'FEL: ett orört förslag gick inte att byta'; end if;
   -- Den som har läst in en äldre version skriver inte över den andras text.
   begin
-    perform public.spara_protokollutkast(f, pr, current_date, 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', now() - interval '1 minute');
+    perform public.spara_protokollutkast(f, pr, pg_temp.idag(), 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', now() - interval '1 minute');
     raise exception 'FEL: en äldre version skrev över utkastet';
   exception when sqlstate 'PT409' then null; end;
   begin
-    perform public.spara_protokollutkast(f, pr, current_date, 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', null);
+    perform public.spara_protokollutkast(f, pr, pg_temp.idag(), 'Lokalen', '{"punkter":[{"rubrik":"Ekonomi","text":"Gammal text","beslut":[]}]}', null);
     raise exception 'FEL: utkastet skrevs över utan att säga vilken version';
   exception when sqlstate 'PT409' then null; end;
-  if public.spara_protokollutkast(f, pr, current_date, 'Lokalen', (select innehall from public.protokoll where id = pr), (select andrad from public.protokoll where id = pr)) ->> 'id' <> pr::text then
+  if public.spara_protokollutkast(f, pr, pg_temp.idag(), 'Lokalen', (select innehall from public.protokoll where id = pr), (select andrad from public.protokoll where id = pr)) ->> 'id' <> pr::text then
     raise exception 'FEL: utkastet sparades inte med rätt version';
   end if;
 
@@ -4610,7 +4617,7 @@ end $$;
 -- Fortsätter i Brf Inspelningen från 64. Utskriften och förslaget finns kvar som dokument.
 reset role;
 insert into public.dokument (forening_id, filvag, typ, titel, datum)
-  values ('20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/vanligt.pdf', 'ovrigt', 'Vanligt dokument', current_date);
+  values ('20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/vanligt.pdf', 'ovrigt', 'Vanligt dokument', pg_temp.idag());
 do $$
 declare f text := '20000000-0000-0000-0000-000000000ee1';
 begin
@@ -4643,7 +4650,7 @@ begin
     if not exists (select 1 from storage.objects where bucket_id = 'dokument' and name = f || '/vanligt.pdf') then raise exception 'FEL: revisorn läste inte en vanlig fil'; end if;
   end if;
   if exists (select 1 from public.motesdokument_att_ta_bort(f::uuid)) then raise exception 'FEL: revisorn fick förslag på dokument att ta bort'; end if;
-  perform pg_temp.nekas(format('select public.planera_mote(%L, null, current_date + 3, %L, %L, %L, true)', f, '18:00', 'Lokalen', '["Ekonomi"]'), 'revisorn bestämde ett möte');
+  perform pg_temp.nekas(format('select public.planera_mote(%L, null, pg_temp.idag() + 3, %L, %L, %L, true)', f, '18:00', 'Lokalen', '["Ekonomi"]'), 'revisorn bestämde ett möte');
 end $$;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
@@ -4661,13 +4668,13 @@ begin
   end if;
 
   -- Mötet märks som inspelat när det bestäms. Utan valet behåller mötet det som gällde.
-  m := public.planera_mote(f::uuid, null, current_date + 3, '18:00', 'Lokalen', '["Ekonomi"]', true);
+  m := public.planera_mote(f::uuid, null, pg_temp.idag() + 3, '18:00', 'Lokalen', '["Ekonomi"]', true);
   if not (select spelas_in from public.moten where id = m) then raise exception 'FEL: mötet märktes inte som inspelat'; end if;
-  perform public.planera_mote(f::uuid, m, current_date + 4, '18:00', 'Lokalen', '["Ekonomi"]');
+  perform public.planera_mote(f::uuid, m, pg_temp.idag() + 4, '18:00', 'Lokalen', '["Ekonomi"]');
   if not (select spelas_in from public.moten where id = m) then raise exception 'FEL: märkningen försvann när mötet ändrades'; end if;
-  perform public.planera_mote(f::uuid, m, current_date + 4, '18:00', 'Lokalen', '["Ekonomi"]', false);
+  perform public.planera_mote(f::uuid, m, pg_temp.idag() + 4, '18:00', 'Lokalen', '["Ekonomi"]', false);
   if (select spelas_in from public.moten where id = m) then raise exception 'FEL: märkningen gick inte att ta bort'; end if;
-  if (select spelas_in from public.moten where id = public.planera_mote(f::uuid, null, current_date + 5, '18:00', '', '["Ekonomi"]')) then
+  if (select spelas_in from public.moten where id = public.planera_mote(f::uuid, null, pg_temp.idag() + 5, '18:00', '', '["Ekonomi"]')) then
     raise exception 'FEL: ett nytt möte märktes som inspelat utan att någon valde det';
   end if;
 
@@ -4691,7 +4698,7 @@ end $$;
 -- Det underskrivna protokollet kopplas. Då räknas protokollet som justerat.
 reset role;
 insert into public.dokument (id, forening_id, filvag, typ, titel, datum) values ('30000000-0000-0000-0000-000000000ee9',
-  '20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/underskrivet.pdf', 'protokoll', 'Underskrivet', current_date);
+  '20000000-0000-0000-0000-000000000ee1', '20000000-0000-0000-0000-000000000ee1/underskrivet.pdf', 'protokoll', 'Underskrivet', pg_temp.idag());
 update public.protokoll set underskrivet = '30000000-0000-0000-0000-000000000ee9' where mote_id = (select id from insp where namn = 'idag');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
@@ -4739,7 +4746,7 @@ insert into public.personer (id, auth_user_id, namn, personnummer_hash) values
 insert into public.foreningar (id, namn, orgnr, typ, verifierad, betalar_sjalv, jour_telefon) values
   ('20000000-0000-0000-0000-000000000ff1', 'Brf Storgården', '769600-3301', 'brf', now(), true, '08-000 00 00');
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-000000000ff1', '10000000-0000-0000-0000-000000000ff1', 'ordforande', true, current_date - 50);
+  ('20000000-0000-0000-0000-000000000ff1', '10000000-0000-0000-0000-000000000ff1', 'ordforande', true, pg_temp.idag() - 50);
 insert into public.abonnemang (forening_id, hushall) values ('20000000-0000-0000-0000-000000000ff1', 900)
   on conflict (forening_id) do update set hushall = 900;
 create temp table folj (namn text primary key, varde text);
@@ -4925,11 +4932,11 @@ end $$;
 -- Ella är ordförande i Brf Storgården. De boende läser utan konto. Otto i en annan förening ser inget.
 reset role;
 insert into public.dokument (id, forening_id, filvag, typ, titel, datum) values
-  ('30000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/stadgar.pdf', 'stadgar', 'Stadgar', current_date),
-  ('30000000-0000-0000-0000-000000000ff2', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/ansokan.pdf', 'ansokan', 'Ansökan från 1203', current_date),
-  ('30000000-0000-0000-0000-000000000ff3', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/protokoll.pdf', 'protokoll', 'Styrelseprotokoll', current_date);
+  ('30000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/stadgar.pdf', 'stadgar', 'Stadgar', pg_temp.idag()),
+  ('30000000-0000-0000-0000-000000000ff2', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/ansokan.pdf', 'ansokan', 'Ansökan från 1203', pg_temp.idag()),
+  ('30000000-0000-0000-0000-000000000ff3', '20000000-0000-0000-0000-000000000ff1', '20000000-0000-0000-0000-000000000ff1/protokoll.pdf', 'protokoll', 'Styrelseprotokoll', pg_temp.idag());
 insert into public.nyheter (forening_id, rubrik, text, visas_till)
-  values ('20000000-0000-0000-0000-000000000ff1', 'Julgransinsamling', 'Ställ granen vid soprummet.', current_date - 1);
+  values ('20000000-0000-0000-0000-000000000ff1', 'Julgransinsamling', 'Ställ granen vid soprummet.', pg_temp.idag() - 1);
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ff1"}', true) \g /dev/null
@@ -4942,7 +4949,7 @@ begin
     raise exception 'FEL: nyheten sparades fel: %', to_jsonb(n);
   end if;
   insert into folj values ('nyhet', n.id::text);
-  perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L, %L, false)', f, 'Gammal', 'Text', current_date - 1), 'en nyhet som redan slutat visas lades ut');
+  perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L, %L, false)', f, 'Gammal', 'Text', pg_temp.idag() - 1), 'en nyhet som redan slutat visas lades ut');
   perform pg_temp.nekas(format('select public.publicera_nyhet(%L, %L, %L)', f, 'X', 'Text'), 'en rubrik på ett tecken togs emot');
   -- Styrelsen rättar texten. Vem som skrev och när står kvar.
   update public.nyheter set text = 'Mellan 9 och 13 är vattnet avstängt i hus B.' where id = n.id;
@@ -5023,7 +5030,7 @@ do $$
 declare f uuid := '20000000-0000-0000-0000-000000000ff1'; j jsonb;
 begin
   if public.nyhetsmejl_antal(f) <> 1 then raise exception 'FEL: styrelsen ser inte att en boende vill ha mejl'; end if;
-  j := public.publicera_nyhet(f, 'Städdag 4 maj', 'Vi ses på gården klockan 10.', current_date + 30, true);
+  j := public.publicera_nyhet(f, 'Städdag 4 maj', 'Vi ses på gården klockan 10.', pg_temp.idag() + 30, true);
   -- Utan e-posttjänst lämnas inget mejl, men styrelsen ser att en boende väntar på det.
   if (j->>'mottagare')::int <> 1 or (j->>'mejlade')::int <> 0 then raise exception 'FEL: mejlet räknades fel: %', j; end if;
   if (select mejlad from public.nyheter where id = (j->>'id')::uuid) is null then raise exception 'FEL: nyheten märktes inte som mejlad'; end if;
@@ -5174,7 +5181,7 @@ do $$
 declare a uuid := '20000000-0000-0000-0000-00000000000a'; b uuid := '20000000-0000-0000-0000-00000000000b'; h uuid;
 begin
   insert into public.lan (forening_id, namn, kreditgivare, belopp, ranta, bunden_till, amortering, anteckning)
-    values (a, 'Taklånet', 'Banken', 4000000, 3.1, current_date + 80, 40000, 'Ring i god tid');
+    values (a, 'Taklånet', 'Banken', 4000000, 3.1, pg_temp.idag() + 80, 40000, 'Ring i god tid');
   update public.foreningar set boarea = 2940 where id = a;
   if (select boarea from public.foreningar where id = a) <> 2940 then raise exception 'FEL: ytan sparades inte'; end if;
   begin update public.foreningar set boarea = 2 where id = a; raise exception 'FEL: en orimlig yta sparades';
@@ -5241,7 +5248,7 @@ end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
 do $$
 begin
-  perform pg_temp.nekas(format('select public.spara_protokollutkast(%L, null, current_date, %L, %L, null)', '20000000-0000-0000-0000-000000000ee1', '', '{"punkter":[]}'), 'en utomstående sparade ett utkast');
+  perform pg_temp.nekas(format('select public.spara_protokollutkast(%L, null, pg_temp.idag(), %L, %L, null)', '20000000-0000-0000-0000-000000000ee1', '', '{"punkter":[]}'), 'en utomstående sparade ett utkast');
   raise notice 'ok 71: protokollets text skrivs inte över av ett förslag eller av en äldre version';
 end $$;
 reset role;
@@ -5299,12 +5306,12 @@ begin
   perform pg_temp.nekas(format('insert into public.budgetar (forening_id, ar, rader) values (%L, 2032, %L)', a, '[{"id":"x","slag":"el","belopp":-1}]'), 'ett negativt belopp sparades');
   perform pg_temp.nekas(format('insert into public.budgetar (forening_id, ar, rader) values (%L, 2032, %L)', a, '[{"id":"x","slag":"el","belopp":1},{"id":"x","slag":"el","belopp":1}]'), 'två rader med samma id sparades');
   perform pg_temp.nekas(format('update public.budgetar set utfall = %L where id = %L', '{"el":100}', b), 'utfall utan dag sparades');
-  perform pg_temp.nekas(format('update public.budgetar set antagen = current_date + 5 where id = %L', b), 'budgeten antogs i framtiden');
-  update public.budgetar set antagen = current_date - 1 where id = b;
+  perform pg_temp.nekas(format('update public.budgetar set antagen = pg_temp.idag() + 5 where id = %L', b), 'budgeten antogs i framtiden');
+  update public.budgetar set antagen = pg_temp.idag() - 1 where id = b;
   select * into r from public.budgetar where id = b;
   if r.antagen_av is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som antog'; end if;
   perform pg_temp.nekas(format('update public.budgetar set hojning = 9 where id = %L', b), 'en antagen budget ändrades');
-  update public.budgetar set utfall = '{"el":70000}', utfall_till = current_date where id = b;
+  update public.budgetar set utfall = '{"el":70000}', utfall_till = pg_temp.idag() where id = b;
   delete from public.budgetar where id = b;
   if not exists (select 1 from public.budgetar where id = b) then raise exception 'FEL: en antagen budget togs bort'; end if;
   update public.budgetar set antagen = null where id = b;
@@ -5342,15 +5349,15 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-000000000751'), ('0
 insert into public.personer (id, auth_user_id, namn) values ('10000000-0000-0000-0000-000000000751', '00000000-0000-0000-0000-000000000751', 'Ines Revisor'),
   ('10000000-0000-0000-0000-000000000752', '00000000-0000-0000-0000-000000000752', 'Olle Avgått');
 insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000751', 'revisor', current_date - 5, current_date + 100),
-  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000752', 'ledamot', current_date - 400, current_date - 1);
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000751', 'revisor', pg_temp.idag() - 5, pg_temp.idag() + 100),
+  ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000752', 'ledamot', pg_temp.idag() - 400, pg_temp.idag() - 1);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1"}', true) \g /dev/null
 do $$
 declare t text;
 begin
   if not exists (select 1 from public.personer where namn = 'Olle Avgått') then raise exception 'FEL: ordföranden ser inte namnet på den som avgick i går'; end if;
-  if not exists (select 1 from public.roller r join public.personer p on p.id = r.person_id where p.namn = 'Olle Avgått' and r.mandat_till < current_date) then raise exception 'FEL: det avslutade uppdraget saknar namn'; end if;
+  if not exists (select 1 from public.roller r join public.personer p on p.id = r.person_id where p.namn = 'Olle Avgått' and r.mandat_till < pg_temp.idag()) then raise exception 'FEL: det avslutade uppdraget saknar namn'; end if;
   foreach t in array array['epost', 'telefon', 'inloggningssatt', 'personnummer_hash'] loop
     begin execute format('select %I from public.personer limit 1', t); raise exception 'FEL: % går att läsa', t; exception when insufficient_privilege then null; end;
   end loop;
@@ -5370,7 +5377,7 @@ reset role;
 
 -- ---------------------------------------------------------------- 32. Ansökningar: från formuläret till beslut, besked och slut
 insert into public.personer (id, auth_user_id, namn) values ('10000000-0000-0000-0000-000000000761', '00000000-0000-0000-0000-000000000761', 'Sune Suppleant');
-insert into public.roller (forening_id, person_id, roll, mandat_fran) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000761', 'suppleant', current_date - 5);
+insert into public.roller (forening_id, person_id, roll, mandat_fran) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000761', 'suppleant', pg_temp.idag() - 5);
 -- Provet av formulärets tak fyllde timmen. De ärendena räknas inte här.
 update public.arenden set skapad = skapad - interval '1 day' where kanal = 'formular';
 create temp table lankar (vad text, lank text);
@@ -5408,28 +5415,28 @@ begin
   select * into o from public.ansokningar where forening_id = f and lagenhet = '0902';
   if o.delar <> array['el', 'vatten'] then raise exception 'FEL: valen i ombyggnaden är fel: %', o.delar; end if;
   perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'' where id = %L', s.id), 'ett beslut utan dag');
-  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date + 1 where id = %L', s.id), 'ett beslut framåt i tiden');
-  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', beslut_datum = current_date where id = %L', s.id), 'ett nej utan skäl');
-  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date where id = %L', o.id), 'ordföranden beviljade sin egen ansökan');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = pg_temp.idag() + 1 where id = %L', s.id), 'ett beslut framåt i tiden');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', beslut_datum = pg_temp.idag() where id = %L', s.id), 'ett nej utan skäl');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = pg_temp.idag() where id = %L', o.id), 'ordföranden beviljade sin egen ansökan');
   perform pg_temp.nekas(format('update public.ansokningar set besked = ''Ja'', besked_lamnat = now() where id = %L', s.id), 'beskedet skrevs direkt i tabellen');
   perform pg_temp.nekas(format('select public.lamna_besked(%L, ''Styrelsen säger ja.'', ''styrsam'')', s.id), 'ett besked utan beslut');
-  update public.ansokningar set kollat = array['skal', 'tid'], status = 'beviljad', beslut_datum = current_date, beslutsform = 'mote', villkor = 'Högst ett år', avgift = 5960, till = '2028-01-31' where id = s.id;
+  update public.ansokningar set kollat = array['skal', 'tid'], status = 'beviljad', beslut_datum = pg_temp.idag(), beslutsform = 'mote', villkor = 'Högst ett år', avgift = 5960, till = '2028-01-31' where id = s.id;
   select * into s from public.ansokningar where id = s.id;
   if s.beslut_av is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som skrev in beslutet'; end if;
   perform pg_temp.nekas(format('update public.ansokningar set avgift = 1 where id = %L', s.id), 'ett beslut ändrades utan att öppnas');
-  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', skal_nej = ''Nej'', beslut_datum = current_date where id = %L', s.id), 'ett ja blev ett nej utan att öppnas');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''nekad'', skal_nej = ''Nej'', beslut_datum = pg_temp.idag() where id = %L', s.id), 'ett ja blev ett nej utan att öppnas');
   m := public.mitt_arende((select lank from lankar where vad = 'andrahand'));
   if m #>> '{ansokan,status}' <> 'provas' or m #>> '{ansokan,beslutad}' is not null then raise exception 'FEL: medlemmen ser beslutet innan beskedet är lämnat'; end if;
   update public.ansokningar set status = 'ny' where id = s.id;
   if exists (select 1 from public.ansokningar where id = s.id and (beslut_datum is not null or beslut_av is not null)) then raise exception 'FEL: det öppnade beslutet ligger kvar'; end if;
-  update public.ansokningar set status = 'beviljad', beslut_datum = current_date where id = s.id;
+  update public.ansokningar set status = 'beviljad', beslut_datum = pg_temp.idag() where id = s.id;
   delete from public.ansokningar where id = s.id;
   if not exists (select 1 from public.ansokningar where id = s.id) then raise exception 'FEL: en beviljad ansökan gick att ta bort'; end if;
   perform public.lamna_besked(s.id, 'Styrelsen har beviljat din ansökan.', 'styrsam');
   perform pg_temp.nekas(format('update public.ansokningar set status = ''ny'' where id = %L', s.id), 'beslutet öppnades efter beskedet');
   perform pg_temp.nekas(format('update public.ansokningar set till = ''2030-01-01'' where id = %L', s.id), 'tiden ändrades efter beskedet');
-  perform pg_temp.nekas(format('update public.ansokningar set avslutad = current_date + 1 where id = %L', s.id), 'uthyrningen slutade framåt i tiden');
-  update public.ansokningar set avslutad = current_date where id = s.id;
+  perform pg_temp.nekas(format('update public.ansokningar set avslutad = pg_temp.idag() + 1 where id = %L', s.id), 'uthyrningen slutade framåt i tiden');
+  update public.ansokningar set avslutad = pg_temp.idag() where id = s.id;
   if (select avslutad_av from public.ansokningar where id = s.id) is distinct from public.min_person_id() then raise exception 'FEL: det sparades inte vem som avslutade'; end if;
   if (select status from public.arenden where id = s.arende_id) <> 'klart' then raise exception 'FEL: ärendet avslutades inte med beskedet'; end if;
   m := public.mitt_arende((select lank from lankar where vad = 'andrahand'));
@@ -5438,10 +5445,10 @@ begin
   -- Styrelsen lägger in en ansökan själv, ur ett ärende, och lämnar beskedet med brev.
   insert into public.arenden (forening_id, rubrik) values (f, 'Vill hyra ut') returning id into ar;
   insert into public.dokument (forening_id, filvag, typ, titel) values (f, f || '/avtal.pdf', 'ansokan', 'Överlåtelseavtalet') returning id into d;
-  insert into public.ansokningar (forening_id, slag, arende_id, lagenhet, sokande, fran, underlag_dokument_id) values (f, 'medlem', ar, '0301', 'Lisa Ny', current_date + 40, d) returning id into k;
+  insert into public.ansokningar (forening_id, slag, arende_id, lagenhet, sokande, fran, underlag_dokument_id) values (f, 'medlem', ar, '0301', 'Lisa Ny', pg_temp.idag() + 40, d) returning id into k;
   perform pg_temp.nekas(format('insert into public.ansokningar (forening_id, slag, lagenhet, sokande, status) values (%L, ''medlem'', ''1'', ''X'', ''beviljad'')', f), 'en ansökan lades in som redan beviljad');
   perform pg_temp.nekas(format('insert into public.ansokningar (forening_id, slag, lagenhet, sokande) values (''20000000-0000-0000-0000-00000000000b'', ''medlem'', ''1'', ''X'')'), 'en ansökan lades in i en annan förening');
-  update public.ansokningar set status = 'nekad', skal_nej = 'Uppfyller inte stadgarnas krav', beslut_datum = current_date where id = k;
+  update public.ansokningar set status = 'nekad', skal_nej = 'Uppfyller inte stadgarnas krav', beslut_datum = pg_temp.idag() where id = k;
   perform pg_temp.nekas(format('select public.lamna_besked(%L, ''Styrelsen säger nej.'', ''styrsam'')', k), 'ett besked via Styrsam till någon utan länk');
   perform public.lamna_besked(k, 'Styrelsen har sagt nej till ansökan.', 'brev', false);
   if (select status from public.arenden where id = ar) <> 'pagar' then raise exception 'FEL: ärendet skulle vara öppet'; end if;
@@ -5451,7 +5458,7 @@ do $$
 declare o uuid := (select id from public.ansokningar where lagenhet = '0902');
 begin
   update public.ansokningar set status = 'kompletteras', kollat = array['ritning'] where id = o;
-  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = current_date where id = %L', o), 'en suppleant skrev in ett beslut');
+  perform pg_temp.nekas(format('update public.ansokningar set status = ''beviljad'', beslut_datum = pg_temp.idag() where id = %L', o), 'en suppleant skrev in ett beslut');
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000751"}', true) \g /dev/null
 do $$
@@ -5479,11 +5486,11 @@ begin
   if exists (select 1 from public.ansokningar where (lagenhet = '1203' and arende_id is not null) or (lagenhet = '0301' and underlag_dokument_id is not null)) then raise exception 'FEL: kopplingen ligger kvar'; end if;
   alter table public.ansokningar disable trigger ansokningar_regler;
   insert into public.ansokningar (forening_id, slag, lagenhet, sokande, status, beslut_datum, fran, till, skal_nej) values
-    (f, 'andrahand', 'G1', 'Gammal', 'beviljad', current_date - 1200, current_date - 1190, current_date - 800, null),
-    (f, 'andrahand', 'G2', 'Nyss slut', 'beviljad', current_date - 1200, current_date - 1190, current_date - 700, null),
-    (f, 'ombyggnad', 'G3', 'Badrum', 'beviljad', current_date - 3000, null, null, null),
-    (f, 'ombyggnad', 'G4', 'Nej', 'nekad', current_date - 800, null, null, 'Bärande vägg'),
-    (f, 'medlem', 'G5', 'Inflyttad', 'beviljad', current_date - 800, null, null, null);
+    (f, 'andrahand', 'G1', 'Gammal', 'beviljad', pg_temp.idag() - 1200, pg_temp.idag() - 1190, pg_temp.idag() - 800, null),
+    (f, 'andrahand', 'G2', 'Nyss slut', 'beviljad', pg_temp.idag() - 1200, pg_temp.idag() - 1190, pg_temp.idag() - 700, null),
+    (f, 'ombyggnad', 'G3', 'Badrum', 'beviljad', pg_temp.idag() - 3000, null, null, null),
+    (f, 'ombyggnad', 'G4', 'Nej', 'nekad', pg_temp.idag() - 800, null, null, 'Bärande vägg'),
+    (f, 'medlem', 'G5', 'Inflyttad', 'beviljad', pg_temp.idag() - 800, null, null, null);
   alter table public.ansokningar enable trigger ansokningar_regler;
   bort := public.rensa_ansokningar();
   select count(*) into n from public.ansokningar where lagenhet in ('G2', 'G3');
@@ -5502,15 +5509,15 @@ begin
   insert into public.platser (forening_id, slag, beteckning, avgift) values (f, 'pplats', '1', 350) returning id into p1;
   perform pg_temp.nekas(format('insert into public.platser (forening_id, slag, beteckning) values (%L, ''garage'', ''1'')', f), 'samma garageplats lades in två gånger');
   perform pg_temp.nekas('insert into public.platser (forening_id, slag, beteckning) values (''20000000-0000-0000-0000-00000000000b'', ''garage'', ''9'')', 'en plats lades in i en annan förening');
-  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, g1, '1101', 'Nils Ek', current_date - 400) returning id into h;
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, g1, '1101', 'Nils Ek', pg_temp.idag() - 400) returning id into h;
   perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn) values (%L, %L, ''1102'', ''Någon Annan'')', f, g1), 'två fick samma plats');
-  update public.platsinnehav set till = current_date + 10 where id = h;
-  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''1102'', ''Någon Annan'', current_date + 5)', f, g1), 'två hade platsen samma vecka');
+  update public.platsinnehav set till = pg_temp.idag() + 10 where id = h;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''1102'', ''Någon Annan'', pg_temp.idag() + 5)', f, g1), 'två hade platsen samma vecka');
   insert into public.platsregler (forening_id, regler, vid_nej, svarsdagar) values (f, 'En plats per lägenhet.', 'sist', 7);
-  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1301', 'Först Ström', current_date - 300);
-  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1302', 'Andra Ström', current_date - 200);
-  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''1'', ''X'', current_date + 1)', f), 'ett ködatum framåt i tiden');
-  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''0902'', ''birgitta holm'', current_date - 900)', f), 'ordföranden gav sig själv ett gammalt ködatum');
+  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1301', 'Först Ström', pg_temp.idag() - 300);
+  insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (f, 'garage', '1302', 'Andra Ström', pg_temp.idag() - 200);
+  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''1'', ''X'', pg_temp.idag() + 1)', f), 'ett ködatum framåt i tiden');
+  perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, kodatum) values (%L, ''garage'', ''0902'', ''birgitta holm'', pg_temp.idag() - 900)', f), 'ordföranden gav sig själv ett gammalt ködatum');
   perform pg_temp.nekas(format('insert into public.platsko (forening_id, slag, lagenhet, namn, status) values (%L, ''garage'', ''1'', ''X'', ''ja'')', f), 'en rad lades in som redan erbjuden');
   insert into public.platsko (forening_id, slag, lagenhet, namn) values (f, 'garage', '0902', 'Birgitta Holm');
 end $$;
@@ -5549,28 +5556,28 @@ begin
   select id into k4 from public.platsko where lagenhet = '1401'; select id into eg from public.platsko where lagenhet = '0902' and slag = 'garage';
   perform pg_temp.nekas(format('update public.platsko set status = ''ja'', plats_id = %L where id = %L', g2, k2), 'styrelsen skrev ett ja direkt i tabellen');
   perform pg_temp.nekas(format('update public.platsko set status = ''klar'' where id = %L', k2), 'en rad blev klar utan plats');
-  perform pg_temp.nekas(format('update public.platsko set kodatum = current_date - 1000 where id = %L', eg), 'ordföranden ändrade sitt eget ködatum');
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', k2, g2), 'nummer två fick platsen utan skäl');
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7, ''Jag vill ha den'')', eg, g2), 'ordföranden gick före i kön');
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', k1, p1), 'en p-plats erbjöds i garagekön');
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date - 1)', k1, g2), 'ett erbjudande som redan gått ut');
-  perform public.erbjud_plats(k1, g2, current_date + 7);
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7, ''Behöver den'')', k2, g2), 'samma plats erbjöds till två');
-  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, current_date)', k1), 'platsen lämnades över utan ja');
+  perform pg_temp.nekas(format('update public.platsko set kodatum = pg_temp.idag() - 1000 where id = %L', eg), 'ordföranden ändrade sitt eget ködatum');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() + 7)', k2, g2), 'nummer två fick platsen utan skäl');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() + 7, ''Jag vill ha den'')', eg, g2), 'ordföranden gick före i kön');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() + 7)', k1, p1), 'en p-plats erbjöds i garagekön');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() - 1)', k1, g2), 'ett erbjudande som redan gått ut');
+  perform public.erbjud_plats(k1, g2, pg_temp.idag() + 7);
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() + 7, ''Behöver den'')', k2, g2), 'samma plats erbjöds till två');
+  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, pg_temp.idag())', k1), 'platsen lämnades över utan ja');
   perform pg_temp.nekas(format('update public.platsko set status = ''ute'' where id = %L', k1), 'en med erbjudande ströks utan att det togs tillbaka');
   -- Ett nej ställer den boende sist, för så har föreningen bestämt. Sedan är nummer två först till just den platsen.
   perform public.skriv_in_platssvar(k1, false);
   select * into x from public.platsko where id = k1;
-  if x.status <> 'star' or x.kodatum <> current_date or x.antal_nej <> 1 or not g2 = any (x.nej_platser) or x.plats_id is not null then raise exception 'FEL: nejet skrevs in fel: %', x; end if;
-  perform public.erbjud_plats(k2, g2, current_date + 7);
+  if x.status <> 'star' or x.kodatum <> pg_temp.idag() or x.antal_nej <> 1 or not g2 = any (x.nej_platser) or x.plats_id is not null then raise exception 'FEL: nejet skrevs in fel: %', x; end if;
+  perform public.erbjud_plats(k2, g2, pg_temp.idag() + 7);
   perform public.skriv_in_platssvar(k2, true);
-  perform public.lamna_over_plats(k2, current_date, true);
+  perform public.lamna_over_plats(k2, pg_temp.idag(), true);
   if not exists (select 1 from public.platsinnehav where plats_id = g2 and lagenhet = '1302' and till is null and momsklausul) then raise exception 'FEL: platsen kom inte till den som tackade ja'; end if;
   if (select status from public.platsko where id = k2) <> 'klar' then raise exception 'FEL: raden i kön är inte klar'; end if;
   perform pg_temp.nekas(format('update public.platsko set namn = ''Annan'' where id = %L', k2), 'en avslutad rad ändrades');
-  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, current_date + 7)', eg, g2), 'en upptagen plats erbjöds');
+  perform pg_temp.nekas(format('select public.erbjud_plats(%L, %L, pg_temp.idag() + 7)', eg, g2), 'en upptagen plats erbjöds');
   -- Garage 1 blir ledigt om tio dagar. Karin får det före Birgitta, med ett skäl, och svarar själv med sin länk.
-  perform public.erbjud_plats(k4, g1, current_date + 5, 'Behöver ladda bilen, och platsen har laddare');
+  perform public.erbjud_plats(k4, g1, pg_temp.idag() + 5, 'Behöver ladda bilen, och platsen har laddare');
   if (select skal from public.platsko where id = k4) is null then raise exception 'FEL: skälet sparades inte'; end if;
   if public.platslank(k4) <> (select lank from lankar where vad = 'garage') then raise exception 'FEL: styrelsens länk är inte den boendes'; end if;
 end $$;
@@ -5581,7 +5588,7 @@ do $$
 declare l text := (select lank from lankar where vad = 'garage'); m jsonb;
 begin
   m := public.min_koplats(l);
-  if m ->> 'status' <> 'erbjuden' or m #>> '{plats,beteckning}' <> '1' or (m #>> '{plats,ledig_fran}')::date <> current_date + 11 or m::text like '%laddare%' then raise exception 'FEL: Karin ser fel erbjudande: %', m; end if;
+  if m ->> 'status' <> 'erbjuden' or m #>> '{plats,beteckning}' <> '1' or (m #>> '{plats,ledig_fran}')::date <> pg_temp.idag() + 11 or m::text like '%laddare%' then raise exception 'FEL: Karin ser fel erbjudande: %', m; end if;
   perform public.svara_om_plats(l, true);
   perform pg_temp.nekas(format('select public.svara_om_plats(%L, false)', l), 'ett svar ändrades efteråt');
   perform pg_temp.nekas(format('select public.lamna_platsko(%L)', l), 'kön lämnades efter ett ja');
@@ -5593,8 +5600,8 @@ do $$
 declare k4 uuid; eg uuid;
 begin
   select id into k4 from public.platsko where lagenhet = '1401'; select id into eg from public.platsko where lagenhet = '0902' and slag = 'garage';
-  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, current_date + 2)', k4), 'platsen lämnades över medan någon annan hade den');
-  perform public.lamna_over_plats(k4, current_date + 11);
+  perform pg_temp.nekas(format('select public.lamna_over_plats(%L, pg_temp.idag() + 2)', k4), 'platsen lämnades över medan någon annan hade den');
+  perform public.lamna_over_plats(k4, pg_temp.idag() + 11);
   update public.platsko set status = 'ute' where id = eg;
   if (select avslutad from public.platsko where id = eg) is null then raise exception 'FEL: dagen saknas när någon lämnar kön'; end if;
   update public.platsko set status = 'star' where id = eg;
@@ -5624,14 +5631,14 @@ begin
   create schema vault;
   create view vault.decrypted_secrets as select 'brevo_api_key'::text as name, 'prov'::text as decrypted_secret;
   k := (select id from public.platsko where lagenhet = '1401');
-  update public.platsko set svara_senast = current_date + 5 where id = k;
+  update public.platsko set svara_senast = pg_temp.idag() + 5 where id = k;
   if not (public.plats_mejl(k, 'mottaget') and public.plats_mejl(k, 'erbjudande') and public.plats_mejl(k, 'taget') and public.plats_mejl(k, 'plats')) then raise exception 'FEL: mejlen till den som står i kön gick inte iväg'; end if;
   if (select count(*) from net.ut where kropp ->> 'htmlContent' like '%?plats=' || (select lank from lankar where vad = 'garage') || '%' and kropp #>> '{to,0,email}' = 'karin@exempel.se') <> 4
      or not exists (select 1 from net.ut where kropp ->> 'subject' = 'Du får ett erbjudande om garageplats' and kropp ->> 'htmlContent' like '%erbjuder dig garageplats.%senast%') then
     raise exception 'FEL: mejlen är fel: %', (select string_agg(kropp ->> 'subject', ', ') from net.ut); end if;
   if public.plats_mejl((select id from public.platsko where lagenhet = '1301'), 'plats') then raise exception 'FEL: ett mejl gick till någon utan adress'; end if;
-  update public.platsinnehav set till = current_date - 800, fran = null where plats_id = g2;
-  update public.platsko set avslutad = current_date - 400 where lagenhet = '1302';
+  update public.platsinnehav set till = pg_temp.idag() - 800, fran = null where plats_id = g2;
+  update public.platsko set avslutad = pg_temp.idag() - 400 where lagenhet = '1302';
   bort := public.rensa_platser();
   if bort <> 2 then raise exception 'FEL: gallringen av platser tog %', bort; end if;
   raise notice 'ok 77: platserna, kön, erbjudandet, svaret från den boende och överlämningen, och ingen går före utan skäl';
@@ -5652,7 +5659,7 @@ begin
   perform pg_temp.nekas('update public.personer set epost = ''nagon@annan.se'' where auth_user_id = auth.uid()', 'någon bytte sin egen e-post');
   perform pg_temp.nekas('select telefon from public.personer', 'numren gick att läsa direkt ur tabellen');
   select count(*) into n from public.styrelsens_kontakt(f);
-  if n <> (select count(distinct r.person_id) from public.roller r where r.forening_id = f and r.roll <> 'boende' and r.mandat_fran <= current_date and (r.mandat_till is null or r.mandat_till >= current_date)) then
+  if n <> (select count(distinct r.person_id) from public.roller r where r.forening_id = f and r.roll <> 'boende' and r.mandat_fran <= pg_temp.idag() and (r.mandat_till is null or r.mandat_till >= pg_temp.idag())) then
     raise exception 'FEL: kontaktlistan har % personer', n; end if;
   if not exists (select 1 from public.styrelsens_kontakt(f) where person_id = '10000000-0000-0000-0000-0000000000a1' and telefon = '070-123 45 67' and epost = 'birgitta@exempel.se') then
     raise exception 'FEL: Birgittas nummer saknas'; end if;
@@ -5684,7 +5691,7 @@ declare svar jsonb;
 begin
   if exists (select 1 from public.logg where andrade_falt::text like '%telefon%' and tabell = 'personer') then raise exception 'FEL: ett privat nummer syns i loggen'; end if;
   insert into public.personer (id, namn, telefon) values ('10000000-0000-0000-0000-000000000781', 'Tor Tidigare', '070-765 43 21');
-  insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000781', 'suppleant', current_date - 400, current_date - 1);
+  insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till) values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000781', 'suppleant', pg_temp.idag() - 400, pg_temp.idag() - 1);
   svar := public.rensa_egna_uppgifter();
   if (svar ->> 'telefonnummer')::int <> 1 or (select telefon from public.personer where id = '10000000-0000-0000-0000-000000000781') is not null then raise exception 'FEL: numret låg kvar efter uppdraget: %', svar; end if;
   if (select telefon from public.personer where id = '10000000-0000-0000-0000-0000000000a1') is null then raise exception 'FEL: numret togs bort under uppdraget'; end if;
@@ -5847,7 +5854,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$ begin perform public.tacka_ja((select nyckel from lank80 where n = 3), 'Olle Ny'); end $$;
 reset role;
 -- Olle har suttit ett år och blir ordförande. Det gamla uppdraget står kvar i historiken.
-update public.roller set mandat_fran = current_date - 365 where person_id = (select id from public.personer where namn = 'Olle Ny');
+update public.roller set mandat_fran = pg_temp.idag() - 365 where person_id = (select id from public.personer where namn = 'Olle Ny');
 set local role authenticated;
 do $$
 declare r uuid := (select id from public.roller where person_id = public.min_person_id());
@@ -5861,8 +5868,8 @@ begin
   begin perform public.byt_uppdrag(r, 'revisor'); raise exception 'FEL: en ledamot blev revisor'; exception when invalid_parameter_value then null; end;
   perform public.byt_uppdrag(r, 'ordforande');
   if (select count(*) from public.roller x where x.person_id = (select person_id from public.roller where id = r)) <> 2
-     or (select mandat_till from public.roller where id = r) <> current_date - 1
-     or not exists (select 1 from public.roller x where x.forening_id = f and x.roll = 'ordforande' and x.mandat_fran = current_date and x.mandat_till is null) then
+     or (select mandat_till from public.roller where id = r) <> pg_temp.idag() - 1
+     or not exists (select 1 from public.roller x where x.forening_id = f and x.roll = 'ordforande' and x.mandat_fran = pg_temp.idag() and x.mandat_till is null) then
     raise exception 'FEL: bytet av uppdrag blev fel';
   end if;
   -- Samma uppdrag igen, senare: den gamla tiden skrivs inte över.
@@ -5882,9 +5889,9 @@ do $$ begin raise notice 'ok 80: registreringar rättas, förstalänken går att
 reset role;
 insert into public.foreningar (id, namn, orgnr, typ, verifierad) values ('20000000-0000-0000-0000-000000000081', 'Brf Slanten', '769600-8181', 'brf', now());
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran) values
-  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50),
-  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000094', 'suppleant', false, current_date - 50);
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000091', 'ordforande', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000092', 'kassor', true, pg_temp.idag() - 50),
+  ('20000000-0000-0000-0000-000000000081', '10000000-0000-0000-0000-000000000094', 'suppleant', false, pg_temp.idag() - 50);
 insert into public.leverantorer (forening_id, namn, orgnr, bankgiro) values
   ('20000000-0000-0000-0000-000000000081', 'Takbolaget AB', '556600-8101', '811-0001'),
   ('20000000-0000-0000-0000-000000000081', 'Rörbolaget AB', '556600-8102', '811-0002');
@@ -5896,20 +5903,20 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 do $$
 declare g uuid := '20000000-0000-0000-0000-000000000081'; x uuid; y uuid;
 begin
-  x := public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1000, '811-0001', current_date + 10, null, null);
-  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', current_date + 10, null, null); raise exception 'FEL: samma faktura lades in två gånger';
+  x := public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1000, '811-0001', pg_temp.idag() + 10, null, null);
+  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', pg_temp.idag() + 10, null, null); raise exception 'FEL: samma faktura lades in två gånger';
   exception when unique_violation then null; end;
   perform public.avvisa_faktura(x, 'Fel belopp');
-  y := public.lagg_in_faktura(g, 'takbolaget ab', null, 'T-1', 1100, '811-0001', current_date + 10, null, null);
+  y := public.lagg_in_faktura(g, 'takbolaget ab', null, 'T-1', 1100, '811-0001', pg_temp.idag() + 10, null, null);
   if (select status from public.fakturor where id = y) <> 'att_attestera' then raise exception 'FEL: en rättad faktura gick inte att lägga in igen'; end if;
-  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', current_date + 10, null, null); raise exception 'FEL: den rättade fakturan lades in två gånger';
+  begin perform public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-1', 1100, '811-0001', pg_temp.idag() + 10, null, null); raise exception 'FEL: den rättade fakturan lades in två gånger';
   exception when unique_violation then null; end;
-  insert into p81 values ('attesteras', y), ('betalas', public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-2', 900, '811-0001', current_date + 10, null, null));
+  insert into p81 values ('attesteras', y), ('betalas', public.lagg_in_faktura(g, 'Takbolaget AB', null, 'T-2', 900, '811-0001', pg_temp.idag() + 10, null, null));
 
   -- Numret hör till Takbolaget, namnet till Rörbolaget.
-  begin perform public.lagg_in_faktura(g, 'Rörbolaget AB', '556600-8101', 'X-1', 500, '811-0002', current_date + 10, null, null); raise exception 'FEL: fakturan hamnade hos fel leverantör';
+  begin perform public.lagg_in_faktura(g, 'Rörbolaget AB', '556600-8101', 'X-1', 500, '811-0002', pg_temp.idag() + 10, null, null); raise exception 'FEL: fakturan hamnade hos fel leverantör';
   exception when invalid_parameter_value then if sqlerrm not like '%hör till Takbolaget AB%' then raise; end if; end;
-  begin perform public.lagg_in_faktura(g, 'Nytt AB', '769600-8181', 'X-2', 500, '811-0009', current_date + 10, null, null); raise exception 'FEL: föreningens eget nummer togs emot som leverantörens';
+  begin perform public.lagg_in_faktura(g, 'Nytt AB', '769600-8181', 'X-2', 500, '811-0009', pg_temp.idag() + 10, null, null); raise exception 'FEL: föreningens eget nummer togs emot som leverantörens';
   exception when invalid_parameter_value then if sqlerrm not like '%föreningens eget%' then raise; end if; end;
   begin perform public.foresla_leverantor(g, 'Rörbolaget AB', '556600-8101', '811-0008'); raise exception 'FEL: förslaget hamnade hos fel leverantör';
   exception when invalid_parameter_value then null; end;
@@ -5950,13 +5957,13 @@ begin
   if (select (status, misstankt, betald is not null)::text from public.fakturor where id = (select id from p81 where namn = 'betalas')) <> '(attesterad,t,t)' then raise exception 'FEL: den betalda fakturan ändrade status'; end if;
   if (select blockerad from public.leverantorer where forening_id = g and namn = 'Takbolaget AB') is null then raise exception 'FEL: leverantören spärrades inte'; end if;
   -- Ett falskt bankgiro i en känd leverantörs namn. Nästa faktura dit stoppas direkt, vem den än säger sig komma från.
-  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-1', 700, '666-0001', current_date + 10, null, null);
+  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-1', 700, '666-0001', pg_temp.idag() + 10, null, null);
   perform public.misstankt_bedrageri(x, 'Rörbolaget har inte bytt bankgiro');
   if (select blockerad from public.leverantorer where forening_id = g and namn = 'Rörbolaget AB') is not null then raise exception 'FEL: den riktiga leverantören spärrades'; end if;
-  x := public.lagg_in_faktura(g, 'Helt Annat AB', null, 'H-1', 700, '666-0001', current_date + 10, null, null);
+  x := public.lagg_in_faktura(g, 'Helt Annat AB', null, 'H-1', 700, '666-0001', pg_temp.idag() + 10, null, null);
   if (select (status, sparr_typ)::text from public.fakturor where id = x) <> '(sparrad,varnat_bankgiro)' or (select sparr_skal from public.fakturor where id = x) not like 'Styrelsen har tidigare avvisat%' then raise exception 'FEL: föreningens egen varning gällde inte direkt'; end if;
   -- Den riktiga leverantörens vanliga bankgiro är orört.
-  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-2', 700, '811-0002', current_date + 10, null, null);
+  x := public.lagg_in_faktura(g, 'Rörbolaget AB', null, 'R-2', 700, '811-0002', pg_temp.idag() + 10, null, null);
   if (select status from public.fakturor where id = x) <> 'att_attestera' then raise exception 'FEL: den riktiga leverantören stoppades'; end if;
 end $$;
 reset role;
@@ -5973,17 +5980,17 @@ insert into public.foreningar (id, namn, orgnr, typ, verifierad) values
   ('20000000-0000-0000-0000-000000000082', 'Brf Klubban', '769600-8282', 'brf', now()),
   ('20000000-0000-0000-0000-000000000083', 'Vägens samfällighetsförening', '717900-8383', 'samfallighet', now());
 insert into public.roller (forening_id, person_id, roll, firmatecknare, mandat_fran, mandat_till) values
-  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50, null),
-  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000092', 'kassor', true, current_date - 50, null),
-  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000093', 'ledamot', false, current_date - 50, current_date - 5),
-  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000095', 'revisor', false, current_date - 50, null),
-  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000091', 'ordforande', true, current_date - 50, null);
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000091', 'ordforande', true, pg_temp.idag() - 50, null),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000092', 'kassor', true, pg_temp.idag() - 50, null),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000093', 'ledamot', false, pg_temp.idag() - 50, pg_temp.idag() - 5),
+  ('20000000-0000-0000-0000-000000000082', '10000000-0000-0000-0000-000000000095', 'revisor', false, pg_temp.idag() - 50, null),
+  ('20000000-0000-0000-0000-000000000083', '10000000-0000-0000-0000-000000000091', 'ordforande', true, pg_temp.idag() - 50, null);
 create temp table p82 (namn text primary key, id uuid);
 grant all on p82 to authenticated;
 insert into p82 values ('idag', gen_random_uuid()), ('forut', gen_random_uuid());
 insert into public.moten (id, forening_id, typ, datum, dagordning, planerat_av)
 select id, '20000000-0000-0000-0000-000000000082', 'styrelsemote',
-       case namn when 'idag' then now() else ((current_date - 10) + time '18:30') at time zone 'Europe/Stockholm' end,
+       case namn when 'idag' then now() else ((pg_temp.idag() - 10) + time '18:30') at time zone 'Europe/Stockholm' end,
        '["Mötets öppnande", "Anmälan av beslut mellan möten", "Taket", "Mötets avslutande"]', '10000000-0000-0000-0000-000000000091' from p82;
 
 set local role authenticated;
@@ -6036,7 +6043,7 @@ end $$;
 do $$
 declare f uuid := '20000000-0000-0000-0000-000000000082'; fr uuid; pr uuid; n int; p jsonb;
 begin
-  fr := public.foresla_beslut(f, 'Köpa en snöslunga', null, current_date + 3, null, null);
+  fr := public.foresla_beslut(f, 'Köpa en snöslunga', null, pg_temp.idag() + 3, null, null);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true);
   perform public.svara_forslag(fr, 'ja', null);
   if (select status from public.forslag where id = fr) <> 'beslutat' then raise exception 'FEL: frågan blev inte beslutad'; end if;
@@ -6046,7 +6053,7 @@ begin
   if not exists (select 1 from jsonb_array_elements(p) x where x ->> 'rubrik' = 'Anmälan av beslut mellan möten' and x ->> 'text' like '%Köpa en snöslunga%') then
     raise exception 'FEL: anmälan av beslut mellan möten försvann när förslaget lades in: %', p;
   end if;
-  perform public.spara_protokoll(f, pr, current_date, 'Lokalen',
+  perform public.spara_protokoll(f, pr, pg_temp.idag(), 'Lokalen',
     (select jsonb_set(jsonb_set(innehall, '{justerare}', '"10000000-0000-0000-0000-000000000092"'), '{ordforande}', '"10000000-0000-0000-0000-000000000091"') from public.protokoll where id = pr));
   n := public.protokoll_klart(pr);
   if n <> 1 then raise exception 'FEL: protokollet gav % beslut', n; end if;
@@ -6058,7 +6065,7 @@ declare b uuid := (select id from public.beslut where forening_id = '20000000-00
         s uuid := (select id from public.beslut where forening_id = '20000000-0000-0000-0000-000000000082' and beslutstext = 'Köpa en snöslunga'); eget uuid;
 begin
   if b is null or s is null then raise exception 'FEL: besluten finns inte'; end if;
-  update public.beslut set ansvarig_person_id = '10000000-0000-0000-0000-000000000092', uppfoljning = current_date + 30 where id = b;
+  update public.beslut set ansvarig_person_id = '10000000-0000-0000-0000-000000000092', uppfoljning = pg_temp.idag() + 30 where id = b;
   begin update public.beslut set beslutstext = 'Byta taket' where id = b; raise exception 'FEL: ett protokollfört beslut skrevs om';
   exception when insufficient_privilege then null; end;
   begin update public.beslut set beslutstext = 'Köpa två snöslungor' where id = s; raise exception 'FEL: ett beslut mellan möten skrevs om';
@@ -6083,16 +6090,16 @@ begin
   if not (select innehall -> 'narvarande' from public.protokoll where id = pr) ? '10000000-0000-0000-0000-000000000093' then
     raise exception 'FEL: ledamoten som satt på mötesdagen står inte som närvarande';
   end if;
-  perform public.spara_protokoll(f, pr, current_date - 10, 'Lokalen', (select innehall from public.protokoll where id = pr));
+  perform public.spara_protokoll(f, pr, pg_temp.idag() - 10, 'Lokalen', (select innehall from public.protokoll where id = pr));
   if (select (datum at time zone 'Europe/Stockholm')::time from public.moten where id = m) <> time '18:30' then raise exception 'FEL: mötets klockslag försvann när protokollet sparades'; end if;
-  perform public.spara_protokoll(f, pr, current_date - 11, 'Lokalen', (select innehall from public.protokoll where id = pr));
-  if (select (datum at time zone 'Europe/Stockholm') from public.moten where id = m) <> (current_date - 11) + time '18:30' then raise exception 'FEL: mötet flyttades fel'; end if;
+  perform public.spara_protokoll(f, pr, pg_temp.idag() - 11, 'Lokalen', (select innehall from public.protokoll where id = pr));
+  if (select (datum at time zone 'Europe/Stockholm') from public.moten where id = m) <> (pg_temp.idag() - 11) + time '18:30' then raise exception 'FEL: mötet flyttades fel'; end if;
   if public.ta_bort_protokollutkast(pr) <> '{}' or not exists (select 1 from public.moten where id = m) then raise exception 'FEL: ett bestämt möte försvann med sitt utkast'; end if;
 end $$;
 
 -- Läsläget: styrelsen läser utkast, utskrifter och inspelningar men ändrar inget. Revisorn ser dem aldrig.
 reset role;
-insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-000000000082', current_date - 200)
+insert into public.abonnemang (forening_id, prov_till) values ('20000000-0000-0000-0000-000000000082', pg_temp.idag() - 200)
 on conflict (forening_id) do update set prov_till = excluded.prov_till;
 do $$ begin if public.far_skriva('20000000-0000-0000-0000-000000000082') then raise exception 'FEL: provet kom inte i läsläget'; end if; end $$;
 set local role authenticated;
@@ -6107,7 +6114,7 @@ begin
      or exists (select 1 from public.dokument where id in (select id from p82 where namn in ('utskrift', 'forslag'))) then raise exception 'FEL: revisorn läser utskriften'; end if;
 end $$;
 reset role;
-update public.abonnemang set prov_till = current_date + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
+update public.abonnemang set prov_till = pg_temp.idag() + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
 
 -- Texten från mötet går att ta bort också efter att protokollet är klart, med dokumenten i papperskorgen.
 set local role authenticated;
@@ -6121,32 +6128,32 @@ end $$;
 do $$
 declare f uuid := '20000000-0000-0000-0000-000000000082'; s uuid; s2 uuid; d jsonb := '["Stämmans öppnande", "Val av styrelse"]'; fr jsonb;
 begin
-  fr := jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', current_date + 30, 'typ', 'lag'),
-                          jsonb_build_object('text', 'En frist som har varit', 'datum', current_date - 1, 'typ', 'mote'));
-  s := public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', 'Lokalen', d, 4, current_date + 20, fr);
+  fr := jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', pg_temp.idag() + 30, 'typ', 'lag'),
+                          jsonb_build_object('text', 'En frist som har varit', 'datum', pg_temp.idag() - 1, 'typ', 'mote'));
+  s := public.planera_stamma(f, null, 'stamma', pg_temp.idag() + 60, '18:00', 'Lokalen', d, 4, pg_temp.idag() + 20, fr);
   if (select count(*) from public.arshjul where stamma_id = s) <> 1 then raise exception 'FEL: stämmans frister blev fel'; end if;
-  if public.planera_stamma(f, s, 'stamma', current_date + 70, '19:00', 'Skolan', d, 4, current_date + 20,
-       jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', current_date + 40, 'typ', 'lag'))) <> s then raise exception 'FEL: ändringen gjorde en ny stämma'; end if;
-  if (select count(*) from public.stammor where forening_id = f) <> 1 or (select array_agg(datum) from public.arshjul where stamma_id = s) <> array[current_date + 40] then
+  if public.planera_stamma(f, s, 'stamma', pg_temp.idag() + 70, '19:00', 'Skolan', d, 4, pg_temp.idag() + 20,
+       jsonb_build_array(jsonb_build_object('text', 'Skicka kallelsen till stämman', 'datum', pg_temp.idag() + 40, 'typ', 'lag'))) <> s then raise exception 'FEL: ändringen gjorde en ny stämma'; end if;
+  if (select count(*) from public.stammor where forening_id = f) <> 1 or (select array_agg(datum) from public.arshjul where stamma_id = s) <> array[pg_temp.idag() + 40] then
     raise exception 'FEL: fristerna flyttades inte med stämman';
   end if;
   perform public.stammans_kallelse(s, true);
   if (select kallelse_skickad from public.stammor where id = s) is null then raise exception 'FEL: kallelsen blev inte skickad'; end if;
   perform public.stammans_kallelse(s, false);
   if (select kallelse_skickad from public.stammor where id = s) is not null then raise exception 'FEL: kallelsen gick inte att ångra'; end if;
-  s2 := public.planera_stamma(f, null, 'extrastamma', current_date + 30, '18:00', null, d, 2, null, '[]');
+  s2 := public.planera_stamma(f, null, 'extrastamma', pg_temp.idag() + 30, '18:00', null, d, 2, null, '[]');
   insert into public.motioner (forening_id, stamma_id, rubrik, text, inlamnad_av) values (f, s, 'Fler cykelställ', 'Gården behöver fler.', 'Kim Berg');
-  begin perform public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', null, d, 1, null, '[]'); raise exception 'FEL: kallelsen en vecka före gick igenom';
+  begin perform public.planera_stamma(f, null, 'stamma', pg_temp.idag() + 60, '18:00', null, d, 1, null, '[]'); raise exception 'FEL: kallelsen en vecka före gick igenom';
   exception when invalid_parameter_value then null; end;
-  begin perform public.planera_stamma(f, null, 'stamma', current_date + 60, '18:00', null, d, 4, current_date + 60, '[]'); raise exception 'FEL: motioner efter stämman gick igenom';
+  begin perform public.planera_stamma(f, null, 'stamma', pg_temp.idag() + 60, '18:00', null, d, 4, pg_temp.idag() + 60, '[]'); raise exception 'FEL: motioner efter stämman gick igenom';
   exception when invalid_parameter_value then null; end;
-  begin perform public.planera_stamma(f, null, 'styrelsemote', current_date + 60, '18:00', null, d, 4, null, '[]'); raise exception 'FEL: ett styrelsemöte blev stämma';
+  begin perform public.planera_stamma(f, null, 'styrelsemote', pg_temp.idag() + 60, '18:00', null, d, 4, null, '[]'); raise exception 'FEL: ett styrelsemöte blev stämma';
   exception when invalid_parameter_value then null; end;
   perform public.ta_bort_stamma(s);
   if exists (select 1 from public.stammor where id = s) or exists (select 1 from public.arshjul where stamma_id = s) or exists (select 1 from public.motioner where stamma_id = s)
      or (select count(*) from public.stammor where forening_id = f) <> 1 then raise exception 'FEL: stämman ställdes inte in helt'; end if;
   -- En samfällighet kan ha en vecka i sina stadgar.
-  perform public.planera_stamma('20000000-0000-0000-0000-000000000083', null, 'stamma', current_date + 60, '18:00', null, d, 1, null, '[]');
+  perform public.planera_stamma('20000000-0000-0000-0000-000000000083', null, 'stamma', pg_temp.idag() + 60, '18:00', null, d, 1, null, '[]');
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
 do $$
@@ -6154,7 +6161,7 @@ declare s uuid := (select id from public.stammor where forening_id = '20000000-0
 begin
   begin perform public.ta_bort_stamma(s); raise exception 'FEL: revisorn ställde in stämman'; exception when insufficient_privilege then null; end;
   begin perform public.stammans_kallelse(s, true); raise exception 'FEL: revisorn märkte kallelsen som skickad'; exception when insufficient_privilege then null; end;
-  begin perform public.planera_stamma('20000000-0000-0000-0000-000000000082', null, 'stamma', current_date + 60, '18:00', null, '["A"]', 4, null, '[]'); raise exception 'FEL: revisorn planerade en stämma';
+  begin perform public.planera_stamma('20000000-0000-0000-0000-000000000082', null, 'stamma', pg_temp.idag() + 60, '18:00', null, '["A"]', 4, null, '[]'); raise exception 'FEL: revisorn planerade en stämma';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
@@ -6211,13 +6218,13 @@ do $$
 declare f uuid := '20000000-0000-0000-0000-000000000082'; d uuid; av uuid; a uuid := (select id from p83 where namn = 'fore'); u uuid; b uuid; v record; i int; dagar date[] := '{}'; x date;
 begin
   -- Avtalet: förlängs av sig självt, ändras, går inte att ta bort när en faktura gäller det.
-  d := public.spara_dokument(f, f || '/dokument/avtal.pdf', 'avtal', 'Snöröjning', current_date, 'Björkens Trädgård', (current_date - 400)::date, 3, true, 12);
+  d := public.spara_dokument(f, f || '/dokument/avtal.pdf', 'avtal', 'Snöröjning', pg_temp.idag(), 'Björkens Trädgård', (pg_temp.idag() - 400)::date, 3, true, 12);
   select * into v from public.avtal_uppsagning where dokument_id = d;
-  if v.sag_upp_senast < current_date or v.sag_upp_senast > current_date + 370 or v.loper_till <= v.sag_upp_senast then raise exception 'FEL: nästa dag att säga upp blev %', v.sag_upp_senast; end if;
+  if v.sag_upp_senast < pg_temp.idag() or v.sag_upp_senast > pg_temp.idag() + 370 or v.loper_till <= v.sag_upp_senast then raise exception 'FEL: nästa dag att säga upp blev %', v.sag_upp_senast; end if;
   av := v.id;
-  update public.avtal set forlangs_automatiskt = false, slut = current_date + 40 where id = av;
+  update public.avtal set forlangs_automatiskt = false, slut = pg_temp.idag() + 40 where id = av;
   select * into v from public.avtal_uppsagning where id = av;
-  if v.sag_upp_senast is not null or v.loper_till <> current_date + 40 then raise exception 'FEL: ett avtal som upphör fick en dag att säga upp'; end if;
+  if v.sag_upp_senast is not null or v.loper_till <> pg_temp.idag() + 40 then raise exception 'FEL: ett avtal som upphör fick en dag att säga upp'; end if;
   -- De åtta uppgifterna räcker fortfarande, för en app som är öppen i en gammal version.
   perform public.spara_dokument(p_forening => f, p_filvag => f || '/dokument/b.pdf', p_typ => 'ovrigt', p_titel => 'Ritning', p_datum => null, p_motpart => null, p_slut => null, p_uppsagningstid => null);
   insert into p83 values ('avtal', av), ('dok', d);
@@ -6236,7 +6243,7 @@ begin
   if (select status || coalesce(avslutad::text, '') from public.arenden where id = a) <> 'pagar' then raise exception 'FEL: ärendet öppnades inte'; end if;
 
   -- Uppgiften den 31:a: februari får sin sista dag, mars får sin 31:a igen, och två bockar flyttar den bara en gång.
-  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (f, 'Stäm av kontot', (date_trunc('year', current_date) + interval '1 year' + interval '30 days')::date, 'manadsvis') returning id, datum into u, x;
+  insert into public.arshjul (forening_id, handelse, datum, upprepning) values (f, 'Stäm av kontot', (date_trunc('year', pg_temp.idag()) + interval '1 year' + interval '30 days')::date, 'manadsvis') returning id, datum into u, x;
   for i in 1..3 loop dagar := dagar || public.arshjul_klart(u, x); x := dagar[i]; end loop;
   if extract(day from dagar[1]) not in (28, 29) or extract(day from dagar[2]) <> 31 or extract(day from dagar[3]) <> 30 then raise exception 'FEL: dagen i månaden gled: %', dagar; end if;
   begin perform public.arshjul_klart(u, dagar[1]); raise exception 'FEL: samma uppgift bockades av två gånger';
@@ -6245,11 +6252,11 @@ begin
   if extract(day from public.arshjul_klart(u)) not in (28, 29) then raise exception 'FEL: dagen som styrelsen valde gäller inte'; end if;
 
   -- Besiktningen går att ändra fast intyget ligger i papperskorgen, men ett annat dokument därifrån går inte att välja.
-  b := public.spara_besiktning(f, null, 'hiss', 'Hissen', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]');
+  b := public.spara_besiktning(f, null, 'hiss', 'Hissen', pg_temp.idag() - 10, 'Kiwa', 'utan', null, d, null, '[]');
   perform public.kasta_dokument(d);
-  perform public.spara_besiktning(f, b, 'hiss', 'Hissen i A', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]');
+  perform public.spara_besiktning(f, b, 'hiss', 'Hissen i A', pg_temp.idag() - 10, 'Kiwa', 'utan', null, d, null, '[]');
   if (select namn from public.besiktningar where id = b) <> 'Hissen i A' then raise exception 'FEL: besiktningen ändrades inte'; end if;
-  begin perform public.spara_besiktning(f, null, 'hiss', 'En annan hiss', current_date - 10, 'Kiwa', 'utan', null, d, null, '[]'); raise exception 'FEL: ett kastat intyg gick att välja';
+  begin perform public.spara_besiktning(f, null, 'hiss', 'En annan hiss', pg_temp.idag() - 10, 'Kiwa', 'utan', null, d, null, '[]'); raise exception 'FEL: ett kastat intyg gick att välja';
   exception when invalid_parameter_value then null; end;
 
   -- Länken byts. Den som skrev före bytet får inte den nya.
@@ -6259,7 +6266,7 @@ end $$;
 reset role;
 insert into public.leverantorer (forening_id, namn, bankgiro) values ('20000000-0000-0000-0000-000000000082', 'Björkens Trädgård', '5555-5551');
 insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, grund, grund_avtal)
-select '20000000-0000-0000-0000-000000000082', l.id, 'AVT-83', 100, coalesce(l.bankgiro, '5555-5551'), current_date + 20, 'avtal', (select id from p83 where namn = 'avtal')
+select '20000000-0000-0000-0000-000000000082', l.id, 'AVT-83', 100, coalesce(l.bankgiro, '5555-5551'), pg_temp.idag() + 20, 'avtal', (select id from p83 where namn = 'avtal')
 from public.leverantorer l where l.forening_id = '20000000-0000-0000-0000-000000000082' limit 1;
 set local role authenticated;
 do $$ begin
@@ -6270,7 +6277,7 @@ do $$ begin
 end $$;
 -- I läsläget, under respiten, avslutas och öppnas ärenden. Efteråt inte.
 reset role;
-update public.abonnemang set prov_till = current_date - 5 where forening_id = '20000000-0000-0000-0000-000000000082';
+update public.abonnemang set prov_till = pg_temp.idag() - 5 where forening_id = '20000000-0000-0000-0000-000000000082';
 set local role authenticated;
 do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
   perform public.avsluta_arende(a);
@@ -6278,7 +6285,7 @@ do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
   perform public.oppna_arende(a);
 end $$;
 reset role;
-update public.abonnemang set prov_till = current_date - 40 where forening_id = '20000000-0000-0000-0000-000000000082';
+update public.abonnemang set prov_till = pg_temp.idag() - 40 where forening_id = '20000000-0000-0000-0000-000000000082';
 set local role authenticated;
 do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
   begin perform public.avsluta_arende(a); raise exception 'FEL: ärendet avslutades efter respiten'; exception when insufficient_privilege then null; end;
@@ -6286,7 +6293,7 @@ do $$ declare a uuid := (select id from p83 where namn = 'fore'); begin
   begin perform public.oppna_arende(a); raise exception 'FEL: revisorn öppnade ett ärende'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-update public.abonnemang set prov_till = current_date + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
+update public.abonnemang set prov_till = pg_temp.idag() + 60 where forening_id = '20000000-0000-0000-0000-000000000082';
 -- Raderas avtalets dokument för gott följer ett avtal utan faktura med. Avtalet som en faktura gäller sparas utan dokument.
 do $$ declare d uuid; k uuid; v uuid := (select id from p83 where namn = 'avtal'); begin
   update public.avtal set dokument_id = null where id = v;
@@ -6319,22 +6326,22 @@ begin
   -- Hissen kostar 1 850 kr varje månad. Bara två av fyra fakturor finns i Styrsam.
   for i in 1..2 loop
     insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
-    values (f, h, 'H-' || (7000 + i), 1850, '5555-1111', current_date - 10 - 30 * (i - 1), now() - interval '90 days', 'att_attestera') returning id into x;
+    values (f, h, 'H-' || (7000 + i), 1850, '5555-1111', pg_temp.idag() - 10 - 30 * (i - 1), now() - interval '90 days', 'att_attestera') returning id into x;
     insert into p84 values ('h' || i, x);
   end loop;
   -- En avvisad faktura på 4 200 kr, och en på 9 000 kr som väntar på attest.
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status, avvisad_nar, avvisad_orsak)
-  values (f, g, 'G-1', 4200, '5555-2222', current_date - 12, now() - interval '40 days', 'avvisad', now(), 'Fel förening') returning id into x;
+  values (f, g, 'G-1', 4200, '5555-2222', pg_temp.idag() - 12, now() - interval '40 days', 'avvisad', now(), 'Fel förening') returning id into x;
   insert into p84 values ('avvisad', x);
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
-  values (f, g, 'G-20260', 9000, '5555-2222', current_date - 5, now() - interval '20 days', 'att_attestera') returning id into x;
+  values (f, g, 'G-20260', 9000, '5555-2222', pg_temp.idag() - 5, now() - interval '20 days', 'att_attestera') returning id into x;
   insert into p84 values ('vantar', x);
   -- Två fakturor med samma belopp: den ena känns igen på numret, den andra bara på beloppet.
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
-  values (f, g, 'G-30001', 6100, '5555-2222', current_date - 8, now() - interval '20 days', 'att_attestera') returning id into x;
+  values (f, g, 'G-30001', 6100, '5555-2222', pg_temp.idag() - 8, now() - interval '20 days', 'att_attestera') returning id into x;
   insert into p84 values ('g1', x);
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, inkom, status)
-  values (f, h, 'H-30002', 6100, '5555-1111', current_date - 9, now() - interval '20 days', 'att_attestera') returning id into x;
+  values (f, h, 'H-30002', 6100, '5555-1111', pg_temp.idag() - 9, now() - interval '20 days', 'att_attestera') returning id into x;
   insert into p84 values ('g2', x);
   update public.fakturor set status = 'attesterad' where id in (select id from p84 where namn in ('h1', 'h2', 'g1', 'g2'));
   alter table public.attester disable trigger user;
@@ -6349,15 +6356,15 @@ do $$
 declare f uuid := '20000000-0000-0000-0000-000000000082'; av uuid; r record; n int;
   id_av uuid := (select id from p84 where namn = 'avvisad'); id_v uuid := (select id from p84 where namn = 'vantar');
 begin
-  av := public.spara_avstamning(f, current_date - 110, current_date, jsonb_build_array(
-    jsonb_build_object('datum', current_date - 100, 'belopp', 1850, 'text', 'Hisservice Mellan'),
-    jsonb_build_object('datum', current_date - 70, 'belopp', 1850, 'text', 'Hisservice Mellan'),
-    jsonb_build_object('datum', current_date - 40, 'belopp', 1850, 'text', 'Hisservice Mellan'),
-    jsonb_build_object('datum', current_date - 10, 'belopp', 1850, 'text', 'Hisservice Mellan'),
-    jsonb_build_object('datum', current_date - 12, 'belopp', 4200, 'text', 'Kortköp byggvaror'),
-    jsonb_build_object('datum', current_date - 5, 'belopp', 9000, 'text', 'Glasmastaren G-20260'),
-    jsonb_build_object('datum', current_date - 9, 'belopp', 6100, 'text', 'Betalning via internet'),
-    jsonb_build_object('datum', current_date - 8, 'belopp', 6100, 'text', 'Bg 777-1234 30001')));
+  av := public.spara_avstamning(f, pg_temp.idag() - 110, pg_temp.idag(), jsonb_build_array(
+    jsonb_build_object('datum', pg_temp.idag() - 100, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', pg_temp.idag() - 70, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', pg_temp.idag() - 40, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', pg_temp.idag() - 10, 'belopp', 1850, 'text', 'Hisservice Mellan'),
+    jsonb_build_object('datum', pg_temp.idag() - 12, 'belopp', 4200, 'text', 'Kortköp byggvaror'),
+    jsonb_build_object('datum', pg_temp.idag() - 5, 'belopp', 9000, 'text', 'Glasmastaren G-20260'),
+    jsonb_build_object('datum', pg_temp.idag() - 9, 'belopp', 6100, 'text', 'Betalning via internet'),
+    jsonb_build_object('datum', pg_temp.idag() - 8, 'belopp', 6100, 'text', 'Bg 777-1234 30001')));
   insert into p84 values ('av', av);
   -- Månadsavgiften: de två fakturorna får var sin betalning, den som ligger närmast. De äldre är ingen dubbelbetalning.
   if (select string_agg(utfall, ',' order by datum) from public.bankrader where avstamning_id = av and belopp = 1850) <> 'utan_faktura,utan_faktura,attesterad,attesterad' then
@@ -6367,19 +6374,19 @@ begin
   if r.utfall <> 'utan_faktura' or r.faktura_id <> id_av or r.parad_pa <> 'belopp' then raise exception 'FEL: ett kortköp påstods vara den avvisade fakturan (%)', r.utfall; end if;
   select * into r from public.bankrader where avstamning_id = av and belopp = 9000;
   if r.utfall <> 'inte_attesterad' or r.faktura_id <> id_v or r.parad_pa <> 'nummer' then raise exception 'FEL: en betald faktura som väntar på attest flaggades inte (%)', r.utfall; end if;
-  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = current_date - 8;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = pg_temp.idag() - 8;
   if r.faktura_id <> (select id from p84 where namn = 'g1') or r.parad_pa <> 'nummer' or r.annat_bankgiro <> '777-1234' then raise exception 'FEL: numret vägde inte tyngst'; end if;
-  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = current_date - 9;
+  select * into r from public.bankrader where avstamning_id = av and belopp = 6100 and datum = pg_temp.idag() - 9;
   if r.faktura_id <> (select id from p84 where namn = 'g2') or r.parad_pa <> 'belopp' or r.utfall <> 'attesterad' then raise exception 'FEL: den andra betalningen fick fel faktura'; end if;
 
   -- Ett annat bankgiro kräver en förklaring och går att förklara. Den som stämmer helt gör det inte.
   perform pg_temp.nekas(format('select public.forklara_betalningar(array[%L]::uuid[], ''annat'', '''')', (select id from public.bankrader where annat_bankgiro = '777-1234' and forening_id = f)), 'ett annat bankgiro utan text');
   if public.forklara_betalningar(array(select id from public.bankrader where annat_bankgiro = '777-1234' and forening_id = f), 'annat', 'Leverantören har två bankgiron, vi ringde.') <> 1 then raise exception 'FEL: förklaringen sparades inte'; end if;
-  perform pg_temp.nekas(format('select public.forklara_betalningar(array[%L]::uuid[], ''annat'', ''Hej hej'')', (select id from public.bankrader where avstamning_id = av and belopp = 1850 and datum = current_date - 10)), 'en betalning som stämmer');
+  perform pg_temp.nekas(format('select public.forklara_betalningar(array[%L]::uuid[], ''annat'', ''Hej hej'')', (select id from public.bankrader where avstamning_id = av and belopp = 1850 and datum = pg_temp.idag() - 10)), 'en betalning som stämmer');
 
   -- Betald enligt banken: bara attesterade fakturor, med bankens dag.
   n := public.betald_enligt_banken(array(select id from public.bankrader where avstamning_id = av));
-  if n <> 4 or (select betald from public.fakturor where id = (select id from p84 where namn = 'h1')) <> current_date - 10
+  if n <> 4 or (select betald from public.fakturor where id = (select id from p84 where namn = 'h1')) <> pg_temp.idag() - 10
      or (select betald from public.fakturor where id = id_v) is not null then raise exception 'FEL: fakturorna markerades fel (%)', n; end if;
   perform pg_temp.nekas(format('select public.betald_enligt_banken(array(select id from public.bankrader where avstamning_id = %L))', av), 'samma fakturor en gång till');
   if public.jamfor_betalningar(f) <> 0 then raise exception 'FEL: en ny jämförelse ändrade något utan att något har hänt'; end if;
@@ -6423,7 +6430,7 @@ declare f uuid := '20000000-0000-0000-0000-000000000082'; l uuid := (select leve
 begin
   insert into public.attestordning (forening_id, grans) values (f, 25000) on conflict (forening_id) do update set grans = 25000;
   insert into public.fakturor (forening_id, leverantor_id, fakturanummer, belopp, bankgiro, forfaller, status, inlagd_av)
-  values (f, l, 'H-90001', 30000, '5555-1111', current_date + 10, 'att_attestera', '10000000-0000-0000-0000-000000000095') returning id into x;
+  values (f, l, 'H-90001', 30000, '5555-1111', pg_temp.idag() + 10, 'att_attestera', '10000000-0000-0000-0000-000000000095') returning id into x;
   insert into p84 values ('stor', x);
 end $$;
 set local role authenticated;
@@ -6501,12 +6508,12 @@ end $$;
 do $$
 declare f uuid := '20000000-0000-0000-0000-000000000082'; p uuid := (select id from public.platser where forening_id = '20000000-0000-0000-0000-000000000082' and beteckning = 'K1'); a uuid;
 begin
-  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, till) values (f, p, '1', 'Först', current_date + 10) returning id into a;
-  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''2'', ''Nästa'', current_date + 10)', f, p), 'två fick platsen samma dag');
-  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, p, '2', 'Nästa', current_date + 11);
-  update public.platsinnehav set till = current_date - 5 where id = a;
-  update public.platsinnehav set till = current_date + 5 where id = a;
-  if (select till from public.platsinnehav where id = a) <> current_date + 5 then raise exception 'FEL: sista dagen gick inte att rätta'; end if;
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, till) values (f, p, '1', 'Först', pg_temp.idag() + 10) returning id into a;
+  perform pg_temp.nekas(format('insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (%L, %L, ''2'', ''Nästa'', pg_temp.idag() + 10)', f, p), 'två fick platsen samma dag');
+  insert into public.platsinnehav (forening_id, plats_id, lagenhet, namn, fran) values (f, p, '2', 'Nästa', pg_temp.idag() + 11);
+  update public.platsinnehav set till = pg_temp.idag() - 5 where id = a;
+  update public.platsinnehav set till = pg_temp.idag() + 5 where id = a;
+  if (select till from public.platsinnehav where id = a) <> pg_temp.idag() + 5 then raise exception 'FEL: sista dagen gick inte att rätta'; end if;
 end $$;
 
 -- Kassören skriver inte in sig själv förbi kön, men en annan i styrelsen kan göra det. Raderna från Excel läggs in alla eller inga.
@@ -6582,7 +6589,7 @@ declare f uuid := '20000000-0000-0000-0000-000000000082'; k uuid := (select id f
 begin
   if not exists (select 1 from public.logg where forening_id = f and tabell = 'personer' and rad_id = k and andrade_falt = array['namn']) then raise exception 'FEL: namnbytet syns inte i loggen'; end if;
   perform public.satt_firmatecknare(f, array[k]);
-  if (select array_agg(distinct person_id) from public.roller where forening_id = f and firmatecknare and (mandat_till is null or mandat_till >= current_date)) <> array[k] then raise exception 'FEL: fel personer är firmatecknare'; end if;
+  if (select array_agg(distinct person_id) from public.roller where forening_id = f and firmatecknare and (mandat_till is null or mandat_till >= pg_temp.idag())) <> array[k] then raise exception 'FEL: fel personer är firmatecknare'; end if;
   perform pg_temp.nekas(format('select public.satt_firmatecknare(%L, array[''10000000-0000-0000-0000-0000000000b1'']::uuid[])', f), 'någon utanför styrelsen blev firmatecknare');
   perform pg_temp.nekas(format('select public.satt_firmatecknare(''20000000-0000-0000-0000-00000000000b'', array[%L]::uuid[])', k), 'firmatecknare ändrades i en annan förening');
 end $$;
@@ -6598,7 +6605,7 @@ do $$ begin raise notice 'ok 86: namnet rättas av personen själv och hamnar i 
 -- ---------------------------------------------------------------------------
 create temp table ab87 (f uuid); insert into ab87 values ('20000000-0000-0000-0000-000000000082'); grant select on ab87 to authenticated;
 delete from public.abonnemang where forening_id = (select f from ab87);
-insert into public.abonnemang (forening_id, prov_till) select f, current_date + 20 from ab87;
+insert into public.abonnemang (forening_id, prov_till) select f, pg_temp.idag() + 20 from ab87;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000091"}', true) \g /dev/null
 do $$ declare fo uuid := (select f from ab87); begin
@@ -6608,7 +6615,7 @@ do $$ declare fo uuid := (select f from ab87); begin
   perform pg_temp.nekas(format('select public.bestall(%L, 40, ''Brf Klubban, Box 1, 123 45 Ort'', ''pdf'', ''kassor@klubban.se'', null, ''v1'')', fo), 'föreningen beställde två gånger');
   perform pg_temp.nekas('select * from public.admin_abonnemang()', 'en ordförande såg alla abonnemang');
   perform pg_temp.nekas(format('select public.admin_betald(%L)', fo), 'en ordförande markerade sin egen faktura som betald');
-  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''1'', current_date, current_date + 30)', fo), 'en ordförande markerade fakturan som skickad');
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''1'', pg_temp.idag(), pg_temp.idag() + 30)', fo), 'en ordförande markerade fakturan som skickad');
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000095"}', true) \g /dev/null
 do $$ declare fo uuid := (select f from ab87); begin
@@ -6627,12 +6634,12 @@ do $$ declare fo uuid := (select f from ab87); r record; begin
   if r.gor is distinct from 'fakturera' or r.lage <> 'bestalld' or r.mottagare <> 'ny.kassor@klubban.se' then raise exception 'FEL: beställningen syns inte för den som driver Styrsam: %', r; end if;
   if public.far_skriva(fo) then raise exception 'FEL: den som driver Styrsam får skriva i föreningen'; end if;
   perform pg_temp.nekas(format('select public.admin_betald(%L)', fo), 'en betalning utan faktura');
-  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-1'', current_date, current_date + 2)', fo), 'två dagars betalningstid');
-  if public.admin_fakturerad(fo, 'S-1', current_date, current_date + 30) <> 5000 then raise exception 'FEL: fakturans belopp'; end if;
-  if public.admin_fakturerad(fo, 'S-2', current_date, current_date + 30, 60) <> 7000 then raise exception 'FEL: rättad faktura med nytt antal'; end if;
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-1'', pg_temp.idag(), pg_temp.idag() + 2)', fo), 'två dagars betalningstid');
+  if public.admin_fakturerad(fo, 'S-1', pg_temp.idag(), pg_temp.idag() + 30) <> 5000 then raise exception 'FEL: fakturans belopp'; end if;
+  if public.admin_fakturerad(fo, 'S-2', pg_temp.idag(), pg_temp.idag() + 30, 60) <> 7000 then raise exception 'FEL: rättad faktura med nytt antal'; end if;
   if (select x.gor from public.admin_abonnemang() x where x.forening_id = fo) is not null then raise exception 'FEL: inget ska göras medan fakturan väntar'; end if;
-  if public.admin_betald(fo) <> (current_date + 30 + interval '1 year')::date then raise exception 'FEL: året räknas inte från förfallodagen'; end if;
-  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-3'', current_date, current_date + 30)', fo), 'nästa år fakturerades ett år för tidigt');
+  if public.admin_betald(fo) <> (pg_temp.idag() + 30 + interval '1 year')::date then raise exception 'FEL: året räknas inte från förfallodagen'; end if;
+  perform pg_temp.nekas(format('select public.admin_fakturerad(%L, ''S-3'', pg_temp.idag(), pg_temp.idag() + 30)', fo), 'nästa år fakturerades ett år för tidigt');
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000092"}', true) \g /dev/null
 do $$ declare fo uuid := (select f from ab87); d date; begin
@@ -6642,13 +6649,13 @@ do $$ declare fo uuid := (select f from ab87); d date; begin
   perform public.angra_uppsagning(fo);
   if (select uppsagd is not null or slutar is not null from public.abonnemang where forening_id = fo) then raise exception 'FEL: uppsägningen ångrades inte'; end if;
 end $$;
-reset role; update public.abonnemang set betald_till = current_date + 10 where forening_id = (select f from ab87); set local role authenticated;
+reset role; update public.abonnemang set betald_till = pg_temp.idag() + 10 where forening_id = (select f from ab87); set local role authenticated;
 do $$ declare fo uuid := (select f from ab87); begin
-  if public.sag_upp_abonnemang(fo) <> (current_date + 10 + interval '1 year')::date then raise exception 'FEL: en sen uppsägning ska gälla ett år till'; end if;
+  if public.sag_upp_abonnemang(fo) <> (pg_temp.idag() + 10 + interval '1 year')::date then raise exception 'FEL: en sen uppsägning ska gälla ett år till'; end if;
 end $$;
-reset role; update public.abonnemang set betald_till = current_date - 5, slutar = current_date - 5 where forening_id = (select f from ab87); set local role authenticated;
+reset role; update public.abonnemang set betald_till = pg_temp.idag() - 5, slutar = pg_temp.idag() - 5 where forening_id = (select f from ab87); set local role authenticated;
 do $$ declare fo uuid := (select f from ab87); begin
-  if public.abonnemang_lage(fo) <> 'slut' or public.far_skriva(fo) or public.respit_till(fo) <> current_date + 25 then raise exception 'FEL: Styrsam slutade inte dagen efter uppsägningen'; end if;
+  if public.abonnemang_lage(fo) <> 'slut' or public.far_skriva(fo) or public.respit_till(fo) <> pg_temp.idag() + 25 then raise exception 'FEL: Styrsam slutade inte dagen efter uppsägningen'; end if;
   perform pg_temp.nekas(format('select public.angra_uppsagning(%L)', fo), 'en uppsägning ångrades efter att året tagit slut');
   perform public.bestall(fo, 60, 'Brf Klubban, Nya vägen 2', 'pdf', 'ny.kassor@klubban.se', null, 'v1');
   if public.abonnemang_lage(fo) <> 'bestalld' or not public.far_skriva(fo) then raise exception 'FEL: en ny beställning öppnade inte Styrsam'; end if;
@@ -6657,7 +6664,7 @@ do $$ declare fo uuid := (select f from ab87); begin
 end $$;
 reset role;
 do $$ declare fo uuid := (select f from ab87); d date; begin
-  perform public.markera_fakturerad(fo, 'S-9', 7000, current_date, current_date + 30); d := public.markera_betald(fo);
+  perform public.markera_fakturerad(fo, 'S-9', 7000, pg_temp.idag(), pg_temp.idag() + 30); d := public.markera_betald(fo);
   if (select slutar from public.abonnemang where forening_id = fo) <> d then raise exception 'FEL: sista dagen sattes inte när året betalades'; end if;
 end $$;
 do $$ begin raise notice 'ok 87: beställa, ändra fakturauppgifter, fakturera, betala, säga upp, ångra och beställa igen'; end $$;
@@ -6668,17 +6675,17 @@ do $$ begin raise notice 'ok 87: beställa, ändra fakturauppgifter, fakturera, 
 create temp table ra88 (f uuid, annan uuid); insert into ra88 values ('20000000-0000-0000-0000-000000000083', '20000000-0000-0000-0000-000000000082');
 grant select on ra88 to authenticated;
 delete from public.abonnemang where forening_id = (select f from ra88);
-insert into public.abonnemang (forening_id, prov_till) select f, current_date + 20 from ra88;
+insert into public.abonnemang (forening_id, prov_till) select f, pg_temp.idag() + 20 from ra88;
 -- En person som bara finns i den här föreningen, och lite av det som brukar vara låst.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000088', 'ensam88@exempel.se');
 insert into public.personer (id, auth_user_id, namn, epost) values ('10000000-0000-0000-0000-000000000088', '00000000-0000-0000-0000-000000000088', 'Ensam Ek', 'ensam88@exempel.se');
-insert into public.roller (forening_id, person_id, roll, mandat_fran) select f, '10000000-0000-0000-0000-000000000088', 'ledamot', current_date - 10 from ra88;
+insert into public.roller (forening_id, person_id, roll, mandat_fran) select f, '10000000-0000-0000-0000-000000000088', 'ledamot', pg_temp.idag() - 10 from ra88;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000088"}', true) \g /dev/null
 do $$ declare fo uuid := (select f from ra88); begin
   perform pg_temp.nekas(format('select public.begar_radering(%L)', fo), 'en ledamot begärde radering utan styrelsebeslut');
   if public.raderas_den(fo) is not null then raise exception 'FEL: en förening som provar har en raderingsdag'; end if;
-  if public.begar_radering(fo, 'Styrelsemöte 3, paragraf 4') <> current_date + 30 then raise exception 'FEL: raderingen ska ske om 30 dagar'; end if;
+  if public.begar_radering(fo, 'Styrelsemöte 3, paragraf 4') <> pg_temp.idag() + 30 then raise exception 'FEL: raderingen ska ske om 30 dagar'; end if;
   perform pg_temp.nekas(format('select public.begar_radering(%L, ''Styrelsemöte 3'')', fo), 'radering begärdes två gånger');
   perform pg_temp.nekas(format('select public.admin_radera_forening(%L, ''Brf'')', fo), 'en ledamot raderade föreningen');
   perform pg_temp.nekas(format('select public.admin_besked_lamnat(%L)', fo), 'en ledamot markerade beskedet som lämnat');
@@ -6702,7 +6709,7 @@ do $$ declare fo uuid := (select f from ra88); an uuid := (select annan from ra8
   select * into r from public.admin_abonnemang() x where x.forening_id = fo;
   if r.gor <> 'besked' or r.kontakt is null or r.radering_begard_av_namn <> 'Ensam Ek' then raise exception 'FEL: beskedet som inte gick iväg syns inte: %', r; end if;
   perform pg_temp.nekas(format('select public.admin_radera_forening(%L, %L)', fo, n), 'föreningen raderades utan besked');
-  if public.admin_besked_lamnat(fo) <> current_date + 30 then raise exception 'FEL: 30 dagar från beskedet'; end if;
+  if public.admin_besked_lamnat(fo) <> pg_temp.idag() + 30 then raise exception 'FEL: 30 dagar från beskedet'; end if;
   perform pg_temp.nekas(format('select public.admin_besked_lamnat(%L)', fo), 'beskedet lämnades två gånger');
   perform pg_temp.nekas(format('select public.admin_radera_forening(%L, %L)', fo, n), 'föreningen raderades innan månaden gått');
   select x.namn into n from public.admin_abonnemang() x where x.forening_id = an;
@@ -6716,11 +6723,11 @@ do $$ declare fo uuid := (select f from ra88); begin
   update public.abonnemang set prov_till = prov_till + 1 where forening_id = fo;
   if (select radering_begard is not null or radering_besked is not null from public.abonnemang where forening_id = fo) then raise exception 'FEL: ett längre prov stoppade inte raderingen'; end if;
   -- Tolv månader efter att provet tog slut, med en månad kvar: natten skickar beskedet när mejlen är på.
-  update public.abonnemang set prov_till = (current_date + 20 - interval '12 months')::date where forening_id = fo;
-  if public.radering_av_datum(fo) <> current_date + 20 then raise exception 'FEL: tolv månader räknas fel: %', public.radering_av_datum(fo); end if;
+  update public.abonnemang set prov_till = (pg_temp.idag() + 20 - interval '12 months')::date where forening_id = fo;
+  if public.radering_av_datum(fo) <> pg_temp.idag() + 20 then raise exception 'FEL: tolv månader räknas fel: %', public.radering_av_datum(fo); end if;
   perform public.varna_om_radering();
   update public.abonnemang set radering_besked = now() - interval '40 days', prov_till = prov_till where forening_id = fo;
-  update public.abonnemang set prov_till = (current_date - interval '12 months')::date where forening_id = fo;
+  update public.abonnemang set prov_till = (pg_temp.idag() - interval '12 months')::date where forening_id = fo;
   update public.abonnemang set radering_besked = now() - interval '31 days' where forening_id = fo;
 end $$;
 insert into public.offertforfragningar (id, forening_id, rubrik) select '88000000-0000-0000-0000-000000000001', f, 'Tak' from ra88;
@@ -6765,10 +6772,10 @@ insert into public.personer (id, auth_user_id, namn, epost, telefon, skapad) sel
   from (values (1, 'Förra Fors', 'forr@exempel.se'), (2, 'Nyss Nord', 'nyss@exempel.se'), (3, 'Vald Vik', 'vald@exempel.se')) x(n, namn, epost);
 create temp table k89 as select forening_id as f from public.roller where person_id = (select id from public.personer where auth_user_id = '00000000-0000-0000-0000-000000000091') limit 1;
 insert into public.roller (forening_id, person_id, roll, mandat_fran, mandat_till)
-  select f, '89100000-0000-0000-0000-000000000001'::uuid, 'ledamot', current_date - 1200, (current_date - interval '13 months')::date from k89
-  union all select f, '89100000-0000-0000-0000-000000000002'::uuid, 'ledamot', current_date - 1200, (current_date - interval '11 months')::date from k89
-  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'ledamot', current_date - 1200, (current_date - interval '13 months')::date from k89
-  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'suppleant', current_date - 10, null from k89;
+  select f, '89100000-0000-0000-0000-000000000001'::uuid, 'ledamot', pg_temp.idag() - 1200, (pg_temp.idag() - interval '13 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000002'::uuid, 'ledamot', pg_temp.idag() - 1200, (pg_temp.idag() - interval '11 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'ledamot', pg_temp.idag() - 1200, (pg_temp.idag() - interval '13 months')::date from k89
+  union all select f, '89100000-0000-0000-0000-000000000003'::uuid, 'suppleant', pg_temp.idag() - 10, null from k89;
 insert into public.inbjudningar (forening_id, nyckel_hash, roll, giltig_till, epost) select f, sha256('gammal89'), 'ledamot', now() - interval '13 months', 'x@exempel.se' from k89
   union all select f, sha256('ny89'), 'ledamot', now() + interval '3 days', 'y@exempel.se' from k89;
 do $$ declare fore int := (select count(*) from public.personer where auth_user_id is not null); r jsonb; begin
@@ -6783,5 +6790,15 @@ end $$;
 set local role authenticated;
 do $$ begin perform pg_temp.nekas('select public.rensa_konton()', 'en användare kan rensa konton'); raise notice 'ok 89: kontot tas bort tolv månader efter det sista uppdraget, namnet står kvar'; end $$;
 reset role;
+
+-- ---------------------------------------------------------------- svensk dag
+do $$ declare fel text; begin
+  select string_agg(x, ', ') into fel from (
+    select p.proname::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc || coalesce(pg_get_function_arguments(p.oid), '') ~* '\mcurrent_date\M'
+    union all select c.table_name || '.' || c.column_name from information_schema.columns c where c.table_schema = 'public' and c.column_default ~* '\mcurrent_date\M'
+    union all select p.tablename || ': ' || p.policyname from pg_policies p where p.schemaname = 'public' and coalesce(p.qual, '') || coalesce(p.with_check, '') ~* '\mcurrent_date\M') x(x);
+  if fel is not null then raise exception 'FEL: räknar dagens datum på databasens klocka i stället för (now() at time zone ''Europe/Stockholm'')::date: %', fel; end if;
+  raise notice 'ok 90: dagens datum är den svenska dagen i alla funktioner, förval och regler';
+end $$;
 
 rollback;

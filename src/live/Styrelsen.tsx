@@ -5,12 +5,11 @@ import { avslutaUppdrag, bytUppdrag, dragTillbaka, farBjudaIn, fornyInbjudan, ha
 import { FelRad } from './FelRad'
 import { Ring } from './Handelse'
 import { MittNummer } from './MinaUppgifter'
-import { datumMedAr, felText, uppraknat } from './text'
+import { dag, datumMedAr, felText, uppraknat } from './text'
 
 // Styrelsen: vilka som sitter, hur man når dem, inbjudningar och att avsluta ett uppdrag.
 
 const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
-const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 
 // Registreringen avgör vilka som tecknar firman. Föreningen för in det själv här när den är klar.
 function Firmatecknare({ samf, foreningId, ledamoter, klar }: { samf: boolean; foreningId: string; ledamoter: Ledamot[]; klar: (text?: string, fore?: string[]) => void }) {
@@ -248,7 +247,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
                   <li key={i.id} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                     <span className="min-w-0 sm:min-w-40 sm:flex-1">
                       <span className="block font-bold">{rollnamn(i.roll)}</span>
-                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {datum(i.skapad)}, {inbjudanUte(i) ? 'gällde' : 'gäller'} till {datum(i.giltigTill)}.</span>
+                      <span className="text-help text-muted">{i.epost ? `Till ${i.epost}, som inte har tackat ja än.` : 'Ingen har tackat ja än.'} Skapad {dag(i.skapad)}, {inbjudanUte(i) ? 'gällde' : 'gäller'} till {dag(i.giltigTill)}.</span>
                       {inbjudanUte(i) ? <span className="block text-help font-bold text-err">Länken har gått ut. Skapa en ny och skicka den, eller ta bort inbjudan.</span> : inbjudanGammal(i) && <span className="block text-help font-bold">Inget svar på mer än tre dagar. Fråga om mejlet kom fram, eller skapa en ny länk och skicka den.</span>}
                     </span>
                     <span className="flex flex-wrap items-center gap-x-6 gap-y-1">

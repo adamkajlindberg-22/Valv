@@ -15,11 +15,11 @@ const LAGE: Record<Lage, string> = {
 const plus = (d: string, n: number) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE') }
 
 function lagetext(a: AdminAbonnemang): string {
-  const upp = a.uppsagd ? ` Uppsagt ${datumMedAr(a.uppsagd.slice(0, 10))}${a.uppsagdAv ? ` av ${a.uppsagdAv}` : ''}${a.slutar ? `, slutar ${datumMedAr(a.slutar)}` : ', slutar när det första året är slut'}.` : ''
+  const upp = a.uppsagd ? ` Uppsagt ${datumMedAr(a.uppsagd)}${a.uppsagdAv ? ` av ${a.uppsagdAv}` : ''}${a.slutar ? `, slutar ${datumMedAr(a.slutar)}` : ', slutar när det första året är slut'}.` : ''
   switch (a.lage) {
     case 'prov': return `Provar till ${datumMedAr(a.provTill)}, ${dagarText(Math.max(0, dagarTill(a.provTill)))} kvar.`
     case 'slut': return a.slutar ? `Abonnemanget tog slut ${datumMedAr(a.slutar)}.` : `Provperioden slutade ${datumMedAr(a.provTill)} utan beställning.`
-    case 'bestalld': return `Beställde ${a.bestalld ? datumMedAr(a.bestalld.slice(0, 10)) : ''}${a.bestalldAv ? ` genom ${a.bestalldAv}` : ''}.${upp}`
+    case 'bestalld': return `Beställde ${a.bestalld ? datumMedAr(a.bestalld) : ''}${a.bestalldAv ? ` genom ${a.bestalldAv}` : ''}.${upp}`
     case 'aktiv': return `Betalt till ${datumMedAr(a.betaldTill ?? '')}.${upp}`
     default: { const n = dagarTill(a.fakturaForfaller ?? ''); return `Faktura ${a.fakturaNummer} på ${kr(a.fakturaBelopp ?? 0)} ${n < 0 ? `förföll ${dag(a.fakturaForfaller ?? '')}, ${dagarText(-n)} sedan` : `förfaller ${dag(a.fakturaForfaller ?? '')}`}.${upp}` }
   }
@@ -127,8 +127,8 @@ function Rad({ a, uppdatera }: { a: AdminAbonnemang; uppdatera: () => void }) {
       <p className="mt-1 max-w-prose">{lagetext(a)}</p>
       {a.gor === 'fakturera' && <p className="mt-1 max-w-prose">Skicka {kr(inklMoms(a.prisPerAr ?? 0))} med moms ({kr(a.prisPerAr ?? 0)} utan) {a.leverans === 'peppol' ? 'som e-faktura till' : 'som PDF till'} <strong className="[overflow-wrap:anywhere]">{a.mottagare}</strong> från fakturaprogrammet, och markera den sedan här.</p>}
       {a.gor === 'paminn' && <p className="mt-1 max-w-prose">{paminnText(a)}</p>}
-      {a.raderas && <p className="mt-1 max-w-prose">{a.raderingBegard ? `${a.raderingBegardAv ?? 'Någon i styrelsen'} begärde ${datumMedAr(a.raderingBegard.slice(0, 10))} att allt raderas. ` : ''}
-        {a.raderingBesked ? `Styrelsen fick besked ${datumMedAr(a.raderingBesked.slice(0, 10))}. ` : ''}Raderas tidigast {datumMedAr(a.raderas)}.</p>}
+      {a.raderas && <p className="mt-1 max-w-prose">{a.raderingBegard ? `${a.raderingBegardAv ?? 'Någon i styrelsen'} begärde ${datumMedAr(a.raderingBegard)} att allt raderas. ` : ''}
+        {a.raderingBesked ? `Styrelsen fick besked ${datumMedAr(a.raderingBesked)}. ` : ''}Raderas tidigast {datumMedAr(a.raderas)}.</p>}
       {a.gor === 'besked' && <p className="mt-1 max-w-prose">Mejlet till styrelsen har inte gått iväg. Styrsam försöker igen varje natt. Du kan också mejla eller ringa själv och markera det här. Raderingen sker tidigast 30 dagar efter beskedet.</p>}
       {a.kontakt && a.gor !== 'fakturera' && <p className="mt-1 max-w-prose whitespace-pre-line [overflow-wrap:anywhere]"><span className="text-muted">Ordförande: </span>{a.kontakt}</p>}
       {a.gor === 'besked' && <div className="mt-3"><Knapp disabled={vantar} onClick={lamnat}>{vantar ? 'Sparar' : 'Jag har lämnat besked'}</Knapp></div>}
@@ -178,13 +178,13 @@ function Raderade({ lista, uppdatera }: { lista: Raderad[]; uppdatera: () => voi
       {kvar.map((r) => (
         <Kort key={r.id} ton="varning" className="mb-4">
           <p className="font-bold">Filer kan vara kvar efter en raderad förening</p>
-          <p className="mt-1">Föreningen raderades {datumMedAr(r.raderad.slice(0, 10))}.</p>
+          <p className="mt-1">Föreningen raderades {datumMedAr(r.raderad)}.</p>
           <div className="mt-4"><Knapp disabled={jobbar !== ''} onClick={() => stada(r)}>{jobbar === r.id ? 'Tar bort' : 'Ta bort filerna'}</Knapp></div>
         </Kort>
       ))}
       <Mer om="raderade föreningar">
         <p className="text-muted">Bara dagen sparas, inte vilken förening det var.</p>
-        <ul className="ark mt-3">{lista.map((r) => <li key={r.id}>{datumMedAr(r.raderad.slice(0, 10))}, {r.begard ? 'på begäran' : 'tolv månader efter avslut'}. {r.konton === 1 ? 'Ett konto' : `${r.konton} konton`} togs bort. {r.filerBorta ? 'Filerna är borta.' : 'Filer kan vara kvar.'}</li>)}</ul>
+        <ul className="ark mt-3">{lista.map((r) => <li key={r.id}>{datumMedAr(r.raderad)}, {r.begard ? 'på begäran' : 'tolv månader efter avslut'}. {r.konton === 1 ? 'Ett konto' : `${r.konton} konton`} togs bort. {r.filerBorta ? 'Filerna är borta.' : 'Filer kan vara kvar.'}</li>)}</ul>
       </Mer>
     </div>
   )

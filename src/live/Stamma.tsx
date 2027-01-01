@@ -243,7 +243,7 @@ function FristLista({ frister, skickad, kort, resten }: { frister: Frist[]; skic
             </span>
             <span className={`block ${f.id === 'stamma' ? 'font-serif text-h4 font-semibold' : ''}`}>{f.text}</span>
             {f.grund && <span className="block text-help text-muted">{f.grund}</span>}
-            {klar && <span className="mt-1 block"><Markning ton="klar">Skickad {datumMedAr(skickad!.slice(0, 10))}</Markning></span>}
+            {klar && <span className="mt-1 block"><Markning ton="klar">Skickad {datumMedAr(skickad!)}</Markning></span>}
           </li>
         )
       })}
@@ -330,7 +330,7 @@ function Planerad({ stamma, foreningId, foreningNamn, samfallighet, farSkriva, a
         {stamma.andratEfterKallelse && !forbi && <p className="mt-2 flex max-w-prose items-start gap-2 font-bold" data-test="stamma-andrad"><Ikon namn="varning" className="mt-0.5 size-5 shrink-0" />Stämman är ändrad efter att kallelsen skickades. Skicka den igen, så att medlemmarna får rätt uppgifter.</p>}
         <p className="mt-1 max-w-prose text-muted">
           {stamma.kallelseSkickad
-            ? `Kallelsen skickades ${datumMedAr(new Date(stamma.kallelseSkickad).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }))}.`
+            ? `Kallelsen skickades ${datumMedAr(stamma.kallelseSkickad)}.`
             : `${forbi ? 'Skulle ut' : 'Ska ut'} senast ${datumMedAr(kallelse.datum)}${tidigast ? `, och tidigast ${datumMedAr(tidigast.datum)}` : ''}. Kallelsen har dagordningen och motionerna.`}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">

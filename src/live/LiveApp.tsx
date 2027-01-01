@@ -84,7 +84,7 @@ import { AttBetala } from './Betala'
 import { KomIgangKort } from './KomIgang'
 import { omradeFor } from './omraden'
 import { kanAttestera } from './paminnelse'
-import { FRAGA_OM, moteRubrik, nySedd, OPPNA_PROTOKOLL } from './genvag'
+import { FRAGA_OM, moteRubrik, nySedd, OPPNA_PROTOKOLL, veckodag } from './genvag'
 import { beslutsforText, svarslage } from './infor'
 import { Handelselogg, NyttArende } from './Handelselogg'
 import { bestallt } from './bestallning'
@@ -151,7 +151,6 @@ const traffar = (a: LiveArende, sok: string) => {
   if (!q) return true
   return [arendeNr(a.id), a.rubrik, a.avsandare ?? '', a.kontakt ?? '', a.meddelande ?? ''].some((x) => x.toLowerCase().includes(q))
 }
-const datum = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
 const SIDOR = ['idag', 'nyheter', 'platser', 'ekonomi', 'arenden', 'meny', 'dokument', 'beslut', 'styrelsen', 'foreningen', 'abonnemang', 'overlamning', 'leverantorer', 'aret', 'underlag', 'kontroll', 'installningar', 'stamma', 'behorigheter', 'jav', 'rutin', 'protokoll', 'moten', 'underhall', 'sok', 'avstamning', 'forslag', 'besiktningar', 'forvaltning', 'styrelsear', 'revisorsfragor', 'ny', 'tycktill', 'kommande', 'lan', 'handelse', 'budget', 'offerter', 'ansokningar']
 // Huvudvalen, alltid i samma ordning. Allt annat nås från Meny.
 const HUVUDVAL = [
@@ -1149,7 +1148,7 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
       <header className="idagsband kvallsband text-pa-natt">
         <Kvallshus slackta={data ? Math.min(HUSETS_FONSTER, nystart ? komKvar ?? 0 : uppgifter.length) : 0} className="kvallshus-ton" />
         <div className="bandinne idagstext">
-          <p className="text-help">{new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
+          <p className="text-help">{veckodag(lokalIdag()).replace(/^./, (c) => c.toUpperCase())}</p>
           <h1 className="mt-1 text-[2.25rem] font-light leading-[1.05] md:text-[3.25rem]">{`Hej ${mig.namn.split(' ')[0]}`}</h1>
           <p className="mt-3 max-w-[10em] font-serif text-h3 font-normal min-[480px]:max-w-none md:text-h2" data-test="idag-antal">{data && nystart ? (komKvar ? (komKvar === 1 ? 'Ett steg kvar till start' : `${komKvar} steg kvar till start`) : '\u00a0') : data ? (uppgifter.length === 0 ? 'Inget väntar' : `${uppgifter.length} ${uppgifter.length === 1 ? 'sak väntar' : 'saker väntar'}${uppgifter.length > FORST && egna > 0 && egna < uppgifter.length ? `, ${egna}\u00a0på\u00a0dig` : ''}`) : '\u00a0'}</p>
           {/* Meningen står bara när den säger något mer än siffran: i läsläge och innan Styrsam är inställt. */}
@@ -2476,7 +2475,7 @@ export function LiveInbjudan({ nyckel, efterJa }: { nyckel: string; efterJa?: ()
       <div className="porten-kort overflow-hidden rounded-card border border-line bg-card px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
         <div aria-hidden="true" className="kvallshus -mx-5 -mt-6 mb-6 sm:-mx-8 sm:-mt-8"><img src={styrelserum} alt="" width={1440} height={678} /></div>
         <Sidhuvud titel={`Välkommen till styrelsen i ${info.forening}`}
-          ingress={`${info.inbjudenAv ? `${info.inbjudenAv} har bjudit in dig` : 'Du är inbjuden'} som ${rollnamn(info.roll).toLowerCase()}. Inbjudan gäller till ${datum(info.giltigTill)}.`} />
+          ingress={`${info.inbjudenAv ? `${info.inbjudenAv} har bjudit in dig` : 'Du är inbjuden'} som ${rollnamn(info.roll).toLowerCase()}. Inbjudan gäller till ${dag(info.giltigTill)}.`} />
         <p className="-mt-4 mb-8 text-muted">Styrsam samlar styrelsens arbete på ett ställe: fakturor att attestera, frågor från medlemmarna, dokument och beslut.</p>
         {session ? (
           <form onSubmit={tackaJaInloggad} className="space-y-5">

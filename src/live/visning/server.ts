@@ -1660,7 +1660,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!m || !farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
       const finns = db.protokoll.find((x) => x.mote_id === m.id)
       if (finns) return ok(finns.id)
-      if (new Date(m.datum as string).getTime() > Date.now() + 864e5) return fel('Protokollet skrivs tidigast dagen för mötet', '22023')
+      if (dagStr(new Date(m.datum as string)) > dagStr(new Date())) return fel('Protokollet skrivs tidigast dagen för mötet', '22023')
       const fast: [RegExp, string][] = [[/^mötets öppnande/i, 'Ordföranden öppnade mötet.'], [/^godkännande av dagordningen/i, 'Dagordningen godkändes.'],
         [/^föregående protokoll/i, 'Föregående protokoll lades till handlingarna.'], [/^mötets avslutande/i, 'Ordföranden avslutade mötet.']]
       // De som satt i styrelsen på mötesdagen, också om styrelsen har bytts sedan dess.
@@ -2014,7 +2014,7 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
       if (!['inspelning', 'uppladdad'].includes(String(a.p_satt))) return fel('Välj om mötet spelas in nu eller om en inspelning laddas upp', '22023')
       if (a.p_samtycke !== true) return fel('Bekräfta att alla som är med vet att mötet spelas in', '22023')
       const t = new Date(m.datum as string).getTime()
-      if (t > Date.now() + 864e5) return fel('Mötet kan spelas in tidigast samma dag', '22023')
+      if (dagStr(new Date(m.datum as string)) > dagStr(new Date())) return fel('Mötet kan spelas in tidigast samma dag', '22023')
       if (t < Date.now() - 365 * 864e5) return fel('Mötet är mer än ett år gammalt', '22023')
       if (db.protokoll.some((x) => x.mote_id === m.id && x.status !== 'utkast')) return fel('Protokollet från mötet är redan klart', '22023')
       if (db.motesinspelningar.filter((x) => x.mote_id === m.id).length >= 10) return fel('Mötet har redan tio inspelningar. Ta bort en som inte behövs.', '22023')

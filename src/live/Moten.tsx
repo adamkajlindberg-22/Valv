@@ -34,7 +34,7 @@ export function foreslaDagordning(v: Vantar | null): { punkter: string[]; tillag
   if (v?.fs) {
     const fore: string[] = []
     if (attAnmala(v.fs).length > 0) fore.push('Anmälan av beslut mellan möten')
-    for (const x of v.fs.filter((y) => y.status === 'till_mote' && y.avgjort && dagarTill(y.avgjort.slice(0, 10)) >= -60).slice(0, 3)) fore.push(`Fråga från tiden mellan mötena: ${x.text.length > 150 ? `${x.text.slice(0, 147).trimEnd()}…` : x.text}`)
+    for (const x of v.fs.filter((y) => y.status === 'till_mote' && y.avgjort && dagarTill(y.avgjort) >= -60).slice(0, 3)) fore.push(`Fråga från tiden mellan mötena: ${x.text.length > 150 ? `${x.text.slice(0, 147).trimEnd()}…` : x.text}`)
     ut.splice(4, 0, ...fore); tillagt.push(...fore)
   }
   const efterEkonomi = tillagt.filter((t) => !t.startsWith('Anmälan av beslut') && !t.startsWith('Fråga från tiden'))

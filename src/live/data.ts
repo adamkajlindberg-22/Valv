@@ -11,7 +11,7 @@ import { INGA_REGLER, type Allt as Platsallt, type Innehav, type Kopost, type Ko
 // Dagens datum i Sverige som ÅÅÅÅ-MM-DD. toISOString ger UTC, som är gårdagen strax efter midnatt.
 export const lokalIdag = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
 // Dagen ett antal dagar från i dag, bakåt med minus.
-export const dagarFran = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+export const dagarFran = (n: number) => dagEfter(lokalIdag(), n)
 export const BETALDA_DAGAR = 90
 // En attesterad faktura som ingen har markerat som betald följer med i ett år efter förfallodagen. Betalar förvaltaren
 // markeras den aldrig, och utan gränsen växer listan för varje år.
@@ -1460,7 +1460,7 @@ export async function hamtaAbonnemang(foreningId: string): Promise<Abonnemang> {
   return {
     foreningId,
     lage: (l.data as Lage | null) ?? 'prov',
-    provTill: r?.prov_till ?? new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10),
+    provTill: r?.prov_till ?? dagarFran(60),
     hushall: r?.hushall ?? null,
     fakturaadress: r?.fakturaadress ?? null,
     leverans: (r?.leverans as 'peppol' | 'pdf' | null) ?? null,

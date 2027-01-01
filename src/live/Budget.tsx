@@ -11,7 +11,7 @@ import { FelRad } from './FelRad'
 import { MANADER } from './bilder'
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { pappersark, skrivUtPapper } from './papper'
-import { datumIhop, datumMedAr, felText, gemen, kr } from './text'
+import { datumIhop, datumMedAr, felText, gemen, kr, svDatum } from './text'
 import { krTal as tal } from './belopp'
 
 /* Budget och årsavgift. Överst står svaret: går året ihop, och vad behöver avgiften vara om det inte gör det.
@@ -183,7 +183,7 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
   const lapp = useMemo(() => hundralapp(b.rader, 2, sam), [b.rader, sam])
   const man = manadFor({ ar: b.ar, franManad }, start)
   const tom = b.rader.every((x) => x.belopp === 0)
-  const mote = allt.moten.filter((m) => m.datum.slice(0, 10) >= idag).sort((x, y) => x.datum.localeCompare(y.datum)).map((m) => ({ m, punkt: m.dagordning.find((d) => /budget|årsavgift/i.test(d)) })).find((x) => x.punkt)
+  const mote = allt.moten.filter((m) => svDatum(m.datum) >= idag).sort((x, y) => x.datum.localeCompare(y.datum)).map((m) => ({ m, punkt: m.dagordning.find((d) => /budget|årsavgift/i.test(d)) })).find((x) => x.punkt)
   const skrivUt = (html: string) => { if (!skrivUtPapper(window.open('', '_blank'), html)) meddelaFel('Webbläsaren stoppade utskriften. Tillåt popupfönster för Styrsam och försök igen.') }
   const beratta = () => {
     try { sessionStorage.setItem(NYHET_FORSLAG, JSON.stringify(nyhetstext(b, start, sam))) } catch { /* utan lagring öppnas sidan utan förslag */ }

@@ -12,7 +12,7 @@ import {
   avvisaAttestregler, foreslaAttestregler, godkannAttestregler, hamtaAttestreglerHela, type AttestReglerHela,
 } from './data'
 import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
-import { dag, dagarTill, felText, ihop, kr } from './text'
+import { dag, dagarTill, felText, ihop, kr, svDatum } from './text'
 import { FleraDokument } from './FleraDokument'
 import { traffVantar } from './genvag'
 import { DOKTYPER, farKastas, gallande, kanGallras, oppnaFil, skyddadTyp, sparregel, typnamn, uppfoljText } from './hjalp'
@@ -379,12 +379,12 @@ function TaUt({ foreningId, foreningNamn }: { foreningId: string; foreningNamn: 
       for (const d of u.dokument) {
         const vag = text(d.filvag)
         const mapp = d.borttagen ? 'Dokument/Papperskorgen' : `Dokument/${typnamn(text(d.typ))}`
-        jobb.push({ vag, namn: filnamnFor(anvanda, mapp, `${text(d.datum) || text(d.uppladdad).slice(0, 10)} ${text(d.titel)}`, slut(vag)) })
+        jobb.push({ vag, namn: filnamnFor(anvanda, mapp, `${text(d.datum) || svDatum(text(d.uppladdad))} ${text(d.titel)}`, slut(vag)) })
       }
       for (const f of u.fakturor) {
         const vag = text(f.underlag)
         if (!vag) continue
-        jobb.push({ vag, namn: filnamnFor(anvanda, 'Fakturor', `${text(f.inkom).slice(0, 10)} ${lev.get(text(f.leverantor_id)) ?? 'Leverantör'} ${text(f.fakturanummer)}`, slut(vag)) })
+        jobb.push({ vag, namn: filnamnFor(anvanda, 'Fakturor', `${svDatum(text(f.inkom))} ${lev.get(text(f.leverantor_id)) ?? 'Leverantör'} ${text(f.fakturanummer)}`, slut(vag)) })
       }
       const filer: ZipFil[] = []
       const saknas: string[] = []

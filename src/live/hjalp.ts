@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { filLank, type Dok, type LiveAvtal, type LiveBeslut } from './data'
 import { periodText } from './avtal'
-import { dag, dagarText, dagarTill, datumMedAr, felText } from './text'
+import { dag, dagarText, dagarTill, datumMedAr, felText, svDatum } from './text'
 
 // Filen öppnas i en ny flik med en länk som gäller i fem minuter. Fliken öppnas direkt vid klicket,
 // annars stoppar webbläsaren den, och får sedan adressen när länken är klar.
@@ -50,7 +50,7 @@ export const farKastas = (d: Dok) => !skyddadTyp(d.typ) || Date.now() - new Date
 export const GALLRA_AR = 2
 export const kanGallras = (d: Dok) => {
   if (d.borttagen || d.typ.toLowerCase() !== 'ansokan') return false
-  const fran = new Date((d.datum ?? d.uppladdad.slice(0, 10)) + 'T12:00:00')
+  const fran = new Date((d.datum ?? svDatum(d.uppladdad)) + 'T12:00:00')
   fran.setFullYear(fran.getFullYear() + GALLRA_AR)
   return fran.getTime() <= Date.now()
 }
