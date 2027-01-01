@@ -76,6 +76,7 @@ import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, datumMedAr } from './text'
 import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
+import { startaFormularvakt } from '../formularvakt'
 import { hamtaIgen, startaOmhamtning, useBorta, useVersion } from './nat'
 import { hamtaKopia, oppnaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { LasRuta, ProvKort, type BestallRatt } from './AbRuta'
@@ -624,6 +625,7 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
     hamtaMig(userId).then(setMig, (e) => setFel(felText(e)))
   }, [userId, forsok])
   useEffect(startaOmhamtning, [])
+  useEffect(startaFormularvakt, [])
   // Uppdraget kan ändras medan appen ligger öppen: någon väljs in, byter uppdrag eller slutar. Då läses det om med allt annat.
   const [ark] = useVersion()
   const lastArk = useRef(ark)

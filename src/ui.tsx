@@ -4,6 +4,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import { flushSync } from 'react-dom'
 import { dela, kanDela, type Delning } from './dela'
 import { sattBesked, sattUpptagen } from './live/nat'
+import { formularSparade, glomFormular, osparadeFormular } from './formularvakt'
 
 /* ---------- Ikoner: tunn linje, alltid tillsammans med text ---------- */
 const ikonVagar: Record<string, ReactNode> = {
@@ -237,6 +238,7 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
   const omrade = useContext(OmradeCtx)
   const rum = useContext(RumCtx)
   const [oppen, setOppen] = useState(false)
+  const bakat = tillbaka && (() => { if (farLamna()) tillbaka() })
   // Förklaringen öppnas med en länk i slutet av ingressen, så att den inte tar en egen rad på varje sida.
   const lank = forklaring && (
     <button type="button" aria-expanded={oppen} onClick={() => setOppen(!oppen)} data-test="sa-fungerar-det"
@@ -256,7 +258,7 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
             {(tillbaka || omrade) && (
               <div className="utskrift-dold flex min-h-12 items-center justify-between gap-3">
                 {tillbaka ? (
-                  <button onClick={tillbaka} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
+                  <button onClick={bakat} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
                     <Ikon namn="tillbaka" className="size-5" />
                     Tillbaka
                   </button>
@@ -280,7 +282,7 @@ export function Sidhuvud({ titel, ingress, tillbaka, forklaring }: { titel: stri
       {(tillbaka || omrade) && (
         <div className="utskrift-dold mb-4 flex min-h-12 items-center justify-between gap-3">
           {tillbaka ? (
-            <button onClick={tillbaka} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
+            <button onClick={bakat} className="-ml-2 inline-flex min-h-12 items-center gap-1 rounded-knapp px-2 text-body font-bold">
               <Ikon namn="tillbaka" className="size-5" />
               Tillbaka
             </button>
@@ -469,12 +471,12 @@ type App = {
 /* Text som inte är sparad. Så länge en sida har sådan frågar Styrsam innan man går till en annan sida eller stänger fliken. */
 const osparat = new Map<symbol, (() => void) | undefined>()
 const LAMNA = 'Det du har skrivit är inte sparat. Vill du lämna sidan utan att spara?'
-export const farLamna = () => {
-  if (osparat.size === 0) return true
+export const farLamna = (egen = false) => {
+  if (osparat.size === 0 && !osparadeFormular(egen)) return true
   if (!window.confirm(LAMNA)) return false
   // Den som väljer att lämna utan att spara menar det. Då ligger inget utkast kvar heller.
   for (const slang of osparat.values()) slang?.()
-  osparat.clear(); sattUpptagen(false)
+  osparat.clear(); glomFormular(); sattUpptagen(false)
   return true
 }
 export function useOsparat(aktivt: boolean, slang?: () => void) {
@@ -579,7 +581,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const stangAngra = useCallback(() => setAngra(null), [])
   const angrat = useCallback(() => setAngra({ id: Date.now(), text: 'Ångrat. Allt är som innan.' }), [])
   const ga = (s: string) => {
-    if (s !== sidaNu.current && !farLamna()) return
+    if (s !== sidaNu.current && !farLamna(true)) return
     sidaNu.current = s
     if (location.hash !== '#' + s) location.hash = s
     setSida(s)
@@ -590,7 +592,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMerTid: (b) => { setMerTidState(b); spara('valv-angra', b ? '30' : '10') },
     setStorlek: (n) => { setStorlekState(n); spara('valv-storlek', String(n)) },
     setKvall: (b) => { setKvallState(b); spara('valv-kvall', b ? '1' : '0') },
-    meddela: (text, fn) => setAngra({ id: Date.now(), text, angra: fn }),
+    meddela: (text, fn) => { formularSparade(); setAngra({ id: Date.now(), text, angra: fn }) },
     meddelaFel: (text) => setAngra({ id: Date.now(), text, fel: true }),
     tystna: stangAngra,
     ringOss: () => setRing(true),

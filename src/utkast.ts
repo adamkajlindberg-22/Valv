@@ -9,6 +9,8 @@ const LIVSTID = 7 * 864e5
 const visning = typeof location !== 'undefined' && new URLSearchParams(location.search).has('visning')
 const minne = new Map<string, string>()
 let agare = ''
+let aktiva = 0
+export const harUtkast = () => aktiva > 0   // något som skrivs just nu ligger kvar som utkast
 let omgang = 0   // räknas upp vid utloggning, så att en sida som stängs efteråt inte sparar igen
 
 const lager = () => (agare ? localStorage : sessionStorage)
@@ -63,6 +65,7 @@ export function useUtkast<T>(nyckel: string, varde: T, skrivet: boolean): () => 
   const stoppad = useRef(false)
   const min = useRef(omgang)
   const rad = JSON.stringify(varde)
+  useEffect(() => { if (!skrivet) return; aktiva++; return () => { aktiva-- } }, [skrivet])
   useEffect(() => {
     nu.current = { k, varde, skrivet }
     if (!skrivet) { stoppad.current = false; bort(k); return }
