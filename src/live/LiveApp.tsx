@@ -6,7 +6,7 @@ import { SVARSMALLAR, medMall } from './svarsmallar'
 import { rutinVersion } from './rutin'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useFler, useOsparat, DelaKnapp, UtkastRad, sparaVantande } from '../ui'
+import { avbrytUppskjutet, skjutUpp, angraTid, farLamna, Etikett, Falt, Ikon, inmatning, Knapp, Kort, Lankkort, Logo, Markning, Mer, OmradeCtx, RumCtx, Ordlista, Sidhuvud, Sigill, Skelett, Stampel, useApp, useFler, useOsparat, DelaKnapp, UtkastRad, sparaVantande, vantarPaAttSparas } from '../ui'
 import { hamtaUtkast, rensaUtkast, sattUtkastagare, useUtkast } from '../utkast'
 import { arVisning, supabase } from './klient'
 const Meny = lat(() => import('./Sidor').then((m) => m.Meny))
@@ -77,6 +77,7 @@ import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, dat
 import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
 import { startaFormularvakt } from '../formularvakt'
+import { startaVersionskoll } from './nyversion'
 import { hamtaIgen, startaOmhamtning, useBorta, useVersion } from './nat'
 import { hamtaKopia, oppnaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { LasRuta, ProvKort, type BestallRatt } from './AbRuta'
@@ -626,6 +627,7 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
   }, [userId, forsok])
   useEffect(startaOmhamtning, [])
   useEffect(startaFormularvakt, [])
+  useEffect(() => startaVersionskoll(vantarPaAttSparas), [])
   // Uppdraget kan ändras medan appen ligger öppen: någon väljs in, byter uppdrag eller slutar. Då läses det om med allt annat.
   const [ark] = useVersion()
   const lastArk = useRef(ark)

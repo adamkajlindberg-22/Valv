@@ -47,6 +47,9 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     svar = { status: 503, body: '{}' }
     await f.getByRole('button', { name: 'Skicka registreringen' }).click(); await p.waitForTimeout(400)
     kolla((await f.locator('[role=alert]').innerText()).startsWith('Registreringen skickades inte.'), `${namn}: ett okänt fel säger att registreringen inte skickades`)
+    // Mitt i registreringen provar hen appen, och kommer tillbaka till hemsidan på nytt.
+    await p.goto(B + 'integritet/'); await p.goto(B + '#registrera'); await p.waitForTimeout(500)
+    kolla(await f.getByLabel('Föreningens namn').inputValue() === 'Brf Kastanjen' && await f.getByLabel('Organisationsnummer').inputValue() === '769612 3459' && await f.getByLabel('Din roll').inputValue() === 'ordforande' && await f.getByLabel('E-post').inputValue() === 'sara@exempel.se', `${namn}: det ifyllda finns kvar när man har varit på en annan sida`)
     svar = { status: 204, body: '' }
     await f.getByRole('button', { name: 'Skicka registreringen' }).click(); await p.waitForTimeout(500)
     kolla(skickat && skickat.body.p_forening === 'Brf Kastanjen' && skickat.body.p_hushall === 42 && skickat.body.p_roll === 'ordforande' && skickat.body.p_telefon === null && skickat.body.p_orgnr === '769612 3459' && !!skickat.h.apikey, `${namn}: rätt uppgifter skickas med den publika nyckeln`)
@@ -56,6 +59,7 @@ const kolla = (v, t) => { if (v) { ok++; console.log('OK  ' + t) } else { fel++;
     const bredd = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     kolla(bredd <= 0, `${namn}: inget sticker ut i sidled (${bredd})`)
     kolla(konsol.length === 0, `${namn}: inga fel i konsolen ${konsol.join(' | ')}`)
+    await p.reload(); await p.waitForTimeout(400); kolla(await f.getByLabel('Föreningens namn').inputValue() === '', `${namn}: efter en skickad registrering är formuläret tomt`)
     if (namn === 'mobil') { await p.reload(); await p.waitForTimeout(400); await p.locator('#anmalan').screenshot({ path: `${UT}anmalan.png` }) }
     await c.close()
   }

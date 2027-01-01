@@ -37,7 +37,19 @@ function visaFel(text: string, falt?: HTMLElement) {
   felRad.hidden = false
 }
 
+// Den som provar appen mitt i registreringen, eller läser policyn, hittar det ifyllda när hen kommer tillbaka. Det ligger
+// bara i den här fliken, och försvinner när registreringen är skickad eller fliken stängs.
+const UTKAST = 'styrsam-registrering'
+const slangUtkast = () => { try { sessionStorage.removeItem(UTKAST) } catch { /* utan lagring finns inget att ta bort */ } }
+
 if (form && klar && felRad) {
+  try {
+    for (const [namn, v] of Object.entries(JSON.parse(sessionStorage.getItem(UTKAST) ?? '{}') as Record<string, string>)) {
+      const el = form.elements.namedItem(namn) as HTMLInputElement | null
+      if (el && !el.value) el.value = v
+    }
+  } catch { /* ett oläsligt utkast gör inget, fälten är tomma */ }
+  form.addEventListener('input', () => { try { sessionStorage.setItem(UTKAST, JSON.stringify(Object.fromEntries(new FormData(form)))) } catch { /* utan lagring finns texten bara på sidan */ } })
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
     felRad.hidden = true
@@ -59,9 +71,10 @@ if (form && klar && felRad) {
     const text = (k: string) => String(d.get(k) ?? '').trim()
     const knapp = form.querySelector<HTMLButtonElement>('button[type=submit]')!
     knapp.disabled = true; knapp.textContent = 'Skickar'
+    const vakt = new AbortController(), klocka = setTimeout(() => vakt.abort(), 30_000)
     try {
       const svar = await fetch(`${URL_}/rest/v1/rpc/anmal_intresse`, {
-        method: 'POST',
+        method: 'POST', signal: vakt.signal,
         headers: { 'Content-Type': 'application/json', apikey: NYCKEL, Authorization: `Bearer ${NYCKEL}` },
         body: JSON.stringify({
           p_forening: text('forening'), p_hushall: text('hushall') ? Number(text('hushall')) : null, p_namn: text('namn'),
@@ -73,12 +86,13 @@ if (form && klar && felRad) {
         const j = await svar.json().catch(() => null) as { code?: string; message?: string } | null
         throw new Svar(j && (j.code === '22023' || j.code === '54000') && j.message ? (j.message.endsWith('.') ? j.message : `${j.message}.`) : 'Registreringen skickades inte. Kontrollera internet och försök igen om en stund.')
       }
+      slangUtkast()
       form.hidden = true
       klar.hidden = false
       klar.focus()
     } catch (err) {
       visaFel(err instanceof Svar ? err.message : 'Registreringen skickades inte. Kontrollera anslutningen och försök igen.')
       knapp.disabled = false; knapp.textContent = 'Skicka registreringen'
-    }
+    } finally { clearTimeout(klocka) }
   })
 }

@@ -516,6 +516,7 @@ export const angraTid = () => (angraMs() === 30000 ? 'trettio sekunder' : 'tio s
 /* Det som väntar på att ångra-tiden ska gå ut. Stängs appen, eller läggs telefonen undan, sparas det direkt
    i stället för att försvinna. Den som kommer tillbaka och trycker Ångra får veta att det redan är sparat. */
 const vantande = new Map<number, () => unknown>()
+export const vantarPaAttSparas = () => vantande.size > 0
 export function skjutUpp(fn: () => unknown, ms = angraMs()): number {
   const id = window.setTimeout(() => { vantande.delete(id); fn() }, ms)
   vantande.set(id, fn)

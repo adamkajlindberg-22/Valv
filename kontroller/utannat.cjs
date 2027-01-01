@@ -14,14 +14,16 @@ const UPPGIFTER = [
 ];
 
 (async () => {
-  let nat = 'uppe', nyVersion = false;
+  let nat = 'uppe', nyVersion = false, bytNamn = false;
   const server = http.createServer((q, s) => {
     if (nat === 'borta') return q.socket.destroy();
     if (nat === 'hanger') return;
-    http.get({ host: '127.0.0.1', port: 4180, path: q.url }, (r) => {
+    http.get({ host: '127.0.0.1', port: 4180, path: q.url.replace('/ny-', '/') }, (r) => {
       const d = []; r.on('data', (x) => d.push(x)).on('end', () => {
         let kropp = Buffer.concat(d);
         if (nyVersion && (r.headers['content-type'] || '').includes('text/html')) kropp = Buffer.from(kropp.toString().replace('<head>', '<head><meta name="ny-version" content="1">'));
+        // En ny publicering: startsidan pekar på en fil med ett annat namn.
+        if (bytNamn && (r.headers['content-type'] || '').includes('text/html')) kropp = Buffer.from(kropp.toString().replace(/(<script type="module"[^>]*src="[^"]*assets\/)/, '$1ny-'));
         s.writeHead(r.statusCode, { 'content-type': r.headers['content-type'] || 'text/plain', 'cache-control': 'no-store' }); s.end(kropp);
       });
     }).on('error', () => q.socket.destroy());
@@ -40,6 +42,7 @@ const UPPGIFTER = [
     const exp = Math.floor(Date.now() / 1000) + 3600;
     if (u.pathname === '/auth/v1/otp') return svara(route, 200, {});
     if (u.pathname === '/auth/v1/verify') return svara(route, 200, { access_token: jwt(exp), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
+    if (u.pathname === '/auth/v1/token') return svara(route, 200, { access_token: jwt(exp), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r2', user });
     if (u.pathname === '/auth/v1/user') return svara(route, 200, user);
     if (u.pathname === '/auth/v1/logout') return svara(route, 204);
     if (u.pathname === '/rest/v1/rpc/abonnemang_lage') return svara(route, 200, 'aktiv');
@@ -114,6 +117,24 @@ const UPPGIFTER = [
   ok(/gammal/.test(await text(p)), 'det sparade används först när nätet är borta');
   ok(!(await p.goto(B + '?visning').then(() => true, () => false)), 'visningsläget sparas inte');
   await c2.close(); nat = 'uppe'; nyVersion = false;
+
+  // Appen har legat öppen länge, och under tiden har Styrsam publicerats på nytt.
+  const c4 = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE', serviceWorkers: 'block' });
+  await c4.route('https://valv.test/**', databas); p = await c4.newPage(); p.on('pageerror', (e) => sidfel.push(e.message)); await p.goto(B + '#logga-in');
+  await p.getByLabel('E-postadress').fill('karin@exempel.se'); await p.getByRole('button', { name: 'Skicka koden' }).click();
+  await p.getByLabel('Koden från mejlet').fill('123456'); await p.getByRole('button', { name: 'Logga in', exact: true }).click();
+  await p.locator('nav:visible').first().waitFor(); await p.evaluate(() => { location.hash = 'handelse'; window.gammal = true; }); await p.waitForTimeout(1200); bytNamn = true;
+  const tillbakaEfter = async (minuter) => { await p.evaluate((ms) => {
+    const nu = Date.now.bind(Date), satt = (v) => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); };
+    satt('hidden'); Date.now = () => nu() + ms; satt('visible'); }, minuter * 60000); await p.waitForTimeout(1800); return p.evaluate(() => window.gammal === true).catch(() => false); };
+  ok(await tillbakaEfter(5), 'den som tittar i en annan app en stund får stanna där hen var');
+  await p.getByRole('button', { name: 'Lägg till ett nummer' }).first().click(); await p.locator('main form input[type=tel]').first().fill('08-465 004 77'); await p.evaluate(() => document.activeElement.blur());
+  ok(await tillbakaEfter(300) && await p.locator('main form').first().isVisible(), 'den som har börjat skriva blir aldrig avbruten av en ny version');
+  await p.getByRole('button', { name: 'Avbryt' }).first().click();
+  ok(!(await tillbakaEfter(300)), 'efter några timmar läses den nya versionen in när appen tas fram');
+  ok(await synlig(p.getByRole('heading', { name: 'Om något händer', level: 1 }), 15000) && await p.locator('script[src*="assets/ny-"]').count() === 1, 'och man är kvar på samma sida, fortfarande inloggad');
+  await p.evaluate(() => { window.gammal = true; }); ok(await tillbakaEfter(300), 'den senaste versionen läses inte om i onödan');
+  await c4.close(); bytNamn = false;
 
   // Utloggning tömmer numren.
   const c3 = await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'sv-SE', storageState: undefined });

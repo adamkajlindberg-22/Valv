@@ -28,3 +28,9 @@ Ta samtidigt bort anropet av `sparaAppen` i `src/live/LiveApp.tsx`, annars spara
 ## Kontroll
 
 `kontroller/kor.sh utannat` provar allt detta: nätet borta, nätet som hänger, utgången inloggning, ny version och utloggning.
+
+## När Styrsam publiceras på nytt
+
+Den som öppnar appen får alltid den senaste versionen när nätet är uppe. En app som redan ligger öppen, på hemskärmen eller i en flik, kollar om det finns en ny när den tas fram igen: när den har varit undan i minst tio minuter och det har gått minst fyra timmar sedan förra gången. Finns det en ny läses sidan om på en gång, och man är kvar på samma sida. Den som har skrivit något som inte är sparat, spelar in ett möte eller har något som väntar på att sparas blir aldrig avbruten. Koden ligger i `src/live/nyversion.ts` och prövas av kontrollen `utannat`.
+
+Ändras databasen på ett sätt som den gamla versionen inte klarar: låt det gamla sättet fungera ett tag till, som `bekrafta_bankgiro` med ett och tre värden.
