@@ -77,7 +77,7 @@ import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, dat
 import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
 import { hamtaIgen, useBorta } from './nat'
-import { hamtaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
+import { hamtaKopia, oppnaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { LasRuta, ProvKort, type BestallRatt } from './AbRuta'
 import { FelRad } from './FelRad'
 import { AttBetala } from './Betala'
@@ -642,6 +642,7 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
   useEffect(() => {
     if (arVisning || mig === undefined) return
     if (!foreningId || !foreningNamn) { slangKopia(); return }
+    oppnaKopia()
     let borta = false
     const id = window.setTimeout(() => {
       Promise.all([hamtaHandelseuppgifter(foreningId), hamtaForeningsuppgifter(foreningId)])

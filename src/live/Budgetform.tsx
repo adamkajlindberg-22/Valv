@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Falt, inmatning, Knapp, Kort, Sidhuvud, useApp, UtkastRad } from '../ui'
 import { hamtaUtkast, useUtkast } from '../utkast'
 import { sattKostnadsslag, sparaBudget, sparaUtfall } from './data'
-import { arIn, arsnamn, FAKTURASLAG, IN, period, radnamn, rakna, slagFor, SLAGNAMN, summaPerSlag, tips, UT, type Budget, type Budgetrad, type Grund, type Slag } from './budget'
+import { arIn, arsnamn, FAKTURASLAG, IN, manadenFore, period, radnamn, rakna, saknarHelaAret, slagFor, SLAGNAMN, summaPerSlag, tips, UT, type Budget, type Budgetrad, type Grund, type Slag } from './budget'
 import { FelRad } from './FelRad'
 import { krTal as tal } from './belopp'
 import { datumIhop, felText, kr } from './text'
@@ -99,9 +99,11 @@ export function Utfallsform({ foreningId, budget: b, grund, sam, klar }: { foren
   const p = period(b.ar, grund.start)
   const sista = grund.idag < p.till ? grund.idag : p.till
   const nyckel = `utfall:${foreningId}:${b.ar}`
-  const borjan = useMemo(() => Object.fromEntries(b.rader.map((r) => [r.id, b.utfall[r.id] == null ? '' : Math.round(b.utfall[r.id]).toLocaleString('sv-SE')])), [b])
+  // När året är slut börjar man om med hela årets belopp. De gamla siffrorna gällde bara en del av året.
+  const helaAret = saknarHelaAret(b, grund.idag, grund.start) && !!b.utfallTill
+  const borjan = useMemo(() => Object.fromEntries(b.rader.map((r) => [r.id, helaAret || b.utfall[r.id] == null ? '' : Math.round(b.utfall[r.id]).toLocaleString('sv-SE')])), [b, helaAret])
   const [utkast, setUtkast] = useState(() => hamtaUtkast<{ till: string; text: Falten }>(nyckel))
-  const [till, setTill] = useState(utkast?.till ?? b.utfallTill ?? senasteManaden(sista, p.fran))
+  const [till, setTill] = useState(utkast?.till ?? (helaAret ? p.till : b.utfallTill ?? foreslagenDag(grund.idag, p)))
   const [text, setText] = useState<Falten>(utkast?.text ?? borjan)
   const [firmor, setFirmor] = useState(grund.firmor)
   const [fel, setFel] = useState(''), [sparar, setSparar] = useState(false)
@@ -145,6 +147,7 @@ export function Utfallsform({ foreningId, budget: b, grund, sam, klar }: { foren
   return (
     <form onSubmit={spara} noValidate data-test="utfall-form">
       <Sidhuvud tillbaka={() => klar()} titel={`Så har ${arsnamn(b.ar, grund.start)} gått`} ingress="Be förvaltaren om en resultatrapport till och med en viss dag, och skriv in beloppen. Lämna tomt det ni inte har siffror på." />
+      {helaAret && <p className="mb-6 max-w-prose" data-test="hela-aret">Siffrorna ni har skrivit in gäller till och med {datumIhop(b.utfallTill!)}. De ligger kvar tills ni sparar hela årets.</p>}
       {utkast && <div className="mb-6"><UtkastRad borjaOm={() => { slang(); setUtkast(null); setText(borjan) }} /></div>}
       <div className="mb-8 max-w-xs"><Falt etikett="Till och med"><input type="date" className={inmatning} required min={p.fran} max={sista} value={till} onChange={(e) => setTill(e.target.value)} /></Falt></div>
       {fyllbara.length > 0 && (
@@ -176,8 +179,9 @@ export function Utfallsform({ foreningId, budget: b, grund, sam, klar }: { foren
     </form>
   )
 }
-// Den sista dagen i förra månaden, som en resultatrapport brukar gälla till. I årets första månad blir det i dag.
-function senasteManaden(idag: string, fran: string): string {
-  const d = new Date(Date.UTC(Number(idag.slice(0, 4)), Number(idag.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10)
-  return d < fran ? idag : d
+// Dagen siffrorna föreslås gälla till. Är året slut är det årets sista dag, annars förra månadens sista. I årets första månad blir det i dag.
+function foreslagenDag(idag: string, p: { fran: string; till: string }): string {
+  if (idag > p.till) return p.till
+  const d = manadenFore(idag)
+  return d < p.fran ? idag : d
 }

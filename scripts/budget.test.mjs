@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { andelAvAret, arNu, arsnamn, folj, forslag, gissaSlag, helaAret, hogreRanta, hundralapp, period, rackerMed, rakna, summaPerSlag, tioArsUnderhall, tips } from '../src/live/budget.ts'
+import { andelAvAret, arNu, arsnamn, folj, forslag, fragaOmForra, gissaSlag, harSiffror, helaAret, hogreRanta, hundralapp, period, rackerMed, rakna, saknarHelaAret, summaPerSlag, tioArsUnderhall, tips } from '../src/live/budget.ts'
 
 const rad = (slag, belopp, extra = {}) => ({ id: slag, slag, namn: null, belopp, anteckning: null, ...extra })
 const lan = (belopp, ranta, bundenTill, amortering = null) => ({ id: String(belopp), namn: 'Lån', kreditgivare: null, belopp, ranta, bundenTill, amortering, anteckning: null })
@@ -107,4 +107,18 @@ test('avgifterna för p-platser och garage blir en hjälp, inte ett tal från fa
   const t = tips('parkering', 2027, grund({ platser }))
   assert.equal(t.at(-1).belopp, 5400); assert.match(t.at(-1).text, /Platser och kö/)
   assert.equal(tips('parkering', 2027, grund({})).some((x) => /Platser och kö/.test(x.text)), false)
+})
+
+test('efter årsskiftet frågar sidan hur året gick, och inte efter siffror som inte finns än', () => {
+  const b = budget({ utfall: { el: 5 }, utfallTill: '2026-10-31' }), ny = budget({ ar: 2027, antagen: '2026-11-20' })
+  assert.equal(saknarHelaAret(b, '2026-12-31', 1), false); assert.equal(saknarHelaAret(b, '2027-01-01', 1), true)
+  assert.equal(saknarHelaAret({ ...b, utfallTill: '2026-12-31' }, '2027-02-01', 1), false)
+  assert.equal(saknarHelaAret({ ...b, antagen: null }, '2027-02-01', 1), false)
+  assert.equal(fragaOmForra(b, 2027, '2027-01-01', 1), true); assert.equal(fragaOmForra(b, 2027, '2027-06-30', 1), true)
+  assert.equal(fragaOmForra(b, 2027, '2027-08-01', 1), false, 'årsredovisningen är klar'); assert.equal(fragaOmForra(null, 2027, '2027-01-01', 1), false)
+  assert.equal(fragaOmForra(b, 2027, '2026-12-20', 1), false, 'nästa års budget före årsskiftet')
+  assert.equal(harSiffror(ny, '2027-01-31', 1), false); assert.equal(harSiffror(ny, '2027-02-01', 1), true)
+  // Ett brutet år: juli till juni.
+  assert.equal(saknarHelaAret(b, '2027-06-30', 7), false); assert.equal(saknarHelaAret(b, '2027-07-01', 7), true)
+  assert.equal(fragaOmForra(b, 2027, '2027-09-10', 7), true); assert.equal(harSiffror(ny, '2027-07-31', 7), false)
 })

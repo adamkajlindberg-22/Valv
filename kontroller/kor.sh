@@ -7,7 +7,8 @@
 # Varje kontroll skriver OK eller FEL per sak. Skriptet slutar med fel om någon kontroll gör det.
 # Med KONTROLL_OM=1 körs en kontroll som stannar en gång till innan den räknas som fel. Det används vid
 # publiceringen, där en långsam maskin annars kan stoppa en riktig ändring.
-# Med KONTROLL_DATUM=2028-02-29T09:00:00Z körs allt som om det vore den dagen, se kontroller/tid.cjs.
+# Med KONTROLL_DATUM=2028-02-29T09:00:00Z körs allt som om det vore den dagen, och med KONTROLL_ZON=America/New_York
+# som om telefonen var på resa. Se kontroller/tid.cjs.
 set -u
 cd "$(dirname "$0")/.."
 ALLA="fokus klar bilder formular papper nystart skydd live folj boende bedrageri nytt export granskning visning visning2 nytt3 nytt5 nytt6 abonnemang dokument inbjudan stamma stamma2 valkommen protokoll nytt4 nytt7 hemsida film liv stilla ram anmalan registrering moten nytt8 nytt9 nytt10 ekonomi meny foreningar tillganglighet inspelning oppning hemskarm drift vardag nat liggande konto utannat stor ansokningar platser bestall kollega"
@@ -18,7 +19,7 @@ B="${KONTROLL_BYGGE:-$(mktemp -d)}"
 export KONTROLL_UT="${KONTROLL_UT:-$B/ut}"
 [ -d node_modules/playwright ] || export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 mkdir -p "$KONTROLL_UT"
-[ -z "${KONTROLL_DATUM:-}" ] || export NODE_OPTIONS="${NODE_OPTIONS:-} --require $PWD/kontroller/tid.cjs"
+[ -z "${KONTROLL_DATUM:-}${KONTROLL_ZON:-}" ] || export NODE_OPTIONS="${NODE_OPTIONS:-} --require $PWD/kontroller/tid.cjs"
 
 if [ -z "${KONTROLL_BYGG_INTE:-}" ]; then
   echo "Bygger appen, hemsidan och prototypen i $B"

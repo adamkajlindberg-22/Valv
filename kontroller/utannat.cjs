@@ -127,7 +127,8 @@ const UPPGIFTER = [
   await p.getByLabel('Koden från mejlet').fill('123456'); await p.getByRole('button', { name: 'Logga in', exact: true }).click();
   ok(await p.waitForFunction(() => /Provlyft/.test(localStorage.getItem('valv-om-nagot-hander') || ''), null, { timeout: 15000 }).then(() => true, () => false), 'det sparade skrivs om med det senaste');
   await p.goto(B + '#installningar'); await p.getByRole('button', { name: 'Logga ut', exact: true }).last().click();
-  await p.getByRole('heading', { name: 'Logga in' }).waitFor({ timeout: 8000 }).catch(() => {});
+  await p.getByRole('heading', { name: 'Logga in' }).waitFor({ timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(3500);   // längre än det dröjer innan uppgifterna hämtas, så att de inte kommer tillbaka
   ok(await kopia(p) === null, 'numren tas bort från enheten när man loggar ut');
   await c3.close();
 

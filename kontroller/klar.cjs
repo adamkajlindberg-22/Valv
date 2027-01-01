@@ -6,13 +6,13 @@ let fail = 0, n = 0
 const ok = (v, t) => { n++; if (!v) fail++; console.log((v ? 'OK   ' : 'FEL  ') + t) }
 const ren = (s) => (s || '').replace(/[\u00a0\u202f]/g, ' ')
 
-// En ny sida med egen påhittad data. klocka: tiden går att spola fram.
+// En ny sida med egen påhittad data. klocka: tiden går att spola fram, och med ett datum börjar den där.
 async function sida(b, { bredd = 390, hash = 'idag', ny = false, klocka = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: bredd, height: 844 }, hasTouch: bredd < 700, isMobile: bredd < 700, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] })
   const p = await ctx.newPage(); p.setDefaultTimeout(9000)
   const fel = []
   p.on('console', (m) => { if (m.type() === 'error') fel.push(m.text()) }); p.on('pageerror', (e) => fel.push('PAGE ' + e.message))
-  if (klocka) await p.clock.install()
+  if (klocka) await p.clock.install(typeof klocka === 'string' ? { time: new Date(klocka) } : {})
   await p.goto(B + (ny ? '&ny' : '') + '#' + hash); const main = p.locator('main'); await main.locator('h1').first().waitFor({ timeout: 25000 })
   const vanta = (ms = 500) => p.waitForTimeout(ms)
   await vanta(800)
@@ -258,7 +258,9 @@ const DELAR = {
     await s.slut('Underhåll')
 
     // Budgeten: det som är inskrivet om hur året har gått ligger kvar när budgeten öppnas och sparas igen.
-    s = await sida(b, { hash: 'budget' })
+    // Det prövas i oktober, för i januari finns inget att följa upp än.
+    const budgetar = new Date().getFullYear()
+    s = await sida(b, { hash: 'budget', klocka: `${budgetar}-10-15T09:00:00Z` })
     const fore = await s.p.evaluate(() => document.querySelector('[data-test=folj]')?.textContent ?? '')
     await s.main.locator('.mer summary').first().click().catch(() => {})
     const oppna = s.main.getByRole('button', { name: 'Öppna budgeten igen' })
@@ -271,6 +273,16 @@ const DELAR = {
       const efter = await s.p.evaluate(() => document.querySelector('[data-test=folj]')?.textContent ?? '')
       ok(fore !== '' && efter === fore, 'uppföljningen ligger kvar när budgeten öppnas och sparas igen')
     } else ok(false, 'budgeten går att öppna igen')
+    // Nyår: sidan frågar hur året gick, föreslår årets sista dag och börjar om med hela årets belopp.
+    await s.p.clock.setSystemTime(new Date(`${budgetar + 1}-01-12T09:00:00Z`)); await s.till('meny'); await s.till('budget')
+    const gick = s.main.locator('[data-test=hur-gick-det]')
+    ok(ren(await gick.innerText().catch(() => '')).includes(`Hur gick ${budgetar}?`), 'i januari frågar budgeten hur året gick')
+    await gick.getByRole('button', { name: `Skriv in hur ${budgetar} gick` }).click(); await s.vanta(400)
+    const uf = s.main.locator('[data-test=utfall-form]')
+    ok((await uf.locator('input[type=date]').inputValue()) === `${budgetar}-12-31` && /gäller till och med 30 september/.test(ren(await uf.innerText())), 'sista dagen på året är ifylld, och det står vad de gamla siffrorna gällde')
+    ok((await uf.locator('input[inputmode=numeric]').evaluateAll((l) => l.every((e) => !e.value))), 'beloppen börjar tomma, så att en del av året inte sparas som hela')
+    await uf.getByLabel('Värme', { exact: true }).fill('640 000'); await uf.locator('button[type=submit]').click(); await s.vanta(900)
+    ok(/hela året/.test(ren(await s.main.locator('[data-test=folj]').innerText().catch(() => ''))) && !(await gick.count()), 'när hela året är inskrivet slutar sidan fråga')
     await s.slut('Budget')
   },
   async huset(b) {
@@ -403,8 +415,10 @@ const DELAR = {
     await s.till('kontroll'); await s.vanta(700); sam = ren(await s.p.locator('[data-test=k-sammanfattning]').textContent())
     ok(/En avvek/.test(sam) && /Styrelsen har skrivit en förklaring\./.test(sam) && !/inte skrivit någon/.test(sam), 'och sammanfattningen säger att den avvikande har en förklaring')
     await s.till('forvaltning'); await s.vanta(900)
-    await s.main.getByLabel('Period').selectOption({ index: 1 }); await s.vanta(500)
-    ok(/har jämförts med de attesterade fakturorna/.test(ren(await s.main.textContent())), 'underlaget till förvaltningsberättelsen räknar på samma sätt')
+    // Vilket år avstämningen hör till beror på när kontrollen körs.
+    let jamfort = false
+    for (let i = 0; i < 2 && !jamfort; i++) { await s.main.getByLabel('Period').selectOption({ index: i }); await s.vanta(500); jamfort = /har jämförts med de attesterade fakturorna/.test(ren(await s.main.textContent())) }
+    ok(jamfort, 'underlaget till förvaltningsberättelsen räknar på samma sätt')
     await s.slut('Rapporten')
 
     // Revisorn frågar om en gammal faktura, kassören svarar, och svaret syns.

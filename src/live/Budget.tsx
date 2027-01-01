@@ -4,7 +4,7 @@ import {
   antaBudget, hamtaBudgetar, hamtaBudgetgrund, hamtaLan, hamtaMoten, hamtaPlatser, hamtaNamn, hamtaUnderhall, laggTillHandling, lokalIdag, nyBudget, sparaBudget, sparaRakenskapsar, taBortBudget,
   type Budgetgrund, type Lan, type Mote, type Underhall,
 } from './data'
-import { arIn, arNu, arsnamn, delAvAret, folj, forslag, hogreRanta, hundralapp, IN, period, rackerMed, radnamn, rakna, UT, type Budget, type Budgetrad, type Grund, type Uppfoljning } from './budget'
+import { arIn, arNu, arsnamn, delAvAret, folj, forslag, fragaOmForra, harSiffror, hogreRanta, hundralapp, IN, period, rackerMed, radnamn, rakna, saknarHelaAret, UT, type Budget, type Budgetrad, type Grund, type Uppfoljning } from './budget'
 import type { Allt as Platser } from './platser'
 import { Radform, Utfallsform } from './Budgetform'
 import { FelRad } from './FelRad'
@@ -102,7 +102,7 @@ export function BudgetSida({ foreningId, foreningNamn, farSkriva, ordinarie }: {
           )}
           <div id="budgetpanel" role={allt.budgetar.length > 1 ? 'tabpanel' : undefined} aria-label={allt.budgetar.length > 1 ? `Budget ${arsnamn(b.ar, start)}` : undefined}>
             <Ett key={`${b.id}-${b.andrad}`} b={b} forra={forra} allt={allt} start={start} sam={sam} idag={idag} foreningNamn={foreningNamn}
-              far={farSkriva} ordinarie={ordinarie} arbetar={arbetar} gor={gor} andra={(v) => { setValt(b.ar); setVy(v) }} />
+              far={farSkriva} ordinarie={ordinarie} arbetar={arbetar} gor={gor} andra={(v, ar) => { setValt(ar ?? b.ar); setVy(v) }} />
           </div>
         </>
       )}
@@ -157,7 +157,7 @@ function Rakenskapsar({ start, spara }: { start: number; spara: (m: number) => P
 
 type Gor = (vad: () => Promise<void>, text: string, felet?: string) => Promise<boolean>
 function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, arbetar, gor, andra }: {
-  b: Budget; forra: Budget | null; allt: Allt; start: number; sam: boolean; idag: string; foreningNamn: string; far: boolean; ordinarie: boolean; arbetar: boolean; gor: Gor; andra: (v: 'rader' | 'utfall') => void
+  b: Budget; forra: Budget | null; allt: Allt; start: number; sam: boolean; idag: string; foreningNamn: string; far: boolean; ordinarie: boolean; arbetar: boolean; gor: Gor; andra: (v: 'rader' | 'utfall', ar?: number) => void
 }) {
   const { ga, meddelaFel } = useApp()
   const [hojning, setHojning] = useState(b.hojning)
@@ -196,8 +196,10 @@ function Ett({ b, forra, allt, start, sam, idag, foreningNamn, far, ordinarie, a
           {b.antagen ? <><Stampel>Antagen</Stampel><span className="text-muted">Styrelsen antog budgeten {datumIhop(b.antagen)}.{b.antagenAv && allt.namn[b.antagenAv] ? ` Inskrivet av ${allt.namn[b.antagenAv]}.` : ''}</span></>
             : <span className="text-muted">Ett utkast för {namn}. Det gäller först när styrelsen har antagit det.</span>}
         </p>
+        {far && !utkast && saknarHelaAret(b, idag, start) && <HurGickDet namn={namn} fyll={() => andra('utfall')} />}
+        {far && fragaOmForra(forra, b.ar, idag, start) && <HurGickDet namn={arsnamn(forra!.ar, start)} nasta={namn} fyll={() => andra('utfall', forra!.ar)} />}
         {f && !utkast && <Folj f={f} till={b.utfallTill!} sam={sam} far={far} andra={() => andra('utfall')} />}
-        {!f && !utkast && far && p.fran < idag && (
+        {!f && !utkast && far && idag <= p.till && harSiffror(b, idag, start) && (
           <Kort>
             <p className="font-bold">Hur går det?</p>
             <p className="mt-1 max-w-prose text-muted">Be förvaltaren om en resultatrapport och skriv in beloppen, så visar Styrsam vad som kostar mer än budgeten.</p>
@@ -395,6 +397,19 @@ function Rader({ id, rubrik, rader, forra, start, sam, summa }: { id: string; ru
         })}
       </ul>
     </Avsnitt>
+  )
+}
+
+// Siffrorna för hela året kommer från förvaltaren en tid efter årsskiftet, när sidan redan visar det nya året.
+function HurGickDet({ namn, nasta, fyll }: { namn: string; nasta?: string; fyll: () => void }) {
+  return (
+    <Kort>
+      <div data-test="hur-gick-det">
+        <p className="font-bold">Hur gick {namn}?</p>
+        <p className="mt-1 max-w-prose text-muted">Året är slut. Be förvaltaren om resultatrapporten för hela året och skriv in beloppen, så ser ni vad som kostade mer än ni räknade med{nasta ? ` och om budgeten för ${nasta} håller` : ''}.</p>
+        <div className="utskrift-dold mt-4"><Knapp variant={nasta ? undefined : 'primar'} onClick={fyll}>Skriv in hur {namn} gick</Knapp></div>
+      </div>
+    </Kort>
   )
 }
 

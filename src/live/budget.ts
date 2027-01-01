@@ -203,6 +203,19 @@ export function forslag(ar: number, g: Grund): Budgetrad[] {
 
 /* ---------------------------------------------------------------- uppföljningen */
 export type Lage = 'takt' | 'mer' | 'mindre'
+// Den sista dagen i förra månaden, som en resultatrapport brukar gälla till.
+export const manadenFore = (idag: string) => new Date(Date.UTC(Number(idag.slice(0, 4)), Number(idag.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10)
+// Året är slut, men siffrorna för hela året är inte inskrivna. De kommer från förvaltaren en tid efter årsskiftet.
+export const saknarHelaAret = (b: Budget, idag: string, start: number) => {
+  const p = period(b.ar, start)
+  return !!b.antagen && idag > p.till && (!b.utfallTill || b.utfallTill < p.till)
+}
+// Förra årets siffror efterfrågas under det nya årets första sex månader. Sedan är årsredovisningen klar.
+export const fragaOmForra = (forra: Budget | null, ar: number, idag: string, start: number) =>
+  !!forra && saknarHelaAret(forra, idag, start) && idag >= period(ar, start).fran && andelAvAret(idag, period(ar, start)) <= 0.5
+// Det finns siffror att skriva in först när årets första månad är slut.
+export const harSiffror = (b: Budget, idag: string, start: number) => manadenFore(idag) >= period(b.ar, start).fran
+
 export type Uppfoljning = { rad: Budgetrad; budget: number; utfall: number; andel: number; vantat: number; skillnad: number; lage: Lage }
 // Jämför med en jämn takt över året, utom det som betalas i klump: det sticker ut först när hela årets belopp är passerat.
 // En liten skillnad räknas som i takt: under tio procent av raden eller 5 000 kronor.

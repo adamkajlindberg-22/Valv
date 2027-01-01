@@ -57,9 +57,12 @@ const tal = (t) => Number((t.match(/-?[\d ]+/g) || ['NaN']).map((x) => x.replace
     await reglage.focus(); const fore = await reglage.inputValue(); await p.keyboard.press('ArrowLeft');
     ok(Number(await reglage.inputValue()) === Number(fore) - 0.5 && /^Det saknas/.test(await svar()), t('ett halvt procent lägre räcker inte'));
     if (bredd < 900) {
+      // På noll provar man ingenting, och då behövs inte raden. Tidigt på året räcker en halv procent, så då ett steg upp.
+      const noll = (await reglage.inputValue()) === '0'; if (noll) await p.keyboard.press('ArrowRight');
       await reglage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
       const r = await p.locator('.svarrad').boundingBox();
       ok(r && r.y >= -1 && r.y < 300 && (await text(p.locator('.svarrad'))) === (await svar()), t('svaret syns medan man drar i reglaget'));
+      if (noll) { await reglage.focus(); await p.keyboard.press('ArrowLeft'); }
     }
     await m.getByRole('button', { name: 'Årsavgiften, högre' }).click();
     // Knappen ligger kvar under fingret fast texten ovanför byter längd.

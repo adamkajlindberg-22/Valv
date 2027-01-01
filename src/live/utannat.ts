@@ -7,8 +7,12 @@ import type { Handelseuppgift } from './data'
 const NYCKEL = 'valv-om-nagot-hander', SPARAD = 'valv-appen-sparad'
 export type Kopia = { foreningId: string; foreningNamn: string; jour: string; lista: Handelseuppgift[]; nar: string }
 
+// Efter en utloggning sparas inget förrän någon har loggat in. En hämtning som redan var på väg kan annars lägga
+// tillbaka uppgifterna på enheten strax efter att de togs bort.
+let stangd = false
+export const oppnaKopia = () => { stangd = false }
 export function sparaKopia(k: Omit<Kopia, 'nar'>) {
-  if (arVisning) return
+  if (arVisning || stangd) return
   try { localStorage.setItem(NYCKEL, JSON.stringify({ ...k, lista: k.lista.filter((h) => h.typ !== 'nycklar'), nar: new Date().toISOString() })) } catch { /* utan lagring behövs nätet */ }
 }
 export function hamtaKopia(): Kopia | null {
@@ -18,7 +22,7 @@ export function hamtaKopia(): Kopia | null {
     return k && Array.isArray(k.lista) && typeof k.nar === 'string' ? k : null
   } catch { return null }
 }
-export const slangKopia = () => { try { localStorage.removeItem(NYCKEL) } catch { /* inget att städa */ } }
+export const slangKopia = () => { stangd = true; try { localStorage.removeItem(NYCKEL) } catch { /* inget att städa */ } }
 
 // Webbläsaren minns annars bara de första 250 hämtningarna, och då kan någon av appens filer missas när den sparas.
 try { performance.setResourceTimingBufferSize(2000) } catch { /* då räcker det förvalda */ }

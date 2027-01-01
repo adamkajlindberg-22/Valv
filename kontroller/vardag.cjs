@@ -63,11 +63,11 @@ const iso = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('sv-SE', 
       ok(r && r.src.includes(rum) && r.alt === '' && r.hel && r.tom === 1, t(`${id} visar rummet ${rum}`));
     }
 
-    // Det sista på sidan går att trycka på, även med menyn längst ner på telefonen.
+    // Det som ligger längst ner på sidan går att trycka på, även med menyn längst ner på telefonen.
     for (const id of ['installningar', 'dokument', 'lan', 'budget', 'offerter', 'handelse', 'foreningen', 'ansokningar', 'platser']) {
       await till(id); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await vanta(p, 300);
       const fri = await p.evaluate(() => {
-        const e = [...document.querySelectorAll('main button, main a, main summary')].filter((x) => x.offsetParent !== null).pop(), r = e.getBoundingClientRect();
+        const e = [...document.querySelectorAll('main button, main a, main summary')].filter((x) => x.checkVisibility()).sort((x, y) => x.getBoundingClientRect().bottom - y.getBoundingClientRect().bottom).pop(), r = e.getBoundingClientRect();
         const o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e.contains(o) || o.contains(e) ? '' : e.innerText.slice(0, 30);
       });
       ok(!fri, t(`${id}: menyn täcker inte det sista på sidan ${fri}`));
