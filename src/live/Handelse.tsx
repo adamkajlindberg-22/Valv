@@ -5,6 +5,7 @@ import { LAGEN, TYPNAMN, type Handelsetyp } from './handelse'
 import { FelRad } from './FelRad'
 import { dagOchTid, felText, ihop } from './text'
 import { hamtaKopia, lasbarUtanNat, sparaKopia, type Kopia } from './utannat'
+import { useVersion } from './nat'
 
 const tel = (nr: string) => `tel:${nr.replace(/[^\d+]/g, '')}`
 export const Ring = ({ nr, namn }: { nr: string; namn: string }) => (
@@ -21,7 +22,7 @@ export function HandelseSida({ foreningId, foreningNamn, farSkriva: far, kopia, 
   const [lista, setLista] = useState<Handelseuppgift[] | null>(kopia?.lista ?? null)
   const [jour, setJour] = useState<string | null | undefined>(kopia?.jour)   // undefined: hämtas, null: gick inte att hämta
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [redigerar, setRedigerar] = useState<{ rad: Handelseuppgift | null; slag: 'ring' | 'plats' } | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   useEffect(() => {

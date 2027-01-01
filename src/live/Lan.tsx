@@ -5,6 +5,7 @@ import { krTal } from './belopp'
 import { omsattning, procent, summera, tal } from './lan'
 import { FelRad } from './FelRad'
 import { dagarText, dagarTill, datumIhop as datumMedAr, felText, kr } from './text'
+import { useVersion } from './nat'
 
 const hela = (n: number) => kr(Math.round(n))
 const bindning = (l: Lan) => {
@@ -18,7 +19,7 @@ export function LanSida({ foreningId, foreningNamn, farSkriva, ordinarie }: { fo
   const [lista, setLista] = useState<Lan[] | null>(null)
   const [boarea, setBoarea] = useState<number | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [redigerar, setRedigerar] = useState<Lan | 'ny' | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   const [arbetar, setArbetar] = useState('')

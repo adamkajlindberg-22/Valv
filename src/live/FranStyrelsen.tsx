@@ -10,6 +10,7 @@ import { SLAG, type Slag as Platsslag } from './platser'
 import { boendeLank, POPUP_STOPP_ANSLAG, skrivUtAnslag } from './anslag'
 import { boendeFel as lokalFel, Boenderam as Sida, Laddfel } from './Boendeband'
 import { datumIhop as datumMedAr, felText } from './text'
+import { useVersion } from './nat'
 
 // Från styrelsen: styrelsen skriver nyheter till de boende och väljer vilka dokument de ser.
 // De boende läser på en egen sida utan konto. Det går bara åt ett håll: inga kommentarer, och inga grannar syns för varandra.
@@ -36,7 +37,7 @@ export function FranStyrelsen({ foreningId, foreningNamn, farSkriva }: { mig: Mi
   const [andrar, setAndrar] = useState('')
   const [borttagna, setBorttagna] = useState<Set<string>>(new Set())
   const timers = useRef(new Map<string, number>())
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [mejllage, setMejllage] = useState<Record<string, Mejllage>>({})
 
   useEffect(() => {
@@ -305,7 +306,7 @@ export function Boendesidan({ nyckel, skriv, tillKon }: { nyckel: string; skriv?
     const flik = window.open('', '_blank')
     setFilFel('')
     try { const url = await filLank(vag); if (flik) flik.location.href = url; else location.href = url }
-    catch { flik?.close(); setFilFel('Dokumentet gick inte att öppna. Styrelsen kan ha slutat visa det. Ladda om sidan och försök igen.') }
+    catch { flik?.close(); setFilFel('Dokumentet gick inte att öppna. Styrelsen kan ha slutat visa det. Finns det kvar i listan kan du försöka igen.'); void hamta() }
   }
 
   return (

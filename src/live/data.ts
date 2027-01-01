@@ -1,5 +1,6 @@
 import type { Handelsetyp } from './handelse'
 import { arVisning, supabase } from './klient'
+import { andratAvNagon } from './nat'
 import type { Grund } from './bedrageri'
 import type { Avtalsuppgifter, Avtalsvillkor } from './avtal'
 import type { Forklaringstyp, Utbetalning } from './bank'
@@ -79,17 +80,21 @@ export const kasta = (e: { message: string; code?: string } | null) => {
   // Postgres egna meddelanden är på engelska och börjar med liten bokstav. Styrsams egna är på svenska.
   if (/^[a-z]/.test(e.message)) {
     if (e.code === '42501') throw new Fel('Du har inte behörighet att göra det här. Fråga ordföranden.')
-    if (e.code === '23505') throw new Fel('Det här finns redan sparat. Ladda om sidan.')
+    if (e.code === '23505') { const t = 'Det här finns redan sparat.'; andratAvNagon(t); throw new Fel(t) }
     if (e.code.startsWith('23')) throw new Fel('Uppgifterna kunde inte sparas. Kontrollera det du har skrivit.')
     throw new Fel('Styrsam kunde inte göra det just nu. Försök igen om en stund.')
   }
-  throw new Fel(/[.?]$/.test(e.message.trim()) ? e.message.trim() : e.message.trim() + '.')
+  const text = /[.?]$/.test(e.message.trim()) ? e.message.trim() : e.message.trim() + '.'
+  if (e.code === 'PT409' || (e.code === '42501' && /finns inte\.$/.test(text))) andratAvNagon(text)
+  throw new Fel(text)
 }
+// Någon annan hann före: säg det, och hämta om sidan så att den visar hur det är nu.
+const intekvar = (text: string): never => { andratAvNagon(text); throw new Fel(text) }
 // Databasens regler hoppar över rader man inte får ändra, utan att säga till. Kommer ingen rad tillbaka har inget sparats,
 // till exempel när någon annan hann ta bort den eller Styrsam har gått över i läsläge.
 export const nagotSparat = (s: { data: unknown[] | null; error: Parameters<typeof kasta>[0] }) => {
   kasta(s.error)
-  if (s.data && s.data.length === 0) throw new Fel('Det finns inte kvar, eller så går det inte att ändra just nu. Ladda om sidan och försök igen.')
+  if (s.data && s.data.length === 0) intekvar('Det finns inte kvar, eller så går det inte att ändra just nu. Någon annan i styrelsen kan ha ändrat det.')
 }
 
 // Styrelseroller med pågående mandat. Ordförande först, så att den som har flest uppdrag hamnar rätt.
@@ -263,6 +268,12 @@ export async function hamtaNamn(ids: string[]): Promise<Record<string, string>> 
 export async function attestera(foreningId: string, fakturaId: string) {
   const { error } = await supabase.from('attester').insert({ forening_id: foreningId, faktura_id: fakturaId })
   kasta(error)
+}
+
+// Går det inte att läsa sägs inget. Listan hämtas ändå om efter varje attest.
+export async function arAttesterad(fakturaId: string): Promise<boolean> {
+  const { data } = await supabase.from('fakturor').select('status').eq('id', fakturaId).maybeSingle()
+  return data?.status === 'attesterad'
 }
 
 // Samtalet sparas först som kontroll, sedan bekräftar databasen bankgirot. Båda syns i loggen.
@@ -2221,13 +2232,21 @@ export async function hamtaBudgetgrund(foreningId: string): Promise<Budgetgrund>
 }
 const budgetrader = (r: Budgetrad[]) => r.map((x) => ({ id: x.id, slag: x.slag, belopp: Math.round(x.belopp), ...(x.namn?.trim() ? { namn: x.namn.trim() } : {}), ...(x.anteckning?.trim() ? { anteckning: x.anteckning.trim() } : {}) }))
 export async function nyBudget(foreningId: string, ar: number, rader: Budgetrad[]) {
-  kasta((await supabase.from('budgetar').insert({ forening_id: foreningId, ar, rader: budgetrader(rader) })).error)
+  const { error } = await supabase.from('budgetar').insert({ forening_id: foreningId, ar, rader: budgetrader(rader) })
+  if (error?.code === '23505') {
+    const nu = andratAvNagon()
+    throw new Fel(`Någon annan i styrelsen har redan börjat på budgeten. ${nu ? 'Den visas nu.' : 'Stäng här, så visas den.'}`)
+  }
+  kasta(error)
 }
 // sedan är tiden då den som ändrar läste budgeten. Har någon annan sparat efter det skrivs inget över.
 async function andraBudgeten(id: string, sedan: string, d: { rader?: Rad[]; hojning?: number; fran_manad?: number; utfall?: Record<string, number>; utfall_till?: string | null; antagen?: string | null }) {
   const { data, error } = await supabase.from('budgetar').update(d).eq('id', id).eq('andrad', sedan).select('id')
   kasta(error)
-  if (!data?.length) throw new Fel('Någon annan har ändrat budgeten medan du hade den öppen. Ladda om sidan och gör din ändring igen.')
+  if (!data?.length) {
+    const nu = andratAvNagon()
+    throw new Fel(`Någon annan i styrelsen har ändrat budgeten, så inget skrevs över. ${nu ? 'Nu visas den senaste. Gör din ändring igen.' : 'Stäng och öppna budgeten igen, så ser du den senaste.'}`)
+  }
 }
 // Det som är inskrivet om hur året har gått ligger kvar när raderna ändras. Bara en borttagen rads belopp försvinner.
 const kvarvarandeUtfall = (b: Budget, rader: Budgetrad[]) => {
@@ -2293,7 +2312,7 @@ export async function sparaAnsokan(foreningId: string, id: string | null, d: NyA
 export async function andraAnsokan(id: string, d: { status?: Ansokan['status']; kollat?: string[]; beslut_datum?: string; beslutsform?: Ansokan['beslutsform']; fran?: string | null; till?: string | null; villkor?: string | null; avgift?: number | null; skal_nej?: string; avslutad?: string | null; intyg_dokument_id?: string | null }) {
   const { data, error } = await supabase.from('ansokningar').update(d).eq('id', id).select('id')
   kasta(error)
-  if (!data?.length) throw new Fel('Ansökan finns inte kvar. Ladda om sidan.')
+  if (!data?.length) intekvar('Ansökan finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.')
 }
 export const sattKollat = (id: string, kollat: string[]) => andraAnsokan(id, { kollat })
 export const bevilja = (id: string, d: { datum: string; form: Ansokan['beslutsform']; fran: string | null; till: string | null; villkor: string; avgift: number | null }) =>
@@ -2345,7 +2364,7 @@ export async function andraPlats(id: string, beteckning: string, d: Platsuppgift
   const { data, error } = await supabase.from('platser').update({ beteckning: beteckning.trim(), ...platsRad(d) }).eq('id', id).select('id')
   if (error?.code === '23505') throw new Fel(PLATS_FINNS)
   kasta(error)
-  if (!data?.length) throw new Fel('Platsen finns inte kvar. Ladda om sidan.')
+  if (!data?.length) intekvar('Platsen finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.')
 }
 export async function taBortPlats(id: string) { nagotSparat(await supabase.from('platser').delete().eq('id', id).select('id')) }
 export type Innehavsuppgifter = Pick<Innehav, 'lagenhet' | 'namn' | 'kontakt' | 'fran' | 'till' | 'momsklausul'>

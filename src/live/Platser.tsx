@@ -13,6 +13,7 @@ import { platsAttVisa } from './nyhetforslag'
 import { pappersark, skrivUtPapper, skydda } from './papper'
 import { krTal as tal } from './belopp'
 import { dagIhop, datumIhop, datumMedAr, felText, gemen } from './text'
+import { useVersion } from './nat'
 
 /* Platser och kö: p-platser, garage, förråd och annat som föreningen fördelar. Platserna ritas som de ligger, sedda uppifrån.
    Kön har en ordning som alla kan lita på: den som erbjuder platsen till någon annan än den som står på tur skriver varför,
@@ -35,7 +36,7 @@ export function PlatserSida({ mig, foreningId, foreningNamn, farSkriva }: { mig:
   const samf = !!mig.forening?.samfallighet
   const [allt, setAllt] = useState<Allt | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [vy, setVy] = useState<Vy>(null)
   const [valt, setValt] = useState<Slag | null>(null)
   const [sok, setSok] = useState('')

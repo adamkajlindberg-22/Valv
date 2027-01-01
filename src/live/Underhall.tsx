@@ -5,6 +5,7 @@ import { hamtaUnderhall, lokalIdag, sparaUnderhall, taBortUnderhall, underhallKl
 import { felText, kr, gemen } from './text'
 import { TioArsplan } from './Bilder'
 import { OFFERT_FRAN } from './nyhetforslag'
+import { useVersion } from './nat'
 
 // Underhållsplanen: större arbeten i huset, år för år, med ungefärlig kostnad. Styrsam räknar inte ut avgifter
 // eller avsättningar. Sidan visar bara det styrelsen har skrivit in och summan per år.
@@ -16,7 +17,7 @@ export function UnderhallSida({ foreningId, foreningNamn, farSkriva }: { forenin
   const { ga, meddela, meddelaFel } = useApp()
   const [lista, setLista] = useState<Underhall[] | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [redigerar, setRedigerar] = useState<Underhall | 'ny' | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   const [arbetar, setArbetar] = useState('')

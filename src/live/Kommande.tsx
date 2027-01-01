@@ -8,6 +8,7 @@ import {
 import { grupper, kalenderfil, kommande, manadsnamn, plusDagar, type Handelse, type Kallor, type Slag } from './kommande'
 import { dagarText, dagarTill, ihopBelopp, klockan } from './text'
 import { visaAnsokan, visaPlats } from './nyhetforslag'
+import { useVersion } from './nat'
 
 const IKON: Record<Slag, string> = { faktura: 'faktura', beslut: 'klocka', avtal: 'dokument', aret: 'hjul', mote: 'moten', stamma: 'rostkort', besiktning: 'besiktning', forslag: 'rost', lan: 'ekonomi', offert: 'offerter', ansokan: 'dorr', plats: 'parkering' }
 const SLAG: Record<Slag, string> = { faktura: 'Fakturor', beslut: 'Beslut', avtal: 'Avtal', aret: 'Årets uppgifter', mote: 'Möten', stamma: 'Möten', besiktning: 'Besiktningar', forslag: 'Beslut', lan: 'Lån', offert: 'Offerter', ansokan: 'Ansökningar', plats: 'Platser' }
@@ -61,7 +62,7 @@ export async function hamtaKallor(f: string): Promise<{ k: Kallor; saknas: boole
 export function KommandeSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: Mig; foreningId: string; foreningNamn: string; farSkriva: boolean }) {
   const { ga, meddela } = useApp()
   const [data, setData] = useState<{ k: Kallor; saknas: boolean } | null>(null)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [val, setVal] = useState('Allt')
   const [langreOppen, setLangreOppen] = useState(false)
   useEffect(() => { let borta = false; hamtaKallor(foreningId).then((d) => { if (!borta) setData(d) }); return () => { borta = true } }, [foreningId, version])

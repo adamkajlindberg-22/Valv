@@ -4,6 +4,7 @@ import { hamtaAllt, lokalIdag, type Uttag } from './data'
 import { perioder, raknaKontroll, sammanfattning, type Kontroll, type Summa } from './kontroll'
 import { datumIhop as datumMedAr, felText, kr, uppraknat } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
+import { useVersion } from './nat'
 
 const antalText = (n: number, en: string, flera: string) => (n === 1 ? `En ${en}` : `${n} ${flera}`)
 
@@ -80,11 +81,12 @@ export function Kontrollrapport({ foreningId, foreningNamn, mittNamn }: { foreni
   const [u, setU] = useState<Uttag | null>(null)
   const [fel, setFel] = useState('')
   const [val, setVal] = useState('tolv')
+  const [version] = useVersion()
   useEffect(() => {
     let borta = false
     hamtaAllt(foreningId, { tillRapport: true }).then((x) => { if (!borta) setU(x) }, (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
-  }, [foreningId])
+  }, [foreningId, version])
 
   const idag = lokalIdag()
   const alla = useMemo(() => (u ? perioder(u, idag) : []), [u, idag])

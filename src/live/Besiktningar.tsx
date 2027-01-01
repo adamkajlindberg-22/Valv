@@ -6,6 +6,7 @@ import {
 } from './data'
 import { oppnaFil } from './hjalp'
 import { dagarTill, datumIhop as datumMedAr, felText } from './text'
+import { useVersion } from './nat'
 
 // Husets besiktningar: när de gjordes, när de ska göras igen, intyget och det som ska åtgärdas.
 // Intervallen är de vanliga. Föreningens egna står i det senaste protokollet från besiktningen.
@@ -34,7 +35,7 @@ export function BesiktningarSida({ foreningId, foreningNamn, farSkriva }: { fore
   const [lista, setLista] = useState<Besiktning[] | null>(null)
   const [dok, setDok] = useState<Dok[]>([])
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [redigerar, setRedigerar] = useState<{ rad: Besiktning | null; mall?: Besiktning } | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)
   const [atgardar, setAtgardar] = useState<string | null>(null)

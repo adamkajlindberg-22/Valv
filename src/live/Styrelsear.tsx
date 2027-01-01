@@ -6,6 +6,7 @@ import { pappersark, skrivUtPapper } from './papper'
 import { raknaStyrelsear, type Styrelsear } from './styrelsear'
 import { NYHET_FORSLAG } from './nyhetforslag'
 import { felText } from './text'
+import { useVersion } from './nat'
 
 /* Styrelsens år: vad styrelsen har fått gjort. Arbetet syns sällan för någon annan, och knappt för en själv.
    Härifrån går det att skriva ut till stämman eller berätta för de boende. */
@@ -31,7 +32,7 @@ export function StyrelsearSida({ foreningId, foreningNamn, farSkriva }: { foreni
   const [valtAr, setValt] = useState<string | null>(null)
   const valt = valtAr ?? (manaderIn(idag, start) < 2 ? val[0].id : val[1].id)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   useEffect(() => {
     let borta = false
     Promise.all([hamtaAllt(foreningId, { tillRapport: true }), hamtaProtokoll(foreningId)])

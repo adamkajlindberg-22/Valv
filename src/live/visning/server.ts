@@ -500,6 +500,13 @@ function stamAv(fran: string, till: string, rader: unknown, pid: string | null, 
   return ok(av)
 }
 
+// Samma besked som databasen när en kollega nyss har tagit bort det man trycker på.
+const BORTA = {
+  mote: 'Mötet finns inte kvar. Någon annan i styrelsen kan ha tagit bort det.', inspelning: 'Inspelningen finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.',
+  protokoll: 'Protokollet finns inte kvar. Någon annan i styrelsen kan ha tagit bort utkastet.', fraga: 'Frågan finns inte kvar. Någon annan i styrelsen kan ha avslutat den.',
+  revisorsfraga: 'Frågan finns inte kvar. Revisorn kan ha tagit tillbaka den.', arende: 'Ärendet finns inte kvar.', besiktning: 'Besiktningen finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.',
+  anmarkning: 'Anmärkningen finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.', stamma: 'Stämman finns inte kvar. Någon annan i styrelsen kan ha tagit bort den.',
+}
 const ordinarieNu = () => [...new Set(db.roller.filter((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string)
   && (r.mandat_fran as string) <= idag() && (!r.mandat_till || (r.mandat_till as string) >= idag())).map((r) => r.person_id as string))]
 
@@ -581,7 +588,7 @@ const farSkriva = (pid: string | null, respitOk = false) => iStyrelsen(pid) && (
 /* ---------------------------------------------------------------- svar och fel */
 
 const ok = (kropp?: unknown, status = 200): Svar => ({ status, kropp })
-const fel = (message: string, code: string, status = code === '42501' ? 403 : code === '23505' ? 409 : 400): Svar => ({ status, kropp: { code, message, details: null, hint: null } })
+const fel = (message: string, code: string, status = code === '42501' ? 403 : code === '23505' || code === 'PT409' ? 409 : 400): Svar => ({ status, kropp: { code, message, details: null, hint: null } })
 const ingenRatt = (tabell: string) => fel(`new row violates row-level security policy for table "${tabell}"`, '42501')
 
 /* ---------------------------------------------------------------- frågor mot tabellerna */
@@ -799,7 +806,8 @@ function infoga(namn: string, kropp: Rad | Rad[], pid: string | null): Svar {
     if (namn === 'attester') {
       if (!farSkriva(pid, true)) return ingenRatt(namn)
       const f = db.fakturor.find((x) => x.id === in_.faktura_id)
-      if (!f || f.status !== 'att_attestera') return fel('Fakturan kan inte attesteras nu', '42501')
+      if (!f || f.status !== 'att_attestera') return fel(!f ? 'Fakturan finns inte kvar.' : f.status === 'attesterad' ? 'Fakturan är redan färdigattesterad.' : f.status === 'avvisad' ? 'Fakturan har avvisats och ska inte betalas.'
+        : 'Fakturan är spärrad. Läs varför innan någon attesterar den.', '42501')
       const supp = !!db.attestordning[0]?.suppleanter_attesterar
       const behorig = aktivaRoller(pid).some((r) => ['ordforande', 'sekreterare', 'kassor', 'ledamot'].includes(r.roll as string) || (supp && r.roll === 'suppleant'))
       if (!behorig) return fel('Bara ledamöter som styrelsen gett rätt att attestera kan attestera', '42501')
@@ -1593,7 +1601,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'protokoll_klart': {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
-      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen gör protokollet klart', '42501')
+      if (!pr) return fel(BORTA.protokoll, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen gör protokollet klart', '42501')
       if (pr.status !== 'utkast') return fel('Protokollet är redan klart', '42501')
       const inn = pr.innehall as { justerare?: string; anmalda?: string[]; punkter: { rubrik: string; text: string; beslut: { text: string; ansvarig?: string; uppfoljning?: string; reservationer?: { person: string; skal?: string }[] }[] }[] }
       if (!inn.punkter.length) return fel('Protokollet har inga punkter', '22023')
@@ -1642,7 +1651,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'markera_kallelse': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
-      if (!m || !farSkriva(pid)) return fel('Bara styrelsen skickar kallelsen', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen skickar kallelsen', '42501')
       m.kallelse_skickad = nu(); logga('moten', m.id as string, 'update', pid)
       return ok(undefined, 204)
     }
@@ -1657,7 +1667,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'protokoll_for_mote': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
-      if (!m || !farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
       const finns = db.protokoll.find((x) => x.mote_id === m.id)
       if (finns) return ok(finns.id)
       if (dagStr(new Date(m.datum as string)) > dagStr(new Date())) return fel('Protokollet skrivs tidigast dagen för mötet', '22023')
@@ -1685,7 +1696,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'svara_mote': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote' && x.planerat_av)
-      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen svarar på kallelsen', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!pid || !farSkriva(pid)) return fel('Bara styrelsen svarar på kallelsen', '42501')
       if (new Date(m.datum as string).getTime() < Date.now()) return fel('Mötet har redan börjat', '22023')
       if (!['kommer', 'kommer_inte'].includes(String(a.p_svar))) return fel('Välj om du kommer eller inte', '22023')
       const k = String(a.p_kommentar ?? '').trim()
@@ -1697,7 +1709,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'lagg_till_handling': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote' && x.planerat_av)
-      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen lägger till handlingar', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!pid || !farSkriva(pid)) return fel('Bara styrelsen lägger till handlingar', '42501')
       if (!(m.dagordning as string[]).includes(String(a.p_punkt))) return fel('Punkten finns inte i dagordningen', '22023')
       const t = String(a.p_text ?? '').trim()
       if (!a.p_dokument && !t) return fel('Välj ett dokument eller skriv en kort text', '22023')
@@ -1716,7 +1729,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'spara_anteckning': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
-      if (!m || !pid || !farSkriva(pid)) return fel('Bara styrelsen antecknar inför mötet', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!pid || !farSkriva(pid)) return fel('Bara styrelsen antecknar inför mötet', '42501')
       const punkt = String(a.p_punkt ?? ''), t = String(a.p_text ?? '').trim()
       if (!punkt.trim() || punkt.length > 200) return fel('Punkten kunde inte läsas', '22023')
       if (t.length > 2000) return fel('Anteckningen får vara högst 2 000 tecken', '22023')
@@ -1763,7 +1777,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'svara_revisorsfraga': {
       const q = db.revisorsfragor.find((x) => x.id === a.p_fraga)
-      if (!q || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar revisorn', '42501')
+      if (!q) return fel(BORTA.revisorsfraga, 'PT409')
+      if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar revisorn', '42501')
       if (q.svar) return fel('Frågan är redan besvarad', '23505')
       const svar = String(a.p_svar ?? '').trim()
       if (svar.length < 1 || svar.length > 2000) return fel('Skriv svaret med högst 2 000 tecken', '22023')
@@ -1779,7 +1794,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'logga_handelse': {
       const ar = db.arenden.find((x) => x.id === a.p_arende)
-      if (!ar || !pid || !farSkriva(pid)) return fel('Bara styrelsen skriver i händelseloggen', '42501')
+      if (!ar) return fel(BORTA.arende, 'PT409')
+      if (!pid || !farSkriva(pid)) return fel('Bara styrelsen skriver i händelseloggen', '42501')
       const datum = String(a.p_datum ?? ''), t = String(a.p_text ?? '').trim()
       if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || datum > idag() || datum < dag(-1830)) return fel('Välj dagen då det hände. Den kan inte ligga i framtiden.', '22023')
       if (!['samtal', 'brev', 'mejl', 'besok', 'iakttagelse', 'beslut', 'annat'].includes(String(a.p_typ))) return fel('Välj vad som hände', '22023')
@@ -1809,7 +1825,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'ta_bort_avstamning': {
       const av = db.avstamningar.find((x) => x.id === a.p_avstamning)
-      if (!av || !farSkriva(pid)) return fel('Bara styrelsen tar bort ett inläst kontoutdrag', '42501')
+      if (!av) return fel('Kontoutdraget är redan borttaget.', 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen tar bort ett inläst kontoutdrag', '42501')
       const n = db.bankrader.filter((b) => b.avstamning_id === av.id).length
       db.bankrader = db.bankrader.filter((b) => b.avstamning_id !== av.id); db.avstamningar = db.avstamningar.filter((x) => x !== av)
       logga('avstamningar', av.id as string, 'delete', pid); paraBetalningar(db as never)
@@ -1852,7 +1869,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'svara_forslag': {
       const fo = db.forslag.find((x) => x.id === a.p_forslag)
-      if (!fo || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar på frågan', '42501')
+      if (!fo) return fel(BORTA.fraga, 'PT409')
+      if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter svarar på frågan', '42501')
       if (fo.status !== 'oppet') return fel('Frågan är redan avslutad', '22023')
       if ((fo.svara_senast as string) < idag()) return fel('Tiden för att svara har gått ut. Ta upp frågan på nästa möte.', '22023')
       if (!['ja', 'nej', 'jav'].includes(String(a.p_svar))) return fel('Svara ja, nej eller jäv', '22023')
@@ -1874,7 +1892,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'avsluta_forslag': {
       const fo = db.forslag.find((x) => x.id === a.p_forslag)
-      if (!fo || !farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter avslutar frågan', '42501')
+      if (!fo) return fel(BORTA.fraga, 'PT409')
+      if (!farSkriva(pid) || !arOrdinarieI(pid)) return fel('Bara ordinarie ledamöter avslutar frågan', '42501')
       if (!['aterkallat', 'till_mote'].includes(String(a.p_hur))) return fel('Välj om frågan dras tillbaka eller tas på nästa möte', '22023')
       if (fo.status !== 'oppet') return fel('Frågan är redan avslutad', '22023')
       const ordf = aktivaRoller(pid).some((r) => r.roll === 'ordforande')
@@ -1913,7 +1932,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'ny_anmarkning': {
       const b = db.besiktningar.find((x) => x.id === a.p_besiktning)
-      if (!b || !farSkriva(pid)) return fel('Bara styrelsen lägger till anmärkningar', '42501')
+      if (!b) return fel(BORTA.besiktning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen lägger till anmärkningar', '42501')
       const t = String(a.p_text ?? '').trim()
       if (t.length < 1 || t.length > 300) return fel('Skriv anmärkningen, med högst 300 tecken', '22023')
       if (db.besiktningsanmarkningar.filter((x) => x.besiktning_id === b.id).length >= 30) return fel('En besiktning får ha högst 30 anmärkningar', '54000')
@@ -1926,14 +1946,16 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     case 'anmarkning_atgardad': {
       if (String(a.p_atgard ?? '').length > 300) return fel('Texten får vara högst 300 tecken', '22023')
       const x = db.besiktningsanmarkningar.find((y) => y.id === a.p_anmarkning)
-      if (!x || !farSkriva(pid)) return fel('Bara styrelsen märker anmärkningar som åtgärdade', '42501')
+      if (!x) return fel(BORTA.anmarkning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen märker anmärkningar som åtgärdade', '42501')
       Object.assign(x, a.p_klar ? { atgardad: nu(), atgardad_av: pid, atgard: String(a.p_atgard ?? '').trim() || null } : { atgardad: null, atgardad_av: null, atgard: null })
       logga('besiktningsanmarkningar', x.id as string, 'update', pid)
       return ok(undefined, 204)
     }
     case 'ta_bort_besiktning': {
       const b = db.besiktningar.find((x) => x.id === a.p_besiktning)
-      if (!b || !farSkriva(pid)) return fel('Bara styrelsen tar bort besiktningar', '42501')
+      if (!b) return fel('Besiktningen är redan borttagen.', 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen tar bort besiktningar', '42501')
       db.besiktningar = db.besiktningar.filter((x) => x !== b)
       db.besiktningsanmarkningar = db.besiktningsanmarkningar.filter((x) => x.besiktning_id !== b.id)
       logga('besiktningar', b.id as string, 'delete', pid)
@@ -1977,7 +1999,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'ta_bort_protokollutkast': {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
-      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen tar bort utkast', '42501')
+      if (!pr) return fel(BORTA.protokoll, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen tar bort utkast', '42501')
       if (pr.status !== 'utkast') return fel('Bara utkast kan tas bort. Ett klart protokoll sparas för gott.', '42501')
       const bort = db.moten.find((m) => m.id === pr.mote_id && !m.planerat_av && m.typ === 'styrelsemote' && !db.beslut.some((b) => b.mote_id === m.id))
       if (bort && db.motesinspelningar.some((i) => i.mote_id === bort.id && spelasIn(i))) return fel('Mötet spelas in just nu. Avsluta inspelningen först.', '22023')
@@ -1990,7 +2013,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'koppla_underskrivet': {
       const pr = db.protokoll.find((x) => x.id === a.p_protokoll)
-      if (!pr || !farSkriva(pid)) return fel('Bara styrelsen kopplar det underskrivna protokollet', '42501')
+      if (!pr) return fel(BORTA.protokoll, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen kopplar det underskrivna protokollet', '42501')
       if (pr.status !== 'for_justering') return fel('Gör protokollet klart först', '42501')
       if (!db.dokument.some((d) => d.id === a.p_dokument && d.typ === 'protokoll' && !d.borttagen)) return fel('Välj ett protokoll under Dokument', '22023')
       pr.underskrivet = a.p_dokument
@@ -2010,7 +2034,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     /* inspelade möten, som funktionerna i migreringen om inspelade möten */
     case 'starta_inspelning': {
       const m = db.moten.find((x) => x.id === a.p_mote && x.typ === 'styrelsemote')
-      if (!m || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (!m) return fel(BORTA.mote, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
       if (!['inspelning', 'uppladdad'].includes(String(a.p_satt))) return fel('Välj om mötet spelas in nu eller om en inspelning laddas upp', '22023')
       if (a.p_samtycke !== true) return fel('Bekräfta att alla som är med vet att mötet spelas in', '22023')
       const t = new Date(m.datum as string).getTime()
@@ -2025,7 +2050,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'lagg_till_inspelningsdel': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
-      if (!i || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (!i) return fel(BORTA.inspelning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
       if (i.avslutad) return fel('Inspelningen är redan avslutad', '22023')
       const nr = Number(a.p_nr), sek = Number(a.p_sekunder)
       if (!(nr >= 1 && nr <= 200)) return fel('En inspelning får ha högst 200 delar', '22023')
@@ -2046,7 +2072,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'avsluta_inspelning': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
-      if (!i || !farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
+      if (!i) return fel(BORTA.inspelning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen spelar in sina möten', '42501')
       if (i.avslutad) return ok(undefined, 204)
       if (i.startad_av !== pid && spelasIn(i)) return fel(ANNAN_ENHET, '22023')
       const n = db.inspelningsdelar.filter((x) => x.inspelning_id === i.id).length
@@ -2090,13 +2117,15 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'stammans_kallelse': {
       const s = db.stammor.find((x) => x.id === a.p_stamma)
-      if (!s || !farSkriva(pid)) return fel('Bara styrelsen skickar kallelsen', '42501')
+      if (!s) return fel(BORTA.stamma, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen skickar kallelsen', '42501')
       s.kallelse_skickad = a.p_skickad === true ? nu() : null; logga('stammor', s.id as string, 'update', pid)
       return ok(undefined, 204)
     }
     case 'ta_bort_stamma': {
       const s = db.stammor.find((x) => x.id === a.p_stamma)
-      if (!s || !farSkriva(pid)) return fel('Bara styrelsen tar bort stämman', '42501')
+      if (!s) return fel('Stämman är redan borttagen.', 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen tar bort stämman', '42501')
       if (db.moten.some((m) => m.id === s.mote_id && dagStr(new Date(m.datum as string)) < idag())) return fel('Stämman har varit och sparas', '22023')
       db.arshjul = db.arshjul.filter((x) => x.stamma_id !== s.id || x.avslutad)
       db.motioner = db.motioner.filter((x) => x.stamma_id !== s.id)
@@ -2114,7 +2143,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'anvand_protokollforslag': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
-      if (!i || !farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
+      if (!i) return fel(BORTA.inspelning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen skriver protokoll', '42501')
       const f = i.forslag as { punkter: { rubrik: string; text: string; beslut: { text: string }[] }[] } | null
       if (!f) return fel('Det finns inget förslag än', '22023')
       const s = funktion('protokoll_for_mote', { p_mote: i.mote_id }, pid)
@@ -2142,7 +2172,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'spara_motesdokument': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
-      if (!i || !farSkriva(pid)) return fel('Bara styrelsen sparar dokument från möten', '42501')
+      if (!i) return fel(BORTA.inspelning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen sparar dokument från möten', '42501')
       if (!['utskrift', 'forslag'].includes(String(a.p_slag))) return fel('Välj utskrift eller förslag', '22023')
       if (a.p_slag === 'forslag' && !i.forslag) return fel('Det finns inget förslag än', '22023')
       if (a.p_slag === 'utskrift' && (!i.avslutad || db.inspelningsdelar.some((x) => x.inspelning_id === i.id && x.status !== 'klar'))) return fel('Hela mötet är inte utskrivet än', '22023')
@@ -2162,7 +2193,8 @@ function funktion(namn: string, a: Rad, pid: string | null): Svar {
     }
     case 'ta_bort_inspelning': {
       const i = db.motesinspelningar.find((x) => x.id === a.p_inspelning)
-      if (!i || !farSkriva(pid)) return fel('Bara styrelsen tar bort inspelningar', '42501')
+      if (!i) return fel(BORTA.inspelning, 'PT409')
+      if (!farSkriva(pid)) return fel('Bara styrelsen tar bort inspelningar', '42501')
       if (i.startad_av !== pid && spelasIn(i)) return fel(ANNAN_ENHET, '22023')
       if (a.p_dokument === true) for (const d of db.dokument) if ((d.id === i.utskrift_dokument || d.id === i.forslag_dokument) && !d.borttagen) Object.assign(d, { borttagen: nu(), borttagen_av: pid, radering_begard: null, radering_begard_av: null })
       return ok(taBortLjud(i))

@@ -10,6 +10,7 @@ import { dagarText, dagarTill, datumIhop as datumMedAr, felText } from './text'
 import { vart } from './vart'
 import { FelRad } from './FelRad'
 import { Paminn } from './Paminn'
+import { useVersion } from './nat'
 
 const UPPREPNING: [string, string][] = [
   ['manadsvis', 'Varje månad'], ['kvartalsvis', 'Varje kvartal'], ['arligen', 'Varje år'], ['vart_tredje_ar', 'Vart tredje år'], ['vart_sjatte_ar', 'Vart sjätte år'], ['vart_tionde_ar', 'Vart tionde år'], ['ingen', 'En gång'],
@@ -96,7 +97,7 @@ export function AretSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId:
   const [visaForslag, setVisaForslag] = useState(false)
   const [pagar, setPagar] = useState<Record<string, 'klar' | 'bort'>>({})
   const timers = useRef(new Map<string, number>())
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [manad, setManad] = useState<number | null>(null)
 
   useEffect(() => {

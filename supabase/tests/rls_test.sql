@@ -5238,12 +5238,25 @@ end $$;
 reset role;
 
 -- 71. Protokollets text skyddas: ett förslag som styrelsen har ändrat byts inte utan fråga, och en utomstående sparar inget utkast.
-update public.motesinspelningar set anvant = now() - interval '1 minute' where id = (select id from insp where namn = 'inspelning');
+do $$
+declare m uuid; i uuid;
+begin
+  insert into public.moten (forening_id, typ, datum) values ('20000000-0000-0000-0000-000000000ee1', 'styrelsemote', now() - interval '1 hour') returning id into m;
+  insert into public.motesinspelningar (forening_id, mote_id, satt, samtycke, avslutad, antal_delar, forslag, forslag_tid)
+  values ('20000000-0000-0000-0000-000000000ee1', m, 'uppladdad', now(), now(), 0, '{"punkter":[{"rubrik":"Taket","text":"Styrelsen diskuterade taket.","beslut":[]}],"oklart":[]}', now())
+  returning id into i;
+  insert into insp values ('mote71', m), ('insp71', i);
+end $$;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$ begin perform public.anvand_protokollforslag((select id from insp where namn = 'insp71'), false); end $$;
+reset role;
+-- Någon i styrelsen sparade efter att förslaget lades in.
+update public.motesinspelningar set anvant = now() - interval '1 minute' where id = (select id from insp where namn = 'insp71');
+set local role authenticated;
 do $$
 begin
-  perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, false)', (select id from insp where namn = 'inspelning')), 'förslaget skrev över det styrelsen hade ändrat');
+  perform pg_temp.nekas(format('select public.anvand_protokollforslag(%L, false)', (select id from insp where namn = 'insp71')), 'förslaget skrev över det styrelsen hade ändrat');
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
 do $$
@@ -6800,5 +6813,33 @@ do $$ declare fel text; begin
   if fel is not null then raise exception 'FEL: räknar dagens datum på databasens klocka i stället för (now() at time zone ''Europe/Stockholm'')::date: %', fel; end if;
   raise notice 'ok 90: dagens datum är den svenska dagen i alla funktioner, förval och regler';
 end $$;
+
+-- ---------------------------------------------------------------- två som arbetar samtidigt
+-- Den som trycker på något en kollega nyss tog bort får veta det, i stället för att få höra att den inte sitter i styrelsen.
+-- En rad som finns i en annan förening ger samma nej som förut.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000ee1"}', true) \g /dev/null
+do $$
+declare x record; borta uuid := 'ffffffff-0000-0000-0000-000000000091'; kod text; txt text;
+begin
+  for x in select * from (values
+    ('public.markera_kallelse(%L)'), ('public.stammans_kallelse(%L, true)'), ('public.ta_bort_besiktning(%L)'), ('public.anmarkning_atgardad(%L, true, '''')'),
+    ('public.protokoll_for_mote(%L)'), ('public.ta_bort_inspelning(%L)'), ('public.ta_bort_stamma(%L)'), ('public.ta_bort_avstamning(%L)'),
+    ('public.ta_bort_protokollutkast(%L)'), ('public.protokoll_klart(%L)'), ('public.anvand_protokollforslag(%L, false)')) v(anrop)
+  loop
+    kod := null;
+    begin execute 'select ' || format(x.anrop, borta); exception when others then get stacked diagnostics kod = returned_sqlstate, txt = message_text; end;
+    if kod is distinct from 'PT409' or txt !~ '(finns inte kvar|redan borttage)' then raise exception 'FEL: fel besked när raden är borta, %: % %', x.anrop, kod, txt; end if;
+  end loop;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1"}', true) \g /dev/null
+do $$
+declare kod text; txt text;
+begin
+  begin perform public.markera_kallelse((select id from insp where namn = 'mote71')); exception when others then get stacked diagnostics kod = returned_sqlstate, txt = message_text; end;
+  if kod is distinct from '42501' or txt <> 'Bara styrelsen skickar kallelsen' then raise exception 'FEL: grannen fick fel nej: % %', kod, txt; end if;
+  raise notice 'ok 91: den som trycker på något en kollega har tagit bort får veta det, och en utomstående får samma nej som förut';
+end $$;
+reset role;
 
 rollback;

@@ -12,6 +12,7 @@ import { FRAGA_FORSLAG, OFFERT_FRAN } from './nyhetforslag'
 import { FelRad } from './FelRad'
 import { krTal as tal } from './belopp'
 import { dagarText, dagarTill, datumIhop, felText, gemen, kr } from './text'
+import { useVersion } from './nat'
 
 /* Jämför offerter: en förfrågan som går att skicka som den är, offerterna sida vid sida med priset räknat på samma sätt,
    och valet med skälet sparat. Styrsam pekar på det som skiljer. Styrelsen väljer. */
@@ -23,7 +24,7 @@ export function OfferterSida({ mig, foreningId, foreningNamn, farSkriva, ordinar
   const { ga, meddela, meddelaFel } = useApp()
   const [allt, setAllt] = useState<Allt | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [valt, setValt] = useState<string | null>(null)
   const [vy, setVy] = useState<Vy>(null)
   useEffect(() => {

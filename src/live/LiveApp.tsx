@@ -64,7 +64,7 @@ import { rumFor } from './rum'
 import { Sidomeny, useBred } from './Sidomeny'
 import { KommandeSida, Framover } from './Kommande'
 import {
-  arLasLage, iRespit, hamtaAttestregler, finnsAvslutat, hamtaAvslutadeArenden, oppnaArende, taHandOmArende, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, harRoll, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, inbjudanUte, Fel, forberedKonto, formularForening,
+  arLasLage, iRespit, hamtaAttestregler, arAttesterad, finnsAvslutat, hamtaAvslutadeArenden, oppnaArende, taHandOmArende, nyFormularNyckel, attestera, avvisaFaktura, arOrdinarie, harRoll, fakturaStatus, hamtaAvtal, hamtaBeslut, laddaUpp, laggInFaktura, STYRELSEROLLER, svaraArende, taBortFil, type LiveAvtal, type LiveBeslut, avslutaArende, hamtaAbonnemang, registreraBesok, type Abonnemang, bekraftaBankgiro, farBjudaIn, inbjudanGammal, inbjudanUte, Fel, forberedKonto, formularForening,
   BETALDA_DAGAR, hamtaArenden, hamtaAttestgrans, hamtaFakturor, hamtaFormularNyckel, hamtaInbjudningar, hamtaMig, sparaValdForening, hamtaVantarI, type VantarDar, hamtaNamn, hamtaStyrelsen,
   hamtaMoten, type Mote, hamtaOanvandaForslag, hamtaMotesdokumentAttTaBort, protokollForMote, hamtaInforMotet, type InforMotet, hamtaHandelser, type Handelse, hamtaRevisorsfragor, type Revisorsfraga,
   arAvvikelse, hamtaAvstamning, hamtaBesiktningar, hamtaForslag, senasteBesiktningar, type Avstamning, type Bankrad, type Besiktning, type Forslag,
@@ -76,7 +76,7 @@ import { Filval, harVal, tomtVal, valFel, valTillFil, type Val } from './Filval'
 import { arendeNr, dag, dagOchTid, dagarText, dagarTill, felText, gemen, kr, datumMedAr } from './text'
 import { taHitta, useHitta, visaAnsokan, visaPlats } from './nyhetforslag'
 import { MOMSDAG, momslage, platsnamn, SLAG as PLATSSLAG, vantarPaStyrelsen, type Allt as Platser } from './platser'
-import { hamtaIgen, useBorta } from './nat'
+import { hamtaIgen, startaOmhamtning, useBorta, useVersion } from './nat'
 import { hamtaKopia, oppnaKopia, slangKopia, sparaAppen, sparaKopia } from './utannat'
 import { LasRuta, ProvKort, type BestallRatt } from './AbRuta'
 import { FelRad } from './FelRad'
@@ -623,6 +623,17 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
     setFel('')
     hamtaMig(userId).then(setMig, (e) => setFel(felText(e)))
   }, [userId, forsok])
+  useEffect(startaOmhamtning, [])
+  // Uppdraget kan ändras medan appen ligger öppen: någon väljs in, byter uppdrag eller slutar. Då läses det om med allt annat.
+  const [ark] = useVersion()
+  const lastArk = useRef(ark)
+  useEffect(() => {
+    if (lastArk.current === ark) return
+    lastArk.current = ark
+    let borta = false
+    hamtaMig(userId).then((m) => { if (!borta) setMig((f) => JSON.stringify(f) === JSON.stringify(m) ? f : m) }, () => {})
+    return () => { borta = true }
+  }, [ark, userId])
   const foreningId = mig?.forening?.id
   // Abonnemanget avgör om Styrsam är i läsläge. Besöket räknas en gång per dag, bara för pilotens skull.
   useEffect(() => {
@@ -635,7 +646,7 @@ function Inloggad({ userId, visaNod, lankbesked }: { userId: string; visaNod?: (
     farBjudaIn(foreningId).then((far) => { if (!borta) setFarHantera(far) }, () => {})
     hamtaAttestregler(foreningId).then((r) => { if (!borta) setSuppleanterAttesterar(r.suppleanter) }, () => {})
     return () => { borta = true }
-  }, [foreningId, abVersion])
+  }, [foreningId, abVersion, ark])
   useEffect(() => { if (foreningId) registreraBesok(foreningId) }, [foreningId])
   // Uppgifterna som behövs när något händer sparas på enheten varje gång appen öppnas.
   const foreningNamn = mig?.forening?.namn
@@ -792,17 +803,9 @@ function Idag({ mig, foreningId, foreningNamn, ab, las, farSkriva, farAttestera,
     fs: Forslag[]; bes: Besiktning[]; bank: { avstamningar: Avstamning[]; rader: Bankrad[] } | null; infor: InforMotet | null; sty: Ledamot[]; rf: Revisorsfraga[]
     ofo: { moteId: string }[]; mtb: string[]; lan: Lan[]; st: Stamma[]; of: Arbete[]; ans: Ansokan[]; pl: Platser | null; bu: { start: number; ar: { ar: number; antagen: boolean }[] } | null } | null>(null)
   const [fel, setFel] = useState('')
-  // Appen kan ligga öppen i flera dagar på en telefon. När den tas fram igen läses Idag om, i tysthet.
-  const [version, setVersion] = useState(0)
-  const last = useRef(0)
-  useEffect(() => {
-    const framme = () => { if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - last.current > 60_000) setVersion((v) => v + 1) }
-    document.addEventListener('visibilitychange', framme)
-    return () => document.removeEventListener('visibilitychange', framme)
-  }, [])
+  const [version] = useVersion()
   useEffect(() => {
     let borta = false
-    last.current = Date.now()
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId).catch(() => []), hamtaAvtal(foreningId).catch(() => []),
       hamtaDokument(foreningId).catch(() => []), hamtaVemBetalar(foreningId).catch(() => null), hamtaLeverantorer(foreningId).catch(() => []), hamtaAret(foreningId).catch(() => []),
       hamtaRapporter(foreningId).catch(() => [] as Rapport[]), hamtaBehorigheter(foreningId).catch(() => [] as Behorighet[]), hamtaUppdrag(foreningId).catch(() => [] as Uppdrag[]),
@@ -1347,7 +1350,7 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
     })
   }, [sokt])
   // Läses om efter varje sparad attest, så att det som visas alltid är det som står i databasen.
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const ladda = useCallback(() => setVersion((v) => v + 1), [])
   useEffect(() => {
     let borta = false
@@ -1371,7 +1374,11 @@ function Attest({ mig, foreningId, farSkriva, farAttestera, farBetala }: { mig: 
     timers.current.delete(id)
     const f = fakturor?.find((x) => x.id === id)
     try {
-      if (typ === 'attest') await attestera(foreningId, id)
+      if (typ === 'attest') {
+        await attestera(foreningId, id)
+        // En kollega kan ha attesterat medan sidan låg öppen. Då räckte den här attesten, och det sägs.
+        if (f && f.attesterare.length === 0 && tvaKravs(f) && await arAttesterad(id)) meddela(`Din attest är sparad. En kollega hann före, så fakturan från ${f.leverantor} är nu färdigattesterad.`)
+      }
       else if (typ === 'betald') await fakturaBetald(id)
       else if (f) await bekraftaBankgiro(foreningId, f, samtalet.current.get(id) ?? { nummer: 'avtalets nummer', person: 'leverantören' })
     } catch (e) {
@@ -1853,7 +1860,7 @@ function Arenden({ mig, foreningId, foreningNamn, farSvara, farSkriva }: { mig: 
   const vem = (id: string | null) => (id ? (id === mig.personId ? mig.namn : namn[id] ?? 'en ledamot') : 'en tidigare ledamot')
   const timers = useRef(new Map<string, number>())
 
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   useEffect(() => {
     let borta = false
     Promise.all([hamtaArenden(foreningId), hamtaFormularNyckel(foreningId), hamtaHandelser(foreningId).catch(() => [] as Handelse[]), hamtaDokument(foreningId).catch(() => [] as Dok[]), hamtaAnsokningar(foreningId).catch(() => [] as Ansokan[]), hamtaStyrelsen(foreningId).catch(() => [] as Ledamot[])])

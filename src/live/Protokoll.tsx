@@ -11,6 +11,7 @@ import { MotetsInspelning } from './Inspelning'
 import { arVisning } from './klient'
 import { dag, dagarTill, datumMedAr, felText, svDatum } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
+import { useVersion } from './nat'
 
 // Punkten som anmäler beslut som styrelsen har fattat mellan mötena. Rubriken känns igen av databasen också.
 export const ANMALAN = 'Anmälan av beslut mellan möten'
@@ -74,7 +75,7 @@ export function ProtokollSida({ mig, foreningId, farSkriva }: { mig: Mig; foreni
   const [oanmalda, setOanmalda] = useState<Forslag[]>([])
   const [fel, setFel] = useState('')
   const [redigerar, setRedigerar] = useState<Protokoll | 'ny' | null>(null)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [valtDok, setValtDok] = useState<Record<string, string>>({})
   const [arbetar, setArbetar] = useState('')
 

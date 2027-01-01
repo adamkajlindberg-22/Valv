@@ -3,6 +3,7 @@ import { fokusTillRubrik, startaFokushjalp } from './fokus.ts'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { dela, kanDela, type Delning } from './dela'
+import { sattBesked, sattUpptagen } from './live/nat'
 
 /* ---------- Ikoner: tunn linje, alltid tillsammans med text ---------- */
 const ikonVagar: Record<string, ReactNode> = {
@@ -473,7 +474,7 @@ export const farLamna = () => {
   if (!window.confirm(LAMNA)) return false
   // Den som väljer att lämna utan att spara menar det. Då ligger inget utkast kvar heller.
   for (const slang of osparat.values()) slang?.()
-  osparat.clear()
+  osparat.clear(); sattUpptagen(false)
   return true
 }
 export function useOsparat(aktivt: boolean, slang?: () => void) {
@@ -483,9 +484,9 @@ export function useOsparat(aktivt: boolean, slang?: () => void) {
     if (!aktivt) return
     const jag = Symbol('osparat')
     const stopp = (e: BeforeUnloadEvent) => { if (osparat.has(jag)) { e.preventDefault(); e.returnValue = '' } }
-    osparat.set(jag, () => slangNu.current?.())
+    osparat.set(jag, () => slangNu.current?.()); sattUpptagen(true)
     addEventListener('beforeunload', stopp)
-    return () => { osparat.delete(jag); removeEventListener('beforeunload', stopp) }
+    return () => { osparat.delete(jag); sattUpptagen(osparat.size > 0); removeEventListener('beforeunload', stopp) }
   }, [aktivt])
 }
 
@@ -568,6 +569,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(startaFormularhjalp, [])
   useEffect(startaFokushjalp, [])
+  useEffect(() => { sattBesked((text) => setAngra({ id: Date.now(), text, fel: true })); return () => sattBesked(null) }, [])
   const forsta = useRef(true)
   useEffect(() => {
     if (forsta.current) { forsta.current = false; return }

@@ -8,6 +8,7 @@ import {
 import { Paminn } from './Paminn'
 import { MEJL_OM_BETALNING, rutinText, rutinVersion } from './rutin'
 import { dagIhop as dag, felText } from './text'
+import { useVersion } from './nat'
 
 const fornamn = (n: string) => n.split(' ')[0]
 
@@ -21,7 +22,7 @@ export function BehorighetSida({ mig, foreningId, farSkriva }: { mig: Mig; foren
   const [fel, setFel] = useState('')
   const [ny, setNy] = useState(false)
   const [arbetar, setArbetar] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const idag = lokalIdag()
 
   useEffect(() => {
@@ -184,7 +185,7 @@ export function JavSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningId: 
   const [sparar, setSparar] = useState(false)
   const [andrar, setAndrar] = useState(false)
   const [brist, setBrist] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const ar = Number(lokalIdag().slice(0, 4))
 
   useEffect(() => {
@@ -302,7 +303,7 @@ export function RutinSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   const [styrelsen, setStyrelsen] = useState<Ledamot[]>([])
   const [fel, setFel] = useState('')
   const [sparar, setSparar] = useState(false)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
 
   useEffect(() => {
     let borta = false

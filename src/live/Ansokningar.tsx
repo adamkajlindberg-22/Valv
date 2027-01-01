@@ -17,6 +17,7 @@ import { lagenhetensPlatser, platsnamn, type Allt as Platser } from './platser'
 import { pappersark, skrivUtPapper, skydda } from './papper'
 import { krTal as tal } from './belopp'
 import { dagarTill, dagIhop, datumIhop, datumMedAr, felText, gemen, kr } from './text'
+import { useVersion } from './nat'
 
 /* Ansökningar om andrahand, ombyggnad och medlemskap, från att de kommer in till att uthyrningen är slut eller intyget är
    inlagt. Styrsam visar vad som brukar behöva kollas, minns vad som har beviljats förut och skriver beskedet. Styrelsen
@@ -32,7 +33,7 @@ export function AnsokningarSida({ mig, foreningId, foreningNamn, farSkriva, ordi
   const { ga, meddela, meddelaFel } = useApp()
   const [allt, setAllt] = useState<Allt | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [vald, setVald] = useState<string | null>(null)
   const [form, setForm] = useState<Form>(null)
   useEffect(() => {
@@ -436,7 +437,7 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
   const [text, setText] = useState(forra && forra.grund === forslag ? forra.text : forslag)
   const slang = useUtkast(nyckel, { text, grund: forslag }, text !== forslag)
   const via = !!arende?.harLank && arende.oppet
-  const [sjalv, setSjalv] = useState(!via), bygge = a.slag === 'ombyggnad' && a.status === 'beviljad', [avsluta, setAvsluta] = useState(!bygge), [skickar, setSkickar] = useState(false)
+  const [annatSatt, setAnnatSatt] = useState(false), sjalv = annatSatt || !via, bygge = a.slag === 'ombyggnad' && a.status === 'beviljad', [avsluta, setAvsluta] = useState(!bygge), [skickar, setSkickar] = useState(false)
   const rub = useRef<HTMLHeadingElement>(null)
   useEffect(() => { rub.current?.focus({ preventScroll: true }); rub.current?.closest('[data-test=besked]')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [])
   const lamna = async (hur: 'styrsam' | 'epost' | 'brev') => {
@@ -456,7 +457,7 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
           {text !== forslag && <div className="!mt-1"><Knapp variant="lank" onClick={() => setText(forslag)}>Ta tillbaka förslaget</Knapp></div>}
           {arende?.oppet && <label className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" checked={avsluta} onChange={(e) => setAvsluta(e.target.checked)} className="size-6 shrink-0 accent-[var(--c-ink)]" /><span>Avsluta ärendet samtidigt{bygge && <span className="block text-help text-muted">Är det öppet kan medlemmen skriva på sin sida när arbetet är klart.</span>}</span></label>}
           {!sjalv
-            ? <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><Knapp variant="primar" onClick={() => lamna('styrsam')} upptagen={skickar}>{skickar ? 'Lämnar' : 'Lämna beskedet'}</Knapp><Knapp variant="lank" onClick={() => setSjalv(true)}>Lämna det på annat sätt</Knapp></div>
+            ? <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><Knapp variant="primar" onClick={() => lamna('styrsam')} upptagen={skickar}>{skickar ? 'Lämnar' : 'Lämna beskedet'}</Knapp><Knapp variant="lank" onClick={() => setAnnatSatt(true)}>Lämna det på annat sätt</Knapp></div>
             : <>
               <div className="flex flex-wrap gap-3">
                 {epost(a.kontakt) && <a className="knapp inline-flex min-h-[3.25rem] items-center justify-center rounded-knapp border border-kontroll bg-card px-6 py-2 font-serif text-[1.1875rem] font-semibold text-ink no-underline hover:border-ink" href={`mailto:${epost(a.kontakt)}?subject=${encodeURIComponent(titel)}&body=${encodeURIComponent(text)}`}>Öppna i mejlprogrammet</a>}
@@ -464,7 +465,7 @@ function Besked({ a, arende, mig, foreningNamn, gor }: { a: Ansokan; arende?: An
                 <Knapp onClick={skrivUt}>Skriv ut brevet</Knapp>
                 <DelaKnapp titel={titel} text={text} om="beskedet" />
               </div>
-              <div className="border-t border-line pt-5"><p className="font-bold">Hur lämnade du beskedet?</p><div className="mt-3 flex flex-wrap gap-3"><Knapp onClick={() => lamna('epost')} upptagen={skickar}>Med e-post</Knapp><Knapp onClick={() => lamna('brev')} upptagen={skickar}>Med brev</Knapp>{via && <Knapp variant="lank" onClick={() => setSjalv(false)}>Lämna det på medlemmens sida</Knapp>}</div></div>
+              <div className="border-t border-line pt-5"><p className="font-bold">Hur lämnade du beskedet?</p><div className="mt-3 flex flex-wrap gap-3"><Knapp onClick={() => lamna('epost')} upptagen={skickar}>Med e-post</Knapp><Knapp onClick={() => lamna('brev')} upptagen={skickar}>Med brev</Knapp>{via && <Knapp variant="lank" onClick={() => setAnnatSatt(false)}>Lämna det på medlemmens sida</Knapp>}</div></div>
             </>}
         </div>
       </Kort>

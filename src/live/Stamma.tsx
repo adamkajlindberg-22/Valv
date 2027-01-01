@@ -10,6 +10,7 @@ import { andrarStadgar, dagordningFor, handlingarnaText, harEgenPunkt, kallelseT
 import { Dagordningsfalt } from './Dagordningsfalt'
 import { FelRad } from './FelRad'
 import { pappersark, skrivUtPapper } from './papper.ts'
+import { useVersion } from './nat'
 
 const skydda = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const POPUP = 'Webbläsaren stoppade fönstret med kallelsen. Tillåt fönster från Styrsam och försök igen.'
@@ -31,7 +32,7 @@ export function StammaSida({ foreningId, foreningNamn, samfallighet, farSkriva }
   const [fel, setFel] = useState('')
   const [form, setForm] = useState<'ny' | Stamma | null>(null)
   const [vald, setVald] = useState<string | null>(null)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
 
   useEffect(() => {
     let borta = false

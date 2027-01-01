@@ -26,6 +26,7 @@ import { Paminn } from './Paminn'
 import { ALLA, menyFor, type Rad } from './meny'
 import { Hemskarm } from './Hemskarm'
 import { MinaUppgifter } from './MinaUppgifter'
+import { useVersion } from './nat'
 
 const rollnamn = (r: string) => ROLLNAMN[r] ?? 'Ledamot'
 
@@ -207,7 +208,7 @@ const ORDINARIE = ['ordforande', 'sekreterare', 'kassor', 'ledamot']
 function Attestregler({ foreningId, mig, farSkriva }: { foreningId: string; mig: Mig; farSkriva: boolean }) {
   const { meddela, meddelaFel } = useApp()
   const [r, setR] = useState<AttestReglerHela | null>(null)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [form, setForm] = useState<{ grans: string; suppleanter: boolean; beslut: string; fel: string } | null>(null)
   const [sparar, setSparar] = useState(false)
   const [lasfel, setLasfel] = useState('')
@@ -480,7 +481,7 @@ export function DokumentSida({ mig, foreningId, farSkriva }: { mig: Mig; forenin
         : `”${d.titel}” syns nu för de boende på sidan Från styrelsen.`)
     } catch (x) { meddelaFel(`Det gick inte att ändra. ${felText(x)}`) }
   }
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
 
   useEffect(() => {
     let slut = false
@@ -790,7 +791,7 @@ export function BeslutSida({ mig, foreningId, farSkriva }: { mig: Mig; foreningI
   const [fragar, setFragar] = useState('')
   const [gjorda, setGjorda] = useState<LiveBeslut[] | null>(null)
   const timers = useRef(new Map<string, number>())
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [finnsGjorda, setFinnsGjorda] = useState(false)
   useEffect(() => {
     let slut = false

@@ -5,6 +5,7 @@ import { FelRad } from './FelRad'
 import { arVisning, supabase } from './klient'
 import { giltigtNummer } from './paminnelse'
 import { felText } from './text'
+import { useVersion } from './nat'
 
 // Namn, adressen man loggar in med och telefonnummer. Var och en ändrar sitt eget, och ingen annan kan göra det.
 
@@ -144,7 +145,7 @@ export function MinaUppgifter({ mig, bytte }: { mig: Mig; bytte: () => void }) {
   // undefined är inte hämtat än, null är inget nummer.
   const [telefon, setTelefon] = useState<string | null | undefined>(undefined)
   const [andrar, setAndrar] = useState<'' | 'namn' | 'epost' | 'telefon'>('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const foreningId = mig.forening?.id
   useEffect(() => {
     let borta = false

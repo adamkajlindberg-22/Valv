@@ -6,6 +6,7 @@ import { FelRad } from './FelRad'
 import { Ring } from './Handelse'
 import { MittNummer } from './MinaUppgifter'
 import { dag, datumMedAr, felText, uppraknat } from './text'
+import { useVersion } from './nat'
 
 // Styrelsen: vilka som sitter, hur man når dem, inbjudningar och att avsluta ett uppdrag.
 
@@ -100,7 +101,7 @@ export function StyrelseSida({ mig, foreningId, foreningNamn }: { mig: Mig; fore
   const [kontakter, setKontakter] = useState<Kontakt[] | null>(null)
   const [mittNummer, setMittNummer] = useState(false)
 
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   useEffect(() => {
     let borta = false
     Promise.all([hamtaStyrelsen(foreningId), farBjudaIn(foreningId), hamtaKontakter(foreningId).catch(() => null)])

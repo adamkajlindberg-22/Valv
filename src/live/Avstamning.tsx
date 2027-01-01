@@ -3,6 +3,7 @@ import { Falt, Ikon, inmatning, Knapp, Kort, Mer, Sidhuvud, Skelett, useApp, use
 import { FORKLARING, gissaForklaring, gruppnyckel, lasFil, lasUtbetalningar, type Forklaringstyp, type Kolumnval, type Lasning, type Tabell } from './bank'
 import { arAvvikelse, behoverForklaring, betaldEnligtBanken, forklaraBetalningar, hamtaAvstamning, hamtaNamn, jamforBetalningar, lokalIdag, luckor, sparaAvstamning, taBortAvstamning, type Avstamning, type Avstamningsdata, type Bankrad, type Fakturanamn } from './data'
 import { datumIhop as datumMedAr, felText, kr } from './text'
+import { useVersion } from './nat'
 
 // Avstämning mot banken. Styrsam ser vad styrelsen har attesterat, men inte vad som har lämnat kontot.
 // Här läser kassören in bankens kontoutdrag, och varje utbetalning jämförs med de attesterade fakturorna.
@@ -51,7 +52,7 @@ export function AvstamningSida({ foreningId, foreningNamn, farSkriva }: { foreni
   const [data, setData] = useState<Avstamningsdata | null>(null)
   const [namn, setNamn] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [laser, setLaser] = useState(false)
   const [forklarar, setForklarar] = useState<string | null>(null)
   const [arbetar, setArbetar] = useState('')

@@ -7,6 +7,7 @@ import { dagIhop as dag, felText, kr } from './text'
 import { bankgiroForm } from './hjalp'
 import { FelRad } from './FelRad'
 import { Paminn } from './Paminn'
+import { useVersion } from './nat'
 
 // De leverantörer styrelsen litar på. En faktura till ett känt bankgiro spärras inte.
 // Ett bankgiro som en ledamot lägger in gäller först när en annan har godkänt det, så att ingen ensam kan lägga in ett konto.
@@ -20,7 +21,7 @@ export function LeverantorSida({ mig, foreningId, farSkriva, farGodkanna }: { mi
   const [sok, setSok] = useState(useHitta('leverantorer', 'kanda', lista !== null))
   const [jamfor, setJamfor] = useState('')
   const [arbetar, setArbetar] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [rapporter, setRapporter] = useState<Rapport[]>([])
   const ordinarie = arOrdinarie(mig.roll)
 

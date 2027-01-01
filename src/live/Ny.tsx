@@ -9,6 +9,7 @@ import { NY_SEDD } from './genvag'
 import { oppnaFil } from './hjalp'
 import { rutinVersion } from './rutin'
 import { dagIhop as dag, datumIhop as datumMedAr, felText, kr } from './text'
+import { useVersion } from './nat'
 
 // En kort genomgång för den som är ny i styrelsen, eller ny i Styrsam: rollen, de andra, det som ska göras först
 // och hur en faktura går till betalning. Allt hämtas ur det som redan finns i föreningen. Inget sparas härifrån.
@@ -70,7 +71,7 @@ export function NySida({ mig, foreningId, foreningNamn }: { mig: Mig; foreningId
   const { ga, meddela } = useApp()
   const [d, setD] = useState<Data | null>(null)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
 
   useEffect(() => { try { localStorage.setItem(NY_SEDD, mig.personId) } catch { /* raden på Idag står kvar */ } }, [mig.personId])
   useEffect(() => {

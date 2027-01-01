@@ -3,6 +3,7 @@ import { AllaAvsnitt, Avsnitt, Falt, Knapp, Kort, Sidhuvud, Skelett, inmatning, 
 import { hamtaAllt, hamtaProtokoll, lokalIdag, type Protokoll, type Uttag } from './data'
 import { langDag, manaderIn, raknaUnderlag, underlagPerioder, underlagText } from './forvaltning'
 import { felText, ihopTal } from './text'
+import { useVersion } from './nat'
 
 /* Underlag till förvaltningsberättelsen. Styrsam sammanställer det som redan finns: styrelsen, mötena,
    besluten, underhållet, besiktningarna och kontrollen av fakturorna. Styrelsen väljer och skriver om. */
@@ -18,7 +19,7 @@ export function ForvaltningSida({ foreningId, foreningNamn }: { foreningId: stri
   const [fran, setFran] = useState(val[0].period.fran)
   const [till, setTill] = useState(val[0].period.till)
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
 
   useEffect(() => {
     let borta = false

@@ -9,6 +9,7 @@ import { kolla, underlagsrad, vantar, type Ansokan } from './ansokan'
 import { platsnamn, vantarPaStyrelsen, type Vantar } from './platser'
 import { dagIhop as dag, dagarText, dagarTill, datumIhop as datumMedAr, felText, gemen, kr } from './text'
 import { avtalsdag, uppsagningText } from './hjalp'
+import { useVersion } from './nat'
 
 // Hur långt fram underlaget ser: det som ska vara gjort före mötet efter nästa.
 const FRAMAT_DAGAR = 60
@@ -35,6 +36,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
   const { ga } = useApp()
   const [d, setD] = useState<Data | null>(null)
   const [fel, setFel] = useState('')
+  const [version] = useVersion()
   useEffect(() => {
     let borta = false
     Promise.all([hamtaFakturor(foreningId), hamtaArenden(foreningId), hamtaBeslut(foreningId), hamtaAvtal(foreningId), hamtaAret(foreningId),
@@ -43,7 +45,7 @@ export function Underlag({ foreningId, foreningNamn }: { foreningId: string; for
       .then(([f, a, b, av, ar, lev, dok, styrelsen, grans, sjalv, ans, pl]) => { if (!borta) setD({ f, a, b, av, ar, lev, ans: ans.filter(vantar), pl: pl ? vantarPaStyrelsen(pl, lokalIdag()) : [], d: dok, styrelsen, grans, sjalv }) },
         (e) => { if (!borta) setFel(felText(e)) })
     return () => { borta = true }
-  }, [foreningId])
+  }, [foreningId, version])
 
   const namn = (id: string | null) => d?.styrelsen.find((l) => l.personId === id)?.namn ?? null
   const sparrade = d?.f.filter((f) => f.status === 'sparrad') ?? []

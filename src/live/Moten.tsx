@@ -13,6 +13,7 @@ import { Dagordning, handlingarText, Vilkakommer } from './InforMotet'
 import { Dagordningsfalt } from './Dagordningsfalt'
 import { MotetsInspelning } from './Inspelning'
 import { moteRubrik, OPPNA_PROTOKOLL, veckodag } from './genvag'
+import { useVersion } from './nat'
 
 // Styrelsemötet före mötet: dag, tid och plats, dagordningen och kallelsen. Styrsam skickar inte kallelsen.
 // Ledamoten skickar den med sin egen e-post och säger sedan till här, så att sidan bara säger det som har hänt.
@@ -80,7 +81,7 @@ export function MotenSida({ mig, foreningId, foreningNamn, farSkriva }: { mig: M
   const namn = (id: string | null) => alla.find((l) => l.personId === id)?.namn ?? 'en ledamot'
   const [dokument, setDokument] = useState<Dok[]>([])
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [redigerar, setRedigerar] = useState<Mote | 'nytt' | null>(null)
   const [kallar, setKallar] = useState<string | null>(null)
   const [tarBort, setTarBort] = useState<string | null>(null)

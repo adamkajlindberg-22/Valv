@@ -10,6 +10,7 @@ import { FelRad } from './FelRad'
 import { FRAGA_OM } from './genvag'
 import { datumIhop as datumMedAr, felText, kr } from './text'
 import { pappersark, skrivUtPapper } from './papper.ts'
+import { useVersion } from './nat'
 
 // Revisorns frågor till styrelsen. Revisorn frågar om en faktura, ett beslut eller något allmänt.
 // En ordinarie ledamot svarar, och svaret står kvar som det skrevs. Styrsam skickar inga mejl om frågan:
@@ -38,7 +39,7 @@ export function RevisorSida({ mig, foreningId, foreningNamn, las }: { mig: Mig; 
   const [beslut, setBeslut] = useState<LiveBeslut[]>([])
   const [namnen, setNamnen] = useState<Record<string, string>>({})
   const [fel, setFel] = useState('')
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useVersion()
   const [svarar, setSvarar] = useState<string | null>(null)
   const [arbetar, setArbetar] = useState('')
   // Kommer man från en faktura öppnas formuläret med fakturan vald.
