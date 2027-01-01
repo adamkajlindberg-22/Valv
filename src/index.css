@@ -599,6 +599,8 @@ fieldset[data-fel] { border-left: 3px solid var(--c-err); padding-left: 1rem; }
 .offert .bana { height: .75rem; margin: .625rem 0; }
 .offert dl { display: grid; gap: .75rem; padding-top: 1.25rem; border-top: 1px solid var(--c-line); }
 .offert dt { color: var(--c-muted); }
+/* En lång adress bryts hellre mitt i än sticker ut ur rutan på en liten skärm. */
+a:is([href^='mailto:'], [href^='sms:']) { overflow-wrap: anywhere; min-width: 0; }
 .offert dd { margin: 0; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .offerter { grid-auto-flow: column; grid-auto-columns: minmax(18.5rem, 1fr); grid-template-rows: repeat(calc(var(--rader) + 4), auto); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .25rem; }
